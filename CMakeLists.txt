@@ -335,6 +335,18 @@ if(NQTESTS)
   if(Threads_FOUND)
     target_link_libraries(tthr PRIVATE Threads::Threads)
   endif()
+  # tstk runs each public operation on a 128 KiB thread stack (POSIX; it
+  # skips itself elsewhere)
+  add_executable(tstk ${PROJECT_SOURCE_DIR}/tests/stk/tstk.c)
+  target_link_libraries(tstk PRIVATE nqint)
+  target_include_directories(tstk PRIVATE ${PROJECT_SOURCE_DIR}/src
+                             ${PROJECT_SOURCE_DIR}/tests)
+  target_compile_options(tstk PRIVATE ${NQWARN})
+  if(Threads_FOUND)
+    target_link_libraries(tstk PRIVATE Threads::Threads)
+  endif()
+  add_test(NAME tstk COMMAND sh ${PROJECT_SOURCE_DIR}/tests/stk/run.sh
+           $<TARGET_FILE:tstk>)
   # tslh signs every 4th "s" sigGen vector of SLH-DSA, seconds each: 1,736 s
   # on a 4-core arm64 machine under light load, about twice that with
   # sanitizers, past ctest's default of 1,500 s
