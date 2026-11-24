@@ -108,7 +108,10 @@ static int xtag(nqsalg alg, const uint8_t *s, size_t sn, const uint8_t *p,
   nqhctx h;
   int rc = an == NULL ? NQEARG : nqhini(&h, NQS3256);
   if (rc == NQOK) rc = nqhupd(&h, (const uint8_t *)dom, sizeof dom);
-  if (rc == NQOK) rc = nqhupd(&h, (const uint8_t *)an, strlen(an));
+  /* the name a byte at a time: the freestanding build has no strlen, and
+   * a counting loop is one GCC turns back into a call to it */
+  for (; rc == NQOK && *an != 0; an++)
+    rc = nqhupd(&h, (const uint8_t *)an, 1);
   if (rc == NQOK) rc = nqhupd(&h, &z, 1);
   if (rc == NQOK) rc = nqhupd(&h, s, sn);
   if (rc == NQOK && pn > 0) rc = nqhupd(&h, p, pn);
