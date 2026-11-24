@@ -151,12 +151,16 @@ int nqtlnew(nqtls **t, const char *host, const uint8_t *ca, size_t calen,
   return rc;
 }
 
-int nqtlopt(nqtls *t, unsigned fl) {
-  if (!ON) return NQENOSUP;
+int nqtlo(nqtls *t, unsigned fl) {
   if (t == NULL || (fl & ~(NQTLV13 | NQTLEMS)) != 0) return NQEARG;
   if (t->chn != 0 || t->err != 0) return NQESTATE;
   t->fl = fl;
   return NQOK;
+}
+
+int nqtlopt(nqtls *t, unsigned fl) {
+  if (!ON) return NQENOSUP;
+  return nqtlo(t, fl);
 }
 
 int nqtlct(nqtls *t, const uint8_t *json, size_t len) {
@@ -194,6 +198,11 @@ int nqtlend(nqtls *t) {
 int nqtlinf(const nqtls *t, unsigned *ver, unsigned *suite, unsigned *grp,
             int *ems) {
   if (!ON) return NQENOSUP;
+  return nqtli(t, ver, suite, grp, ems);
+}
+
+int nqtli(const nqtls *t, unsigned *ver, unsigned *suite, unsigned *grp,
+          int *ems) {
   if (t == NULL) return NQEARG;
   if (t->st != NQTLUP) return NQESTATE;
   if (ver != NULL) *ver = t->v12 ? 0x0303u : 0x0304u;

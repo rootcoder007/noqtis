@@ -108,7 +108,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   hk.nocv = (data[0] & 8) != 0;
   nqtlhook(t, &hk);
   fl = (data[0] & 1 ? NQTLV13 : 0u) | (data[0] & 2 ? NQTLEMS : 0u);
-  (void)nqtlopt(t, fl);
+  (void)nqtlo(t, fl);
   if (nqtlhand(t) == NQOK) {
     while (nqtlr(t, buf, sizeof buf, &got) == NQOK && got > 0) {
     }

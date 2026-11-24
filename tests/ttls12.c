@@ -125,7 +125,7 @@ static int play(const sess *s, const uint8_t *srv, size_t n, unsigned fl,
   hk.xsk = fixk;
   hk.now = s->now;
   nqtlhook(t, &hk);
-  if (fl != 0) (void)nqtlopt(t, fl);
+  if (fl != 0) (void)nqtlo(t, fl);
   rc = nqtlhand(t);
   if (rc == NQOK) {
     static const uint8_t req[] = "GET / HTTP/1.0\r\n\r\n";
@@ -195,7 +195,7 @@ static void one(const char *path, int ems) {
   if (rc != NQOK) fprintf(stderr, "%s: %s\n", path, why);
   NQTCHK(on > 15 && memcmp(out, "HTTP/1.0 200 ok", 15) == 0);
   if (t != NULL) {
-    NQTEQI(nqtlinf(t, &ver, NULL, NULL, &used), NQOK);
+    NQTEQI(nqtli(t, &ver, NULL, NULL, &used), NQOK);
     NQTEQI(ver, 0x0303);
     NQTEQI(used, ems);
     nqtlfree(t);
@@ -413,11 +413,11 @@ static void toffer(void) {
   NQTCHK(v12 && ems && reneg && epf && !cbc);
   nqtlfree(t);
   NQTEQI(nqtlmk(&t, "localhost", NULL, 0, &io), NQOK);
-  NQTEQI(nqtlopt(t, NQTLV13), NQOK);
-  NQTEQI(nqtlopt(t, 64), NQEARG);
+  NQTEQI(nqtlo(t, NQTLV13), NQOK);
+  NQTEQI(nqtlo(t, 64), NQEARG);
   (void)nqtlhand(t);
   for (i = 0; i < t->off.nsuite; i++) NQTCHK(nqtl2h(t->off.suites[i]) == 0);
-  NQTEQI(nqtlopt(t, 0), NQESTATE);
+  NQTEQI(nqtlo(t, 0), NQESTATE);
   nqtlfree(t);
 }
 

@@ -247,6 +247,10 @@ void nqtlhook(nqtls *t, const nqtlhk *hk);
 extern const nqtlhk nqtlhk0;
 #define NQTLHK(t) ((void)(t), &nqtlhk0)
 #endif
+/* nqtlopt and nqtlinf without the NQTLS switch */
+int nqtlo(nqtls *t, unsigned fl);
+int nqtli(const nqtls *t, unsigned *ver, unsigned *suite, unsigned *grp,
+          int *ems);
 /* nqtlwr, nqtlrd and nqtlend without the NQTLS switch */
 int nqtlw(nqtls *t, const uint8_t *b, size_t n);
 int nqtlr(nqtls *t, uint8_t *b, size_t cap, size_t *got);

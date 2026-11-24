@@ -164,7 +164,7 @@ int main(int argc, char **argv) {
   }
   nqtlhook(t, &hk);
   if ((v13 || ems) &&
-      nqtlopt(t, (v13 ? NQTLV13 : 0u) | (ems ? NQTLEMS : 0u)) != NQOK) {
+      nqtlo(t, (v13 ? NQTLV13 : 0u) | (ems ? NQTLEMS : 0u)) != NQOK) {
     printf("fail: nqtlopt\n");
     return 1;
   }
@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
     tot += got;
   }
   buf[tot] = 0;
-  (void)nqtlinf(t, &ver, NULL, NULL, &used);
+  (void)nqtli(t, &ver, NULL, NULL, &used);
   printf("ok %04x %04x %d %lu %04x %d%s\n", t->suite, t->grp, t->hrr,
          (unsigned long)tot, ver, used,
          rc == NQOK ? "" : " (no close_notify)");
