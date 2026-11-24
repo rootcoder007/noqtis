@@ -84,11 +84,20 @@ fn main() {
     if std::env::var("OPT_LEVEL").as_deref() == Ok("0") {
         b.opt_level(2);
     }
+    let tls = std::env::var_os("CARGO_FEATURE_TLS").is_some();
+    if tls {
+        b.define("NQTLSON", None);
+    }
     b.files(&files);
     b.compile("noqtis");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         // BCryptGenRandom, the CSPRNG nqrand uses on Windows
         println!("cargo:rustc-link-lib=bcrypt");
+        if tls {
+            // the HTTPS client's sockets and the ROOT certificate store
+            println!("cargo:rustc-link-lib=ws2_32");
+            println!("cargo:rustc-link-lib=crypt32");
+        }
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
         // dlopen, for PKCS #11 modules: in libdl before glibc 2.34

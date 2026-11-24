@@ -30,6 +30,11 @@ include = [
   "vendor/**/*.h",
 ]
 
+[features]
+# the TLS 1.3 client and the HTTPS client (module web): noqtis built
+# with NQTLS; sockets, and on Windows ws2_32 and crypt32
+tls = []
+
 [dependencies]
 
 [build-dependencies]

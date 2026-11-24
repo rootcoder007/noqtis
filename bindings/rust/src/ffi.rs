@@ -1427,3 +1427,45 @@ extern "C" {
         k: *mut P11k,
     ) -> c_int;
 }
+
+/// nqhopt (noqtis.h)
+#[repr(C)]
+pub struct Hopt {
+    pub meth: *const c_char,
+    pub hdr: *const c_char,
+    pub body: *const u8,
+    pub bodyn: usize,
+    pub ca: *const u8,
+    pub can: usize,
+    pub max: u64,
+    pub csecs: c_int,
+    pub rsecs: c_int,
+    pub secs: c_int,
+    pub hops: c_int,
+    pub fl: std::os::raw::c_uint,
+    pub sink: Option<extern "C" fn(*mut std::os::raw::c_void, *const u8, usize) -> c_int>,
+    pub user: *mut std::os::raw::c_void,
+}
+
+/// nqhres (noqtis.h)
+#[repr(C)]
+pub struct Hres {
+    pub code: c_int,
+    pub b: *mut u8,
+    pub n: usize,
+    pub bc: usize,
+    pub h: *mut c_char,
+    pub hn: usize,
+    pub got: u64,
+    pub tlsv: std::os::raw::c_uint,
+    pub suite: std::os::raw::c_uint,
+    pub grp: std::os::raw::c_uint,
+    pub ems: c_int,
+    pub url: [c_char; 4096],
+    pub why: [c_char; 256],
+}
+
+extern "C" {
+    pub fn nqhreq(url: *const c_char, o: *const Hopt, r: *mut Hres) -> c_int;
+    pub fn nqhfree(r: *mut Hres);
+}

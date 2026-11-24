@@ -35,6 +35,7 @@ pub mod pgp;
 pub mod sign;
 pub mod store;
 pub mod token;
+pub mod web;
 
 /// What went wrong, one per `NQE*` code of noqtis.h.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
