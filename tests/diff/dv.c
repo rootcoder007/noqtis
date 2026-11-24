@@ -586,16 +586,13 @@ static void gsig(const char *alg, unsigned long i) {
     fr(&t);
     v[3] = sig;
     /* signing with a malformed secret key: s1 coefficient out of
-     * [-eta, eta]; tr changed */
+     * [-eta, eta]. Not a changed tr: noqtis checks the stored key against
+     * tr before it releases a signature and refuses it (NQEFLT, by
+     * design: tests/flt, tapi), where rmoriebricklayer signs */
     in[4].n = rl;
     rb(in[4].p, rl);
     t = cp(sk.p, sk.n);
     t.p[128] |= eta == 2 ? 0x07 : 0x0f;
-    in[1] = t;
-    emit("ss", alg, in, 5, ph, 0);
-    fr(&t);
-    t = cp(sk.p, sk.n);
-    t.p[64 + ru(64)] ^= 1;
     in[1] = t;
     emit("ss", alg, in, 5, ph, 0);
     fr(&t);
