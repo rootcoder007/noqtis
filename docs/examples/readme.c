@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The C example of README.md, as a program. Usage: readme <dir> */
 #include <noqtis.h>
 #include <stdio.h>

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 abc <- c(
   sha224 = "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7",

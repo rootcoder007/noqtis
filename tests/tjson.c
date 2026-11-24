@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* JSON reader tests: RFC 8259 acceptance and rejection, limits, lookups,
  * hex, and a real ACVP file. */
 #include "noqtis.h"

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 st0 <- 1767225600 # 2026-01-01T00:00:00Z
 

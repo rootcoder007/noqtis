@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /*
  * A key store: a folder of other people's public keys, who they say they
  * are, who else vouches for that, and how far the store's owner trusts

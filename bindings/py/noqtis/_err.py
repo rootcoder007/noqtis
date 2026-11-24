@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """The exceptions: one class per NQE* code of noqtis.h, all NoqtisError."""
 from typing import Any, Dict, Tuple, Type
 

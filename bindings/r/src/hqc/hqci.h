@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* HQC internals shared by the files of the module (and its tests). */
 #ifndef NQHQI_H
 #define NQHQI_H

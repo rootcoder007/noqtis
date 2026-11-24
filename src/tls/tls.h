@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* A TLS 1.3 client (RFC 8446); internal. The public functions (nqtl*,
  * noqtis.h) wrap the context below.
  *

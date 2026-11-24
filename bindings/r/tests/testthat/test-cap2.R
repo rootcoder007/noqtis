@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 # Capsule format 2, proofs, partial checks, lineage, key statements and
 # DSSE envelopes.

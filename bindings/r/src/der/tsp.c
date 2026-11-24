@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* RFC 3161 timestamp tokens, by position. See tsp.h for the layout. */
 #include <string.h>
 

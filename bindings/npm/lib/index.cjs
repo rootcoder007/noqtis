@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //
 // CommonJS entry: the same API as main.js (index.js with the package's
 // own noqtis.wasm found on Node), which it loads with import() of that one

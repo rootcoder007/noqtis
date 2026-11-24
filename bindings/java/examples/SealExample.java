@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import io.github.rootcoder007.noqtis.Capsule;
 import io.github.rootcoder007.noqtis.Sign;
 import java.nio.file.Files;

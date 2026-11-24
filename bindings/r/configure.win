@@ -1,4 +1,4 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # src/Makevars.win from src/Makevars.win.in: see configure
 exec sh ./configure win

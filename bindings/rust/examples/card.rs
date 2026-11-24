@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: MIT OR Apache-2.0
 use noqtis::{card, sign};
 
 fn main() -> noqtis::Result<()> {

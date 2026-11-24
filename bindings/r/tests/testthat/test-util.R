@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 # The argument checks every function shares (R/util.R) and those of the
 # capsule helpers, through the exported functions.

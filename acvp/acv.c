@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The ACVP harnesses' shared code: see acv.h. */
 #include <stdio.h>
 #include <stdlib.h>

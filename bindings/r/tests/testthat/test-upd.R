@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 test_that("the version in the answer of the release page", {
   h <- c("HTTP/2 302 \r\n", "server: x\r\n",

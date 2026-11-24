@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* core tests: errors, wiping, constant-time helpers, randomness, allocator. */
 #include "noqtis.h"
 #include "core/int.h"

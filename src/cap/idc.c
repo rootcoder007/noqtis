@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /*
  * Identity cards (noqtis-idcard-1): the holder of a signing key says who
  * they are (a name and, when given, an ORCID iD, an e-mail address, a web

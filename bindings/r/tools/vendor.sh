@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # Copies the noqtis C library (../../src/*/ and ../../include/noqtis.h)
 # and its data layer (../../nqd/ and ../../include/nqd.h) into this R
 # package's src/, and writes src/Makevars.in and src/Makevars.win.in

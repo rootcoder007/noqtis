@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Hashes and HMAC against hashlib and hmac."""
 import hashlib
 import hmac as pyhmac

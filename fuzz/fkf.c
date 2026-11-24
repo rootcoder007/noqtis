@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* libFuzzer target over sealed streams (nqkfdini, nqkfdupd, nqkfdfin):
  * any bytes, opened with a fixed ML-KEM-768 key (from a fixed seed) as
  * noqtis unbox reads them: the header, then chunks of the size it

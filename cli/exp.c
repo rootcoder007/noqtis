@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* noqtis export: a checked capsule in other formats. intoto, an in-toto
  * Statement v1 whose subjects are the capsule's files; dsse, that
  * statement in a DSSE envelope signed with -k; rocrate, RO-Crate 1.1

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 # Each allocation the bundled library makes, failed in turn, until a
 # call makes none that fails: every failing call is an error of the

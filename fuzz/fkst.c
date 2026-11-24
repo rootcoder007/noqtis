@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* libFuzzer target over the key store's readers: nqksimp (a bundle of
  * keys, cards and certifications) and nqkscput (one certification). At
  * start it makes a store with an owner's signature key, put in by its

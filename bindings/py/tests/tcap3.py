@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """inspect, sealwhy and the timestamp requests from Python, on the golden
 capsule (tests/vectors/cap/sample)."""
 import os

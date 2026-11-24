@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // The JavaScript API: every algorithm, rejections, hashes, randomness.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 # inspect, sealwhy, timestamps, bundles, chains, and the rest of the data
 # record: parse, schema checks, synthetic data, calibration, chunks,

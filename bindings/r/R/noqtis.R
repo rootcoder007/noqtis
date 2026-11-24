@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 #' noqtis: Notary of Quantum-Safe Traceable Inputs and Seals
 #'

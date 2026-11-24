@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Constant-time check of ML-DSA key generation and signing (ctgrind).
  *
  * Built with -DNQCTGRIND (library and test) and run under valgrind, the

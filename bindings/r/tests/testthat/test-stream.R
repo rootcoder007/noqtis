@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 # Passphrase key files, streaming signatures, sealed messages and
 # streams, external mu, BLAKE2b and Argon2id, against the known answers

@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # The CMAKE_CROSSCOMPILING_EMULATOR of the Android job: runs a test
 # program on the device adb talks to and exits with its status.
 #   adb.sh <source root> <build dir> <program> [args...]

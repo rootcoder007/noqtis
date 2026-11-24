@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The rest of the capsule and data functions: sealwhy, timestamp
 //! requests, key statements, DSSE, bundles, chains, the environment,
 //! commitments, citation, report, synthetic data, calibration and chunk

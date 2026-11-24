@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # The ACVP harnesses (see README.md): one program per algorithm family,
 # on the library's internal interfaces, so they link the test library.
 # Each vector set in tests/vectors/acvp/ is a test: the harness answers

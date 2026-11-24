@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Passphrase key files (noqtis-pwkey-1): the known answers of
 tests/vectors/pwk, round trips, the CLI's key files, and the failures."""
 import base64

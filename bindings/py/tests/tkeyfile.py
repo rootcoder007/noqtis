@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """noqtis.keyfile: the CLI's key file text, both ways."""
 import base64
 import os

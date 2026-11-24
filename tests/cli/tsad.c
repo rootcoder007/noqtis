@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /*
  * A local time-stamping authority for tcli: an HTTP server on 127.0.0.1
  * that runs one client command and answers its requests, so that seal

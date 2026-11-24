@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # libFuzzer dictionary for fkey: the key file header line.
 "noqtis-key-1 "
 "noqtis-key-2 "

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Identity cards: made and checked, each field refused, changed cards,
 //! another key, and a card kept apart from seals.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Writes the community recipes of one release.
 
 In this tree the recipes carry the version 0.0.0 and a name (FILL_...) where

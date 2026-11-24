@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /*
  * X.509 certificates for noqtis keys and the Cryptographic Message
  * Syntax over them: what S/MIME is made of.

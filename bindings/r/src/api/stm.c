@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Streaming signatures (nqsini, nqvini, nqsupd, nqsfin, nqvfin): the
  * message in pieces, the signature the one-call functions give.
  *

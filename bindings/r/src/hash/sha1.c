@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* SHA-1 (FIPS 180-4 section 6.1), verify-only: see hash/h.h. */
 #include <string.h>
 

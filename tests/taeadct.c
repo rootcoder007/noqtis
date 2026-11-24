@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Constant-time check of AES-GCM, ChaCha20-Poly1305 and HKDF (ctgrind).
  * Built with -DNQCTGRIND (the library too) and run under valgrind, the
  * keys, the plaintexts and the HKDF input keying material are marked

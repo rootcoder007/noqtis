@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* SLH-DSA constant-time check. Built with -DNQCTGRIND (library sources
  * included, see below) and run under valgrind memcheck, the seed, the
  * secret key and the signing randomness are marked undefined, so any

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/224 and SHA-512/256
  * (FIPS 180-4). */
 #include <string.h>

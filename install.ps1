@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 #
 # Installs the noqtis command, library, header and manual pages from a
 # GitHub release of rootcoder007/noqtis, on Windows (x64 or ARM64).

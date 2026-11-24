@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* X.509: algorithm identifiers, public keys, certificates by position,
  * names. */
 #include <string.h>

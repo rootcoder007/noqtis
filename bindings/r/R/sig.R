@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 ## The page below is the first of the PDF manual. The \if{latex} line in
 # its description lets the lines of the whole manual stretch where a word

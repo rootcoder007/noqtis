@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 
 .hashes <- c(
   "sha224", "sha256", "sha384", "sha512", "sha512-224", "sha512-256",
