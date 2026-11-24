@@ -643,9 +643,12 @@ static void macc(mq acc, const uint64_t *x0, const uint64_t *x1,
   }
 }
 
-/* the vectors one stage holds, reused stage to stage; about 60 KB with
- * the small buffers */
+/* the vectors one stage holds, reused stage to stage, with the small
+ * buffers and nqhqmul's scratch: about 220 KB, off the stack (NQWK) */
 typedef struct {
+  uint64_t mt[NQHQMT];             /* nqhqmul's scratch */
+  uint64_t q0[NQHQNW], q1[NQHQNW]; /* r1, then r2 s */
+  uint8_t jin[32 + NQHQK + NQHQCTM + 1];
   uint64_t p0[NQHQNW], p1[NQHQNW]; /* y; then r2 */
   uint64_t a0[NQHQNW], a1[NQHQNW]; /* u y; then r2 h, r1 */
   uint64_t b0[NQHQNW], b1[NQHQNW]; /* the codeword; then r2 s, e */
@@ -669,20 +672,28 @@ static void mdraw(const nqhqp *p, xst *x, mdst *s, uint64_t *v0,
 
 int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
              uint8_t *ss) {
-  mdst st, *s = &st;
+  NQWK(mdst, s);
   nqmrg gs, *g = &gs;
-  const uint8_t *ek = s->ek, *salt = ct + p->nb + p->vb;
-  const uint8_t *sig = s->sig;
-  uint8_t hek[32], jin[32 + NQHQK + NQHQCTM + 1];
+  const uint8_t *ek, *salt = ct + p->nb + p->vb;
+  const uint8_t *sig;
+  uint8_t hek[32], *jin;
+  uint64_t *q0, *q1;
   size_t i, gl, jl;
   xst x;
   mq acc;
   mw keep;
-  int rc = nqmrini(g);
+  int rc;
+  if (NQWKNO(s)) return NQEMEM;
+  rc = nqmrini(g);
   memset(s, 0, sizeof *s);
+  ek = s->ek;
+  sig = s->sig;
+  jin = s->jin;
+  q0 = s->q0;
+  q1 = s->q1;
   /* ---- the key, expanded (unmasked) and split: y, and sigma for J ---- */
   NQLKST(1);
-  nqhqexp(p, sk, s->ek, s->p0, s->sig);
+  nqhqexp(p, sk, s->ek, s->p0, s->sig, s->mt);
   for (i = 0; i < p->nw; i++) {
     const uint64_t r =
         nqmr64(g) & (i + 1 == p->nw ? p->top : ~(uint64_t)0);
@@ -699,8 +710,8 @@ int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
   NQLKST(2);
   /* ---- v - u y ---- */
   b2w(s->w, p->nw, ct, p->nb);
-  nqhqmul(p, s->a0, s->p0, s->w);
-  nqhqmul(p, s->a1, s->p1, s->w);
+  nqhqmul(p, s->a0, s->p0, s->w, s->mt);
+  nqhqmul(p, s->a1, s->p1, s->w, s->mt);
   b2w(s->b0, p->vw, ct + p->nb, p->vb);
   for (i = 0; i < p->vw; i++) {
     s->b0[i] = op64(s->b0[i] ^ s->a0[i]);
@@ -733,12 +744,11 @@ int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
   /* ---- u' = r1 + r2 h, against c's u ---- */
   mdraw(p, &x, s, s->p0, s->p1, p->wr, g);  /* r2 */
   nqhqpubh(p, s->w, ek);
-  nqhqmul(p, s->a0, s->p0, s->w);
-  nqhqmul(p, s->a1, s->p1, s->w);
+  nqhqmul(p, s->a0, s->p0, s->w, s->mt);
+  nqhqmul(p, s->a1, s->p1, s->w, s->mt);
   mdraw(p, &x, s, s->b0, s->b1, p->we, g);  /* e, kept in b */
   {
     /* r1 drawn into w's place would lose h; draw it into a spare pair */
-    uint64_t q0[NQHQNW], q1[NQHQNW];
     mdraw(p, &x, s, q0, q1, p->wr, g);      /* r1 */
     for (i = 0; i < p->nw; i++) {
       s->a0[i] = op64(s->a0[i] ^ q0[i]);
@@ -748,8 +758,8 @@ int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
     macc(acc, s->a0, s->a1, s->w, p->nw, g);
     /* ---- v' = code(m') + Truncate(r2 s + e), against c's v ---- */
     b2w(s->w, p->nw, ek + 32, p->nb);
-    nqhqmul(p, q0, s->p0, s->w);
-    nqhqmul(p, q1, s->p1, s->w);
+    nqhqmul(p, q0, s->p0, s->w, s->mt);
+    nqhqmul(p, q1, s->p1, s->w, s->mt);
     nqhqrse(p, s->rw0, s->m0);
     nqhqrse(p, s->rw1, s->m1);
     nqhqrme(p, s->a0, s->rw0);
@@ -758,8 +768,8 @@ int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
       s->a0[i] = op64(s->a0[i] ^ q0[i] ^ s->b0[i]);
       s->a1[i] = op64(s->a1[i] ^ q1[i] ^ s->b1[i]);
     }
-    nqwipe(q0, sizeof q0);
-    nqwipe(q1, sizeof q1);
+    nqwipe(q0, sizeof s->q0);
+    nqwipe(q1, sizeof s->q1);
   }
   b2w(s->w, p->vw, ct + p->nb, p->vb);
   macc(acc, s->a0, s->a1, s->w, p->vw, g);
@@ -793,9 +803,8 @@ int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
     NQLKST(2);
   }
   nqwipe(hek, sizeof hek);
-  nqwipe(jin, sizeof jin);
   nqwipe(g, sizeof *g);
-  nqwipe(s, sizeof *s);
+  NQWKEND(s); /* jin with it */
   nqwipe(acc, sizeof acc);
   nqwipe(keep, sizeof keep);
   return rc;

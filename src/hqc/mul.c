@@ -20,6 +20,7 @@
 
 #define KCUT 8                      /* schoolbook at or below this */
 #define KSCR (16 * NQHQNW + 256)    /* scratch words for every level */
+/* NQHQMT (hqci.h) is the product's 2 NQHQNW words, then KSCR */
 
 /* low 64 bits of the carry-less product */
 static uint64_t bm64(uint64_t x, uint64_t y) {
@@ -104,17 +105,16 @@ KLV(kb7, kb6)
 KLV(kb8, kb7)
 
 void nqhqmul(const nqhqp *p, uint64_t *o, const uint64_t *a,
-             const uint64_t *b) {
-  uint64_t pr[2 * NQHQNW];
-  uint64_t t[KSCR];
+             const uint64_t *b, uint64_t *t) {
+  uint64_t *pr = t;
   size_t nw = p->nw, i;
   unsigned s = (unsigned)(p->n % 64); /* nonzero for every set */
+  t += 2 * NQHQNW;
   kb8(pr, a, b, nw, t);
   /* x^n = 1: bit n + j folds onto bit j */
   for (i = 0; i < nw; i++) {
     o[i] = pr[i] ^ (pr[i + nw - 1] >> s) ^ (pr[i + nw] << (64 - s));
   }
   o[nw - 1] &= p->top;
-  nqwipe(pr, sizeof pr);
-  nqwipe(t, sizeof t);
+  nqwipe(pr, NQHQMT * sizeof *pr);
 }

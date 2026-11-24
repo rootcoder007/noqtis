@@ -54,15 +54,18 @@ const nqhqp *nqhqpar(nqkalg alg);
 void nqhqpubh(const nqhqp *p, uint64_t *h, const uint8_t *seed);
 void nqhqhek(const nqhqp *p, uint8_t hek[32], const uint8_t *ek);
 void nqhqexp(const nqhqp *p, const uint8_t *dk, uint8_t *ek, uint64_t *y,
-             uint8_t *sig);
+             uint8_t *sig, uint64_t *t);
 /* mdec.c: the masked decapsulation of a checked sk and ct; NQOK, or the
  * random source's error */
 int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
              uint8_t *ss);
 
-/* o = a * b mod (x^n - 1); o may be a or b. Constant time. */
+/* o = a * b mod (x^n - 1); o may be a or b. Constant time. t is the
+ * scratch, NQHQMT words (about 130 KB: off the stack, see NQWK), wiped
+ * on return. */
+#define NQHQMT (2 * NQHQNW + 16 * NQHQNW + 256)
 void nqhqmul(const nqhqp *p, uint64_t *o, const uint64_t *a,
-             const uint64_t *b);
+             const uint64_t *b, uint64_t *t);
 
 /* Reed-Solomon over GF(256): k message bytes to n1 codeword bytes, and
  * back, correcting up to dl byte errors. */

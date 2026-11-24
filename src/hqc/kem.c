@@ -225,7 +225,7 @@ void nqhqhek(const nqhqp *p, uint8_t hek[32], const uint8_t *ek) {
 
 /* ek = seed_ek || s, s = x + y h; y out when ycp is not NULL */
 static void pkekg(const nqhqp *p, uint8_t *ek, uint64_t *ycp,
-                  const uint8_t *spke) {
+                  const uint8_t *spke, uint64_t *t) {
   uint8_t kp[64];
   uint64_t x[NQHQNW], y[NQHQNW], h[NQHQNW];
   nqkctx dx;
@@ -236,7 +236,7 @@ static void pkekg(const nqhqp *p, uint8_t *ek, uint64_t *ycp,
   fwu(p, &dx, x, p->w);
   nqwipe(&dx, sizeof dx);
   pubh(p, h, kp + 32);
-  nqhqmul(p, h, y, h);
+  nqhqmul(p, h, y, h, t);
   for (i = 0; i < p->nw; i++) {
     h[i] ^= x[i];
   }
@@ -250,7 +250,7 @@ static void pkekg(const nqhqp *p, uint8_t *ek, uint64_t *ycp,
 
 /* (u, v) into ct, salt not included */
 static void pkeenc(const nqhqp *p, uint8_t *ct, const uint8_t *ek,
-                   const uint8_t *m, const uint8_t *theta) {
+                   const uint8_t *m, const uint8_t *theta, uint64_t *t) {
   uint64_t h[NQHQNW], s[NQHQNW], r1[NQHQNW], r2[NQHQNW], e[NQHQNW];
   uint64_t v[NQHQNW];
   uint8_t rsw[NQHQN1];
@@ -263,13 +263,13 @@ static void pkeenc(const nqhqp *p, uint8_t *ct, const uint8_t *ek,
   fws(p, &tx, e, p->we);
   fws(p, &tx, r1, p->wr);
   nqwipe(&tx, sizeof tx);
-  nqhqmul(p, h, r2, h); /* u = r1 + r2 h */
+  nqhqmul(p, h, r2, h, t); /* u = r1 + r2 h */
   for (i = 0; i < p->nw; i++) {
     h[i] ^= r1[i];
   }
   nqhqrse(p, rsw, m);
   nqhqrme(p, v, rsw);
-  nqhqmul(p, s, r2, s); /* v = code(m) + Truncate(r2 s + e) */
+  nqhqmul(p, s, r2, s, t); /* v = code(m) + Truncate(r2 s + e) */
   for (i = 0; i < p->vw; i++) {
     v[i] ^= s[i] ^ e[i];
   }
@@ -285,13 +285,13 @@ static void pkeenc(const nqhqp *p, uint8_t *ct, const uint8_t *ek,
 }
 
 static void pkedec(const nqhqp *p, uint8_t *m, const uint64_t *y,
-                   const uint8_t *ct) {
+                   const uint8_t *ct, uint64_t *t) {
   uint64_t u[NQHQNW], v[NQHQNW];
   uint8_t rsw[NQHQN1];
   size_t i;
   b2w(u, p->nw, ct, p->nb);
   b2w(v, p->vw, ct + p->nb, p->vb);
-  nqhqmul(p, u, y, u);
+  nqhqmul(p, u, y, u, t);
   for (i = 0; i < p->vw; i++) {
     v[i] ^= u[i];
   }
@@ -312,16 +312,27 @@ static int ekok(const nqhqp *p, const uint8_t *ek) {
 
 /* the key pair again from dk = seed_kem: ek, y and sigma */
 void nqhqexp(const nqhqp *p, const uint8_t *dk, uint8_t *ek, uint64_t *y,
-             uint8_t *sig) {
+             uint8_t *sig, uint64_t *t) {
   uint8_t spke[32];
   nqkctx x;
   kxini(p, &x, dk);
   xget(&x, spke, 32);
   xget(&x, sig, p->k);
   nqwipe(&x, sizeof x);
-  pkekg(p, ek, y, spke);
+  pkekg(p, ek, y, spke, t);
   nqwipe(spke, sizeof spke);
 }
+
+/* nqhqmul's scratch, for NQWK */
+typedef struct {
+  uint64_t t[NQHQMT];
+} mts;
+
+/* nqhqdecp's vectors and nqhqmul's scratch */
+typedef struct {
+  uint64_t t[NQHQMT], y[NQHQNW];
+  uint8_t ct2[NQHQCTM], ek[NQHQPKM];
+} dpws;
 
 int nqhqsz(nqkalg alg, nqksz *sz) {
   const nqhqp *p = nqhqpar(alg);
@@ -343,13 +354,16 @@ int nqhqkgd(nqkalg alg, const uint8_t *seed, size_t seedlen,
   }
   if (seedlen != NQHQSEED) return NQEARG;
   if (pklen < p->pk || sklen < p->sk) return NQEBUF;
+  NQWK(mts, w);
+  if (NQWKNO(w)) return NQEMEM;
   kxini(p, &x, seed);
   xget(&x, spke, 32);
   nqwipe(&x, sizeof x);
   /* sk = seed_kem */
   memmove(sk, seed, 32);
-  pkekg(p, pk, NULL, spke);
+  pkekg(p, pk, NULL, spke, w->t);
   nqwipe(spke, sizeof spke);
+  NQWKEND(w);
   return NQOK;
 }
 
@@ -376,11 +390,14 @@ int nqhqencd(nqkalg alg, const uint8_t *pk, size_t pklen,
   if (seedlen != p->k + NQHQSALT) return NQEARG;
   if (pklen != p->pk || !ekok(p, pk)) return NQEDEC;
   if (ctlen < p->ct || sslen < NQHQSS) return NQEBUF;
+  NQWK(mts, w);
+  if (NQWKNO(w)) return NQEMEM;
   memcpy(m, seed, p->k);
   memcpy(salt, seed + p->k, NQHQSALT);
   hsh(hek, 256, 1, pk, p->pk, NULL, 0, NULL, 0);          /* H(ek) */
   hsh(kt, 512, 0, hek, 32, m, p->k, salt, NQHQSALT);      /* G */
-  pkeenc(p, ct, pk, m, kt + 32);
+  pkeenc(p, ct, pk, m, kt + 32, w->t);
+  NQWKEND(w);
   memcpy(ct + p->nb + p->vb, salt, NQHQSALT);
   memcpy(ss, kt, NQHQSS);
   nqwipe(kt, sizeof kt);
@@ -423,28 +440,33 @@ int nqhqdec(nqkalg alg, const uint8_t *sk, size_t sklen,
   if (rc != NQOK) return rc;
   rc = nqhqmdec(p, sk, ct, ss);
   if (rc != NQOK) nqwipe(ss, NQHQSS);
-  return rc == NQOK ? NQOK : NQERNG;
+  return rc == NQOK || rc == NQEMEM ? rc : NQERNG;
 }
 
 /* HQC.Decaps, constant time but not masked */
 int nqhqdecp(nqkalg alg, const uint8_t *sk, size_t sklen,
              const uint8_t *ct, size_t ctlen, uint8_t *ss, size_t sslen) {
   const nqhqp *p = nqhqpar(alg);
-  uint8_t m[NQHQK], hek[32], kt[64], kb[32], ct2[NQHQCTM];
-  uint8_t ek[NQHQPKM], sig[NQHQK];
-  uint64_t y[NQHQNW];
+  uint8_t m[NQHQK], hek[32], kt[64], kb[32], sig[NQHQK];
+  uint8_t *ct2, *ek;
+  uint64_t *y;
   const uint8_t *salt;
   uint64_t keep;
   uint8_t k8;
   size_t i;
   int rc = dchk(p, sk, sklen, ct, ctlen, ss, sslen);
   if (rc != NQOK) return rc;
+  NQWK(dpws, w);
+  if (NQWKNO(w)) return NQEMEM;
+  ct2 = w->ct2;
+  ek = w->ek;
+  y = w->y;
   salt = ct + p->nb + p->vb;
-  nqhqexp(p, sk, ek, y, sig);
-  pkedec(p, m, y, ct);
+  nqhqexp(p, sk, ek, y, sig, w->t);
+  pkedec(p, m, y, ct, w->t);
   hsh(hek, 256, 1, ek, p->pk, NULL, 0, NULL, 0);          /* H(ek) */
   hsh(kt, 512, 0, hek, 32, m, p->k, salt, NQHQSALT);      /* G */
-  pkeenc(p, ct2, ek, m, kt + 32);
+  pkeenc(p, ct2, ek, m, kt + 32, w->t);
   memcpy(ct2 + p->nb + p->vb, salt, NQHQSALT);
   hsh(kb, 256, 3, hek, 32, sig, p->k, ct, p->ct);         /* J */
   keep = eqm(ct, ct2, p->ct); /* all ones when the re-encryption is c */
@@ -455,8 +477,7 @@ int nqhqdecp(nqkalg alg, const uint8_t *sk, size_t sklen,
   nqwipe(m, sizeof m);
   nqwipe(kt, sizeof kt);
   nqwipe(kb, sizeof kb);
-  nqwipe(ct2, sizeof ct2);
-  nqwipe(y, sizeof y);
+  NQWKEND(w);
   nqwipe(sig, sizeof sig);
   nqwipe(&keep, sizeof keep);
   nqwipe(&k8, sizeof k8);

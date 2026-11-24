@@ -526,7 +526,7 @@ static int getb(const uint64_t *v, size_t i) {
  * distributive law for dense operands */
 static void tmul(void) {
   static uint64_t a[NQHQNW], b[NQHQNW], c[NQHQNW], o[NQHQNW], d[NQHQNW];
-  static uint64_t e[NQHQNW];
+  static uint64_t e[NQHQNW], mt[NQHQMT];
   int i;
   for (i = 0; i < 3; i++) {
     const nqhqp *p = nqhqpar(algs[i]);
@@ -565,22 +565,22 @@ static void tmul(void) {
         }
       }
     }
-    nqhqmul(p, o, a, b);
+    nqhqmul(p, o, a, b, mt);
     NQTEQM(o, d, p->nw * 8);
-    nqhqmul(p, o, b, a);
+    nqhqmul(p, o, b, a, mt);
     NQTEQM(o, d, p->nw * 8);
     /* (a + c) b = a b + c b, b c = c b, and o may alias an operand */
-    nqhqmul(p, e, c, b);
+    nqhqmul(p, e, c, b, mt);
     for (j = 0; j < p->nw; j++) {
       d[j] ^= e[j];
       a[j] ^= c[j];
     }
-    nqhqmul(p, o, a, b);
+    nqhqmul(p, o, a, b, mt);
     NQTEQM(o, d, p->nw * 8);
-    nqhqmul(p, o, b, c);
+    nqhqmul(p, o, b, c, mt);
     NQTEQM(o, e, p->nw * 8);
     memcpy(o, b, p->nw * 8);
-    nqhqmul(p, o, c, o);
+    nqhqmul(p, o, c, o, mt);
     NQTEQM(o, e, p->nw * 8);
     NQTCHK((o[p->nw - 1] & ~p->top) == 0);
   }
