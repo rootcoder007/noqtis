@@ -2387,10 +2387,11 @@ static void setit(const char *p, unsigned long t) {
 static unsigned char *kbody(const unsigned char *b, size_t n, size_t *on) {
   static const char a[] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  unsigned char *o = (unsigned char *)malloc(n), *nl;
+  unsigned char *o = (unsigned char *)malloc(n);
+  const unsigned char *nl;
   unsigned long v = 0;
   size_t i, k = 0, bits = 0;
-  if (o == NULL || (nl = (unsigned char *)memchr(b, 10, n)) == NULL) exit(2);
+  if (o == NULL || (nl = memchr(b, 10, n)) == NULL) exit(2);
   for (i = (size_t)(nl - b) + 1; i < n; i++) {
     const char *c = b[i] != 0 ? strchr(a, b[i]) : NULL;
     if (c == NULL) continue; /* line ends and padding */
