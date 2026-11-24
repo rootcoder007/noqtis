@@ -331,6 +331,13 @@ unless the signature is valid.
 or
 .Fn nqsign :
 the operating system's random source failed.
+.It Bq Er NQEMEM
+The allocation hook
+.Pq Xr nqsetal 3
+returned
+.Dv NULL
+for the working area of ML-DSA signing or of SLH-DSA
+signing or key generation.
 .It Bq Er NQEFLT
 .Fn nqsign
 or

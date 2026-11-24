@@ -423,8 +423,11 @@ says how a lab would run them. There is no CAVP or CMVP certificate.
 ## Design choices that limit damage
 
 - No third-party code at run time; one allocator hook; the algorithm code
-  allocates nothing, except Argon2id's memory and the multi-recipient
-  stream, both through `nqsetal`; no recursion in parsers.
+  allocates nothing, except Argon2id's memory, the multi-recipient
+  stream and the working areas of HQC, ML-DSA signing and SLH-DSA
+  signing and key generation (kept off the stack so that every public
+  operation fits a 128 KiB thread), all through `nqsetal`; no recursion
+  in parsers.
 - Secrets are wiped on every path, including freed capsule memory.
 - Randomness from the operating system, or from the source set with
   `nqsetrng`; there is no fallback.

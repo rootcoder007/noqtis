@@ -20,8 +20,11 @@ in libnqd, \-lnqd
 .Ft int
 .Fn nqdsetal "nqmalfn mal" "nqfreefn fre" "void *user"
 .Sh DESCRIPTION
-The signature, key-encapsulation, hash and cipher primitives of noqtis
-never allocate; the capsule layer
+The hash and cipher primitives of noqtis never allocate; the
+signature and key-encapsulation primitives allocate only the working
+areas of HQC, of ML-DSA signing and of SLH-DSA signing and key
+generation, which would not fit a thread's stack (the freestanding
+build keeps them on the stack); the capsule layer
 .Pq Xr nqseal 3 , Xr nqchk 3
 and its parsers do, and so do Argon2id
 .Pq Xr nqa2id 3 ,
