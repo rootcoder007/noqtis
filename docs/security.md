@@ -55,6 +55,68 @@ break RSA and elliptic-curve signatures.
 - **Metadata** the format does not record: empty folders, permissions,
   owners, file times.
 
+## The TLS and HTTPS client
+
+`nqtlnew` and `nqhreq` (built with `NQTLS`, which is off by default and
+not yet reviewed) fetch public data over HTTPS with no other library.
+
+**What it protects.** That the bytes came from a server holding a key a
+trusted CA certified for that host name, unchanged and in order, and that
+no one on the path read them: TLS 1.3 (RFC 8446), or TLS 1.2 (RFC 5246)
+with a server that has no 1.3. The certificate path, validity, serverAuth,
+keyUsage, name constraints and the host name (subjectAltName only) are
+checked on every connection; there is no switch that turns a check off.
+A private CA is trusted only by giving it as the anchors.
+
+**TLS 1.2, and the extended master secret.** TLS 1.2 is offered as a
+fallback (the caller can refuse it: `NQTLV13`, `NQHV13`) and kept to
+ECDHE (X25519, P-256, P-384) with AES-GCM or ChaCha20-Poly1305: no CBC,
+no RSA key transport, no static or finite-field DH, no compression. A
+TLS 1.3 server pushed down to 1.2 by an attacker is caught by the
+downgrade sentinel of RFC 8446 section 4.1.3. The extended master secret
+(RFC 7627) is offered always and used whenever the server agrees. Some
+public servers (the Socrata open-data portals, among others) do not
+support it, and the client then goes on without it. That is safe for
+this client because the attack the extension prevents, the triple
+handshake (Bhargavan et al. 2014; RFC 7627 section 1), needs one of four
+things this client never does: resume a session (it keeps no session
+cache, never offers session tickets, and refuses a ServerHello that
+echoes its session id), renegotiate (it sends an empty
+renegotiation_info and ends the connection with an alert on a
+HelloRequest), authenticate with a client certificate (it never sends
+one), or bind something to the channel (it exposes no tls-unique value
+and no exporter). A caller can require the extension anyway
+(`NQTLEMS`, `NQHEMS`); `nqtlinf` and `nqhres` say whether it was used.
+
+**HTTP.** A reply is read strictly (RFC 9112): any framing two readers
+could take differently (Transfer-Encoding with Content-Length, two
+lengths, a coding other than chunked, a bad chunk), a malformed header
+line, a head over 32 KiB, a body over the caller's limit or a body cut
+short is an error. Redirects stay on the same host and port unless the
+caller allows others, never go from https to http, and do not carry the
+caller's header lines to another host. No cookies, proxies or
+authentication of noqtis's own.
+
+**What it does not protect.**
+
+- Revocation: only an OCSP response the server staples is checked, and
+  only for its own certificate. No CRL, no OCSP query: a revoked
+  certificate whose server does not staple is accepted until it expires.
+- Trust anchors: the system's bundle is taken as it is (`SSL_CERT_FILE`,
+  the Unix bundle paths, the Windows ROOT store). Distrust that the OS
+  keeps elsewhere is not seen: macOS Keychain trust settings, the
+  Windows Disallowed store, roots Windows fetches on demand.
+- Certificate Transparency is checked only when the caller gives a log
+  list (`nqtlct`).
+- The name lookup is the system's (`getaddrinfo`, unauthenticated DNS);
+  TLS makes a wrong answer a failed connection, not a wrong server.
+- Traffic analysis: the host name is sent in the clear (SNI), and record
+  lengths are not padded.
+- Timing of the public-key operations: certificate and handshake
+  signatures are public data and verified in variable time; the key
+  exchange (X25519, ECDH, ML-KEM) and the record keys are constant time
+  as elsewhere in the library.
+
 ## What a check verifies
 
 | Verified | How |
@@ -347,6 +409,8 @@ JSON files NIST's ACVP server publishes and in Google's/C2SP's Wycheproof:
 | SHA-1 (verification only) | NIST CAVP byte-oriented vectors |
 | AES key wrap, OCB, EAX | RFC 3394 section 4, RFC 7253 appendix A, the EAX paper's appendix G |
 | TLS 1.3 client | RFC 8448 traces |
+| TLS 1.2 PRF (RFC 5246) | the published P_SHA256 and P_SHA384 vectors (also OpenSSL's TLS1-PRF answers) |
+| TLS 1.2 client | sessions recorded against OpenSSL 3.5, replayed with every bit of every fifth handshake byte flipped |
 | RFC 3161 tokens | real tokens from five public TSAs, a local OpenSSL TSA and rmoriebricklayer's, plus a mutation test of every byte |
 
 Each test prints how many vectors of each set ran, passed and were
