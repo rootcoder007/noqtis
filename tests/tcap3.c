@@ -135,7 +135,7 @@ static void tleaves(void) {
 #ifdef NQTFS
 static char root[300];
 static uint8_t pk[1312], sk[2560];
-static const uint8_t rnd[32];
+static const uint8_t rnd[32] = {0};
 
 static void putb(const char *d, const char *rel, const uint8_t *b,
                  size_t n) {

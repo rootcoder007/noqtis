@@ -53,7 +53,7 @@ static void one(nqsalg a, const uint8_t *ws, size_t sn, const uint8_t *wx,
   uint8_t seed[96];
   nqssz z;
   size_t n = 0, i, on = 0, rl = a == NQED25519 ? 0 : 32;
-  static const uint8_t r0[32];
+  static const uint8_t r0[32] = {0};
   NQTEQI(nqssize(a, &z), NQOK);
   NQTEQI(nqsxsz(a, &n), NQOK);
   NQTEQI(n, xn);

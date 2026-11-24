@@ -39,7 +39,7 @@
 
 static uint8_t pk[8000], sk[8000], sk2[8000], sig[50000];
 static const uint8_t msg[] = "a message to sign";
-static const uint8_t z32[32];
+static const uint8_t z32[32] = {0};
 
 static int zero(const uint8_t *p, size_t n) {
   size_t i;

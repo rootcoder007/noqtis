@@ -203,7 +203,7 @@ static void rmall(const char *d) {
 }
 
 static uint8_t pk[1312], sk[2560];
-static const uint8_t rnd[32];
+static const uint8_t rnd[32] = {0};
 
 static int seal(const char *d, int ver, const nqcin *in, size_t nin) {
   return nqcsealx(d, NQMLDSA44, sk, sizeof sk, pk, sizeof pk,
