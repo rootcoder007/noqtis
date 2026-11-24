@@ -85,11 +85,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: tthr under ThreadSanitizer
+        # the whole library under TSan: tthr also runs nqselftest, which
+        # needs every algorithm, from several threads at once
         run: |
-          clang -std=c11 -D_POSIX_C_SOURCE=200809L -g -O1 -fsanitize=thread \
-            -DNQTEST -Iinclude -Isrc -Itests tests/tthr.c src/core/rand.c \
-            src/core/core.c -o tthr -lpthread
-          ./tthr
+          CC=clang cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DNQCLI=OFF \
+            -DCMAKE_C_FLAGS="-O1 -fsanitize=thread" \
+            -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread
+          cmake --build build -j4 --target tthr
+          build/tthr
 
   freestanding:
     # -DNQFREE=ON: the algorithms alone; the library may need nothing of
