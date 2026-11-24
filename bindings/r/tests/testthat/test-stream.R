@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # Passphrase key files, streaming signatures, sealed messages and
 # streams, external mu, BLAKE2b and Argon2id, against the known answers
 # in fixtures/kat.txt (copied from the repository's tests/vectors).

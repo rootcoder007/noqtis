@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' BLAKE2b, Argon2id and constant-time comparison
 #'
 #' `nqblake2b()` is BLAKE2b (RFC 7693): an `n`-byte digest of `x`, keyed

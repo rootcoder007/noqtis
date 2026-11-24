@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """The binding against the noqtis CLI, when one is built (NQCLI, PATH or
 the repository's build*/cli/)."""
 import base64

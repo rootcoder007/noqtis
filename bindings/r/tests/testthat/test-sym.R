@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 h <- function(x) {
   i <- seq(1, nchar(x), 2)
   as.raw(strtoi(substring(x, i, i + 1), 16L))

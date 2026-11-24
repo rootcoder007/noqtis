@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' noqtis: Notary of Quantum-Safe Traceable Inputs and Seals
 #'
 #' R interface to the noqtis C library, which the package bundles and

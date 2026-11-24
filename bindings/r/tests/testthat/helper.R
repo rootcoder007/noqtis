@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # Copies the golden capsule shipped in inst/extdata into a fresh folder.
 golden <- function() {
   src <- system.file("extdata", "capsule", package = "noqtis")

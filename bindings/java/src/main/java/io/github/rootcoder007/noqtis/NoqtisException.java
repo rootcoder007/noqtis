@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package io.github.rootcoder007.noqtis;
 
 import java.lang.foreign.MemorySegment;

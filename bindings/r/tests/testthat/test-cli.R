@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # Cross-checks with the noqtis command-line tool, when it is installed
 # (NOQTIS_CLI or noqtis on the PATH); skipped otherwise, as on CRAN.
 

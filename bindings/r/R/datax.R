@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' More of the data record: parse, synthetic data, calibration, chunks
 #'
 #' `nqdparse()` reads JSON text as a data record, as `noqtis data check`

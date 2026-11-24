@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' The data record of a capsule
 #'
 #' A capsule's data record, `noqtis.data.json` in its folder, says where

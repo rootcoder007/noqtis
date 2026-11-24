@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 sigs <- function() {
   a <- nqalgs()
   n <- a$name[a$type == "sig"]

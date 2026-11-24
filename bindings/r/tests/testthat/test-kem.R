@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 kems <- function() nqalgs()$name[nqalgs()$type == "kem"]
 
 test_that("every KEM round trips, with implicit rejection", {

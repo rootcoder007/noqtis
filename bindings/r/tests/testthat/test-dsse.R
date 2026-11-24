@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # DSSE envelopes: the arguments (the round trips are in test-cap2.R).
 
 test_that("nqdsse checks its arguments", {

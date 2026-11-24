@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 test_that("the golden capsule checks", {
   d <- golden()
   on.exit(unlink(d, recursive = TRUE), add = TRUE)

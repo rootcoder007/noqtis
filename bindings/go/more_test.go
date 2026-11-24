@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 // The rest of the capsule and data functions: SealWhy, the timestamp
 // requests, key statements, DSSE, bundles, chains, the environment,

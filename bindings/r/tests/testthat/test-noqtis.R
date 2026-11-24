@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # The library itself, and the argument checks of the C glue (src/rnq.c)
 # that the R functions never reach because they check first: called
 # through the registered routines.

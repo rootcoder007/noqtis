@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' Inspect a capsule, and why a folder cannot be sealed
 #'
 #' `nqinspect()` reads what the capsule in `dir` says, with nothing

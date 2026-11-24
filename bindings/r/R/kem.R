@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' Key encapsulation
 #'
 #' `nqencap()` makes a fresh shared secret and its ciphertext for a public

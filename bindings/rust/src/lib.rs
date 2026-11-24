@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //! noqtis: post-quantum signatures, KEMs, hashes and sealed file capsules.
 //!
 //! Documentation and guides: <https://noqtis.dev/>.

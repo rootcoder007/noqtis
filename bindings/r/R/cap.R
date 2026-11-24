@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' Seal and check a capsule
 #'
 #' A capsule is a signed record of the exact files in a folder.

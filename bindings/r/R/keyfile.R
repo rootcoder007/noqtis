@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # The CLI's key files (docs/guides/keys.md, docs/spec/keyfile.md): a
 # header line "noqtis-key-1 <algorithm> <pub|sec>", or "noqtis-key-2
 # <algorithm> sec" for a signature secret key in the version 2 container,

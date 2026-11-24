@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Capsule format 2, proofs, partial checks, lineage, key statements and
 // DSSE envelopes.
 import { test } from 'node:test';

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 ## The page below is the first of the PDF manual. The \if{latex} line in
 # its description lets the lines of the whole manual stretch where a word
 # cannot be broken (a formula in code font, a DOI), so none runs off the

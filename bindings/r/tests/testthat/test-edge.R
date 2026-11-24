@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # The arguments each function refuses and the branches the other tests do
 # not reach, so every line of the R code and of its C interface is run.
 

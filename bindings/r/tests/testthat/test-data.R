@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 mkcap <- function() {
   d <- tempfile("nqd")
   dir.create(file.path(d, "data"), recursive = TRUE)

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 test_that("nqalgs lists every algorithm with the standards' sizes", {
   a <- nqalgs()
   expect_s3_class(a, "data.frame")

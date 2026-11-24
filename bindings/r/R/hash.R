@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' Hashes and HMAC
 #'
 #' `nqhash()` computes a SHA-2 (FIPS 180-4), SHA-3 or SHAKE (FIPS 202)

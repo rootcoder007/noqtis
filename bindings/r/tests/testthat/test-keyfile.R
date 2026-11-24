@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # Key files: fixtures made once with the CLI,
 #   noqtis keygen -a ML-DSA-44 --seed 000102...1f -o k44
 # by noqtis 0.2 (k44, version 1) and by 0.3.0 (k44x, version 2)

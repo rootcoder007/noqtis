@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 test_that("the version in the answer of the release page", {
   h <- c("HTTP/2 302 \r\n", "server: x\r\n",
          "Location: https://github.com/a/noqtis/releases/tag/v1.20.3\r\n")

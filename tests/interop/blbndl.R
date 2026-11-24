@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #
 # rmoriebricklayer's own capsule format, capsule_bundle.json (cpsbndl),
 # is not noqtis's, so noqtis cannot check it as a capsule. Where the two

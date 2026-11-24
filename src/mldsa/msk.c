@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* First-order masked ML-DSA signing (FIPS 204 ML-DSA.Sign_internal), two
  * shares.
  *

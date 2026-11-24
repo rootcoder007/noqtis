@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /*
  * noqtis._noqtis: the C side of the Python package, on the public API of
  * noqtis.h only. The limited API (abi3, Python 3.9+): inputs arrive as

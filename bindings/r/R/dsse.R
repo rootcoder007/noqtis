@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' DSSE envelopes
 #'
 #' `nqdsse()` wraps a payload in a DSSE envelope (Dead Simple Signing

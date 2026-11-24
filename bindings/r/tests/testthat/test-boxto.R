@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 test_that("a file sealed to several keys opens for each, signed or not", {
   ks <- list(
     list(alg = "ML-KEM-512", k = nqkeygen("ML-KEM-512")),

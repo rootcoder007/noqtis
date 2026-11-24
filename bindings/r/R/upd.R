@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 # The notice of a newer release, when the package is attached.
 
 # The address that answers with the address of the latest release.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //! Compiles the noqtis C library into the crate: every .c file of every
 //! module folder under src/ (the set CMake's src/*/*.c glob takes) and of
 //! the data layer nqd/, from

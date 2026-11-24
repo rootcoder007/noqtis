@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 #' KangarooTwelve, AES-SIV, AES-GCM-SIV and the ChaCha20 stream
 #'
 #' `nqkt()` is KangarooTwelve (RFC 9861): `n` bytes of KT128 (`bits =
