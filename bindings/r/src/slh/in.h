@@ -65,7 +65,18 @@ typedef struct {
   nqs5ctx m5;
   nqmrg gs;              /* the masks */
   nqmrg *g;              /* &gs, so that a const nqslc still draws */
+  uint8_t *wsec;         /* NQSLWS bytes for nqsltrh's WOTS+ secrets */
 } nqslc;
+
+/* How many key pairs' WOTS+ secrets nqsltrh draws at once: 16 x 35
+ * chains (n = 16) fill nine 64-lane PRF batches to 97 %, where one key
+ * pair alone (35 chains) would fill one to 55 %. Their 34 KB are a
+ * signer's or key generator's work area (NQWK), off the stack. */
+#define NQSLWG 16
+#define NQSLWS (NQSLWG * NQSLLMX * NQSLNMX)
+typedef struct {
+  uint8_t b[NQSLWS];
+} nqslws;
 
 /* ---- addresses: 32 bytes, big-endian words, FIPS 205 layout ---- */
 

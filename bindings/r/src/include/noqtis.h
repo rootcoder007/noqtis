@@ -141,8 +141,9 @@ NQAPI int nqsettmp(nqtmpfn fn, void *user);
 
 /* Replaces the allocator the capsule and parser layers (JSON, DER,
  * CMS, OpenPGP, TLS), the multi-recipient stream (noqtis-kstream-2),
- * PKCS #11 and Argon2id (nqa2id, nqpwenc, nqpwdec) use (the data layer
- * has its own, nqdsetal); NULL for both
+ * PKCS #11, Argon2id (nqa2id, nqpwenc, nqpwdec) and the working areas
+ * of HQC, ML-DSA signing and SLH-DSA signing and key generation use
+ * (the data layer has its own, nqdsetal); NULL for both
  * restores malloc/free. Setting it is safe while other threads work,
  * but memory is freed by the allocator in place at that moment: set it
  * before anything is allocated, or make both free either's memory. */

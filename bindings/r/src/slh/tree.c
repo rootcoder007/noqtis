@@ -85,11 +85,6 @@ static void wsks(const nqslc *c, const uint8_t *a, uint32_t kp,
   nqslprfn(c, s, c->p->len, out);
 }
 
-/* How many key pairs' WOTS+ secrets are drawn at once: 16 x 35 chains
- * (n = 16) fill nine 64-lane PRF batches to 97 %, where one key pair
- * alone (35 chains) would fill one to 55 %. */
-#define NQSLWG 16
-
 /* The WOTS+ secrets of key pairs kp .. kp + nk - 1, chain-major per key
  * pair, in batches of NQMSBL addresses. */
 static void wskg(const nqslc *c, const uint8_t *a, uint32_t kp,
@@ -197,7 +192,7 @@ void nqsltrh(const nqslc *c, int fors, const uint8_t *a, uint32_t base,
              unsigned ht, uint32_t leaf, uint8_t *root, uint8_t *auth) {
   uint8_t stk[(NQSLHMX + 1) * NQSLNMX], buf[2 * NQSLNMX], na[32];
   uint8_t sec[NQMSBL * NQSLNMX];
-  uint8_t wsec[NQSLWG * NQSLLMX * NQSLNMX];
+  uint8_t *wsec = c->wsec; /* NQSLWS bytes */
   unsigned sh[NQSLHMX + 1], sp = 0, z, n = c->p->n;
   uint32_t i, nl = (uint32_t)1 << ht;
   if (n == 0 || n > NQSLNMX) return; /* table rows have n <= NQSLNMX */
@@ -240,7 +235,7 @@ void nqsltrh(const nqslc *c, int fors, const uint8_t *a, uint32_t base,
   nqwipe(stk, sizeof stk);
   nqwipe(buf, sizeof buf);
   nqwipe(sec, sizeof sec);
-  nqwipe(wsec, sizeof wsec);
+  if (!fors) nqwipe(wsec, NQSLWS);
 }
 
 /* The root from a node at height 0, index g, and its authentication path
