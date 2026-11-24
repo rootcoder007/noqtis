@@ -10,6 +10,7 @@
 #include <Rinternals.h>
 #include <R_ext/Rdynload.h>
 
+#include <stdio.h>
 #include <string.h>
 
 #include "noqtis.h"
@@ -2355,6 +2356,91 @@ static SEXP Cp11gen(SEXP x, SEXP kem, SEXP alg, SEXP label) {
   return p11klist(&k, 1);
 }
 
+/* ---- the HTTPS client ---------------------------------------------- */
+
+static int fsink(void *u, const uint8_t *b, size_t n) {
+  return fwrite(b, 1, n, (FILE *)u) == n ? 0 : 1;
+}
+
+/* nqhreq: url, method, header lines (one string or NULL), body (raw or
+ * NULL), anchors (raw or NULL), max (double), times (3 integers), hops,
+ * flags, file (NULL or a path the 2xx body is written to). A list:
+ * code, body, head, url, tls (version, suite, group, ems). */
+static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
+                  SEXP max, SEXP tm, SEXP hops, SEXP fl, SEXP file) {
+  nqhopt o;
+  nqhres r;
+  FILE *f = NULL;
+  SEXP out, nm, b, h, tl;
+  int rc;
+  char why[300];
+  if (TYPEOF(url) != STRSXP || XLENGTH(url) != 1 ||
+      STRING_ELT(url, 0) == NA_STRING)
+    Rf_error("'url' must be one string");
+  chkraw(body, "body", 1);
+  chkraw(ca, "ca", 1);
+  if (TYPEOF(tm) != INTSXP || XLENGTH(tm) != 3)
+    Rf_error("'timeout' must be three integers");
+  if (TYPEOF(max) != REALSXP || XLENGTH(max) != 1 || !(REAL(max)[0] >= 0) ||
+      REAL(max)[0] > 9.0e15)
+    Rf_error("'max' must be one number from 0 to 9e15");
+  memset(&o, 0, sizeof o);
+  o.meth = CHAR(STRING_ELT(meth, 0));
+  o.hdr = hdr == R_NilValue ? NULL : CHAR(STRING_ELT(hdr, 0));
+  o.body = rp(body);
+  o.bodyn = rn(body);
+  o.ca = rp(ca);
+  o.can = rn(ca);
+  o.max = (uint64_t)REAL(max)[0];
+  o.csecs = INTEGER(tm)[0];
+  o.rsecs = INTEGER(tm)[1];
+  o.secs = INTEGER(tm)[2];
+  o.hops = ival(hops, "hops");
+  o.fl = (unsigned)ival(fl, "flags");
+  if (file != R_NilValue) {
+    f = fopen(rpath(file), "wb");
+    if (f == NULL) Rf_error("noqtis: cannot write the file");
+    o.sink = fsink;
+    o.user = f;
+  }
+  rc = nqhreq(Rf_translateCharUTF8(STRING_ELT(url, 0)), &o, &r);
+  if (f != NULL && fclose(f) != 0 && rc == NQOK) {
+    nqhfree(&r);
+    Rf_error("noqtis: cannot write the file");
+  }
+  if (rc != NQOK) {
+    snprintf(why, sizeof why, "%s", r.why);
+    nqhfree(&r);
+    Rf_error("noqtis: %s: %s", nqerr(rc), why);
+  }
+  /* nothing below may fail without freeing r: R errors there are
+   * allocation failures only, which end the session's call anyway */
+  out = PROTECT(Rf_allocVector(VECSXP, 5));
+  nm = PROTECT(Rf_allocVector(STRSXP, 5));
+  tl = PROTECT(Rf_allocVector(INTSXP, 4));
+  INTEGER(tl)[0] = (int)r.tlsv;
+  INTEGER(tl)[1] = (int)r.suite;
+  INTEGER(tl)[2] = (int)r.grp;
+  INTEGER(tl)[3] = r.ems;
+  b = PROTECT(rawn(r.n));
+  if (r.n > 0) memcpy(RAW(b), r.b, r.n);
+  h = PROTECT(Rf_mkCharLenCE(r.h != NULL ? r.h : "", (int)r.hn, CE_UTF8));
+  SET_VECTOR_ELT(out, 0, Rf_ScalarInteger(r.code));
+  SET_VECTOR_ELT(out, 1, b);
+  SET_VECTOR_ELT(out, 2, Rf_ScalarString(h));
+  SET_VECTOR_ELT(out, 3, Rf_mkString(r.url));
+  SET_VECTOR_ELT(out, 4, tl);
+  SET_STRING_ELT(nm, 0, Rf_mkChar("code"));
+  SET_STRING_ELT(nm, 1, Rf_mkChar("body"));
+  SET_STRING_ELT(nm, 2, Rf_mkChar("head"));
+  SET_STRING_ELT(nm, 3, Rf_mkChar("url"));
+  SET_STRING_ELT(nm, 4, Rf_mkChar("tls"));
+  Rf_setAttrib(out, R_NamesSymbol, nm);
+  nqhfree(&r);
+  UNPROTECT(5);
+  return out;
+}
+
 #define CDEF(f, n) {#f, (DL_FUNC)(void (*)(void))&f, n}
 
 static const R_CallMethodDef calls[] = {
@@ -2391,6 +2477,7 @@ static const R_CallMethodDef calls[] = {
   CDEF(Ckscert, 6), CDEF(Cksop, 4), CDEF(Cksexp, 2), CDEF(Cksimp, 3),
   CDEF(Cksurl, 1), CDEF(Cp11open, 1), CDEF(Cp11close, 1), CDEF(Cp11toks, 1),
   CDEF(Cp11login, 3), CDEF(Cp11keys, 1), CDEF(Cp11use, 8), CDEF(Cp11gen, 4),
+  CDEF(Chreq, 10),
   {NULL, NULL, 0}
 };
 
