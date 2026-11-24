@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* The HTTPS client (nqhreq, noqtis.h); internal. http.c speaks HTTP/1.1
+ * over a transport, net.c is the transport of sockets; the tests give
+ * one of their own (tests/thttp.c), so the HTTP layer runs on any
+ * scripted reply without a network. */
+#ifndef NQWEB_H
+#define NQWEB_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
+
+#include "noqtis.h"
+
+#define NQHHDR 32768                /* the most header bytes of a reply */
+#define NQHBODY ((uint64_t)64 << 20) /* the default body limit */
+#define NQHERR 65536                /* a non-2xx body kept with a sink */
+
+/* how long a connection may wait: each operation at most rsecs, and
+ * none past the deadline dl (time()) */
+typedef struct {
+  int csecs, rsecs;
+  time_t dl;
+} nqhtime;
+
+/* a transport. open connects to host:port (host a name or an address
+ * literal, without brackets) and sets *c; NQOK, NQEIO (with why), or
+ * NQENOSUP where there are no sockets. wr and rd are nqtlio's, on c. */
+typedef struct {
+  int (*open)(void *ctx, const char *host, const char *port,
+              const nqhtime *tm, void **c, char *why, size_t wn);
+  int (*wr)(void *c, const uint8_t *b, size_t n);
+  int (*rd)(void *c, uint8_t *b, size_t cap, size_t *got);
+  void (*close)(void *c);
+  void *ctx;
+} nqhnet;
+
+/* the sockets (net.c) */
+extern const nqhnet nqhsock;
+
+/* nqhreq over the transport net */
+int nqhrun(const char *url, const nqhopt *o, nqhres *r, const nqhnet *net);
+
+/* the chunked decoder (RFC 9112 section 7.1), fed bytes as they come */
+typedef struct {
+  int st;
+  uint64_t left;   /* bytes left of the chunk, or the size being read */
+  size_t nd;       /* digits read of the size */
+  size_t ln;       /* bytes of the current extension or trailer part */
+  size_t tl;       /* trailer bytes so far */
+} nqhchk;
+
+/* reads up to n bytes at in; data bytes are passed to put (returns NQOK
+ * to go on); *used is how much was read. *done 1 after the last chunk
+ * and its trailers (the rest of in is not read). NQEDEC for a malformed
+ * body, NQELIM for a chunk size over 2^60 or trailers over NQHHDR. */
+int nqhunch(nqhchk *k, const uint8_t *in, size_t n, size_t *used,
+            int *done, int (*put)(void *u, const uint8_t *b, size_t n),
+            void *u);
+
+/* reads a reply head (status line, header lines, the blank line) of n
+ * bytes: its status code, and how the body is framed: *te 1 when
+ * chunked, else *cl the Content-Length or UINT64_MAX when none. NQEDEC
+ * (with why) for any line RFC 9112 does not allow or any ambiguous
+ * framing, NQENOSUP for a coding other than chunked, or a content coding. */
+int nqhhead(const char *h, size_t n, int *code, int *te, uint64_t *cl,
+            char *why, size_t wn);
+
+#endif /* NQWEB_H */

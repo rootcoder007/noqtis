@@ -1501,6 +1501,85 @@ NQAPI int nqtlopt(nqtls *t, unsigned fl);
 NQAPI int nqtlinf(const nqtls *t, unsigned *ver, unsigned *suite,
                   unsigned *grp, int *ems);
 
+/* ---- HTTPS client ---------------------------------------------------- */
+
+/* One HTTP/1.1 request over the TLS client above, with no other library:
+ * the name looked up (getaddrinfo, IPv4 and IPv6), the connection made,
+ * the server checked against the trust anchors (the caller's, or the
+ * system's: see nqtlnew(3)), the request sent with Connection: close
+ * and the reply read: Content-Length, chunked or to the end, decoded
+ * from chunks, never decompressed (Accept-Encoding: identity). https://
+ * only, unless NQHPLAIN; redirects (301, 302, 303, 307, 308) followed
+ * only to the same host and port (or from http on 80 to https on 443 of
+ * the same host), never from https to http; no cookies, no proxy, no
+ * authentication of noqtis's own. Built without the CMake option NQTLS,
+ * nqhreq returns NQENOSUP. See nqhreq(3). */
+#define NQHPLAIN 1u /* http:// URLs (and redirects to them from http) */
+#define NQHANY 2u   /* redirects to other hosts; hdr is then not sent */
+#define NQHV13 4u   /* TLS 1.3 only (NQTLV13) */
+#define NQHEMS 8u   /* TLS 1.2 only with the extended master secret */
+
+typedef struct {
+  const char *meth;     /* NULL for GET; "GET", "HEAD", "POST", "PUT",
+                           "PATCH", "DELETE" or "OPTIONS" */
+  const char *hdr;      /* NULL, or header lines, each "Name: value\r\n";
+                           not Host, Content-Length, Transfer-Encoding,
+                           Connection, Accept-Encoding, TE, Upgrade */
+  const uint8_t *body;  /* the request body (bodyn bytes) or NULL */
+  size_t bodyn;
+  const uint8_t *ca;    /* trust anchors (PEM bundle or one DER
+                           certificate), or NULL for the system's */
+  size_t can;
+  uint64_t max;         /* the largest body taken; 0: 64 MiB, or no
+                           limit with a sink */
+  int csecs;            /* seconds to connect to one address; 0: 30 */
+  int rsecs;            /* seconds per read or write; 0: 30 */
+  int secs;             /* seconds for the whole request with redirects
+                           and the name lookups; 0: 300 */
+  int hops;             /* redirects followed; 0: 5; -1: none */
+  unsigned fl;          /* NQHPLAIN | NQHANY | NQHV13 | NQHEMS */
+  /* with a sink, the body of a 2xx reply goes to it as it arrives
+   * (return 0 to go on, anything else to stop: NQESTOP) and is not kept;
+   * any other reply's body is kept, up to 64 KiB */
+  int (*sink)(void *user, const uint8_t *b, size_t n);
+  void *user;
+} nqhopt;
+
+typedef struct {
+  int code;             /* the final reply's status, 0 when none came */
+  uint8_t *b;           /* its body (n bytes), NULL when none was kept */
+  size_t n;
+  size_t bc;            /* bytes allocated at b (for nqhfree) */
+  char *h;              /* its status line and header lines, CRLF ended,
+                           NUL-terminated; hn bytes */
+  size_t hn;
+  uint64_t got;         /* body bytes received (also those of a sink) */
+  unsigned tlsv;        /* the last connection's TLS: nqtlinf's version, */
+  unsigned suite;       /* suite and group, 0 for http:// */
+  unsigned grp;
+  int ems;              /* and its extended master secret */
+  char url[4096];       /* the URL of the final request */
+  char why[256];        /* "" or a sentence on the failure */
+} nqhres;
+
+/* Requests url with the options o (NULL: all defaults) into r, which
+ * nqhfree frees (also after a failure). NQOK when a final reply was read
+ * whole, of any status (r->code): the caller judges the status. Else
+ * NQEARG (the URL, a header or an option), NQEIO (the name, the
+ * connection, a timeout, a reply cut short), NQEVRFY (the server's
+ * certificate, host name or a signature), NQENOSUP (TLS the server
+ * speaks and noqtis does not, a transfer or content coding), NQEDEC
+ * (a reply that is not HTTP/1.x or is ambiguous: smuggling forms are
+ * refused), NQELIM (header over 32 KiB, body over max, too many
+ * redirects), NQESTATE (a redirect refused), NQESTOP (the sink),
+ * NQEMEM; r->why says what. */
+NQAPI int nqhreq(const char *url, const nqhopt *o, nqhres *r);
+/* The value of the first header name (any case, without the colon) of
+ * r's reply, *len bytes, not NUL-terminated; NULL when absent. */
+NQAPI const char *nqhhdr(const nqhres *r, const char *name, size_t *len);
+/* Frees what r holds and clears it; NULL is fine. */
+NQAPI void nqhfree(nqhres *r);
+
 #ifdef __cplusplus
 }
 #endif
