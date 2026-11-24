@@ -27,9 +27,11 @@
  * every field, those three, P and T among them, ends in NQEFLT with the
  * output zero, and so does skipping either of the container's verdicts;
  * the streaming signer too. The six SLH-DSA "s" sets, seconds per
- * signature, are checked by `tflt slow` (the test tflts): the first byte
- * of each field, the first and last of T. */
+ * signature, are checked by `tflt slow` (the test tflts; with NQFAST=1
+ * or NQSLSUB set, the two 128-bit ones): the first byte of each field,
+ * the first and last of T. */
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "noqtis.h"
@@ -296,7 +298,14 @@ int main(int argc, char **argv) {
                               NQSLHK128S, NQSLHK192S, NQSLHK256S};
   size_t i;
   if (argc > 1 && strcmp(argv[1], "slow") == 0) {
-    for (i = 0; i < sizeof ss / sizeof *ss; i++) xone(ss[i]);
+    /* NQFAST=1 or NQSLSUB set (the Debug, sanitizer and coverage jobs,
+     * where these take an hour): the 128-bit set of each hash only; the
+     * larger sets run the same code */
+    const char *f = getenv("NQFAST");
+    size_t ns = (f != NULL && f[0] == '1') || getenv("NQSLSUB") != NULL
+                    ? 2
+                    : sizeof ss / sizeof *ss;
+    for (i = 0; i < ns; i++) xone(ss[i * (sizeof ss / sizeof *ss) / ns]);
     return nqtdone("tflts");
   }
   /* version 1 keys: one set of each family and hash (the larger SLH-DSA
