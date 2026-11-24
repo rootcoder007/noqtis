@@ -1,10 +1,10 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # Fedora, EPEL, openSUSE-style RPM.
 Name:           noqtis
 Version:        0.3.0
 Release:        1%{?dist}
 Summary:        Post-quantum signing, KEMs and sealed input records in C11
-License:        Apache-2.0 WITH LLVM-exception
+License:        MIT OR Apache-2.0
 URL:            https://github.com/rootcoder007/noqtis
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
@@ -44,7 +44,7 @@ export NQSLSUB=8 NQFAST=1
 %ctest
 
 %files
-%license LICENSE NOTICE
+%license LICENSE LICENSE-APACHE LICENSE-MIT
 %doc README.md
 %{_libdir}/libnoqtis.so.0{,.*}
 %{_libdir}/libnqd.so.0{,.*}

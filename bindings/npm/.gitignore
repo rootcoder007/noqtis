@@ -1,5 +1,6 @@
 dist/
 node_modules/
 LICENSE
-NOTICE
+LICENSE-APACHE
+LICENSE-MIT
 *.tgz

@@ -39,8 +39,8 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://github.com/rootcoder007/noqtis";
     changelog = "https://github.com/rootcoder007/noqtis/blob/v${finalAttrs.version}/NEWS.md";
     license = with lib.licenses; [
+      mit
       asl20
-      llvm-exception
     ];
     maintainers = with lib.maintainers; [ rootcoder007 ];
     mainProgram = "noqtis";

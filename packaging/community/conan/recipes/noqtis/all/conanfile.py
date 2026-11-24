@@ -10,7 +10,7 @@ required_conan_version = ">=2.1"
 class NoqtisConan(ConanFile):
     name = "noqtis"
     description = "Post-quantum signing, KEMs and sealed input records in C11"
-    license = "Apache-2.0 WITH LLVM-exception"
+    license = "MIT OR Apache-2.0"
     url = "https://github.com/conan-io/conan-center-index"
     homepage = "https://github.com/rootcoder007/noqtis"
     topics = ("cryptography", "post-quantum", "ml-dsa", "ml-kem", "slh-dsa", "signatures")
@@ -60,9 +60,8 @@ class NoqtisConan(ConanFile):
         cmake.build()
 
     def package(self):
-        for f in ("LICENSE", "NOTICE"):
+        for f in ("LICENSE-APACHE", "LICENSE-MIT"):
             copy(self, f, self.source_folder, os.path.join(self.package_folder, "licenses"))
-        copy(self, "NOTICE", self.source_folder, os.path.join(self.package_folder, "licenses"))
         cmake = CMake(self)
         cmake.install()
         rmdir(self, os.path.join(self.package_folder, "lib", "cmake"))

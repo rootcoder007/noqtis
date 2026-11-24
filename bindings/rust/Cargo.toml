@@ -1,11 +1,11 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "noqtis"
 version = "0.3.0"
 edition = "2021"
 rust-version = "1.73"
 description = "Post-quantum signatures (ML-DSA, SLH-DSA), KEMs (ML-KEM, HQC), hashes and sealed file capsules: the noqtis C library, compiled in"
-license = "Apache-2.0 WITH LLVM-exception"
+license = "MIT OR Apache-2.0"
 authors = ["Vansh Singh Ruhela"]
 repository = "https://github.com/rootcoder007/noqtis"
 homepage = "https://noqtis.dev/"
@@ -21,7 +21,8 @@ include = [
   "build.rs",
   "README.md",
   "LICENSE",
-  "NOTICE",
+  "LICENSE-APACHE",
+  "LICENSE-MIT",
   "src/**/*.rs",
   "tests/**/*.rs",
   "examples/**/*.rs",

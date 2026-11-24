@@ -1,7 +1,8 @@
-# made by setup.py from ../../src, ../../include, ../../LICENSE, ../../NOTICE
+# made by setup.py from ../../src, ../../include, ../../LICENSE*
 /vendor/
 /LICENSE
-/NOTICE
+/LICENSE-APACHE
+/LICENSE-MIT
 /build/
 /dist/
 *.egg-info/

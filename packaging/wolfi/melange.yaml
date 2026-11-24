@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # Wolfi (melange). For a release, set expected-sha256 to the tarball's.
 #   melange build packaging/wolfi/melange.yaml --arch x86_64
 package:
@@ -7,7 +7,7 @@ package:
   epoch: 0
   description: Post-quantum signing, KEMs and sealed input records in C11
   copyright:
-    - license: Apache-2.0 WITH LLVM-exception
+    - license: MIT OR Apache-2.0
 
 environment:
   contents:
