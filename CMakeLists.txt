@@ -2,6 +2,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(noqtis VERSION 0.3.0 LANGUAGES C)
 
+# compile_commands.json in the build tree, for clangd and other editors
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # C11 unless the builder asks for a later standard (-DCMAKE_C_STANDARD=23:
 # then nqwipe uses memset_explicit where the C library has it)
 if(NOT DEFINED CMAKE_C_STANDARD)
