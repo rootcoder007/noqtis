@@ -337,7 +337,7 @@ and `getMessage()` adds what was wrong.
   refuse); an executable jar can say `Enable-Native-Access: ALL-UNNAMED`
   in its manifest instead.
 
-Licensed under Apache-2.0 WITH LLVM-exception.
+Licensed under MIT OR Apache-2.0, at your option.
 
 ## Citation
 

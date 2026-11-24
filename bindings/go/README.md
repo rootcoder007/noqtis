@@ -286,7 +286,7 @@ value (-1 for NQEARG, ...), `Msg` the library's message (`nqerr`) and
 - Secret keys and shared secrets are plain `[]byte`: overwrite them
   yourself when that matters.
 
-Licensed under Apache-2.0 WITH LLVM-exception.
+Licensed under MIT OR Apache-2.0, at your option.
 
 ## Citation
 

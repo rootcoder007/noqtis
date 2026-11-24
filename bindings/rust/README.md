@@ -315,7 +315,7 @@ value (-1 for NQEARG, ...), `kind()` the same as a `noqtis::Code`
 - `cargo package` needs the library inside the crate: run
   `sh tools/vendor.sh` first (it copies `../../src` to `vendor/`).
 
-Licensed under Apache-2.0 WITH LLVM-exception.
+Licensed under MIT OR Apache-2.0, at your option.
 
 ## Citation
 

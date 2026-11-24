@@ -307,4 +307,4 @@ reference managers.
 
 ## License
 
-Apache-2.0 WITH LLVM-exception. See LICENSE and NOTICE.
+MIT OR Apache-2.0, at your option. See LICENSE-MIT and LICENSE-APACHE.

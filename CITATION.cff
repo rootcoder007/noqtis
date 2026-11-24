@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # How to cite NOQTIS. The version follows project() in CMakeLists.txt.
 cff-version: 1.2.0
 message: "If you use NOQTIS in your work, please cite it as below."
@@ -19,10 +19,11 @@ authors:
     alias: rootcoder007
 version: 0.3.0
 date-released: 2026-11-20
-# The licence is Apache-2.0 WITH LLVM-exception (see LICENSE); CFF 1.2.0
-# takes a single SPDX licence identifier, not an expression, so the
-# exception is carried by license-url.
-license: Apache-2.0
+# MIT OR Apache-2.0 (see LICENSE): in CFF 1.2.0 a list of licences
+# means any one of them.
+license:
+  - MIT
+  - Apache-2.0
 license-url: "https://github.com/rootcoder007/noqtis/blob/main/LICENSE"
 repository-code: "https://github.com/rootcoder007/noqtis"
 url: "https://noqtis.dev/"
