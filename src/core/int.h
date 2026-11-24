@@ -21,6 +21,21 @@ void nqtmpev(int ev, const char *path);
 /* Wipes, then frees; size is the size passed to nqmal. */
 void nqfree(void *ptr, size_t size);
 
+/* Working memory too large for a thread's stack (musl gives a new thread
+ * 128 KiB). NQWK(T, v) declares v, a T * to it from nqmal; NQWKNO(v) is
+ * 1 when that failed (NQEMEM); NQWKEND(v) wipes and releases it. The
+ * freestanding build (NQFREE: no threads, no default allocator) keeps it
+ * on the stack, as before. */
+#ifdef NQFREE
+#define NQWK(T, v) T v##_wk, *const v = &v##_wk
+#define NQWKNO(v) 0
+#define NQWKEND(v) nqwipe((v), sizeof *(v))
+#else
+#define NQWK(T, v) T *const v = (T *)nqmal(sizeof(T))
+#define NQWKNO(v) ((v) == NULL)
+#define NQWKEND(v) nqfree((v), sizeof *(v))
+#endif
+
 /* ---- constant-time selection on secret values ---- */
 
 /* A value barrier. A compiler that can prove a mask is 0 or all ones may
