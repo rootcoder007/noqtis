@@ -1,7 +1,5 @@
 dist/
 node_modules/
 LICENSE
-COPYING
-COPYING.LESSER
 NOTICE
 *.tgz
