@@ -77,5 +77,7 @@ jobs:
         env:
           NQSLOW: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: |
+          # 19: HQC is left out until both follow the same specification
+          # (tests/diff/run.sh)
           ctest --test-dir build -R '^tdiff$' --output-on-failure -V | tee tdiff.txt
-          grep -q 'tdiff: 22 algorithms, 0 with a difference' tdiff.txt
+          grep -q 'tdiff: 19 algorithms, 0 with a difference' tdiff.txt
