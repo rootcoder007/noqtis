@@ -158,6 +158,7 @@ static void *selft(void *v) {
 
 int main(void) {
   pthread_t s, w[NW];
+  pthread_attr_t at;
   size_t i;
   NQTEQI(pthread_create(&s, NULL, setter, NULL), 0);
   for (i = 0; i < NW; i++)
@@ -171,8 +172,14 @@ int main(void) {
   nqsetstop(NULL, NULL);
   nqsettmp(NULL, NULL);
   nqsetprog(NULL, NULL);
+  /* the self-test needs 192 to 256 KiB of stack (HQC multiplication and
+   * masked ML-DSA signing have frames of 130 KiB): more than musl gives
+   * a thread by default (128 KiB), so ask for 1 MiB */
+  NQTEQI(pthread_attr_init(&at), 0);
+  NQTEQI(pthread_attr_setstacksize(&at, (size_t)1 << 20), 0);
   for (i = 0; i < NW; i++)
-    NQTEQI(pthread_create(&w[i], NULL, selft, NULL), 0);
+    NQTEQI(pthread_create(&w[i], &at, selft, NULL), 0);
+  NQTEQI(pthread_attr_destroy(&at), 0);
   for (i = 0; i < NW; i++) NQTEQI(pthread_join(w[i], NULL), 0);
   NQTEQI(__atomic_load_n(&kfail, __ATOMIC_RELAXED), 0);
   return nqtdone("tthr");
