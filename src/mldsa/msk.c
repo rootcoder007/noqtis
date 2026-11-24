@@ -794,8 +794,10 @@ static int smk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
 
 int nqmdsmk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
             const uint8_t rnd[32], uint8_t *sig) {
-  smws W;
-  int rc = smk(p, sk, mu, rnd, sig, &W);
-  nqwipe(&W, sizeof W);
+  NQWK(smws, W);
+  int rc;
+  if (NQWKNO(W)) return NQEMEM;
+  rc = smk(p, sk, mu, rnd, sig, W);
+  NQWKEND(W);
   return rc;
 }

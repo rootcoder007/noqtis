@@ -268,90 +268,91 @@ static int vchk(const nqmdpl *v, unsigned n, int32_t b) {
 
 int nqmdspl(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
             const uint8_t rnd[32], uint8_t *sig) {
-  spws w;
+  NQWK(spws, w);
   unsigned i, j, att;
   size_t w1len = (size_t)p->k * 32 * p->w1b;
   int rc = NQEDEC;
-  if (nqmdsku(p, sk, w.rho, w.key, w.s1, w.s2, w.t0)) goto out;
+  if (NQWKNO(w)) return NQEMEM;
+  if (nqmdsku(p, sk, w->rho, w->key, w->s1, w->s2, w->t0)) goto out;
   /* rho'' = H(K || rnd || mu) */
-  nqshkini(&w.c, 256);
-  nqkabs(&w.c, w.key, 32);
-  nqkabs(&w.c, rnd, 32);
-  nqkabs(&w.c, mu, NQMDMU);
-  nqksqz(&w.c, w.rhop, 64);
-  for (i = 0; i < p->l; i++) nqmdntt(w.s1[i].c);
+  nqshkini(&w->c, 256);
+  nqkabs(&w->c, w->key, 32);
+  nqkabs(&w->c, rnd, 32);
+  nqkabs(&w->c, mu, NQMDMU);
+  nqksqz(&w->c, w->rhop, 64);
+  for (i = 0; i < p->l; i++) nqmdntt(w->s1[i].c);
   for (i = 0; i < p->k; i++) {
-    nqmdntt(w.s2[i].c);
-    nqmdntt(w.t0[i].c);
+    nqmdntt(w->s2[i].c);
+    nqmdntt(w->t0[i].c);
   }
   for (att = 0; att < NQMDTRIES; att++) {
     unsigned n = 0;
     for (i = 0; i < p->l; i++) {
-      nqmdmask(p, w.y[i].c, w.rhop, (uint16_t)(att * p->l + i));
-      w.z[i] = w.y[i];
-      nqmdntt(w.z[i].c);
+      nqmdmask(p, w->y[i].c, w->rhop, (uint16_t)(att * p->l + i));
+      w->z[i] = w->y[i];
+      nqmdntt(w->z[i].c);
     }
-    nqmdmat(p, w.rho, w.w1, w.z, NULL, NULL);
+    nqmdmat(p, w->rho, w->w1, w->z, NULL, NULL);
     for (i = 0; i < p->k; i++) {
-      nqmdred(w.w1[i].c);
-      nqmdint(w.w1[i].c);
-      nqmdcadd(w.w1[i].c);
+      nqmdred(w->w1[i].c);
+      nqmdint(w->w1[i].c);
+      nqmdcadd(w->w1[i].c);
       for (j = 0; j < NQMDN; j++) {
-        w.w1[i].c[j] = nqmddec(p, &w.w0[i].c[j], w.w1[i].c[j]);
+        w->w1[i].c[j] = nqmddec(p, &w->w0[i].c[j], w->w1[i].c[j]);
       }
-      nqmdw1p(p, w.wb + i * 32 * p->w1b, w.w1[i].c);
+      nqmdw1p(p, w->wb + i * 32 * p->w1b, w->w1[i].c);
     }
     /* c~ = H(mu || w1Encode(w1)) */
-    nqshkini(&w.c, 256);
-    nqkabs(&w.c, mu, NQMDMU);
-    nqkabs(&w.c, w.wb, w1len);
-    nqksqz(&w.c, sig, p->ctl);
+    nqshkini(&w->c, 256);
+    nqkabs(&w->c, mu, NQMDMU);
+    nqkabs(&w->c, w->wb, w1len);
+    nqksqz(&w->c, sig, p->ctl);
     NQMDPUB(sig, p->ctl); /* c~ is the signature's first field */
-    nqmdchal(p, w.cp.c, sig);
-    nqmdntt(w.cp.c);
+    nqmdchal(p, w->cp.c, sig);
+    nqmdntt(w->cp.c);
     /* z = y + c s1 */
     for (i = 0; i < p->l; i++) {
-      nqmdpw(w.z[i].c, w.cp.c, w.s1[i].c);
-      nqmdint(w.z[i].c);
-      for (j = 0; j < NQMDN; j++) w.z[i].c[j] += w.y[i].c[j];
-      nqmdred(w.z[i].c);
+      nqmdpw(w->z[i].c, w->cp.c, w->s1[i].c);
+      nqmdint(w->z[i].c);
+      for (j = 0; j < NQMDN; j++) w->z[i].c[j] += w->y[i].c[j];
+      nqmdred(w->z[i].c);
     }
-    if (vchk(w.z, p->l, p->g1 - p->beta)) continue;
+    if (vchk(w->z, p->l, p->g1 - p->beta)) continue;
     /* r0 = LowBits(w - c s2) */
     for (i = 0; i < p->k; i++) {
-      nqmdpw(w.h[i].c, w.cp.c, w.s2[i].c);
-      nqmdint(w.h[i].c);
-      for (j = 0; j < NQMDN; j++) w.w0[i].c[j] -= w.h[i].c[j];
-      nqmdred(w.w0[i].c);
+      nqmdpw(w->h[i].c, w->cp.c, w->s2[i].c);
+      nqmdint(w->h[i].c);
+      for (j = 0; j < NQMDN; j++) w->w0[i].c[j] -= w->h[i].c[j];
+      nqmdred(w->w0[i].c);
     }
-    if (vchk(w.w0, p->k, p->g2 - p->beta)) continue;
+    if (vchk(w->w0, p->k, p->g2 - p->beta)) continue;
     /* c t0 */
     for (i = 0; i < p->k; i++) {
-      nqmdpw(w.h[i].c, w.cp.c, w.t0[i].c);
-      nqmdint(w.h[i].c);
-      nqmdred(w.h[i].c);
+      nqmdpw(w->h[i].c, w->cp.c, w->t0[i].c);
+      nqmdint(w->h[i].c);
+      nqmdred(w->h[i].c);
     }
-    if (vchk(w.h, p->k, p->g2)) continue;
+    if (vchk(w->h, p->k, p->g2)) continue;
     for (i = 0; i < p->k; i++) {
       for (j = 0; j < NQMDN; j++) {
-        uint32_t b = nqmdmkh(p, w.w0[i].c[j] + w.h[i].c[j], w.w1[i].c[j]);
-        w.hb[i * NQMDN + j] = (uint8_t)b;
+        uint32_t b = nqmdmkh(p, w->w0[i].c[j] + w->h[i].c[j], w->w1[i].c[j]);
+        w->hb[i * NQMDN + j] = (uint8_t)b;
         n += b;
       }
     }
     /* the hint and its weight are published (or the attempt rejected) */
-    NQMDPUB(w.hb, sizeof w.hb);
+    NQMDPUB(w->hb, sizeof w->hb);
     NQMDPUB(&n, sizeof n);
     if (n > p->omega) continue;
     for (i = 0; i < p->l; i++) {
-      nqmdzp(p, sig + p->ctl + (size_t)i * 32 * p->zb, w.z[i].c);
+      nqmdzp(p, sig + p->ctl + (size_t)i * 32 * p->zb, w->z[i].c);
     }
-    nqmdhpk(p, sig + p->ctl + (size_t)p->l * 32 * p->zb, w.hb);
+    nqmdhpk(p, sig + p->ctl + (size_t)p->l * 32 * p->zb, w->hb);
     rc = NQOK;
     break;
   }
 out:
-  nqwipe(&w, sizeof w);
+  NQWKEND(w);
   return rc;
 }
 
