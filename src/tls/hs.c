@@ -13,109 +13,16 @@
 
 #include "cls/cls.h"
 #include "core/int.h"
+#include "tls/rw.h"
 #include "tls/tls.h"
 #include "xdh/xdh.h"
-
-/* ---- reading ---- */
-
-typedef struct {
-  const uint8_t *p;
-  size_t n;
-} cur;
-
-static int g8(cur *c, unsigned *v) {
-  if (c->n < 1) return 0;
-  *v = c->p[0];
-  c->p++;
-  c->n--;
-  return 1;
-}
-
-static int g16(cur *c, unsigned *v) {
-  if (c->n < 2) return 0;
-  *v = ((unsigned)c->p[0] << 8) | c->p[1];
-  c->p += 2;
-  c->n -= 2;
-  return 1;
-}
-
-static int gb(cur *c, size_t n, const uint8_t **p) {
-  if (c->n < n) return 0;
-  *p = c->p;
-  c->p += n;
-  c->n -= n;
-  return 1;
-}
-
-/* a vector with an lb-byte length (1, 2 or 3) into v */
-static int gv(cur *c, int lb, cur *v) {
-  size_t n = 0;
-  int i;
-  if (c->n < (size_t)lb) return 0;
-  for (i = 0; i < lb; i++) n = (n << 8) | c->p[i];
-  c->p += lb;
-  c->n -= (size_t)lb;
-  v->p = c->p;
-  v->n = n;
-  return gb(c, n, &v->p);
-}
-
-/* ---- writing ---- */
-
-typedef struct {
-  uint8_t *b;
-  size_t cap, n;
-  int bad;
-} wbuf;
-
-static void p8(wbuf *w, unsigned v) {
-  if (w->n + 1 > w->cap) {
-    w->bad = 1;
-    return;
-  }
-  w->b[w->n++] = (uint8_t)v;
-}
-
-static void p16(wbuf *w, unsigned v) {
-  p8(w, (v >> 8) & 0xff);
-  p8(w, v & 0xff);
-}
-
-static void pb(wbuf *w, const uint8_t *p, size_t n) {
-  /* w->n <= w->cap always, so this cannot wrap as w->n + n could */
-  if (n > w->cap - w->n) {
-    w->bad = 1;
-    return;
-  }
-  if (n > 0) memcpy(w->b + w->n, p, n);
-  w->n += n;
-}
-
-/* opens a vector with an lb-byte length; close it with vclose */
-static size_t vopen(wbuf *w, int lb) {
-  size_t at = w->n;
-  int i;
-  for (i = 0; i < lb; i++) p8(w, 0);
-  return at;
-}
-
-static void vclose(wbuf *w, size_t at, int lb) {
-  size_t n;
-  int i;
-  if (w->bad) return;
-  n = w->n - at - (size_t)lb;
-  if (lb < 3 && n >> (8 * lb) != 0) {
-    w->bad = 1;
-    return;
-  }
-  for (i = 0; i < lb; i++) {
-    w->b[at + (size_t)i] = (uint8_t)(n >> (8 * (lb - 1 - i)));
-  }
-}
 
 /* ---- what this client offers ---- */
 
 static const uint16_t suites[] = {NQTLA128, NQTLA256, NQTLC20};
+/* TLS 1.2, unless NQTLV13: ECDHE with an AEAD only (t12.c) */
+static const uint16_t suites2[] = {NQTL2EA128, NQTL2RA128, NQTL2EA256,
+                                   NQTL2RA256, NQTL2EC20, NQTL2RC20};
 /* key shares go out for the first two; a HelloRetryRequest may ask for
  * the others */
 static const uint16_t groups[] = {NQTLHYB, NQTLX25519, NQTLP256, NQTLP384};
@@ -124,13 +31,6 @@ static const uint16_t groups[] = {NQTLHYB, NQTLX25519, NQTLP256, NQTLP384};
 static const uint16_t sigs[] = {0x0403, 0x0503, 0x0804, 0x0805, 0x0806,
                                 0x0401, 0x0501, 0x0601};
 
-static int has16(const uint16_t *a, size_t n, unsigned v) {
-  size_t i;
-  for (i = 0; i < n; i++) {
-    if (a[i] == v) return 1;
-  }
-  return 0;
-}
 
 /* ---- reading a ClientHello back ---- */
 
@@ -149,7 +49,7 @@ int nqtlscan(const uint8_t *ch, size_t n, nqtloff *o) {
   }
   memcpy(o->sid, x.p, x.n);
   o->sidn = x.n;
-  if (!gv(&v, 2, &x) || x.n == 0 || x.n % 2 != 0 || x.n / 2 > 8) {
+  if (!gv(&v, 2, &x) || x.n == 0 || x.n % 2 != 0 || x.n / 2 > 12) {
     return NQEDEC;
   }
   while (g16(&x, &u)) o->suites[o->nsuite++] = (uint16_t)u;
@@ -235,6 +135,7 @@ static int keys(nqtls *t, unsigned g) {
 static int mkch(nqtls *t, const uint16_t *g, size_t ng) {
   wbuf w;
   size_t a, b, c, d, i, hl = strlen(t->host);
+  int v12 = (t->fl & NQTLV13) == 0;
   w.b = t->ch;
   w.cap = sizeof t->ch;
   w.n = 0;
@@ -245,8 +146,12 @@ static int mkch(nqtls *t, const uint16_t *g, size_t ng) {
   pb(&w, t->rnd, 32);
   p8(&w, 32);
   pb(&w, t->sid, 32);
-  p16(&w, 2 * (unsigned)(sizeof suites / sizeof suites[0]));
+  c = vopen(&w, 2);
   for (i = 0; i < sizeof suites / sizeof suites[0]; i++) p16(&w, suites[i]);
+  for (i = 0; v12 && i < sizeof suites2 / sizeof suites2[0]; i++) {
+    p16(&w, suites2[i]);
+  }
+  vclose(&w, c, 2);
   p8(&w, 1);
   p8(&w, 0);
   b = vopen(&w, 2);
@@ -261,11 +166,26 @@ static int mkch(nqtls *t, const uint16_t *g, size_t ng) {
     vclose(&w, d, 2);
     vclose(&w, c, 2);
   }
-  /* supported_versions: TLS 1.3 only */
+  /* supported_versions: TLS 1.3, then 1.2 unless NQTLV13 */
   p16(&w, 43);
-  p16(&w, 3);
-  p8(&w, 2);
+  p16(&w, v12 ? 5 : 3);
+  p8(&w, v12 ? 4 : 2);
   p16(&w, 0x0304);
+  if (v12) {
+    p16(&w, 0x0303);
+    /* for TLS 1.2: ec_point_formats, uncompressed only (RFC 8422 5.1.2);
+     * extended_master_secret (RFC 7627); renegotiation_info, empty
+     * (RFC 5746 3.4: this is not a renegotiation, and none will follow) */
+    p16(&w, 11);
+    p16(&w, 2);
+    p8(&w, 1);
+    p8(&w, 0);
+    p16(&w, 23);
+    p16(&w, 0);
+    p16(&w, 0xff01);
+    p16(&w, 1);
+    p8(&w, 0);
+  }
   /* supported_groups */
   p16(&w, 10);
   p16(&w, 2 + 2 * (unsigned)(sizeof groups / sizeof groups[0]));
@@ -440,9 +360,24 @@ static int onsh(nqtls *t, const uint8_t *m, size_t n, int *retry) {
     BAD(50, "a malformed ServerHello");
   }
   if (u != 0x0303) {
-    return nqtlfail(t, NQENOSUP, 70, "the server does not speak TLS 1.3");
+    return nqtlfail(t, NQENOSUP, 70, "the server does not speak TLS 1.3 "
+                    "or 1.2");
   }
   hrr = memcmp(rnd, hrrmagic, 32) == 0;
+  /* no supported_versions: a TLS 1.2 ServerHello (t12.c) */
+  if (!hrr) {
+    cur y = x, z;
+    unsigned yt;
+    int sv = 0;
+    while (y.n > 0) {
+      if (!g16(&y, &yt) || !gv(&y, 2, &z)) BAD(50, "a malformed extension");
+      if (yt == 43) sv = 1;
+    }
+    if (!sv) {
+      *retry = 0;
+      return nqtl2sh(t, m, n);
+    }
+  }
   if (v.n != t->off.sidn || (v.n > 0 && memcmp(v.p, t->off.sid, v.n) != 0)) {
     BAD(47, "the ServerHello does not echo the session id");
   }
@@ -847,6 +782,8 @@ int nqtlhand(nqtls *t) {
     if ((rc = onsh(t, m, n, &retry)) != NQOK) return rc;
     if (retry) BAD(10, "a second HelloRetryRequest");
   }
+  /* TLS 1.2: the rest of its handshake (t12.c) */
+  if (t->v12) return nqtl2hs(t);
   /* the ServerHello ends its record; the handshake key takes over */
   if ((rc = nqtlflat(t)) != NQOK) return rc;
   if ((rc = nqtlkeys(&t->rk, t->suite, t->h, t->shs)) != NQOK) {
@@ -889,6 +826,15 @@ int nqtlpost(nqtls *t, const uint8_t *m, size_t n) {
   int rc;
   c.p = m + 4;
   c.n = n - 4;
+  /* TLS 1.2: a HelloRequest asks for a renegotiation, which this client
+   * never does; nothing else may come */
+  if (t->v12) {
+    if (m[0] == 0) {
+      return nqtlfail(t, NQEDEC, 100, "the server asked for a "
+                      "renegotiation, which noqtis refuses");
+    }
+    BAD(10, "an unexpected handshake message after the handshake");
+  }
   if (m[0] == NQTLNST) {
     /* a ticket: checked for form, never used */
     uint32_t life;

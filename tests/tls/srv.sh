@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The TLS 1.3 client against OpenSSL's s_server (3.5 or later, for
+# The TLS client (1.3, and 1.2) against OpenSSL's s_server (3.5 or later, for
 # X25519MLKEM768) on the loopback, one server per case, with the test
 # PKI of tests/vectors/tls/pki. OpenSSL is only the peer here; noqtis
 # never links it. Run by ctest as
@@ -83,6 +83,7 @@ check() {
 c="-cert $pki/rsa.pem -key $pki/rsa.key -cert_chain $pki/inter.pem"
 e="-cert $pki/ec.pem -key $pki/ec.key -cert_chain $pki/inter.pem"
 r=$pki/root.pem
+m0="-cert $pki/ms.pem -key $pki/ec.key -cert_chain $pki/inter.pem"
 
 # X25519MLKEM768 asked for by name: some builds leave it out of their
 # default groups (Rocky 9), and a few out altogether; then X25519
@@ -118,7 +119,30 @@ serve $c -www -max_send_frag 512 && check "small records" "ok 1301 *" localhost 
 serve $c -www -groups P-256 && check "HelloRetryRequest to P-256" "ok 1301 0017 1 *" localhost $port $r
 serve $e -www -groups P-384 -ciphersuites TLS_AES_256_GCM_SHA384 && check "HelloRetryRequest to P-384" "ok 1302 0018 1 *" localhost $port $r
 serve $c -www -groups ffdhe2048 && check "no common group" "fail: *handshake_failure*" localhost $port $r
-serve $c -www -tls1_2 && check "TLS 1.2 only" "fail: *" localhost $port $r
+# TLS 1.2 (src/tls/t12.c): ECDHE and an AEAD only, the extended master
+# secret used when the server has it; the version and EMS are the last
+# two fields
+serve $c -www -tls1_2 && check "TLS 1.2, RSA, EMS" "ok c02f 001d 0 * 0303 1" localhost $port $r
+serve $c -www -tls1_2 -no_ems && check "TLS 1.2, no EMS" "ok c02f 001d 0 * 0303 0" localhost $port $r
+serve $c -www -tls1_2 -no_ems && check "TLS 1.2, no EMS, EMS required" "fail: *extended master secret*" -e localhost $port $r
+serve $c -www -tls1_2 && check "TLS 1.2 refused (not offered)" "fail: *protocol_version*" -3 localhost $port $r
+serve $c -www -tls1_2 -groups P-384 -cipher ECDHE-RSA-AES256-GCM-SHA384 && check "TLS 1.2, P-384, AES-256" "ok c030 0018 0 * 0303 1" localhost $port $r
+serve $c -www -tls1_2 -groups P-256 -sigalgs RSA+SHA512 && check "TLS 1.2, P-256, PKCS #1 SHA-512" "ok c02f 0017 0 * 0303 1" localhost $port $r
+serve $c -www -tls1_2 -sigalgs rsa_pss_rsae_sha256 && check "TLS 1.2, RSA-PSS" "ok c02f 001d 0 * 0303 1" localhost $port $r
+serve $e -www -tls1_2 -cipher ECDHE-ECDSA-CHACHA20-POLY1305 && check "TLS 1.2, ECDSA, ChaCha20" "ok cca9 001d 0 * 0303 1" localhost $port $r
+serve -cert $pki/ec384.pem -key $pki/ec384.key -www -tls1_2 -cipher ECDHE-ECDSA-AES256-GCM-SHA384 && check "TLS 1.2, ECDSA P-384" "ok c02c 001d 0 * 0303 1" localhost $port $r
+serve $c -www -tls1_2 -cipher ECDHE-RSA-CHACHA20-POLY1305 -max_send_frag 512 && check "TLS 1.2, ChaCha20, small records" "ok cca8 001d 0 * 0303 1" localhost $port $r
+serve $c -www -tls1_2 -cipher AES128-GCM-SHA256 && check "TLS 1.2, RSA key transport refused" "fail: *handshake_failure*" localhost $port $r
+serve $c -www -tls1_2 -cipher ECDHE-RSA-AES128-SHA256 && check "TLS 1.2, CBC refused" "fail: *handshake_failure*" localhost $port $r
+serve $c -www -tls1_2 -cipher DHE-RSA-AES128-GCM-SHA256 && check "TLS 1.2, DHE refused" "fail: *handshake_failure*" localhost $port $r
+serve $c -www -tls1_2 -groups ffdhe2048:P-521 && check "TLS 1.2, no common group" "fail: *handshake_failure*" localhost $port $r
+serve $c -www -tls1_2 && check "TLS 1.2, wrong host" "fail: *not for this host name*" example.com $port $r
+serve -cert $pki/old.pem -key $pki/ec.key -cert_chain $pki/inter.pem -www -tls1_2 && check "TLS 1.2, expired" "fail: *expired*" localhost $port $r
+serve -cert $pki/cli.pem -key $pki/ec.key -cert_chain $pki/inter.pem -www -tls1_2 && check "TLS 1.2, clientAuth only" "fail: *serverAuth*" localhost $port $r
+serve $c -www -tls1_2 -verify 1 && check "TLS 1.2, CertificateRequest" "ok c02f *" localhost $port $r
+serve $c -www -tls1_2 -status_file $pki/ocsp-good.der && check "TLS 1.2, OCSP staple, good" "ok c02f *" localhost $port $r
+serve $c -www -tls1_2 -status_file $pki/ocsp-rev.der && check "TLS 1.2, OCSP staple, revoked" "fail: *is revoked*" localhost $port $r
+serve $m0 -www -tls1_2 && check "TLS 1.2, must-staple, no staple" "fail: *must-staple*" localhost $port $r
 # stapled OCSP responses (RFC 8446 4.4.2.1) and must-staple (RFC 7633)
 serve $c -www -status_file $pki/ocsp-good.der && check "OCSP staple, good" "ok 1301 *" localhost $port $r
 serve $c -www -status_file $pki/ocsp-rev.der && check "OCSP staple, revoked" "fail: *is revoked*" localhost $port $r
@@ -128,7 +152,8 @@ m="-cert $pki/ms.pem -key $pki/ec.key -cert_chain $pki/inter.pem"
 serve $m -www && check "must-staple, no staple" "fail: *must-staple*" localhost $port $r
 serve $m -www -status_file $pki/ocsp-ms.der && check "must-staple, stapled" "ok 1301 *" localhost $port $r
 dd if=/dev/zero bs=1000 count=300 2>/dev/null | tr '\0' 'x' > "$tmp/big.txt"
-serve $c -WWW $hg && check "a 300 kB reply" "ok 1301 $hy 0 3000[0-9][0-9]" localhost $port $r /big.txt
+serve $c -WWW -tls1_2 && check "TLS 1.2, a 300 kB reply" "ok c02f 001d 0 3000[0-9][0-9] 0303 1" localhost $port $r /big.txt
+serve $c -WWW $hg && check "a 300 kB reply" "ok 1301 $hy 0 3000[0-9][0-9] 0304 1" localhost $port $r /big.txt
 
 # the tool's client: GET over TLS, the system bundle overridden
 getc() {

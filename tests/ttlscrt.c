@@ -303,7 +303,16 @@ static void bundles(void) {
   NQTEQI(nqtlnew(&t, "localhost", (const uint8_t *)a, n, &io), NQENOSUP);
   NQTCHK(t == NULL);
 #else
-  NQTEQI(nqtlnew(&t, "localhost", NULL, 0, &io), NQEARG);
+  /* no bundle: the system's anchors, or NQENOSUP where there are none;
+   * a bundle named by SSL_CERT_FILE that cannot be read is NQEIO */
+  {
+    int sk = nqtlnew(&t, "localhost", NULL, 0, &io);
+    NQTCHK(sk == NQOK || sk == NQENOSUP);
+    NQTCHK(sk == NQOK ? t != NULL && t->nanc > 0 : t == NULL);
+    nqtlfree(t);
+  }
+  NQTEQI(nqtlnew(&t, "localhost", NULL, 1, &io), NQEARG);
+  NQTEQI(nqtlnew(&t, "localhost", (const uint8_t *)a, 0, &io), NQEARG);
   NQTEQI(nqtlnew(&t, "localhost", (const uint8_t *)a, n, &io), NQOK);
   NQTEQI(nqtlwr(t, (const uint8_t *)"x", 1), NQESTATE);
   nqtlfree(t);

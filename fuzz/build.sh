@@ -23,7 +23,10 @@
 # parameter set in the ACVP sigVer and encapDecap sets; fenc from all of
 # these as text; fsym from patterns of every function and length class;
 # ftls from the RFC 8448 server flight (fuzz/t8448.py),
-# ftlsc from the TLS test PKI (tests/vectors/tls/pki); farm, fcms, fpgp
+# ftlsc from the TLS test PKI (tests/vectors/tls/pki); ftls12 from the
+# TLS 1.2 sessions recorded in tests/vectors/tls/t12 (each server flight,
+# under each option byte); fhttp from HTTP replies of every framing,
+# with a piece-size byte first; farm, fcms, fpgp
 # and fkst from armors, certificates, messages and bundles the Python
 # package makes (fuzz/seed.py). fdiff's corpus
 # also keeps inputs found by fuzzing that reach new coverage; to add more,
@@ -108,6 +111,9 @@ for f in rsa_root rsa_inter rsa_inter2 rsa_leaf_good ec_root ml_root; do
   cp "$d/der/local/$f.der" "$out/fix/"
 done
 cp "$d/cap/tsa/root.der" "$out/fix/tsa_root.der"
+# ftls12: a recorded TLS 1.2 session's ClientHello and time, and its root
+cp "$d/tls/t12/rsa-ems.txt" "$out/fix/t12.txt"
+cp "$d/tls/pki/root.pem" "$out/fix/t12root.pem"
 cp "$d/cap/sample/noqtis.sig" "$out/fix/cap/"
 for f in a.txt empty data/b.csv data/deep/c.bin; do
   cp "$d/cap/sample/$f" "$out/fix/cap/$f"

@@ -1448,9 +1448,12 @@ typedef struct {
 /* A client for host (a DNS name, sent as SNI and matched against the
  * certificate, or an IPv4 / IPv6 literal matched against its
  * addresses) that trusts the certificates in ca (a PEM bundle or one
- * DER certificate of calen bytes, copied). NQEDEC when ca holds no
- * certificate noqtis can read, NQEARG for a host name it will not
- * send. */
+ * DER certificate of calen bytes, copied), or with ca NULL and calen 0
+ * the system's: the PEM bundle SSL_CERT_FILE names, else the first of
+ * the Unix bundle paths (nqtlnew(3)), else on Windows the ROOT
+ * certificate store. NQEDEC when ca holds no certificate noqtis can
+ * read, NQENOSUP when no system anchors are found, NQEARG for a host
+ * name it will not send. */
 NQAPI int nqtlnew(nqtls **t, const char *host, const uint8_t *ca,
                   size_t calen, const nqtlio *io);
 /* Turns on Certificate Transparency for t, before nqtlhs: json (len
@@ -1480,6 +1483,23 @@ NQAPI int nqtlend(nqtls *t);
 NQAPI const char *nqtlwhy(const nqtls *t);
 /* Wipes and frees t; NULL is fine. */
 NQAPI void nqtlfree(nqtls *t);
+
+/* Options of a TLS client, before nqtlhs: NQTLV13 refuses TLS 1.2 (by
+ * default a server that does not speak TLS 1.3 is answered in TLS 1.2);
+ * NQTLEMS refuses a TLS 1.2 handshake without the extended master
+ * secret (RFC 7627; by default it is used whenever the server offers
+ * it). NQEARG for an unknown flag, NQESTATE once the handshake has
+ * begun. */
+#define NQTLV13 1u
+#define NQTLEMS 2u
+NQAPI int nqtlopt(nqtls *t, unsigned fl);
+/* What the handshake of t settled, after nqtlhs: the version (0x0304,
+ * 0x0303), the cipher suite and named group (their TLS code points),
+ * and *ems 1 when TLS 1.2 used the extended master secret (1 for TLS
+ * 1.3, which has it built in). Any pointer may be NULL. NQESTATE
+ * before the handshake is done. */
+NQAPI int nqtlinf(const nqtls *t, unsigned *ver, unsigned *suite,
+                  unsigned *grp, int *ems);
 
 #ifdef __cplusplus
 }

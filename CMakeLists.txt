@@ -154,7 +154,10 @@ endif()
 # src/tls compiles twice: for the library, and with NQTEST (its test
 # hooks, src/tls/tls.h) for the test library alone.
 file(GLOB NQSRC CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/*/*.c)
-file(GLOB NQTLSRC CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/tls/*.c)
+# src/web (the HTTPS client, nqhreq) goes with src/tls: the same two
+# builds, and nothing of it in the freestanding library
+file(GLOB NQTLSRC CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/tls/*.c
+     ${PROJECT_SOURCE_DIR}/src/web/*.c)
 list(REMOVE_ITEM NQSRC ${NQTLSRC})
 if(NQFREE)
   # the algorithm modules and the API over them; not cap/ (files and
@@ -227,6 +230,21 @@ target_include_directories(noqtis PUBLIC
 if(WIN32)
   target_link_libraries(noqtis PRIVATE bcrypt)
 endif()
+# with NQTLS the HTTPS client's sockets (src/web/net.c) and, on Windows,
+# the ROOT certificate store (src/tls/sys.c)
+set(NQNETLIBS "")
+if(NQTLS AND NOT NQFREE)
+  if(WIN32)
+    set(NQNETLIBS ws2_32 crypt32)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "SunOS")
+    set(NQNETLIBS socket nsl)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Haiku")
+    set(NQNETLIBS network)
+  endif()
+endif()
+if(NQNETLIBS)
+  target_link_libraries(noqtis PRIVATE ${NQNETLIBS})
+endif()
 if(NOT NQFREE AND CMAKE_DL_LIBS)
   # src/p11 loads PKCS #11 modules: dlopen, in libdl before glibc 2.34
   target_link_libraries(noqtis PRIVATE ${CMAKE_DL_LIBS})
@@ -255,6 +273,9 @@ if(NQTESTS)
   target_include_directories(nqint PUBLIC ${PROJECT_SOURCE_DIR}/include)
   if(WIN32)
     target_link_libraries(nqint PUBLIC bcrypt)
+  endif()
+  if(NQNETLIBS)
+    target_link_libraries(nqint PUBLIC ${NQNETLIBS})
   endif()
   if(NOT NQFREE AND CMAKE_DL_LIBS)
     target_link_libraries(nqint PUBLIC ${CMAKE_DL_LIBS})
@@ -484,6 +505,9 @@ endif()
 if(NOT WIN32 AND NOT NQFREE AND CMAKE_DL_LIBS)
   set(NQPCPRIV "-l${CMAKE_DL_LIBS}")
 endif()
+foreach(l ${NQNETLIBS})
+  set(NQPCPRIV "${NQPCPRIV} -l${l}")
+endforeach()
 configure_file(cmake/noqtis.pc.in noqtis.pc @ONLY)
 install(FILES ${PROJECT_BINARY_DIR}/noqtis.pc
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)

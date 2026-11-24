@@ -55,6 +55,13 @@
 #define NQTLA128 0x1301 /* TLS_AES_128_GCM_SHA256 */
 #define NQTLA256 0x1302 /* TLS_AES_256_GCM_SHA384 */
 #define NQTLC20 0x1303  /* TLS_CHACHA20_POLY1305_SHA256 */
+/* TLS 1.2 (t12.c): ECDHE with an AEAD, nothing else */
+#define NQTL2EA128 0xc02b /* TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 */
+#define NQTL2RA128 0xc02f /* TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 */
+#define NQTL2EA256 0xc02c /* TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 */
+#define NQTL2RA256 0xc030 /* TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 */
+#define NQTL2EC20 0xcca9  /* TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 */
+#define NQTL2RC20 0xcca8  /* TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256 */
 
 /* the record limits of section 5 */
 #define NQTLPT 16384           /* plaintext */
@@ -110,7 +117,7 @@ typedef struct {
 typedef struct {
   uint8_t sid[32];
   size_t sidn;
-  uint16_t suites[8];
+  uint16_t suites[12];
   size_t nsuite;
   uint16_t ext[NQTLXMAX];
   size_t next;
@@ -146,6 +153,16 @@ struct nqtls {
   nqtlio io;
   char host[256];
   int ip;               /* host is an address literal: 4 or 16 bytes */
+  unsigned fl;          /* nqtlopt's NQTLV13, NQTLEMS */
+  int v12;              /* the server answered in TLS 1.2 (t12.c) */
+  int ems;              /* TLS 1.2 with the extended master secret */
+  int stat;             /* TLS 1.2: status_request was acknowledged */
+  int ccsok;            /* TLS 1.2: the server's ChangeCipherSpec may come */
+  uint8_t srnd[32];     /* TLS 1.2: the server's random */
+  uint8_t *cs;          /* TLS 1.2: a copy of the CertificateStatus */
+  size_t csn;
+  uint8_t *sct;         /* TLS 1.2: a copy of the ServerHello's SCT list */
+  size_t sctn;
   uint8_t ipb[16];
   /* trust anchors, parsed from the caller's bundle (their bytes in ab) */
   uint8_t *ab;
@@ -190,6 +207,7 @@ struct nqtls {
   uint8_t cfk[NQHMAX];
   size_t rsl;           /* record_size_limit, 0 when none */
   nqtlkey rk, wk;
+  nqtlkey rkn;          /* TLS 1.2: the read key after ChangeCipherSpec */
   /* the server's certificates, parsed from a copy of its Certificate
    * message (cm) */
   uint8_t *cm;
@@ -297,6 +315,24 @@ int nqtlip(const char *s, uint8_t *out);
  * transcript hash th with the leaf key */
 int nqtlcv(nqtls *t, uint16_t scheme, const uint8_t *th, const uint8_t *sig,
            size_t sn);
+
+/* ---- TLS 1.2 (t12.c) ---- */
+
+/* the PRF of RFC 5246 section 5 with HMAC-h: n bytes of
+ * P_h(sec, label || seed) */
+int nqtlprf(nqhalg h, const uint8_t *sec, size_t sn, const char *label,
+            const uint8_t *seed, size_t sdn, uint8_t *out, size_t n);
+/* the hash of a TLS 1.2 suite, 0 for one not offered */
+nqhalg nqtl2h(uint16_t suite);
+/* a TLS 1.2 ServerHello (m, n bytes) */
+int nqtl2sh(nqtls *t, const uint8_t *m, size_t n);
+/* the rest of a TLS 1.2 handshake, after its ServerHello */
+int nqtl2hs(nqtls *t);
+
+/* the system's trust anchors (sys.c): a PEM text in *b (n bytes of a
+ * cap-byte nqmal buffer); NQENOSUP when none is found, NQEIO when
+ * SSL_CERT_FILE names a file that cannot be read */
+int nqtlsys(uint8_t **b, size_t *n, size_t *cap);
 
 /* ---- Certificate Transparency (ct.c) ---- */
 
