@@ -53,13 +53,21 @@ int nqslkgd(nqsalg alg, const uint8_t *seed, size_t seedlen,
   if (seedlen != 3 * (size_t)n) return NQEARG;
   if (pklen < p->pk || sklen < p->sk) return NQEBUF;
   if (pklen > p->pk || sklen > p->sk) return NQEARG;
+  NQWK(nqslws, ws);
+  if (NQWKNO(ws)) {
+    memset(pk, 0, p->pk);
+    memset(sk, 0, p->sk);
+    return NQEMEM;
+  }
   /* algorithm 18: the root of the top XMSS tree */
   if (nqslini(&c, p, seed + 2 * n, seed) != NQOK) {
     nqwipe(&c, sizeof c);
+    NQWKEND(ws);
     memset(pk, 0, p->pk);
     memset(sk, 0, p->sk);
     return NQERNG;
   }
+  c.wsec = ws->b;
   memset(a, 0, sizeof a);
   nqsalay(a, p->d - 1);
   nqsltrh(&c, 0, a, 0, p->hp, 0, root, NULL);
@@ -67,6 +75,7 @@ int nqslkgd(nqsalg alg, const uint8_t *seed, size_t seedlen,
   memcpy(sk + 3 * n, root, n);
   memcpy(pk, sk + 2 * n, 2 * (size_t)n);
   nqwipe(&c, sizeof c);
+  NQWKEND(ws);
   nqwipe(root, sizeof root);
   return NQOK;
 }
@@ -103,7 +112,8 @@ static void dsplit(const nqslp *p, const uint8_t *dg, uint64_t *tree,
 }
 
 /* sk is checked; rnd is opt_rand (n bytes); sig holds p->sig bytes.
- * NQOK, or NQERNG when the masks cannot be drawn (sig untouched). */
+ * NQOK, NQEMEM without its work area, or NQERNG when the masks cannot
+ * be drawn (sig untouched). */
 /* the check's FORS and hypertree verification through pointers the
  * compiler must read at each call, for the second verdict of sgn */
 static void (*volatile ffs2)(const nqslc *, const uint8_t *, const uint8_t *,
@@ -122,10 +132,14 @@ static int sgn(const nqslp *p, const uint8_t *sk, const uint8_t *pre,
   /* PK.seed || PK.root are the public key, published anyway */
   memcpy(pk, sk + 2 * n, 2 * (size_t)n);
   NQSLDECL(pk, 2 * (size_t)n);
+  NQWK(nqslws, ws);
+  if (NQWKNO(ws)) return NQEMEM;
   if (nqslini(&c, p, pk, sk) != NQOK) {
     nqwipe(&c, sizeof c);
+    NQWKEND(ws);
     return NQERNG;
   }
+  c.wsec = ws->b;
   /* R, the signature's first field, goes to sig only once msg has been
    * read for the last time (by H_msg), so sig may overlap msg */
   nqslpm(p, sk + n, rnd, pre, prelen, msg, msglen, r);
@@ -173,6 +187,7 @@ static int sgn(const nqslp *p, const uint8_t *sk, const uint8_t *pre,
     nqpend();
     rc = nqrel(sig, p->sig, v, tg, 2);
     nqwipe(&c, sizeof c);
+    NQWKEND(ws);
     nqwipe(dg, sizeof dg);
     nqwipe(fpk, sizeof fpk);
     return rc;
