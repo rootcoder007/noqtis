@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
-/* The TLS 1.3 client's public functions (noqtis.h, nqtl*). They exist in
- * every build; without the CMake option NQTLS they return NQENOSUP and
- * the client is reachable only from the tests, through nqtlmk. */
+/* The TLS client's public functions (noqtis.h, nqtl*). They exist in
+ * every build; with -DNQTLS=OFF they return NQENOSUP and the client is
+ * reachable only from the tests, through nqtlmk. */
 #include <string.h>
 
 #include "core/int.h"
