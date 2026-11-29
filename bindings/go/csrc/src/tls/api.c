@@ -138,9 +138,29 @@ int nqtle(nqtls *t) {
 int nqtlnew(nqtls **t, const char *host, const uint8_t *ca, size_t calen,
             const nqtlio *io) {
   if (t != NULL) *t = NULL;
+  uint8_t *b = NULL;
+  size_t n = 0, cap = 0;
+  int rc;
   if (!ON) return NQENOSUP;
-  if (ca == NULL || calen == 0) return NQEARG;
-  return nqtlmk(t, host, ca, calen, io);
+  if (ca != NULL && calen > 0) return nqtlmk(t, host, ca, calen, io);
+  if (ca != NULL || calen > 0) return NQEARG;
+  /* the system's anchors */
+  if ((rc = nqtlsys(&b, &n, &cap)) != NQOK) return rc;
+  rc = nqtlmk(t, host, b, n, io);
+  nqfree(b, cap);
+  return rc;
+}
+
+int nqtlo(nqtls *t, unsigned fl) {
+  if (t == NULL || (fl & ~(NQTLV13 | NQTLEMS)) != 0) return NQEARG;
+  if (t->chn != 0 || t->err != 0) return NQESTATE;
+  t->fl = fl;
+  return NQOK;
+}
+
+int nqtlopt(nqtls *t, unsigned fl) {
+  if (!ON) return NQENOSUP;
+  return nqtlo(t, fl);
 }
 
 int nqtlct(nqtls *t, const uint8_t *json, size_t len) {
@@ -175,6 +195,23 @@ int nqtlend(nqtls *t) {
   return ON ? nqtle(t) : NQENOSUP;
 }
 
+int nqtlinf(const nqtls *t, unsigned *ver, unsigned *suite, unsigned *grp,
+            int *ems) {
+  if (!ON) return NQENOSUP;
+  return nqtli(t, ver, suite, grp, ems);
+}
+
+int nqtli(const nqtls *t, unsigned *ver, unsigned *suite, unsigned *grp,
+          int *ems) {
+  if (t == NULL) return NQEARG;
+  if (t->st != NQTLUP) return NQESTATE;
+  if (ver != NULL) *ver = t->v12 ? 0x0303u : 0x0304u;
+  if (suite != NULL) *suite = t->suite;
+  if (grp != NULL) *grp = t->grp;
+  if (ems != NULL) *ems = t->v12 ? t->ems : 1;
+  return NQOK;
+}
+
 const char *nqtlwhy(const nqtls *t) {
   if (!ON) return "noqtis was built without NQTLS";
   if (t == NULL) return "";
@@ -188,6 +225,8 @@ void nqtlfree(nqtls *t) {
   if (t->kdk != NULL) nqfree(t->kdk, NQHYBSK);
   if (t->hm != NULL) nqfree(t->hm, t->hmcap);
   if (t->cm != NULL) nqfree(t->cm, t->cmn);
+  if (t->cs != NULL) nqfree(t->cs, t->csn);
+  if (t->sct != NULL) nqfree(t->sct, t->sctn);
   if (t->lg != NULL) nqfree(t->lg, t->nlg * sizeof *t->lg);
   if (t->lk != NULL) nqfree(t->lk, t->lkn);
   nqfree(t, sizeof *t);

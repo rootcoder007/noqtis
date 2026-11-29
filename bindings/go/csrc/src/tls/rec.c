@@ -41,6 +41,65 @@ static int open1(const nqtlkey *k, const uint8_t *aad, uint8_t *in,
   return nqgcmd(&k->g, nc, 12, aad, 5, in, n - 16, in + n - 16, 16, in);
 }
 
+/* TLS 1.2 (RFC 5246 6.2.3.3): the additional data is seq, type, version
+ * and the plaintext's length; AES-GCM's nonce is the 4-byte salt and 8
+ * explicit bytes in the record (RFC 5288 3: the sequence number here),
+ * ChaCha20-Poly1305's the IV XOR the sequence number (RFC 7905 2) */
+static void aad12(const nqtlkey *k, int ty, size_t n, uint8_t *a) {
+  int i;
+  for (i = 0; i < 8; i++) a[i] = (uint8_t)(k->seq >> (56 - 8 * i));
+  a[8] = (uint8_t)ty;
+  a[9] = 3;
+  a[10] = 3;
+  a[11] = (uint8_t)(n >> 8);
+  a[12] = (uint8_t)n;
+}
+
+/* in (n bytes) to out: the explicit nonce (GCM), ciphertext, tag; the
+ * record's length into *len */
+static int seal12(const nqtlkey *k, int ty, const uint8_t *in, size_t n,
+                  uint8_t *out, size_t *len) {
+  uint8_t a[13], nc[12];
+  int i;
+  aad12(k, ty, n, a);
+  if (k->suite == NQTL2EC20 || k->suite == NQTL2RC20) {
+    nonce(k, nc);
+    *len = n + 16;
+    return nqccpe(k->ck, 32, nc, 12, a, 13, in, n, out, out + n);
+  }
+  memcpy(nc, k->iv, 4);
+  memcpy(nc + 4, a, 8);
+  memmove(out + 8, in, n);
+  memcpy(out, a, 8);
+  *len = 8 + n + 16;
+  i = nqgcme(&k->g, nc, 12, a, 13, out + 8, n, out + 8, out + 8 + n);
+  return i;
+}
+
+/* the record body p (len bytes) of type ty decrypted in place; the
+ * plaintext at p + *off, *pn bytes */
+static int open12(const nqtlkey *k, int ty, uint8_t *p, size_t len,
+                  size_t *off, size_t *pn) {
+  uint8_t a[13], nc[12];
+  if (k->suite == NQTL2EC20 || k->suite == NQTL2RC20) {
+    if (len < 16) return NQEDEC;
+    aad12(k, ty, len - 16, a);
+    nonce(k, nc);
+    *off = 0;
+    *pn = len - 16;
+    return nqccpd(k->ck, 32, nc, 12, a, 13, p, len - 16, p + len - 16, 16,
+                  p);
+  }
+  if (len < 24) return NQEDEC;
+  aad12(k, ty, len - 24, a);
+  memcpy(nc, k->iv, 4);
+  memcpy(nc + 4, p, 8);
+  *off = 8;
+  *pn = len - 24;
+  return nqgcmd(&k->g, nc, 12, a, 13, p + 8, len - 24, p + len - 16, 16,
+                p + 8);
+}
+
 /* ---- sending ---- */
 
 /* one record of at most NQTLPT bytes; no change to the error state */
@@ -54,6 +113,14 @@ static int put(nqtls *t, int ty, const uint8_t *b, size_t n) {
   if (!t->wk.on) {
     len = n;
     if (n > 0) memcpy(w + 5, b, n);
+  } else if (t->v12) {
+    if (t->wk.seq == UINT64_MAX) return NQELIM;
+    if (seal12(&t->wk, ty, b, n, w + 5, &len) != NQOK) return NQEARG;
+    t->wk.seq++;
+    w[2] = 3;
+    w[3] = (uint8_t)(len >> 8);
+    w[4] = (uint8_t)len;
+    return t->io.wr(t->io.user, w, 5 + len) == NQOK ? NQOK : NQEIO;
   } else {
     if (t->wk.seq == UINT64_MAX) return NQELIM;
     /* TLSInnerPlaintext: content, type, no padding */
@@ -185,6 +252,11 @@ int nqtlrec(nqtls *t) {
     if (h[1] != 3) {
       return nqtlfail(t, NQEDEC, 50, "the server's reply is not TLS");
     }
+    /* TLS 1.2 after its ServerHello: the version of every record is
+     * 0x0303 (RFC 5246 6.2.1); TLS 1.3 ignores the field (8446 5.1) */
+    if (t->v12 && h[2] != 3) {
+      return nqtlfail(t, NQEDEC, 70, "a TLS 1.2 record of another version");
+    }
     if (len > (t->rk.on ? NQTLCT : NQTLPT)) {
       return nqtlfail(t, NQEDEC, 22, "a record over the size limit");
     }
@@ -194,6 +266,22 @@ int nqtlrec(nqtls *t) {
     t->rbn = 5 + len;
     /* an unprotected change_cipher_spec of one byte 01 is dropped until
      * the server's Finished (section 5); anything else is an error */
+    if (ty == NQTLCCS && t->v12) {
+      /* TLS 1.2: the one ChangeCipherSpec, unprotected, after the
+       * client's Finished and on a message boundary; the server's
+       * write key takes over */
+      if (!t->ccsok || t->rk.on || len != 1 || p[0] != 1) {
+        return nqtlfail(t, NQEDEC, 10, "an unexpected change_cipher_spec");
+      }
+      if (t->hmn != t->hmoff) {
+        return nqtlfail(t, NQEDEC, 10, "a handshake message across a key "
+                        "change");
+      }
+      t->rk = t->rkn;
+      nqwipe(&t->rkn, sizeof t->rkn);
+      t->ccsok = 0;
+      continue;
+    }
     if (ty == NQTLCCS) {
       if (t->st >= NQTLSFIN || len != 1 || p[0] != 1) {
         return nqtlfail(t, NQEDEC, 10, "an unexpected change_cipher_spec");
@@ -207,6 +295,24 @@ int nqtlrec(nqtls *t) {
       }
       t->pp = 0;
       t->pn = len;
+    } else if (t->v12) {
+      size_t off = 0, pn = 0;
+      if (ty != NQTLHS && ty != NQTLALERT && ty != NQTLAPP) {
+        return nqtlfail(t, NQEDEC, 10, "a record of an unexpected type");
+      }
+      if (t->rk.seq == UINT64_MAX) {
+        return nqtlfail(t, NQELIM, 80, "the record sequence is exhausted");
+      }
+      if (open12(&t->rk, ty, p, len, &off, &pn) != NQOK) {
+        return nqtlfail(t, NQEVRFY, 20, "a record does not decrypt "
+                        "(bad_record_mac)");
+      }
+      t->rk.seq++;
+      if (pn > NQTLPT) {
+        return nqtlfail(t, NQEDEC, 22, "a record over the plaintext limit");
+      }
+      t->pp = off;
+      t->pn = pn;
     } else {
       uint8_t a[5];
       if (ty != NQTLAPP) {
@@ -251,8 +357,8 @@ int nqtlrec(nqtls *t) {
       if (t->pn != 2) {
         return nqtlfail(t, NQEDEC, 50, "a malformed alert");
       }
-      lv = p[0];
-      d = p[1];
+      lv = p[t->pp];
+      d = p[t->pp + 1];
       if (d == 0) {
         t->eof = 1;
         t->pn = 0;
