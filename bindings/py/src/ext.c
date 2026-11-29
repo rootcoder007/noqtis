@@ -10,6 +10,18 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
+/* Headers of 3.13 and later no longer send the # formats to the
+ * Py_ssize_t entry points, which a 3.9-3.12 interpreter needs: a wheel
+ * built there for the cp39 stable ABI would raise SystemError at every
+ * call. Both entry points are in the stable ABI of every version. */
+#if defined(Py_LIMITED_API) && Py_LIMITED_API + 0 < 0x030d0000 && \
+    PY_VERSION_HEX >= 0x030d0000
+PyAPI_FUNC(int) _PyArg_ParseTuple_SizeT(PyObject *, const char *, ...);
+PyAPI_FUNC(PyObject *) _Py_BuildValue_SizeT(const char *, ...);
+#define PyArg_ParseTuple _PyArg_ParseTuple_SizeT
+#define Py_BuildValue _Py_BuildValue_SizeT
+#endif
+
 #include <string.h>
 
 #include "noqtis.h"
