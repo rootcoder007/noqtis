@@ -21,14 +21,14 @@ __all__ = ["TRUST_FULL", "TRUST_MARGINAL", "TRUST_NEVER", "TRUST_ULTIMATE",
            "Key", "add", "addcert", "certify", "delete", "export", "get",
            "imports", "keys", "trust", "url"]
 
-TRUST_UNKNOWN = 0
-TRUST_NEVER = 1
-TRUST_MARGINAL = 2
-TRUST_FULL = 3
-TRUST_ULTIMATE = 4   # the owner's own key
-VALID_NONE = 0
-VALID_MARGINAL = 1
-VALID_FULL = 2
+TRUST_UNKNOWN = 0    #: trust not set
+TRUST_NEVER = 1      #: never trusted to certify
+TRUST_MARGINAL = 2   #: trusted marginally: three such certify a key
+TRUST_FULL = 3       #: trusted fully: one certifies a key
+TRUST_ULTIMATE = 4   #: the owner's own key
+VALID_NONE = 0       #: not valid
+VALID_MARGINAL = 1   #: one or two marginal certifications
+VALID_FULL = 2       #: fully valid
 
 _Dir = Union[str, bytes, "os.PathLike[str]", "os.PathLike[bytes]"]
 

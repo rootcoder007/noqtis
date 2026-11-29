@@ -25,24 +25,24 @@ __all__ = ["CLEAR", "DETACHED", "ED25519", "INLINE", "MESSAGE", "MLDSA65",
            "sign", "verify"]
 
 # the algorithms, by their OpenPGP numbers
-X25519 = 25      # an encryption subkey (RFC 9580)
-ED25519 = 27
-MLDSA65 = 30     # ML-DSA-65 with Ed25519
-SLH128S = 32     # SLH-DSA-SHAKE-128s
-SLH128F = 33
-SLH256S = 34
-MLKEM768 = 35    # ML-KEM-768 with X25519, an encryption subkey
+X25519 = 25      #: X25519, an encryption subkey (RFC 9580)
+ED25519 = 27     #: Ed25519 (RFC 9580)
+MLDSA65 = 30     #: ML-DSA-65 with Ed25519
+SLH128S = 32     #: SLH-DSA-SHAKE-128s
+SLH128F = 33     #: SLH-DSA-SHAKE-128f
+SLH256S = 34     #: SLH-DSA-SHAKE-256s
+MLKEM768 = 35    #: ML-KEM-768 with X25519, an encryption subkey
 
 # how sign signs
-INLINE = 0       # a signed message that carries the data
-DETACHED = 1     # the signature alone
-CLEAR = 2        # the text with the armored signature under it
+INLINE = 0       #: sign: a signed message that carries the data
+DETACHED = 1     #: sign: the signature alone
+CLEAR = 2        #: sign: the text with the armored signature under it
 
 # the kinds of armor
-MESSAGE = 1
-PUBLICKEY = 2
-PRIVATEKEY = 3
-SIGNATURE = 4
+MESSAGE = 1      #: armor of a message
+PUBLICKEY = 2    #: armor of a certificate (public key)
+PRIVATEKEY = 3   #: armor of a secret key
+SIGNATURE = 4    #: armor of a detached signature
 
 
 class Key(NamedTuple):
