@@ -250,7 +250,7 @@ row.
 .It Fl -lineage Ar input-dir
 The folder of a capsule that may be one of the inputs of
 .Ar dir
-(a format 2 capsule sealed with
+(a format 3 or 2 capsule sealed with
 .Xr noqtis-seal 1
 .Fl -input ) ,
 up to 32 times.
@@ -525,7 +525,7 @@ A capsule published on a web server, without downloading it by hand:
 $ noqtis check -p me.pub https://example.org/data/results/
 .Ed
 .Pp
-Only one file of a format 2 capsule, and its inputs:
+Only one file of a capsule, and its inputs:
 .Bd -literal -offset indent
 $ noqtis check -p me.pub --only data/in.csv results
 $ noqtis check -p me.pub --lineage raw results

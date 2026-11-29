@@ -337,7 +337,7 @@ NQDAPI int nqdunpack(const char *file, const char *dir, int rm, char *why,
 /* ---- chains ---- */
 
 /* Checks the chain of capsules dirs[0..n), oldest first: an append-only
- * log in which each capsule after the first is sealed in format 2 with
+ * log in which each capsule after the first is sealed in format 3 or 2 with
  * the one before as its only input (noqtis seal --input). Each link is
  * checked as nqchkx checks it with o (NULL: none; o's only and lineage
  * are not used); each names exactly the id of the link before it, read
