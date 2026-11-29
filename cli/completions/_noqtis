@@ -330,6 +330,19 @@ _noqtis_cmd() {
       _arguments ':dir:_files -/' ':file:_files' ':salt:_files' ;;
     cite)
       _arguments '--format=[the format]:format:(cff bibtex)' ':dir:_files -/' ;;
+    get)
+      _arguments \
+        '(-o --out)'{-o,--out=}'[write the body to a file]:file:_files' \
+        '(-I --head)'{-I,--head}'[HEAD: the head only]' \
+        '(-i --info)'{-i,--info}'[print the head and the TLS used]' \
+        '*'{-H,--header=}'[a header line to send]:line:' \
+        '--ca=[trust this PEM bundle]:file:_files' \
+        '--secs=[seconds for the request]:seconds:' \
+        '--max=[the largest body]:bytes:' \
+        '--plain[allow http://]' '--any-host[redirects to other hosts]' \
+        '--no-fallback[refuse TLS 1.2]' \
+        '--ems[TLS 1.2 only with the extended master secret]' \
+        ':url:_urls' ;;
     src)
       _arguments \
         '1:action:(add resolve fetch refresh list)' \
@@ -411,6 +424,6 @@ _arguments -C \
     env\:"record the environment"
     commit\:"commit to a file, to reveal it later"
     reveal\:"check a file against a commitment"
-    cite\:"print how to cite the data"
+    cite\:"print how to cite the data" get\:"fetch a URL over HTTPS"
     algs\:"list the algorithms" version\:"print the version"))' \
   '*::arg:_noqtis_cmd'

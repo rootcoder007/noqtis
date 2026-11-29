@@ -694,6 +694,32 @@ static const nccmd cmds[] = {
    "  and total size, and whether a timestamp is there. Nothing is\n"
    "  checked: run `noqtis check` for that. Exit 0 when the seal and the\n"
    "  manifest parse, 1 when one does not, 2 on a usage or folder error.\n"},
+  {"get", nchget, "fetch a URL over HTTPS (the library's client)",
+   "usage: noqtis get [-o <file>] [-I] [-i] [-H <line>]... [--ca <pem>]\n"
+   "                  [--secs <n>] [--max <bytes>] [--plain] [--any-host]\n"
+   "                  [--no-fallback] [--ems] <url>\n"
+   "  One GET (or HEAD with -I) of <url> with nqhreq: TLS 1.3, or TLS 1.2\n"
+   "  with ECDHE and AES-GCM or ChaCha20-Poly1305 where the server has no\n"
+   "  1.3, the certificate checked against the system's trust anchors or\n"
+   "  --ca's. The body goes to standard output as it arrives, or with -o\n"
+   "  to <file>, written only when the whole reply came. Redirects are\n"
+   "  followed on the same server, never from https to http. Exit 0 for\n"
+   "  a 2xx reply, 1 for any other status or a failed request, 2 on a\n"
+   "  usage error.\n"
+   "  -o      write the body to <file> (replaced) instead\n"
+   "  -I      HEAD: the reply's head to standard error, no body\n"
+   "  -i      also print the reply's head, the TLS version, suite and\n"
+   "          group, and the final URL to standard error\n"
+   "  -H      a header line \"Name: value\" to send (up to 32); not Host\n"
+   "          or the framing headers; dropped on a redirect to another host\n"
+   "  --ca    trust the certificates of this PEM bundle (or one DER\n"
+   "          certificate) instead of the system's\n"
+   "  --secs  seconds for the whole request (default 300)\n"
+   "  --max   the largest body taken with -o (default 64 MiB)\n"
+   "  --plain allow http:// (no TLS)\n"
+   "  --any-host  follow redirects to other hosts\n"
+   "  --no-fallback refuse TLS 1.2\n"
+   "  --ems   refuse TLS 1.2 without the extended master secret\n"},
   {"algs", ncalgs, "list algorithms and sizes",
    "usage: noqtis algs\n"},
   {"selftest", ncself, "run the known-answer self-test",

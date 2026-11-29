@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # fish completion for noqtis(1).
 
-set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain algs selftest version
+set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest version
 set -l algs ML-DSA-44 ML-DSA-65 ML-DSA-87 SLH-DSA-SHA2-128s SLH-DSA-SHA2-128f \
     SLH-DSA-SHA2-192s SLH-DSA-SHA2-192f SLH-DSA-SHA2-256s SLH-DSA-SHA2-256f \
     SLH-DSA-SHAKE-128s SLH-DSA-SHAKE-128f SLH-DSA-SHAKE-192s \
@@ -124,6 +124,7 @@ complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a env -d 'record 
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a commit -d 'commit to a file, to reveal it later'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a reveal -d 'check a file against a commitment'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a cite -d 'print how to cite the data'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a get -d 'fetch a URL over HTTPS'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a algs -d 'list the algorithms'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a version -d 'print the version'
 
@@ -278,6 +279,19 @@ complete -c noqtis -n "__fish_seen_subcommand_from commit" -l after -x -d 'not b
 complete -c noqtis -n "__fish_seen_subcommand_from commit" -s o -l out -r -F -d 'the salt file'
 complete -c noqtis -n "__fish_seen_subcommand_from commit" -s f -l force -d 'replace the salt file'
 complete -c noqtis -n "__fish_seen_subcommand_from cite" -l format -x -a "cff bibtex" -d 'the format'
+
+# noqtis get
+complete -c noqtis -n "__fish_seen_subcommand_from get" -s o -l out -r -F -d 'write the body to a file'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -s I -l head -d 'HEAD: the head only'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -s i -l info -d 'print the head and TLS used'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -s H -l header -x -d 'a header line to send'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l ca -r -F -d 'trust this PEM bundle'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l secs -x -d 'seconds for the request'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l max -x -d 'the largest body'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l plain -d 'allow http://'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l any-host -d 'redirects to other hosts'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l no-fallback -d 'refuse TLS 1.2'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l ems -d 'TLS 1.2 only with the extended master secret'
 
 # noqtis pack
 complete -c noqtis -n "__fish_seen_subcommand_from pack; and not __fish_seen_subcommand_from init build check unpack" -a "init build check unpack"

@@ -44,6 +44,9 @@ typedef struct {
 int ncargs(const char *cmd, int argc, char **argv, const ncopt *o,
            size_t n, int *npos, int *help);
 
+/* `noqtis get` (get.c) */
+int nchget(int argc, char **argv);
+
 /* ---- messages ---- */
 
 void ncmsg(const char *cmd, const char *fmt, ...);

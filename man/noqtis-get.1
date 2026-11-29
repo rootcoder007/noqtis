@@ -1,0 +1,85 @@
+.\" SPDX-License-Identifier: MIT OR Apache-2.0
+.Dd November 29, 2026
+.Dt NOQTIS-GET 1
+.Os
+.Sh NAME
+.Nm noqtis-get
+.Nd fetch a URL over HTTPS with the library's client
+.Sh SYNOPSIS
+.Nm noqtis get
+.Op Fl o Ar file
+.Op Fl I
+.Op Fl i
+.Op Fl H Ar line
+.Op Fl -ca Ar pem
+.Op Fl -secs Ar n
+.Op Fl -max Ar bytes
+.Op Fl -plain
+.Op Fl -any-host
+.Op Fl -no-fallback
+.Op Fl -ems
+.Ar url
+.Sh DESCRIPTION
+Makes one GET (or HEAD) request of
+.Ar url
+with
+.Xr nqhreq 3 ,
+the HTTP/1.1 client of the library over its own TLS client: TLS 1.3, or
+TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305 only) with a server
+that has no TLS 1.3, the server's certificate checked against the
+system's trust anchors
+.Pq Xr nqtlnew 3
+or those of
+.Fl -ca .
+The body goes to standard output as it arrives.
+Redirects (301, 302, 303, 307, 308; at most 5) are followed on the same
+server, never from https to http.
+No proxy, cookie or compression is used.
+.Bl -tag -width Ds
+.It Fl o , Fl -out Ar file
+Write the body to
+.Ar file
+(replaced), only once the whole reply came; at most 64 MiB unless
+.Fl -max
+says otherwise.
+.It Fl I , Fl -head
+Send HEAD and print the reply's head to standard error.
+.It Fl i , Fl -info
+Also print the reply's head, the TLS version, cipher suite and group
+(TLS code points, in hexadecimal), whether TLS 1.2 used the extended
+master secret, and the final URL, to standard error.
+.It Fl H , Fl -header Ar line
+A header line
+.Ql Name: value
+to send; up to 32.
+Host, Content-Length, Transfer-Encoding, Connection, Accept-Encoding,
+TE, Upgrade and Trailer are the client's own.
+The lines are not sent after a redirect to another host.
+.It Fl -ca Ar pem
+Trust the certificates of this PEM bundle (or one DER certificate)
+instead of the system's.
+.It Fl -secs Ar n
+Seconds for the whole request, name lookups and redirects included
+(default 300).
+.It Fl -max Ar bytes
+The largest body taken with
+.Fl o .
+.It Fl -plain
+Allow an http:// URL, without TLS.
+.It Fl -any-host
+Follow redirects to other hosts.
+.It Fl -no-fallback
+Refuse TLS 1.2.
+.It Fl -ems
+Refuse TLS 1.2 without the extended master secret (RFC 7627).
+.El
+.Sh EXIT STATUS
+0 for a 2xx reply, 1 for any other status or a request that failed
+(name, connection, timeout, certificate, a reply that is not well
+formed), 2 on a usage error.
+.Sh EXAMPLES
+.Dl noqtis get -o data.csv https://data.ontario.ca/dataset.csv
+.Dl noqtis get -i -I https://www150.statcan.gc.ca/
+.Sh SEE ALSO
+.Xr nqhreq 3 ,
+.Xr nqtlnew 3

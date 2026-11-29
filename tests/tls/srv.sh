@@ -5,7 +5,7 @@
 # PKI of tests/vectors/tls/pki. OpenSSL is only the peer here; noqtis
 # never links it. Run by ctest as
 #
-#   sh srv.sh path/to/tlcli [path/to/tlget on|off]
+#   sh srv.sh path/to/tlcli [path/to/tlget on|off [path/to/noqtis]]
 #
 # Each case starts a server, runs tlcli (or tlget, the tool's HTTP
 # client) and checks the first line it prints against a pattern. Exit 0
@@ -14,6 +14,7 @@ set -u
 cli=$1
 get=${2:-}
 tlson=${3:-off}
+nq=${4:-}
 pki=$(cd "$(dirname "$0")/../vectors/tls/pki" && pwd)
 o=${OPENSSL:-openssl}
 tmp=$(mktemp -d)
@@ -234,6 +235,24 @@ if [ -n "$get" ]; then
     http://a.example:8000/p http://a.example:9000/q
   getc "refuse, scheme-relative to another host" "other" "$get" -s \
     http://a.example/p //c.example/z
+fi
+
+# noqtis get (cli/get.c over nqhreq): the body, or the head with -i
+if [ -n "$nq" ] && [ "$tlson" = on ]; then
+  u=https://localhost
+  tcli=$cli
+  cli=$nq
+  serve $c -www $hg && check "get, TLS 1.3" "<HTML>*" get --ca $r $u:$port/
+  serve $c -www -alpn http/1.1 && check "get, ALPN http/1.1" "<HTML>*" get --ca $r $u:$port/
+  serve $c -www -tls1_2 -no_ems && check "get, TLS 1.2 no EMS" "<HTML>*" get --ca $r $u:$port/
+  serve $c -www -tls1_2 -no_ems && check "get --ems, TLS 1.2 no EMS" "noqtis get: *extended master secret*" get --ems --ca $r $u:$port/
+  serve $c -www -tls1_2 && check "get --no-fallback, TLS 1.2" "noqtis get: *protocol_version*" get --no-fallback --ca $r $u:$port/
+  serve $c -www && check "get -o -i" "HTTP/1.0 200 ok*" get -i -o "$tmp/body" --ca $r $u:$port/
+  serve -cert $pki/old.pem -key $pki/ec.key -cert_chain $pki/inter.pem -www && check "get, expired" "noqtis get: *expired*" get --ca $r $u:$port/
+  serve $c -www && check "get, system anchors only" "noqtis get: *no valid path*" get $u:$port/
+  check "get, http:// without --plain" "noqtis get: *http:// URL, without TLS*" get http://localhost:1/
+  check "get, no URL" "noqtis get: give one URL" get
+  cli=$tcli
 fi
 
 echo "srv.sh: $n cases, $fails failed"
