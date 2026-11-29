@@ -298,6 +298,7 @@ int nqtlfail(nqtls *t, int rc, int alert, const char *why);
 
 int nqtlhand(nqtls *t);
 /* reads what a ClientHello offered */
+int nqtlalpn(const uint8_t *e, size_t n);
 int nqtlscan(const uint8_t *ch, size_t n, nqtloff *o);
 /* post-handshake messages (NewSessionTicket, KeyUpdate) */
 int nqtlpost(nqtls *t, const uint8_t *m, size_t n);
