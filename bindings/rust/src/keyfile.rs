@@ -454,7 +454,7 @@ pub fn write(file: impl AsRef<Path>, alg: &str, kind: &str, key: &[u8], force: b
     writep(file, alg, kind, key, force, None)
 }
 
-/// [`write`], with a secret key kept under `passphrase` when given.
+/// [`write()`], with a secret key kept under `passphrase` when given.
 pub fn writep(
     file: impl AsRef<Path>,
     alg: &str,

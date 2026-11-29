@@ -1181,7 +1181,7 @@ pub struct Pkg {
     pub source: String,
 }
 
-/// What [`env`] records besides the platform.
+/// What [`env()`] records besides the platform.
 #[derive(Debug, Clone, Default)]
 pub struct Env {
     /// The random number generator (its kind) and its seed.
@@ -1192,7 +1192,7 @@ pub struct Env {
     pub packages: Option<Vec<Pkg>>,
 }
 
-/// The lock files [`env`] records when they are at the top of the folder.
+/// The lock files [`env()`] records when they are at the top of the folder.
 pub const LOCKS: [&str; 12] = [
     "renv.lock",
     "uv.lock",
