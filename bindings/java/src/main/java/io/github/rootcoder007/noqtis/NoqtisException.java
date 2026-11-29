@@ -66,7 +66,12 @@ public class NoqtisException extends RuntimeException {
     return why == null || why.isEmpty() ? m : m + ": " + why;
   }
 
-  /** The library's message for an {@code NQE*} code ({@code nqerr}). */
+  /**
+   * The library's message for an {@code NQE*} code ({@code nqerr}).
+   *
+   * @param code an {@code NQE*} code
+   * @return its message
+   */
   public static String errmsg(int code) {
     try {
       return Native.str((MemorySegment) Native.NQERR.invoke(code));
@@ -75,17 +80,29 @@ public class NoqtisException extends RuntimeException {
     }
   }
 
-  /** The {@code NQE*} code, a negative number. */
+  /**
+   * The {@code NQE*} code, a negative number.
+   *
+   * @return the code
+   */
   public int code() {
     return code;
   }
 
-  /** The code as a {@link Code}. */
+  /**
+   * The code as a {@link Code}.
+   *
+   * @return the code's constant
+   */
   public Code kind() {
     return Code.of(code);
   }
 
-  /** The library's message for the code ({@code nqerr}). */
+  /**
+   * The library's message for the code ({@code nqerr}).
+   *
+   * @return the message
+   */
   public String nqerr() {
     return nqerr;
   }

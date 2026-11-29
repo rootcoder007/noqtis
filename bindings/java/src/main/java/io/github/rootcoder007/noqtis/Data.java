@@ -844,7 +844,12 @@ public final class Data {
    */
   public record Addr(String kind, String url) {}
 
-  /** The resolved address of a source and, for the Wayback Machine, the copy's time. */
+  /**
+   * The resolved address of a source and, for the Wayback Machine, the copy's time.
+   *
+   * @param url the address
+   * @param time the copy's time, empty for the other portals
+   */
   public record Resolved(String url, String time) {}
 
   private static final String[] KINDS = {"", "url", "portal", "mirror", "archived"};
