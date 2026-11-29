@@ -74,6 +74,7 @@ func (r *Report) Get(check string) (Row, bool) {
 	return Row{}, false
 }
 
+// String gives one line per check: ok or FAIL, its name and its detail.
 func (r *Report) String() string {
 	var b strings.Builder
 	for _, x := range r.Rows {

@@ -40,6 +40,7 @@ type Error struct {
 	Why  string
 }
 
+// Error gives the message, and the reason when there is one.
 func (e *Error) Error() string {
 	if e.Why == "" {
 		return "noqtis: " + e.Msg
