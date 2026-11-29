@@ -29,6 +29,14 @@ classifiers = [
   "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+# the Sphinx manual (docs/); never needed to use the package
+docs = [
+  "sphinx>=8,<9; python_version >= '3.10'",
+  "myst-parser>=4; python_version >= '3.10'",
+  "sphinx-mathjax-offline>=0.0.2; python_version >= '3.10'",
+]
+
 [project.urls]
 Homepage = "https://noqtis.dev/"
 Repository = "https://github.com/rootcoder007/noqtis"
