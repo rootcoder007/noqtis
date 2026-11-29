@@ -655,10 +655,11 @@ format 1. Proofs grow by 74 bytes per proven entry.
 
 ### 16.8 Which format is written, and older readers
 
-`noqtis seal` writes format 1 unless told otherwise: a whole capsule
-needs no tree, and every noqtis reads it. `--input` (which needs a
-Merkle manifest) and `--format 3` write format 3, and `--format 2`
-still writes format 2 for readers older than 0.3.0. `noqtis prove`
+`noqtis seal` writes format 3 unless told otherwise (from 0.3.0; before,
+format 1). `--format 1` writes format 1: a whole capsule needs no tree,
+and every noqtis reads it; `--input`, which needs a Merkle manifest, is
+refused with it. `--format 2` still writes format 2 for readers older
+than 0.3.0. `noqtis prove`
 takes format 2 and format 3 capsules and says, for format 2, that its
 proofs let a guess of another file be confirmed.
 
