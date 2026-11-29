@@ -56,6 +56,7 @@ for all defaults) and reads the final reply into
 .Fa r .
 The host name is looked up with
 .Xr getaddrinfo 3
+on a thread of its own, waited for until the deadline
 (IPv4 and IPv6, each address tried in turn), the connection is made,
 TLS runs over it with the client of
 .Xr nqtlnew 3
@@ -66,9 +67,11 @@ and
 .Li "Accept-Encoding: identity" ,
 and the reply is read: its head, then a body framed by Content-Length,
 by chunked transfer coding (decoded) or by the end of the connection.
-It exists only when noqtis was built with the CMake option
-.Dv NQTLS ;
-otherwise it returns
+Every TLS connection offers ALPN
+.Li http/1.1 .
+It is in every build of noqtis except one made with
+.Fl DNQTLS=OFF
+(and the freestanding one), where it returns
 .Er NQENOSUP .
 .Pp
 .Fa url
@@ -114,10 +117,13 @@ the largest body taken, in bytes; 0 for 64 MiB, or no limit with a
 sink.
 .It Fa csecs , rsecs , secs
 seconds to connect to one address, for one read or write, and for the
-whole request with its redirects; 0 for 30, 30 and 300.
-A name lookup takes what the system's resolver takes (it has no
-deadline of its own), and then counts against
-.Fa secs .
+whole request with its redirects and name lookups; 0 for 30, 30 and
+300; at most 1000000 each.
+The deadline is kept on a monotonic clock and bounds every phase: the
+name lookup (on a thread the request waits for only until the deadline;
+where no thread can be started, the lookup runs in the caller's thread
+and the system's resolver bounds it), each connect, each read and each
+write (the sockets never block).
 .It Fa hops
 the redirects followed: 0 for 5, \-1 for none (the redirect is then the
 reply).
@@ -258,7 +264,10 @@ RFC 9110 (HTTP semantics), RFC 9112 (HTTP/1.1), RFC 3986 (URIs, the
 reference resolution of section 5.2 without the removal of dot
 segments).
 .Sh CAVEATS
-Not done: HTTP/2, connection reuse, compression, cookies, proxies,
-authentication, Happy Eyeballs, internationalised host names (give the
+Not done: HTTP/2, connection reuse, compression, cookies, proxies (no
+environment variable is read), authentication, Happy Eyeballs,
+internationalised host names (give the
 .Li xn--
-form), and a deadline on the name lookup itself.
+form).
+A host in brackets must be an IPv6 address, and a host whose last label
+is numeric must be a dotted IPv4 address without leading zeros.

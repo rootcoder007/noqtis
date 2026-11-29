@@ -53,10 +53,12 @@ option(NQTVLA "Compile the TVLA leakage hooks (a test build, never a release)" O
 # the differential test against rmoriebricklayer (tests/diff): needs
 # Rscript and the R package when it runs, never to build
 option(NQDIFF "Build the differential test against rmoriebricklayer" OFF)
-# the TLS 1.3 client (src/tls) in the public API (nqtl*) and the tool's
-# https:// URLs; off until it has been reviewed: nqtl* then return
-# NQENOSUP, and the tests reach the client through its internal API
-option(NQTLS "Enable the TLS 1.3 client (not yet reviewed)" OFF)
+# the TLS client (src/tls: TLS 1.3, and TLS 1.2 as a fallback) and the
+# HTTPS client (src/web, nqhreq) in the public API, the tool's https://
+# URLs and `noqtis get`. Off: nqtl* and nqhreq return NQENOSUP, nothing
+# links sockets or threads, and the tests reach the client through its
+# internal API
+option(NQTLS "Build the TLS and HTTPS client" ON)
 # The algorithms alone, for firmware, bootloaders and kernels: no files,
 # no network, no operating system random source (nqsetrng) and no
 # default allocator (nqsetal); the library then needs only memcpy,

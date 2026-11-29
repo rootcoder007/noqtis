@@ -1422,19 +1422,21 @@ NQAPI int nqp11gen(nqp11 *p, int kem, int alg, const char *label,
 NQAPI int nqp11seal(nqp11 *p, const nqp11k *k, const char *dir, int fmt,
                     const char *meta, const nqcin *in, size_t nin);
 
-/* ---- TLS 1.3 client ------------------------------------------------- */
+/* ---- TLS client ----------------------------------------------------- */
 
-/* A TLS 1.3 client (RFC 8446): X25519MLKEM768 and X25519 key shares
- * (P-256 and P-384 when the server asks for them), the AES-GCM and
+/* A TLS 1.3 client (RFC 8446), with TLS 1.2 (RFC 5246, ECDHE and AEAD
+ * suites only) for a server that has no 1.3: X25519MLKEM768 and X25519
+ * key shares (P-256 and P-384 when the server asks for them), the AES-GCM and
  * ChaCha20-Poly1305 suites, and the server's certificate path (with name
  * constraints) and host name checked against the caller's trust
  * anchors, a stapled OCSP response checked (must-staple honoured), and,
  * with nqtlct, Certificate Transparency, so noqtis can fetch over HTTPS
  * with no other library. The
  * library opens no connection: the caller connects a socket and passes
- * two callbacks that move bytes. No TLS 1.2, PSK, 0-RTT or client
- * certificates. Built without the CMake option NQTLS, every nqtl
- * function returns NQENOSUP. See nqtlnew(3). */
+ * two callbacks that move bytes. No PSK, resumption, 0-RTT,
+ * renegotiation or client certificates. In every build except one with
+ * -DNQTLS=OFF (and the freestanding one), where every nqtl function
+ * returns NQENOSUP. See nqtlnew(3). */
 typedef struct nqtls nqtls;
 
 /* wr sends all n bytes (NQOK, or NQEIO); rd reads 1 to cap bytes into b
@@ -1492,7 +1494,8 @@ NQAPI void nqtlfree(nqtls *t);
  * begun. */
 #define NQTLV13 1u
 #define NQTLEMS 2u
-#define NQTLH11 4u /* offer ALPN "http/1.1" (RFC 7301); another is refused */
+#define NQTLH11 4u /* offer ALPN "http/1.1" (RFC 7301); another answer is
+                      refused (nqhreq always sets it) */
 NQAPI int nqtlopt(nqtls *t, unsigned fl);
 /* What the handshake of t settled, after nqtlhs: the version (0x0304,
  * 0x0303), the cipher suite and named group (their TLS code points),
@@ -1513,7 +1516,7 @@ NQAPI int nqtlinf(const nqtls *t, unsigned *ver, unsigned *suite,
  * only, unless NQHPLAIN; redirects (301, 302, 303, 307, 308) followed
  * only to the same host and port (or from http on 80 to https on 443 of
  * the same host), never from https to http; no cookies, no proxy, no
- * authentication of noqtis's own. Built without the CMake option NQTLS,
+ * authentication of noqtis's own. Built with -DNQTLS=OFF,
  * nqhreq returns NQENOSUP. See nqhreq(3). */
 #define NQHPLAIN 1u /* http:// URLs (and redirects to them from http) */
 #define NQHANY 2u   /* redirects to other hosts; hdr is then not sent */

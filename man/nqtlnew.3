@@ -57,9 +57,9 @@ for servers that have no 1.3, so that a program can fetch over HTTPS with
 noqtis alone;
 .Xr nqhreq 3
 is an HTTP client on them.
-They exist only when noqtis was built with the CMake option
-.Dv NQTLS ;
-otherwise every one returns
+They are in every build of noqtis except one made with
+.Fl DNQTLS=OFF
+(and the freestanding one), where every one returns
 .Er NQENOSUP
 and
 .Fn nqtlwhy
@@ -310,5 +310,7 @@ Chrome's policy on the number of SCTs by certificate lifetime,
 finite-field groups (a server with none of the offered groups fails),
 Ed25519 and
 ML-DSA server keys, TLS 1.1 and earlier, TLS 1.2 suites other than the
-six above (CBC, RSA key transport, DHE), ALPN, resumption, 0-RTT,
+six above (CBC, RSA key transport, DHE), ALPN other than
+.Li http/1.1 ,
+resumption, 0-RTT,
 renegotiation, client certificates.

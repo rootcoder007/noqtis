@@ -29,7 +29,7 @@ Options (all `-D...` at configure time):
 | `NQTESTS=OFF` | on | skip the tests |
 | `NQMAN=OFF` | on | do not install the manual pages |
 | `NQWERROR=OFF` | on | do not treat warnings as errors |
-| `NQTLS=ON` | off | the TLS 1.3 client (`src/tls`) in the public API and `https://` in the tool; not yet reviewed |
+| `NQTLS=OFF` | on | without the TLS and HTTPS client (`src/tls`, `src/web`): `nqtl*` and `nqhreq` return `NQENOSUP`, no sockets or threads are linked |
 | `NQCOV=ON` | off | gcov counters (`--coverage -O0`), for `tests/cov.sh`, which builds, runs the tests and reports line and branch coverage of `src/` per folder |
 | `NQDIFF=ON` | off | `dv` and CTest `tdiff`: the differential test against rmoriebricklayer (`tests/diff/run.sh`; needs Rscript and the R package to run, skipped without them) |
 
