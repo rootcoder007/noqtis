@@ -13,6 +13,10 @@ schemas, drift statistics), is a separate library on the public API,
 outside the core (`src/`) an audit of noqtis covers. Report its bugs
 the same way.
 
+The library's security notes are in [docs/security.md](docs/security.md);
+those for the Python package are in its manual,
+[bindings/py/docs/security.rst](bindings/py/docs/security.rst).
+
 ## Release signing key
 
 Each release's `SHA256SUMS` is signed with this SSH key (namespace
