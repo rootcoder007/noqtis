@@ -2406,11 +2406,14 @@ static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
   rc = nqhreq(Rf_translateCharUTF8(STRING_ELT(url, 0)), &o, &r);
   if (f != NULL && fclose(f) != 0 && rc == NQOK) {
     nqhfree(&r);
+    remove(rpath(file));
     Rf_error("noqtis: cannot write the file");
   }
   if (rc != NQOK) {
     snprintf(why, sizeof why, "%s", r.why);
     nqhfree(&r);
+    /* no part of a body that did not come whole is left behind */
+    if (f != NULL) remove(rpath(file));
     Rf_error("noqtis: %s: %s", nqerr(rc), why);
   }
   /* nothing below may fail without freeing r: R errors there are
@@ -2424,7 +2427,8 @@ static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
   INTEGER(tl)[3] = r.ems;
   b = PROTECT(rawn(r.n));
   if (r.n > 0) memcpy(RAW(b), r.b, r.n);
-  h = PROTECT(Rf_mkCharLenCE(r.h != NULL ? r.h : "", (int)r.hn, CE_UTF8));
+  /* header bytes over 0x7f are obs-text, not UTF-8: Latin-1 */
+  h = PROTECT(Rf_mkCharLenCE(r.h != NULL ? r.h : "", (int)r.hn, CE_LATIN1));
   SET_VECTOR_ELT(out, 0, Rf_ScalarInteger(r.code));
   SET_VECTOR_ELT(out, 1, b);
   SET_VECTOR_ELT(out, 2, Rf_ScalarString(h));

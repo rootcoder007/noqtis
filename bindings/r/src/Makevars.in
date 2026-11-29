@@ -3,6 +3,7 @@
 # the floating-point flags the compiler takes.
 PKG_CPPFLAGS = -I. -Iinclude -DNQTLSON
 PKG_CFLAGS = @NQCF@
+PKG_LIBS = -pthread
 OBJECTS = \
   rnq.o \
   rnqd.o \

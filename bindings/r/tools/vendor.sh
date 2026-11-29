@@ -67,7 +67,8 @@ write() {
   } > "$1"
 }
 
-write "$dst/Makevars.in" ""
+# the name lookup of the HTTPS client runs on a thread (src/web/net.c)
+write "$dst/Makevars.in" "-pthread"
 # BCryptGenRandom (the CSPRNG nqrand uses on Windows) is in bcrypt; the
 # HTTPS client needs Winsock and the certificate store
 write "$dst/Makevars.win.in" "-lbcrypt -lws2_32 -lcrypt32"
