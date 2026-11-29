@@ -376,6 +376,9 @@ if(NQTESTS)
   target_include_directories(tstk PRIVATE ${PROJECT_SOURCE_DIR}/src
                              ${PROJECT_SOURCE_DIR}/tests)
   target_compile_options(tstk PRIVATE ${NQWARN})
+  # NQTEST: the TLS sessions it replays set the test hooks of nqint
+  target_compile_definitions(tstk PRIVATE NQTEST
+                             NQTDIR="${PROJECT_SOURCE_DIR}/tests")
   if(Threads_FOUND)
     target_link_libraries(tstk PRIVATE Threads::Threads)
   endif()

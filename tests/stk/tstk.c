@@ -5,7 +5,10 @@
  * (128 KiB, what musl gives a new thread) below a guard page. The stack
  * is filled with a pattern first; the bytes no longer holding it after
  * the call are what it used, printed per operation and checked against
- * the bound docs/c-api.md states. Argument: a stack size in KiB, to
+ * the bound docs/c-api.md states. With NQTLS, the HTTPS client too:
+ * four recorded TLS sessions (1.2 RSA and ECDSA, 1.3) through nqtlhs,
+ * nqhrun on a scripted reply, and nqhreq over a loopback socket.
+ * Argument: a stack size in KiB, to
  * measure a build that needs more. POSIX threads only; elsewhere the
  * test says so and passes. */
 #define _DEFAULT_SOURCE /* pthread_attr_setstack, MAP_ANONYMOUS */
@@ -50,11 +53,13 @@ static nqssz ssz;
 static nqksz ksz;
 
 enum { SKG, SKGD, SIGN, SIGND, SIGNX, SIGNPH, VRFY, VRFYPH, SMU, SIGNMU,
-       VRFYMU, STRS, STRV, KKG, KKGD, ENC, ENCD, DEC, SELF };
+       VRFYMU, STRS, STRV, KKG, KKGD, ENC, ENCD, DEC, SELF, TLHS, HRUN,
+       HREQ };
 static const char *const opn[] = {
   "nqskg", "nqskgd", "nqsign", "nqsignd", "nqsign(X)", "nqsign(ph)",
   "nqvrfy", "nqvrfy(ph)", "nqsmu", "nqsignmu", "nqvrfymu", "nqsfin",
-  "nqvfin", "nqkkg", "nqkkgd", "nqenc", "nqencd", "nqdec", "nqselftest"};
+  "nqvfin", "nqkkg", "nqkkgd", "nqenc", "nqencd", "nqdec", "nqselftest",
+  "nqtlhs", "nqhrun", "nqhreq"};
 
 static int strs(nqsalg a, int ph) {
   nqsctx c;
@@ -72,6 +77,232 @@ static int strv(nqsalg a, int ph) {
   if (rc == NQOK) rc = nqvfin(&c, pk, ssz.pk, sig, ssz.sig);
   return rc;
 }
+
+#ifdef NQTLSON
+/* ---- the HTTPS client: TLS 1.2 and 1.3 sessions recorded against
+ * OpenSSL's s_server (tests/tls/tlcli.c -w), replayed through nqtlhs,
+ * nqtlwr and nqtlrd with the full path check; the HTTP layer over a
+ * scripted reply (nqhrun); and nqhreq over a real loopback socket that
+ * never answers (name, connect, send, the read's timeout) ---- */
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+
+#include "core/json.h"
+#include "tls/tls.h"
+#include "web/web.h"
+
+#ifndef NQTDIR
+#define NQTDIR "."
+#endif
+
+static const uint8_t fixk[32] = {
+    0x77, 0x07, 0x6d, 0x0a, 0x73, 0x18, 0xa5, 0x7d, 0x3c, 0x16, 0xc1,
+    0x72, 0x51, 0xb2, 0x66, 0x45, 0xdf, 0x4c, 0x2f, 0x87, 0xeb, 0xc0,
+    0x99, 0x2a, 0xb1, 0x77, 0xfb, 0xa5, 0x1d, 0xb9, 0x2c, 0x2a};
+
+typedef struct {
+  char host[64];
+  int64_t now;
+  uint8_t *ch, *srv;
+  size_t chn, srvn;
+} sess;
+
+static sess ses[4];
+static uint8_t *anc;
+static size_t ancn;
+static int lport;
+
+typedef struct {
+  const uint8_t *b;
+  size_t n, at;
+} feed;
+
+static int frd(void *u, uint8_t *b, size_t cap, size_t *got) {
+  feed *f = (feed *)u;
+  size_t m = f->n - f->at;
+  if (m > cap) m = cap;
+  memcpy(b, f->b + f->at, m);
+  f->at += m;
+  *got = m;
+  return NQOK;
+}
+
+static int fwr(void *u, const uint8_t *b, size_t n) {
+  (void)u;
+  (void)b;
+  (void)n;
+  return NQOK;
+}
+
+static int hexv(int c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  return -1;
+}
+
+/* the hex after the line "tag" up to the line "." */
+static uint8_t *field(const char *f, size_t fn, const char *tag, size_t *n) {
+  size_t tl = strlen(tag), i, k = 0;
+  uint8_t *b;
+  *n = 0;
+  for (i = 0; i + tl + 1 <= fn; i++) {
+    if ((i == 0 || f[i - 1] == '\n') && memcmp(f + i, tag, tl) == 0 &&
+        f[i + tl] == '\n') {
+      break;
+    }
+  }
+  if (i + tl + 1 > fn || (b = (uint8_t *)malloc(fn)) == NULL) return NULL;
+  for (i += tl + 1; i + 1 < fn && f[i] != '.';) {
+    if (f[i] == '\n') {
+      i++;
+      continue;
+    }
+    if (hexv(f[i]) < 0 || hexv(f[i + 1]) < 0) break;
+    b[k++] = (uint8_t)(hexv(f[i]) * 16 + hexv(f[i + 1]));
+    i += 2;
+  }
+  *n = k;
+  return b;
+}
+
+static int lsess(sess *s, const char *name) {
+  char p[512], *f = NULL;
+  const char *h, *w;
+  size_t fn = 0;
+  snprintf(p, sizeof p, "%s/vectors/tls/%s.txt", NQTDIR, name);
+  if (nqreadf(p, (size_t)1 << 22, &f, &fn) != NQOK) return -1;
+  h = strstr(f, "\nhost ");
+  w = strstr(f, "\nnow ");
+  if (h == NULL || w == NULL) return -1;
+  sscanf(h + 6, "%63s", s->host);
+  s->now = (int64_t)strtoll(w + 5, NULL, 10);
+  s->ch = field(f, fn, "ch", &s->chn);
+  s->srv = field(f, fn, "srv", &s->srvn);
+  free(f);
+  return s->ch != NULL && s->srv != NULL ? 0 : -1;
+}
+
+/* one recorded session, whole: the handshake, a request, the reply */
+static int tlplay(const sess *s) {
+  nqtls *t = NULL;
+  nqtlio io;
+  nqtlhk hk;
+  feed f;
+  uint8_t out[4096];
+  int rc;
+  f.b = s->srv;
+  f.n = s->srvn;
+  f.at = 0;
+  io.wr = fwr;
+  io.rd = frd;
+  io.user = &f;
+  if ((rc = nqtlmk(&t, s->host, anc, ancn, &io)) != NQOK) return rc;
+  memset(&hk, 0, sizeof hk);
+  hk.ch1 = s->ch;
+  hk.ch1n = s->chn;
+  hk.xsk = fixk;
+  hk.now = s->now;
+  nqtlhook(t, &hk);
+  rc = nqtlhs(t);
+  if (rc == NQOK) rc = nqtlwr(t, (const uint8_t *)"GET / HTTP/1.0\r\n\r\n", 18);
+  while (rc == NQOK) {
+    size_t got = 0;
+    rc = nqtlrd(t, out, sizeof out, &got);
+    if (got == 0) break;
+  }
+  nqtlfree(t);
+  return rc;
+}
+
+/* the HTTP layer over a scripted chunked reply */
+typedef struct {
+  size_t at;
+} hsc;
+static const char hrep[] = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
+                           "X-A: b\r\n\r\n5;e=1\r\nhello\r\n0\r\n\r\n";
+static int hopen(void *ctx, const char *host, const char *port,
+                 const nqhtime *tm, void **c, char *why, size_t wn) {
+  static hsc k;
+  (void)ctx;
+  (void)host;
+  (void)port;
+  (void)tm;
+  (void)why;
+  (void)wn;
+  k.at = 0;
+  *c = &k;
+  return NQOK;
+}
+static int hwr(void *c, const uint8_t *b, size_t n) {
+  (void)c;
+  (void)b;
+  (void)n;
+  return NQOK;
+}
+static int hrd(void *c, uint8_t *b, size_t cap, size_t *got) {
+  hsc *k = (hsc *)c;
+  size_t m = sizeof hrep - 1 - k->at;
+  if (m > cap) m = cap;
+  memcpy(b, hrep + k->at, m);
+  k->at += m;
+  *got = m;
+  return NQOK;
+}
+static void hcl(void *c) {
+  (void)c;
+}
+
+static int hscr(void) {
+  nqhnet net;
+  nqhopt o;
+  nqhres r;
+  int rc;
+  net.open = hopen;
+  net.wr = hwr;
+  net.rd = hrd;
+  net.close = hcl;
+  net.ctx = NULL;
+  memset(&o, 0, sizeof o);
+  o.fl = NQHPLAIN;
+  rc = nqhrun("http://a.test/x?y=1", &o, &r, &net);
+  if (rc == NQOK && (r.code != 200 || r.n != 5)) rc = NQEDEC;
+  nqhfree(&r);
+  return rc;
+}
+
+/* nqhreq to a loopback socket that never answers: NQEIO after 1 s */
+static int hnet(void) {
+  char url[64];
+  nqhopt o;
+  nqhres r;
+  int rc;
+  snprintf(url, sizeof url, "http://127.0.0.1:%d/", lport);
+  memset(&o, 0, sizeof o);
+  o.fl = NQHPLAIN;
+  o.rsecs = 1;
+  rc = nqhreq(url, &o, &r);
+  nqhfree(&r);
+  return rc == NQEIO ? NQOK : rc == NQOK ? NQEDEC : rc;
+}
+
+static int lsn(void) {
+  struct sockaddr_in a;
+  socklen_t al = (socklen_t)sizeof a;
+  int s = socket(AF_INET, SOCK_STREAM, 0);
+  if (s < 0) return -1;
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (bind(s, (struct sockaddr *)&a, sizeof a) != 0 || listen(s, 4) != 0 ||
+      getsockname(s, (struct sockaddr *)&a, &al) != 0) {
+    close(s);
+    return -1;
+  }
+  lport = (int)ntohs(a.sin_port);
+  return s;
+}
+#endif
 
 static void *run(void *arg) {
   job *j = arg;
@@ -117,6 +348,11 @@ static void *run(void *arg) {
     j->rc = nqencd(k, pk, ksz.pk, seed, sdn, ct, ksz.ct, ss, ksz.ss);
     break;
   case DEC: j->rc = nqdec(k, sk, ksz.sk, ct, ksz.ct, ss, ksz.ss); break;
+#ifdef NQTLSON
+  case TLHS: j->rc = tlplay(&ses[j->alg]); break;
+  case HRUN: j->rc = hscr(); break;
+  case HREQ: j->rc = hnet(); break;
+#endif
   default: j->rc = nqselftest(); break;
   }
   return NULL;
@@ -219,6 +455,29 @@ int main(int argc, char **argv) {
     one(DEC, a, 0, name);
   }
   one(SELF, 0, 0, "-");
+#ifdef NQTLSON
+  {
+    static const char *const sn[] = {"t12/rsa-ems", "t12/rsa-noems",
+                                     "t12/ec-cc20", "t13/ec-x25519"};
+    char p[512], *ca = NULL;
+    size_t i;
+    int ls;
+    snprintf(p, sizeof p, "%s/vectors/tls/pki/root.pem", NQTDIR);
+    NQTEQI(nqreadf(p, (size_t)1 << 20, &ca, &ancn), NQOK);
+    anc = (uint8_t *)ca;
+    for (i = 0; i < sizeof sn / sizeof sn[0]; i++) {
+      NQTEQI(lsess(&ses[i], sn[i]), 0);
+      one(TLHS, (int)i, 0, sn[i]);
+    }
+    one(HRUN, 0, 0, "-");
+    ls = lsn();
+    NQTCHK(ls >= 0);
+    if (ls >= 0) {
+      one(HREQ, 0, 0, "loopback");
+      close(ls);
+    }
+  }
+#endif
   printf("tstk: at most %lu bytes of a %lu-byte stack\n",
          (unsigned long)worst, (unsigned long)stksz);
 #if defined(__OPTIMIZE__) && !defined(__SANITIZE_ADDRESS__) && \
