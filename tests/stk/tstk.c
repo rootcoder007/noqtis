@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Stack use of the public operations: each key generation, signature,
  * verification, encapsulation and decapsulation of every algorithm, and
  * nqselftest, runs in a thread of its own on a stack of NQSTKSZ bytes
