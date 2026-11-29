@@ -31,6 +31,7 @@ every public function, class and constant has a page of its own under
    store
    tokens
    data
+   web
 
 .. toctree::
    :maxdepth: 1

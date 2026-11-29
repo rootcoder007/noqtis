@@ -39,4 +39,6 @@ in ``docs/security.md``. What follows is what matters for Python.
   standard; prefer ML-KEM where a standard is required.
 - The package makes no network request on its own. Only with the
   environment variable ``NOQTIS_UPDATE_CHECK`` set does it ask, in an
-  interactive session, whether a newer release exists.
+  interactive session, whether a newer release exists; and
+  :mod:`noqtis.web` connects only to the URL it is given
+  (:doc:`web`).
