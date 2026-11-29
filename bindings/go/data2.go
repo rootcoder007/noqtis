@@ -381,7 +381,7 @@ func CheckPack(file string, o *CheckOpts) (*Report, error) {
 }
 
 // Chain checks an append-only chain of capsules, oldest first (each
-// sealed in format 2 with the one before as its only input, all by the
+// sealed in format 3 or 2 with the one before as its only input, all by the
 // first one's key): the report ("link", "key" and "head" rows) and the
 // last capsule's id; ok is false unless every row passed. o's Trust and
 // Anchors are used.

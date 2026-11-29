@@ -364,7 +364,7 @@ def check(dir: Optional[PathLike] = None, pk: Optional[Bytes] = None,
 
     ``only`` checks just these files (paths as the manifest lists them,
     '/' between folders); "partial" rows say what was left out.
-    ``lineage`` are capsule folders in which the inputs of a format 2
+    ``lineage`` are capsule folders in which the inputs of a format 3 or 2
     capsule are found by id and checked, to 64 levels ("lineage" rows).
     ``keys`` are key statements (from ``rotate`` or ``revoke``, as bytes
     or a file path; at most 32) and need ``pk``: the seal may then be by
@@ -794,8 +794,8 @@ def chain(dirs: Iterable[PathLike], pk: Optional[Bytes] = None,
           anchors: Optional[Iterable[Bytes]] = None
           ) -> Tuple[Report, Optional[bytes]]:
     """Checks an append-only chain of capsules, oldest first (each sealed
-    in format 2 with the one before as its only input, all by the first
-    one's key): the report ("link", "key" and "head" rows) and the last
+    in format 3 or 2 with the one before as its only input, all by the
+    first one's key): the report ("link", "key" and "head" rows) and the last
     capsule's id when every row passed, else None."""
     anc = tuple(buf(x, "anchor") for x in (anchors or ()))
     (code, rows), head = _c.dchain(_dirs(list(dirs), "dirs"),

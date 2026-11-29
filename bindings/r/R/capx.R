@@ -147,7 +147,7 @@ nqersput <- function(dir, reply, hash = NULL, nonce = NULL, anchors = NULL) {
 #' capsule holds. `nqcheckpack()` checks the capsule in a bundle in
 #' place: it is unpacked to a temporary folder, checked with [nqcheck()]
 #' and removed. `nqchain()` checks an append-only chain of capsules,
-#' oldest first: each sealed in format 2 with the one before as its only
+#' oldest first: each sealed in format 3 or 2 with the one before as its only
 #' input, all by the first one's key.
 #'
 #' They call libnqd's `nqdpack()`, `nqdunpack()` and `nqdchain()`

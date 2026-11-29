@@ -45,7 +45,7 @@ new folder, refusing it whole when any path or size is not one a
 capsule holds. \code{nqcheckpack()} checks the capsule in a bundle in
 place: it is unpacked to a temporary folder, checked with \code{\link[=nqcheck]{nqcheck()}}
 and removed. \code{nqchain()} checks an append-only chain of capsules,
-oldest first: each sealed in format 2 with the one before as its only
+oldest first: each sealed in format 3 or 2 with the one before as its only
 input, all by the first one's key.
 }
 \details{

@@ -1843,7 +1843,7 @@ export const capsule = Object.freeze({
 
   /**
    * Checks an append-only chain of capsules (each as files), oldest
-   * first: each sealed in format 2 with the one before as its only input,
+   * first: each sealed in format 3 or 2 with the one before as its only input,
    * all by the first one's key (`opts.trust` when given). { ok, code,
    * rows, head }: head the last capsule's id when every row passed.
    */
