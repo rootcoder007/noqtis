@@ -133,6 +133,26 @@ The data layer (`nqd.h`, `-lnqd`) is a separate library on the public
 API, outside the core; see `noqtis-data(1)` and
 `noqtis-data(5)`.
 
+## GitHub Action
+
+The repository is also a GitHub Action (`action.yml`): it builds `noqtis`
+from its own source (cached), puts it on `PATH`, and seals, checks or
+reports on a capsule folder, or checks its data for drift and its sources
+for changes, on Linux, macOS and Windows runners.
+
+```yaml
+- id: check
+  uses: rootcoder007/noqtis@v0.3.0
+  with:
+    mode: check                # seal, check, report, drift, refresh or install
+    dir: results
+    pub: keys/release.pub      # the key the seal must carry
+- run: echo "${{ steps.check.outputs.verified }} files match the seal"
+```
+
+Every input and output (`ok`, `status`, `verified`, `changed`, `failed`,
+`report`, `json`, ...) is in the [CI guide](docs/guides/ci.md).
+
 ## Install
 
 Every channel, with its status, is on the
