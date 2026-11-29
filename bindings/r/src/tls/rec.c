@@ -153,6 +153,12 @@ int nqtlfail(nqtls *t, int rc, int alert, const char *why) {
     a[0] = 2; /* fatal */
     a[1] = (uint8_t)alert;
     t->sent = 1;
+    /* TLS 1.3 after the ServerHello: the alert goes under the client's
+     * handshake key (RFC 8446 section 6), which is set only for the
+     * client's Finished otherwise */
+    if (t->hsk && !t->v12 && !t->wk.on) {
+      (void)nqtlkeys(&t->wk, t->suite, t->h, t->chs);
+    }
     (void)put(t, NQTLALERT, a, 2);
   }
   return rc;

@@ -85,6 +85,13 @@ int nqtlscan(const uint8_t *ch, size_t n, nqtloff *o) {
   return NQOK;
 }
 
+/* the server's ALPN extension (e, n bytes): one name, http/1.1, the one
+ * offered (RFC 7301 3.1); 1 when it is */
+int nqtlalpn(const uint8_t *e, size_t n) {
+  return n == 11 && e[0] == 0 && e[1] == 9 && e[2] == 8 &&
+         memcmp(e + 3, "http/1.1", 8) == 0;
+}
+
 /* ---- the transcript ---- */
 
 static void thadd(nqtls *t, const uint8_t *m, size_t n) {
@@ -210,6 +217,14 @@ static int mkch(nqtls *t, const uint16_t *g, size_t ng) {
   }
   vclose(&w, d, 2);
   vclose(&w, c, 2);
+  /* application_layer_protocol_negotiation (RFC 7301): http/1.1 */
+  if ((t->fl & NQTLH11) != 0) {
+    p16(&w, 16);
+    p16(&w, 11);
+    p16(&w, 9);
+    p8(&w, 8);
+    pb(&w, (const uint8_t *)"http/1.1", 8);
+  }
   /* signature_algorithms */
   p16(&w, 13);
   p16(&w, 2 + 2 * (unsigned)(sizeof sigs / sizeof sigs[0]));
@@ -480,6 +495,7 @@ static int onsh(nqtls *t, const uint8_t *m, size_t n, int *retry) {
     nqwipe(ss, sizeof ss);
     nqwipe(es, sizeof es);
     if (rc != NQOK) return nqtlfail(t, rc, 80, "the key schedule failed");
+    t->hsk = 1;
   }
   return NQOK;
 }
@@ -529,6 +545,11 @@ static int onee(nqtls *t, const uint8_t *m, size_t n) {
       cur l;
       if (!gv(&e, 2, &l) || e.n != 0 || l.n == 0 || l.n % 2 != 0) {
         BAD(50, "a malformed supported_groups");
+      }
+    } else if (ty == 16) {
+      if (!nqtlalpn(e.p, e.n)) {
+        BAD(120, "the server chose an application protocol other than "
+            "http/1.1");
       }
     } else if (ty == 28) {
       /* record_size_limit (RFC 8449), when a hook's hello offered it */
@@ -687,8 +708,8 @@ static int fmac(const nqtls *t, const uint8_t *base, const uint8_t *th,
   return rc;
 }
 
-static int onfin(nqtls *t, const uint8_t *m, size_t n) {
-  uint8_t th[NQHMAX], v[NQHMAX], z[NQHMAX], fin[4 + NQHMAX];
+static int onfin2(nqtls *t, const uint8_t *m, size_t n, uint8_t *z) {
+  uint8_t th[NQHMAX], v[NQHMAX], fin[4 + NQHMAX];
   int rc, ok;
   if (n != 4 + t->hl) BAD(50, "a malformed Finished");
   thnow(t, th);
@@ -703,7 +724,7 @@ static int onfin(nqtls *t, const uint8_t *m, size_t n) {
   thadd(t, m, n);
   thnow(t, th);
   /* master secret, application traffic secrets (7.1) */
-  memset(z, 0, sizeof z);
+  memset(z, 0, NQHMAX);
   rc = nqtlnext(t->h, t->sec, z, t->hl, t->sec);
   if (rc == NQOK) rc = nqtlder(t->h, t->sec, "s ap traffic", th, t->rk.sec);
   if (rc == NQOK) rc = nqtlder(t->h, t->sec, "c ap traffic", th, z);
@@ -754,11 +775,19 @@ static int onfin(nqtls *t, const uint8_t *m, size_t n) {
   if ((rc = nqtlkeys(&t->wk, t->suite, t->h, z)) != NQOK) {
     return nqtlfail(t, rc, 80, "the key schedule failed");
   }
-  nqwipe(z, sizeof z);
   nqwipe(t->chs, sizeof t->chs);
   nqwipe(t->shs, sizeof t->shs);
   t->st = NQTLUP;
   return NQOK;
+}
+
+/* the server's Finished, then the client's; the client's application
+ * traffic secret z is wiped on every way out */
+static int onfin(nqtls *t, const uint8_t *m, size_t n) {
+  uint8_t z[NQHMAX];
+  int rc = onfin2(t, m, n, z);
+  nqwipe(z, sizeof z);
+  return rc;
 }
 
 int nqtlhand(nqtls *t) {

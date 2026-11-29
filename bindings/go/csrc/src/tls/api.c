@@ -152,7 +152,7 @@ int nqtlnew(nqtls **t, const char *host, const uint8_t *ca, size_t calen,
 }
 
 int nqtlo(nqtls *t, unsigned fl) {
-  if (t == NULL || (fl & ~(NQTLV13 | NQTLEMS)) != 0) return NQEARG;
+  if (t == NULL || (fl & ~(NQTLV13 | NQTLEMS | NQTLH11)) != 0) return NQEARG;
   if (t->chn != 0 || t->err != 0) return NQESTATE;
   t->fl = fl;
   return NQOK;

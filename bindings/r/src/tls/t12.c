@@ -140,7 +140,8 @@ int nqtl2sh(nqtls *t, const uint8_t *m, size_t n) {
   while (x.n > 0) {
     cur l;
     if (!g16(&x, &ty) || !gv(&x, 2, &e)) BAD(50, "a malformed extension");
-    if (has16(seen, ns, ty) || ns == 16) BAD(47, "an extension twice");
+    if (ns == 16) BAD(50, "a ServerHello with over 16 extensions");
+    if (has16(seen, ns, ty)) BAD(47, "an extension twice");
     seen[ns++] = (uint16_t)ty;
     if (!has16(t->off.ext, t->off.next, ty)) {
       BAD(110, "the ServerHello holds an extension that was not offered");
@@ -159,6 +160,12 @@ int nqtl2sh(nqtls *t, const uint8_t *m, size_t n) {
       }
       if (memchr(l.p, 0, l.n) == NULL) {
         BAD(47, "the server does not take uncompressed points");
+      }
+      break;
+    case 16: /* application_layer_protocol_negotiation */
+      if (!nqtlalpn(e.p, e.n)) {
+        BAD(120, "the server chose an application protocol other than "
+            "http/1.1");
       }
       break;
     case 23: /* extended_master_secret */

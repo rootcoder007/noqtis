@@ -16,12 +16,18 @@
 #define NQHBODY ((uint64_t)64 << 20) /* the default body limit */
 #define NQHERR 65536                /* a non-2xx body kept with a sink */
 
-/* how long a connection may wait: each operation at most rsecs, and
- * none past the deadline dl (time()) */
+/* how long a connection may wait: each connect at most csecs seconds,
+ * each read or write rsecs, and none past the deadline dl (nqhms) */
 typedef struct {
   int csecs, rsecs;
-  time_t dl;
+  int64_t dl;
 } nqhtime;
+
+/* milliseconds of a monotonic clock (net.c) */
+int64_t nqhms(void);
+
+/* the largest csecs, rsecs and secs nqhreq takes: about 11.5 days */
+#define NQHSMAX 1000000
 
 /* a transport. open connects to host:port (host a name or an address
  * literal, without brackets) and sets *c; NQOK, NQEIO (with why), or
@@ -34,6 +40,11 @@ typedef struct {
   void (*close)(void *c);
   void *ctx;
 } nqhnet;
+
+#ifdef NQTEST
+/* test hook: the resolver thread waits this many ms before its lookup */
+extern volatile unsigned nqhdnsms;
+#endif
 
 /* the sockets (net.c) */
 extern const nqhnet nqhsock;

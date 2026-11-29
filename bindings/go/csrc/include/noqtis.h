@@ -1492,6 +1492,7 @@ NQAPI void nqtlfree(nqtls *t);
  * begun. */
 #define NQTLV13 1u
 #define NQTLEMS 2u
+#define NQTLH11 4u /* offer ALPN "http/1.1" (RFC 7301); another is refused */
 NQAPI int nqtlopt(nqtls *t, unsigned fl);
 /* What the handshake of t settled, after nqtlhs: the version (0x0304,
  * 0x0303), the cipher suite and named group (their TLS code points),
