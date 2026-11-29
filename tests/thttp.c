@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "nqt.h"
+#include "tls/tls.h"
 #include "web/web.h"
 
 typedef struct {
@@ -560,7 +561,84 @@ static void tredir(void) {
   nqhfree(&r);
 }
 
+/* the review's findings (wnqtls.REVIEW.md L2-L4, ALPN) */
+static void treview(void) {
+  static const char *const badurl[] = {
+      "http://[1]/", "http://[1.2.3.4]/", "http://[::g]/", "http://0x7f.1/",
+      "http://2130706433/", "http://127.1/", "http://127.0.0.01/",
+      "http://a.0x10/", "http://1.2.3.4./"};
+  static const char *const okurl[] = {"http://a.test/", "http://1.2.3.4/",
+                                      "http://a.b1/", "http://0xfg.test/"};
+  site s[1];
+  script sc;
+  nqhres r;
+  nqhopt o;
+  size_t i, used;
+  int done;
+  s[0].host = "a.test";
+  s[0].port = "80";
+  s[0].rep = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+  s[0].repn = 0;
+  for (i = 0; i < sizeof badurl / sizeof badurl[0]; i++) {
+    NQTEQI(run(s, 1, 0, badurl[i], NULL, &r, &sc), NQEARG);
+    NQTEQI(sc.opens, 0);
+    nqhfree(&r);
+  }
+  for (i = 0; i < sizeof okurl / sizeof okurl[0]; i++) {
+    /* parsed; only a.test is a test host */
+    int rc = run(s, 1, 0, okurl[i], NULL, &r, &sc);
+    NQTCHK(rc == NQOK || (rc == NQEIO && sc.opens == 1));
+    nqhfree(&r);
+  }
+  /* Location twice */
+  s[0].rep = "HTTP/1.1 302 Found\r\nLocation: /a\r\nLocation: /b\r\n\r\n";
+  NQTEQI(run(s, 1, 0, "http://a.test/", NULL, &r, &sc), NQEDEC);
+  NQTCHK(strstr(r.why, "twice") != NULL);
+  nqhfree(&r);
+  /* chunk extensions: BWS then ';' only */
+  {
+    static const char *const ck[] = {"5 junk\r\nhello\r\n0\r\n\r\n",
+                                     "5 \r\nhello\r\n0\r\n\r\n",
+                                     "5 ;a\r\nhello\r\n0\r\n\r\n",
+                                     "5\t ;a=1\r\nhello\r\n0\r\n\r\n"};
+    char out[64];
+    for (i = 0; i < 4; i++) {
+      nqhchk k;
+      int rc;
+      memset(&k, 0, sizeof k);
+      out[0] = '\0';
+      done = 0;
+      rc = nqhunch(&k, (const uint8_t *)ck[i], strlen(ck[i]), &used, &done,
+                   putc1, out);
+      if (i < 2) {
+        NQTEQI(rc, NQEDEC);
+      } else {
+        NQTEQI(rc, NQOK);
+        NQTEQI(done, 1);
+      }
+    }
+  }
+  /* times over NQHSMAX are refused */
+  memset(&o, 0, sizeof o);
+  o.rsecs = NQHSMAX + 1;
+  NQTEQI(run(s, 1, 0, "http://a.test/", &o, &r, &sc), NQEARG);
+  nqhfree(&r);
+  /* ALPN: the server's answer must be the one name offered */
+  {
+    static const uint8_t ok[] = {0, 9, 8, 'h', 't', 't', 'p', '/', '1', '.',
+                                 '1'};
+    static const uint8_t h2[] = {0, 3, 2, 'h', '2'};
+    static const uint8_t two[] = {0, 12, 8, 'h', 't', 't', 'p', '/', '1',
+                                  '.', '1', 2, 'h', '2'};
+    NQTEQI(nqtlalpn(ok, sizeof ok), 1);
+    NQTEQI(nqtlalpn(h2, sizeof h2), 0);
+    NQTEQI(nqtlalpn(two, sizeof two), 0);
+    NQTEQI(nqtlalpn(ok, sizeof ok - 1), 0);
+  }
+}
+
 int main(void) {
+  treview();
   tchunk();
   tframe();
   tlimits();

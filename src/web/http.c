@@ -23,6 +23,7 @@
 #include <time.h>
 
 #include "core/int.h"
+#include "tls/tls.h"
 #include "web/web.h"
 
 /* ---- characters ---- */
@@ -83,6 +84,31 @@ static int hostch(int c, int v6) {
          (c >= '0' && c <= '9') || c == '-' || c == '.';
 }
 
+/* the host's form: inside [ ] an IPv6 address; outside, a name whose
+ * last label is numeric (WHATWG's test for IPv4) only as a canonical
+ * dotted quad, so that getaddrinfo's inet_aton forms ("0x7f.1",
+ * "2130706433", "127.1") never reach the system resolver as a name */
+static int hostform(const char *h, int v6) {
+  uint8_t ip[16];
+  size_t n = strlen(h), e = n, b, i;
+  int num = 1;
+  if (v6) return nqtlip(h, ip) == 16;
+  if (e > 0 && h[e - 1] == '.') e--;
+  for (b = e; b > 0 && h[b - 1] != '.'; b--) {
+  }
+  if (b == e) return 1;
+  if (e - b >= 2 && h[b] == '0' && (h[b + 1] == 'x' || h[b + 1] == 'X')) {
+    for (i = b + 2; i < e; i++) {
+      int c = lc((unsigned char)h[i]);
+      if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return 1;
+    }
+    return 0;
+  }
+  for (i = b; i < e; i++) num = num && h[i] >= '0' && h[i] <= '9';
+  if (!num) return 1;
+  return e == n && nqtlip(h, ip) == 4;
+}
+
 static int parse(const char *s, hurl *u, char *why, size_t wn) {
   const char *h, *e, *p;
   size_t n, i;
@@ -124,6 +150,12 @@ static int parse(const char *s, hurl *u, char *why, size_t wn) {
   }
   memcpy(u->host, h, n);
   u->host[n] = '\0';
+  if (!hostform(u->host, u->v6)) {
+    snprintf(why, wn, u->v6 ? "the URL's [ ] hold no IPv6 address"
+             : "the URL's host looks numeric but is not a dotted IPv4 "
+               "address (a.b.c.d, no leading zeros)");
+    return NQEARG;
+  }
   snprintf(u->port, sizeof u->port, "%s", u->tls ? "443" : "80");
   if (*p == ':') {
     unsigned long v = 0;
@@ -369,7 +401,7 @@ badcl:
 
 /* ---- chunked ---- */
 
-enum { CSZ, CEXT, CLF, CDAT, CDCR, CDLF, CTR, CTRL, CTLF, CEND };
+enum { CSZ, CBWS, CEXT, CLF, CDAT, CDCR, CDLF, CTR, CTRL, CTLF, CEND };
 
 int nqhunch(nqhchk *k, const uint8_t *in, size_t n, size_t *used,
             int *done, int (*put)(void *u, const uint8_t *b, size_t n),
@@ -400,8 +432,11 @@ int nqhunch(nqhchk *k, const uint8_t *in, size_t n, size_t *used,
       }
       if (c == '\r') {
         k->st = CLF;
-      } else if (c == ';' || c == ' ' || c == '\t') {
+      } else if (c == ';') {
         k->st = CEXT;
+        k->ln = 0;
+      } else if (c == ' ' || c == '\t') {
+        k->st = CBWS; /* RFC 9112 7.1.1: BWS, then ';' */
         k->ln = 0;
       } else {
         goto bad;
@@ -409,6 +444,14 @@ int nqhunch(nqhchk *k, const uint8_t *in, size_t n, size_t *used,
       i++;
       break;
     }
+    case CBWS:
+      if (c == ';') {
+        k->st = CEXT;
+      } else if ((c != ' ' && c != '\t') || ++k->ln > 4096) {
+        goto bad;
+      }
+      i++;
+      break;
     case CEXT:
       /* chunk extensions are read for form and dropped */
       if (c == '\r') {
@@ -788,7 +831,8 @@ static int once(const char *cur, const hurl *u, const char *meth,
                                   : nqerr(rc));
       goto out;
     }
-    if ((rc = nqtlopt(h->t, ((o->fl & NQHV13) != 0 ? NQTLV13 : 0u) |
+    if ((rc = nqtlopt(h->t, NQTLH11 |
+                                ((o->fl & NQHV13) != 0 ? NQTLV13 : 0u) |
                                 ((o->fl & NQHEMS) != 0 ? NQTLEMS : 0u))) !=
         NQOK) {
       goto out;
@@ -837,6 +881,18 @@ out:
   return rc;
 }
 
+/* 1 when the reply in r has the header (lower-case name) more than once */
+static int nqhhdr2(const nqhres *r, const char *name) {
+  size_t at, nl = 0, vl = 0;
+  const char *nm, *v;
+  int k = 0;
+  at = strcspn(r->h, "\n") + 1;
+  while (line(r->h, r->hn, &at, &nm, &nl, &v, &vl) == 1) {
+    if (eqi(nm, nl, name) && ++k > 1) return 1;
+  }
+  return 0;
+}
+
 int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
            const nqhnet *net) {
   static const char *const meths[] = {"GET", "HEAD", "POST", "PUT",
@@ -858,7 +914,8 @@ int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
   }
   if (url == NULL || (o->body == NULL && o->bodyn > 0) ||
       (o->ca == NULL && o->can > 0) || o->csecs < 0 || o->rsecs < 0 ||
-      o->secs < 0 || o->hops < -1 ||
+      o->secs < 0 || o->csecs > NQHSMAX || o->rsecs > NQHSMAX ||
+      o->secs > NQHSMAX || o->hops < -1 ||
       (o->fl & ~(NQHPLAIN | NQHANY | NQHV13 | NQHEMS)) != 0) {
     snprintf(r->why, sizeof r->why, "a NULL or out-of-range argument");
     return NQEARG;
@@ -883,7 +940,7 @@ int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
   hops = o->hops == 0 ? 5 : o->hops;
   tm.csecs = o->csecs != 0 ? o->csecs : 30;
   tm.rsecs = o->rsecs != 0 ? o->rsecs : 30;
-  tm.dl = time(NULL) + (o->secs != 0 ? o->secs : 300);
+  tm.dl = nqhms() + (int64_t)(o->secs != 0 ? o->secs : 300) * 1000;
   memcpy(r->url, url, strlen(url) + 1);
   if ((rc = parse(r->url, &first, r->why, sizeof r->why)) != NQOK) return rc;
   if (!first.tls && (o->fl & NQHPLAIN) == 0) {
@@ -901,6 +958,11 @@ int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
     if (rc != NQOK || !isredir(r->code) || hops <= 0) break;
     /* a redirect */
     v = nqhhdr(r, "location", &vl);
+    if (v != NULL && nqhhdr2(r, "location")) {
+      rc = NQEDEC;
+      snprintf(r->why, sizeof r->why, "HTTP %d with Location twice", r->code);
+      break;
+    }
     if (v == NULL || vl == 0) {
       rc = NQEDEC;
       snprintf(r->why, sizeof r->why, "HTTP %d without a Location", r->code);
