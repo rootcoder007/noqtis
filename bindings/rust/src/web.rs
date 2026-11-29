@@ -102,10 +102,10 @@ extern "C" fn sinkc(u: *mut c_void, b: *const u8, n: usize) -> c_int {
     // b holds n bytes
     let f = unsafe { &mut *(u as *mut Sink) };
     let s = unsafe { std::slice::from_raw_parts(b, n) };
-    if f(s) {
-        0
-    } else {
-        1
+    // a panic in the sink must not unwind into C: it stops the request
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(s))) {
+        Ok(true) => 0,
+        _ => 1,
     }
 }
 
