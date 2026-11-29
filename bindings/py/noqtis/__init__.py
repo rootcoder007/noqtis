@@ -525,7 +525,7 @@ def idcard(sk: Bytes, pk: Bytes, name: str, orcid: Optional[str] = None,
     """An identity card (noqtis-idcard-1, JSON): the public key ``pk``
     with ``name`` and, when given, an ORCID iD (its check digit verified;
     its https://orcid.org/ address is stored bare), an e-mail address, an
-    https:// web page and an affiliation, made at ``at`` (default now) and
+    ``https://`` web page and an affiliation, made at ``at`` (default now) and
     signed by ``sk`` under the card's own context. A field out of its
     limits (see noqtis-idcard(1)) raises ArgError; Ed25519 alone raises
     UnsupportedError."""
