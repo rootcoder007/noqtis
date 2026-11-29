@@ -155,6 +155,7 @@ struct nqtls {
   int ip;               /* host is an address literal: 4 or 16 bytes */
   unsigned fl;          /* nqtlopt's NQTLV13, NQTLEMS */
   int v12;              /* the server answered in TLS 1.2 (t12.c) */
+  int hsk;              /* TLS 1.3: the handshake secrets are derived */
   int ems;              /* TLS 1.2 with the extended master secret */
   int stat;             /* TLS 1.2: status_request was acknowledged */
   int ccsok;            /* TLS 1.2: the server's ChangeCipherSpec may come */

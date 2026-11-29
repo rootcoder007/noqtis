@@ -495,6 +495,7 @@ static int onsh(nqtls *t, const uint8_t *m, size_t n, int *retry) {
     nqwipe(ss, sizeof ss);
     nqwipe(es, sizeof es);
     if (rc != NQOK) return nqtlfail(t, rc, 80, "the key schedule failed");
+    t->hsk = 1;
   }
   return NQOK;
 }
