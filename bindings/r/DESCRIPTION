@@ -38,8 +38,13 @@ Description: Post-quantum signatures, key encapsulation and sealed records,
     public-key certificates, the format of Cooper et al. (2008)
     <doi:10.17487/RFC5280>, or as 'OpenPGP' version 6 messages; a key store
     keeps and certifies other people's public keys, and keys held on a
-    'PKCS #11' token sign and decapsulate without leaving it. Keys and
-    nonces come from the operating system's random generator.
+    'PKCS #11' token sign and decapsulate without leaving it. Data can be
+    fetched over Hypertext Transfer Protocol Secure (HTTPS) with the
+    library's own client for Transport Layer Security (TLS), version 1.3
+    of Rescorla (2018) <doi:10.17487/RFC8446>, or version 1.2 of Dierks
+    and Rescorla (2008) <doi:10.17487/RFC5246> for a server without 1.3,
+    checked against the system's trust anchors. Keys and nonces come from
+    the operating system's random generator.
 License: MIT + file LICENSE | Apache License (== 2.0)
 Copyright: see file inst/COPYRIGHTS
 URL: https://noqtis.dev, https://github.com/rootcoder007/noqtis
