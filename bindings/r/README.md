@@ -99,6 +99,21 @@ sig <- nqpgpsign(k$sec, charToRaw("a message"), "detached")
 nqpgpverify(k$pub, sig, charToRaw("a message"))
 ```
 
+## HTTPS
+
+`nqhreq()` fetches with the library's own client, over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+1.3, with the server's certificate checked against the system's trust
+anchors or a bundle given; redirects stay on the same server and never
+go from https to http; one deadline bounds the whole request. No proxy,
+cookie or compression. See the guide `docs/guides/web.md` and
+`docs/security.md` of the repository.
+
+```r
+r <- nqhreq("https://data.police.uk/api/forces")
+r$code
+nqhreq("https://example.org/big.zip", file = "big.zip")
+```
+
 ## Citation
 
 > Ruhela, V. S. (2026). *NOQTIS: Notary of Quantum-Safe Traceable Inputs

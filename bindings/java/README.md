@@ -319,6 +319,19 @@ byte[] sig = Pgp.sign(k.secret(), null, msg, Pgp.DETACHED, Instant.now());
 Pgp.verify(k.cert(), sig, msg);   // throws when it does not verify
 ```
 
+## HTTPS
+
+`Web.get` and `Web.request` fetch with the library's own client (`nqhreq`), over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+1.3, with the server's certificate checked against the system's trust
+anchors or a bundle given; redirects stay on the same server and never
+go from https to http; one deadline bounds the whole request. No proxy,
+cookie or compression. See the guide `docs/guides/web.md` and
+`docs/security.md` of the repository.
+
+```java
+Web.Response r = Web.get("https://data.police.uk/api/forces");
+```
+
 ## Errors
 
 Every failure is a `NoqtisException` (unchecked): `code()` is the

@@ -252,6 +252,9 @@ pgp.verify(k.certificate, sig, { content: 'a message' });   // null when it does
 
 ## Security notes
 
+The C library's HTTPS client (`nqhreq`) is not in this package:
+WebAssembly has no sockets. Use `fetch()`.
+
 - Randomness comes only from `crypto.getRandomValues`; if it is missing
   or fails, the call throws `ERNG`. There is no fallback.
 - Every buffer the wrapper places in WebAssembly memory (keys, seeds,

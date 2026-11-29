@@ -2,8 +2,9 @@
 #
 # The documentation: lints the manual pages (mandoc), runs every example
 # of the manual pages against the built library and tool, builds the R
-# package's reference with pkgdown and, for a push to main, publishes it
-# on GitHub Pages. The documentation site itself is https://noqtis.dev/.
+# package's reference with pkgdown and the JavaScript package's with
+# TypeDoc (from its type declarations, warnings as errors) and, for a push
+# to main, publishes both on GitHub Pages (the JavaScript one under js/). The documentation site itself is https://noqtis.dev/.
 name: docs
 
 on:
@@ -12,6 +13,7 @@ on:
     paths:
       - "docs/**"
       - "bindings/r/**"
+      - "bindings/npm/**"
       - "man/**"
       - "cli/**"
       - "include/**"
@@ -22,6 +24,7 @@ on:
     paths:
       - "docs/**"
       - "bindings/r/**"
+      - "bindings/npm/**"
       - "man/**"
       - "cli/**"
       - "include/**"
@@ -151,6 +154,17 @@ jobs:
           test -f rsite/index.html
           test -f rsite/reference/index.html
           grep -q "noqtis.dev" rsite/404.html
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: the JavaScript package's reference (TypeDoc, warnings fail)
+        working-directory: bindings/npm
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --yes typedoc@0.28.14 --entryPoints lib/index.d.ts \
+            --tsconfig test/tsconfig.json --readme README.md --name noqtis \
+            --treatWarningsAsErrors --out ../../rsite/js
+          test -f ../../rsite/js/index.html
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: rsite

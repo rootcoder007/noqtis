@@ -298,6 +298,19 @@ let sig = pgp::sign(&sec, None, msg, pgp::Mode::Detached, None)?;
 pgp::verify(&cert, &sig, Some(msg))?;   // Err when it does not verify
 ```
 
+## HTTPS
+
+The module `web` (default feature `tls`) fetches with the library's own client (`nqhreq`), over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+1.3, with the server's certificate checked against the system's trust
+anchors or a bundle given; redirects stay on the same server and never
+go from https to http; one deadline bounds the whole request. No proxy,
+cookie or compression. See the guide `docs/guides/web.md` and
+`docs/security.md` of the repository.
+
+```rust
+let r = noqtis::web::get("https://data.police.uk/api/forces")?;
+```
+
 ## Errors
 
 Every failure is a `noqtis::Error`: `code()` is the library's `NQE*`
