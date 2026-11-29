@@ -1,16 +1,31 @@
 # HTTPS with noqtis alone
 
-noqtis built with the CMake option `NQTLS` has a TLS client (TLS 1.3,
-and TLS 1.2 for servers without 1.3) and an HTTP/1.1 client on it, so a
-program can fetch public data over HTTPS with no other library: no
-OpenSSL, no libcurl. `NQTLS` is off by default and the client is not yet
-reviewed; [Security](../security.md#the-tls-and-https-client) says what
-it checks and what it does not.
+noqtis has a TLS client (TLS 1.3, and TLS 1.2 for servers without 1.3)
+and an HTTP/1.1 client on it, so a program can fetch public data over
+HTTPS with no other library: no OpenSSL, no libcurl. It is in every
+build; `-DNQTLS=OFF` leaves it out (then `nqhreq` returns `NQENOSUP` and
+no socket or thread library is linked), and the freestanding build never
+has it. [Security](../security.md#the-tls-and-https-client) says what it
+checks and what it does not.
+
+What it does: TLS 1.3 (X25519MLKEM768, X25519, P-256, P-384; AES-GCM,
+ChaCha20-Poly1305), TLS 1.2 with ECDHE and those AEADs only, SNI for
+host names, ALPN `http/1.1`, IPv4 and IPv6, the system's trust anchors
+or a bundle, stapled OCSP, optional Certificate Transparency, one
+HTTP/1.1 request per connection, redirects on the same server, one
+deadline over the whole request. What it does not: HTTP/2, proxies,
+cookies, compression, connection reuse, client certificates, session
+resumption, CRL or OCSP queries, internationalised names (give the
+`xn--` form), the macOS Keychain (`/etc/ssl/cert.pem` is read there).
+
+## The tool
 
 ```sh
-cmake -S . -B build -DNQTLS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build
+noqtis get -o forces.json https://data.police.uk/api/forces
+noqtis get -i -I https://www150.statcan.gc.ca/    # the head and the TLS used
 ```
+
+See `noqtis-get(1)`.
 
 ## C
 
@@ -64,11 +79,29 @@ Windows the ROOT certificate store. On Android and iOS, and to trust a
 private CA, give a bundle (`ca`, `can`). There is no switch that turns
 the certificate or host name check off.
 
-## Rust and R
+## The bindings
 
-```toml
-noqtis = { version = "0.3", features = ["tls"] }
+The client is in the Python, Go, Java, R and Rust bindings. The
+JavaScript package is WebAssembly without sockets and has no client:
+use `fetch()` there.
+
+```python
+from noqtis import web
+r = web.get("https://data.police.uk/api/forces")
+r.status, r.header("content-type"), len(r.body), r.tls
 ```
+
+```go
+r, err := noqtis.Get("https://data.police.uk/api/forces")
+// noqtis.Request(url, &noqtis.RequestOpts{Timeout: 60, CA: pem})
+```
+
+```java
+Web.Response r = Web.get("https://data.police.uk/api/forces");
+```
+
+Rust has it under the default feature `tls`
+(`default-features = false` leaves it out):
 
 ```rust
 let r = noqtis::web::get("https://data.police.uk/api/forces")?;
@@ -87,8 +120,13 @@ nqhreq("https://example.org/big.zip", file = "big.zip")
 The unit tests run the HTTP layer on scripted replies (framing,
 refusals, redirects, limits, sinks), the TLS 1.2 PRF on its published
 vectors, recorded TLS 1.2 sessions with every bit of every fifth
-handshake byte flipped, and `tests/tls/srv.sh` runs the client against
-OpenSSL's `s_server` on the loopback. With `NQNET=1` in the environment
+handshake byte flipped; `tnet` shows that a peer that never answers, a
+peer that never reads and a name lookup that does not answer each end
+the request at its deadline; `tstk` runs the client on a 128 KiB thread
+stack; `tests/tls/srv.sh` runs the client and `noqtis get` against
+OpenSSL's `s_server` on the loopback, and each binding's tests run
+against a TLS server of its own language on the loopback. Nothing in
+the default tests uses the internet. With `NQNET=1` in the environment
 `tests/tls/net.sh` fetches from public servers; the table of the hosts it
 reached, with the version, suite, group and key each used, is in
 `tests/tls/hosts.md`.

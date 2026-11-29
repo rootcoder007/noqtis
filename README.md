@@ -87,6 +87,11 @@ and the [threat model](https://noqtis.dev/security/).
   runs known answers for every algorithm family (SLH-DSA by its key
   generation only; `nqselftest(3)` lists the tests) in about a tenth of a
   second.
+- **HTTPS with nothing else**: `noqtis get` and `nqhreq` (in every
+  binding except JavaScript) fetch over TLS 1.3, or TLS 1.2 for a server
+  without it, with the library's own TLS client and the system's trust
+  anchors: no OpenSSL, no libcurl, one deadline over the whole request
+  ([what it checks](https://noqtis.dev/security/)).
 - **Embedded**: `-DNQFREE=ON` builds the algorithms alone, for firmware and
   kernels: no operating system, randomness from the caller, and no
   allocator except for Argon2id, which takes one from the caller

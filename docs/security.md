@@ -57,8 +57,14 @@ break RSA and elliptic-curve signatures.
 
 ## The TLS and HTTPS client
 
-`nqtlnew` and `nqhreq` (built with `NQTLS`, which is off by default and
-not yet reviewed) fetch public data over HTTPS with no other library.
+`nqtlnew` and `nqhreq` (in every build unless `NQTLS=OFF`; also
+`noqtis get`, Python `noqtis.web`, Go `Request`, Java `Web`, R
+`nqhreq()`, Rust `web`) fetch public data over HTTPS with no other
+library. Its code had a security review in 0.3.0 (TLS 1.2 and 1.3 state
+machines, record layer, certificate path and name checks, trust store
+loading, HTTP parsing, sockets and deadlines, bindings): no critical or
+high finding; every finding of medium or low severity is fixed, with a
+test for each.
 
 **What it protects.** That the bytes came from a server holding a key a
 trusted CA certified for that host name, unchanged and in order, and that
@@ -94,8 +100,21 @@ lengths, a coding other than chunked, a bad chunk), a malformed header
 line, a head over 32 KiB, a body over the caller's limit or a body cut
 short is an error. Redirects stay on the same host and port unless the
 caller allows others, never go from https to http, and do not carry the
-caller's header lines to another host. No cookies, proxies or
-authentication of noqtis's own.
+caller's header lines to another host. A host in brackets must be an
+IPv6 address, and a host whose last label is numeric must be a dotted
+IPv4 address, so that the resolver's shorthand (`0x7f.1`, `2130706433`)
+cannot slip a request past a caller's host allow-list. Every TLS
+connection offers ALPN `http/1.1` and refuses any other answer. No
+cookies, proxies (no environment variable such as `HTTPS_PROXY` is read)
+or authentication of noqtis's own.
+
+**Time.** One deadline bounds the whole request (`secs`, 300 s by
+default) on a monotonic clock; each connect waits at most `csecs` and
+each read or write `rsecs`. Sockets are non-blocking from start to end,
+so a server that stops reading or writing cannot hold the request past
+its deadline, and the name lookup runs on a helper thread the request
+waits for only until the deadline (where no thread can be started, the
+lookup is bounded by the system's resolver alone).
 
 **What it does not protect.**
 
@@ -103,9 +122,17 @@ authentication of noqtis's own.
   only for its own certificate. No CRL, no OCSP query: a revoked
   certificate whose server does not staple is accepted until it expires.
 - Trust anchors: the system's bundle is taken as it is (`SSL_CERT_FILE`,
-  the Unix bundle paths, the Windows ROOT store). Distrust that the OS
-  keeps elsewhere is not seen: macOS Keychain trust settings, the
-  Windows Disallowed store, roots Windows fetches on demand.
+  not read by a set-user-ID program; else the first of the Unix bundle
+  paths; else the Windows ROOT store less what its Disallowed store
+  holds and less roots whose stored key usage leaves out server
+  authentication). A bundle that exists but cannot be read is an error,
+  never a reason to read the next path. Not seen: macOS Keychain trust
+  settings (`/etc/ssl/cert.pem` is read there), roots Windows fetches on
+  demand; Android and iOS need a bundle from the caller.
+- TLS 1.2 warning alerts other than user_canceled end the connection
+  (stricter than RFC 5246, and never weaker).
+- Over `http://` (allowed only with `NQHPLAIN`) nothing is protected, and
+  a body framed by the end of the connection can be cut short unseen.
 - Certificate Transparency is checked only when the caller gives a log
   list (`nqtlct`).
 - The name lookup is the system's (`getaddrinfo`, unauthenticated DNS);
