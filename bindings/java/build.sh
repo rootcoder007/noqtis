@@ -23,7 +23,7 @@ case $(uname -s) in
   MINGW* | MSYS* | CYGWIN*) rt=MultiThreaded ;;
 esac
 cmake -S ../.. -B "$b/lib" -DCMAKE_BUILD_TYPE=Release -DNQSHARED=ON \
-  -DNQTESTS=OFF -DNQCLI=OFF -DNQMAN=OFF \
+  -DNQTESTS=OFF -DNQCLI=OFF -DNQMAN=OFF -DNQTLS=ON \
   -DCMAKE_MSVC_RUNTIME_LIBRARY="$rt" >"$b/cmake.log"
 cmake --build "$b/lib" --config Release -j "$j" >>"$b/cmake.log"
 
