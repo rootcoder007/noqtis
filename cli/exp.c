@@ -186,7 +186,9 @@ static int file(const cinfo *ci, size_t *at, unsigned long long *sz,
 
 /* ---- in-toto, DSSE, RO-Crate ---- */
 
-#define NCPT "https://rootcoder007.github.io/noqtis/spec/capsule/"
+/* the predicate type: where the capsule format is described (a TypeURI
+ * of the project, as the in-toto attestation framework asks) */
+#define NCPT "https://noqtis.dev/spec/capsule/"
 
 static void statement(tbuf *b, const cinfo *ci) {
   size_t at = 0;

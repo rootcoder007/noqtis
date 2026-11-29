@@ -1661,8 +1661,7 @@ static void texport(void) {
   want(0, "export --as intoto -o q.st qref", NULL);
   ok(has("q.st", "\"_type\":\"https://in-toto.io/Statement/v1\"") &&
      has("q.st", "\"name\":\"sub/c.txt\"") &&
-     has("q.st", "\"predicateType\":\"https://rootcoder007.github.io/"
-         "noqtis/spec/capsule/\""),
+     has("q.st", "\"predicateType\":\"https://noqtis.dev/spec/capsule/\""),
      "export --as intoto: a statement of the files");
   want(0, "export --as dsse -k q.c -o q.env qref", NULL);
   want(0, "verify -p q.c.pub --dsse -o q.pl q.env", NULL);
