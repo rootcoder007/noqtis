@@ -12,8 +12,8 @@ from typing import Any, Optional, Tuple
 from . import _noqtis as _c
 from ._alg import SIGS, AlgLike, Bytes, buf, find, opt
 
-__all__ = ["CHUNK", "Boxer", "Unboxer", "box", "decap", "encap", "keygen",
-           "open", "seal", "unbox"]
+__all__ = ["CHUNK", "Boxer", "Unboxer", "box", "box_to", "decap", "encap",
+           "keygen", "open", "seal", "unbox", "unbox_from"]
 
 
 def keygen(alg: AlgLike, seed: Optional[Bytes] = None) -> Tuple[bytes, bytes]:
