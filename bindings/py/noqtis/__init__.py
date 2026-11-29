@@ -678,13 +678,16 @@ class Hasher:
         self._c = _c.hini(i)
 
     def update(self, data: Bytes) -> None:
+        """Add ``data`` to the digest."""
         _c.hupd(self._c, buf(data, "data"))
 
     def write(self, data: Bytes) -> int:
+        """``update``, as a file object's ``write``: returns ``len(data)``."""
         self.update(data)
         return len(data)
 
     def digest(self, n: Optional[int] = None) -> bytes:
+        """The digest; for SHAKE, ``n`` more bytes of output."""
         if n is not None and not self._shake:
             raise ArgError(-1, "n is for SHAKE")
         return _c.hfin(self._c, self._n if n is None else int(n))

@@ -76,9 +76,11 @@ class Boxer:
                                          self.chunk)
 
     def update(self, data: Bytes) -> bytes:
+        """Seal one full chunk of ``chunk`` bytes; returns it sealed."""
         return _c.kfupd(self._c, buf(data, "data"), False, False, self.chunk)
 
     def final(self, data: Bytes = b"") -> bytes:
+        """Seal the last chunk (0 to ``chunk`` bytes); returns it sealed."""
         return _c.kfupd(self._c, buf(data, "data"), True, False, self.chunk)
 
 
@@ -97,9 +99,11 @@ class Unboxer:
                                         buf(header, "header"))
 
     def update(self, data: Bytes) -> bytes:
+        """Open one sealed chunk; returns its plaintext."""
         return _c.kfupd(self._c, buf(data, "data"), False, True, self.chunk)
 
     def final(self, data: Bytes) -> bytes:
+        """Open the last sealed chunk; returns its plaintext."""
         return _c.kfupd(self._c, buf(data, "data"), True, True, self.chunk)
 
 

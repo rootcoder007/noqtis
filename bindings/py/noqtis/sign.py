@@ -155,14 +155,17 @@ class Signer:
                           False)
 
     def update(self, data: Bytes) -> None:
+        """Add ``data`` to the message."""
         _c.supd(self._c, buf(data, "data"))
 
     def write(self, data: Bytes) -> int:
+        """``update``, as a file object's ``write``: returns ``len(data)``."""
         self.update(data)
         return len(data)
 
     def finish(self, deterministic: bool = False,
                rnd: Optional[Bytes] = None) -> bytes:
+        """The signature over the whole message."""
         if deterministic and rnd is not None:
             raise ArgError(-1, "deterministic and rnd exclude each other")
         r = bytes(rndlen(self._a)) if deterministic else opt(rnd, "rnd")
@@ -182,11 +185,14 @@ class Verifier:
         self._c = _c.sini(a.id, self._k, buf(ctx, "ctx"), _ph(prehash), True)
 
     def update(self, data: Bytes) -> None:
+        """Add ``data`` to the message."""
         _c.supd(self._c, buf(data, "data"))
 
     def write(self, data: Bytes) -> int:
+        """``update``, as a file object's ``write``: returns ``len(data)``."""
         self.update(data)
         return len(data)
 
     def finish(self, sig: Bytes) -> bool:
+        """True when ``sig`` verifies over the whole message."""
         return _c.vfin(self._c, self._k, buf(sig, "sig")) == 0
