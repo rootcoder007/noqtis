@@ -107,7 +107,7 @@ def addcert(folder: _Dir, cert: "Bytes | str") -> None:
 
 def trust(folder: _Dir, fingerprint: Bytes, level: int) -> None:
     """Sets how far the owner of the key is trusted to certify other
-    keys: a TRUST_ value."""
+    keys: a ``TRUST_*`` value."""
     _c.ksop(1, path(folder), buf(fingerprint, "fingerprint"), int(level))
 
 

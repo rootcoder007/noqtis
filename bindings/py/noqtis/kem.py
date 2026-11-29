@@ -154,12 +154,12 @@ def box_to(recipients: Any, src: Any, dst: Any, ctx: Bytes = b"",
            chunk: int = CHUNK, sender: Optional[Bytes] = None,
            sender_alg: Optional[AlgLike] = None) -> None:
     """Seals the binary file object ``src`` to ``dst`` for every recipient
-    (noqtis-kstream-2, as ``noqtis box -p ... -p ...``): ``recipients`` is
-    1 to 64 pairs ``(alg, pk)`` of an ML-KEM algorithm and its public key,
-    and the secret key of any one of them opens the stream. With
-    ``sender``, the sender's secret signature key of ``sender_alg``, the
-    stream is signed: the signature is inside the encryption and covers
-    the recipients. One chunk is in memory."""
+    (noqtis-kstream-2, as ``noqtis box`` with several ``-p``):
+    ``recipients`` is 1 to 64 pairs ``(alg, pk)`` of an ML-KEM algorithm
+    and its public key, and the secret key of any one of them opens the
+    stream. With ``sender``, the sender's secret signature key of
+    ``sender_alg``, the stream is signed: the signature is inside the
+    encryption and covers the recipients. One chunk is in memory."""
     rs = [(find(a, "kem").id, bytes(buf(pk, "pk"))) for a, pk in recipients]
     sig, rec, sk = 0, 0, None
     if sender is not None:
