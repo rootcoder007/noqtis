@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* libFuzzer target over the TLS 1.2 client's handshake parsers
  * (src/tls/t12.c) and its record layer: the input is everything the
  * server says, answering a ClientHello recorded against OpenSSL

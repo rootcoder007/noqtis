@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* A driver for the library's HTTPS client (nqhreq), for tests/tls/srv.sh
  * and tests/tls/net.sh, on the public API alone:
  *

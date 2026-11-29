@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* libFuzzer target over the HTTPS client's HTTP layer (src/web/http.c):
  * the input is a server's whole reply to a GET over http://, read by
  * nqhrun through a transport that hands it out in pieces of one to

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! HTTPS requests with noqtis's own TLS client and HTTP/1.1 code
 //! (`nqhreq`): no other library. The server is checked against the
 //! system's trust anchors (or the ones given); redirects stay on the same

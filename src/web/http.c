@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The HTTPS client (nqhreq): one HTTP/1.1 request per connection
  * (RFC 9110, RFC 9112) over the library's TLS client, redirects
  * followed within the rules of noqtis.h.

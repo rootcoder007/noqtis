@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The HTTPS client (nqhreq, noqtis.h); internal. http.c speaks HTTP/1.1
  * over a transport, net.c is the transport of sockets; the tests give
  * one of their own (tests/thttp.c), so the HTTP layer runs on any

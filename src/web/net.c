@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The HTTPS client's transport: TCP sockets (POSIX, or Winsock 2 on
  * Windows). The name is looked up with getaddrinfo (IPv4 and IPv6, in
  * the order the resolver gives), each address is tried in turn with a

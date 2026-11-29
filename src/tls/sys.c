@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The system's trust anchors for nqtlnew with no bundle of the caller's:
  * the PEM file SSL_CERT_FILE names, else the first PEM bundle found at
  * the paths the Unix systems keep theirs, else on Windows the

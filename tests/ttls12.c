@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* The TLS 1.2 client (src/tls/t12.c).
  *
  * The PRF (RFC 5246 section 5) on the two published test vectors for
