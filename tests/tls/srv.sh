@@ -178,7 +178,7 @@ if [ -n "$get" ]; then
       "https://localhost:$port/big.txt"
     getc "GET, wrong anchors" "fail: TLS with localhost: no valid path*" \
       env SSL_CERT_FILE=$pki/other.pem "$get" "https://localhost:$port/big.txt"
-    getc "GET, no anchors file" "fail: cannot read SSL_CERT_FILE*" \
+    getc "GET, no anchors file" "fail: *SSL_CERT_FILE names*" \
       env SSL_CERT_FILE=$tmp/none "$get" "https://localhost:$port/big.txt"
     getc "GET, CT on, no SCTs" "fail: TLS with localhost: *has no SCTs*" \
       env SSL_CERT_FILE=$r NOQTIS_CT_LOGS=$pki/ct-logs.json "$get" \

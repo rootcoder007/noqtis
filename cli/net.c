@@ -61,7 +61,6 @@ typedef size_t iolen;
 #define NCALL 120          /* seconds for a whole request, lookup included */
 #define NCHDR 16384        /* the most header bytes read */
 #define NCBODY (1u << 20)  /* the largest reply (noqtis.sig's own limit) */
-#define NCCAMAX ((size_t)16 << 20) /* the largest CA bundle read */
 #define NCCTMAX ((size_t)4 << 20)  /* the largest CT log list read */
 #define NCHOPS 5           /* redirects ncget follows */
 #define NCLENMAX ((uint64_t)1 << 50) /* a Content-Length read at most */
@@ -544,36 +543,6 @@ static int tlrd(void *user, uint8_t *b, size_t cap, size_t *got) {
   return NQOK;
 }
 
-/* the trust anchors: SSL_CERT_FILE, else the first system bundle found */
-static int cafile(uint8_t **b, size_t *n, char *err, size_t cap) {
-  static const char *const sys[] = {
-      "/etc/ssl/certs/ca-certificates.crt", /* Debian, Ubuntu, Alpine */
-      "/etc/pki/tls/certs/ca-bundle.crt",   /* RHEL, older Fedora */
-      "/etc/ssl/certs/ca-bundle.crt",       /* Fedora */
-      "/etc/ssl/cert.pem",                  /* macOS, the BSDs, Alpine */
-      "/etc/ssl/ca-bundle.pem",             /* openSUSE */
-      "/usr/local/share/certs/ca-root-nss.crt", /* FreeBSD ports */
-  };
-  const char *e = getenv("SSL_CERT_FILE");
-  size_t i;
-  if (e != NULL && *e != '\0') {
-    if (ncrdx(e, 0, NCCAMAX, b, n) == NQOK) return NCOK;
-    say(err, cap, "cannot read SSL_CERT_FILE %s", e);
-    return NCUSE;
-  }
-  for (i = 0; i < sizeof sys / sizeof sys[0]; i++) {
-    if (ncrdx(sys[i], 0, NCCAMAX, b, n) == NQOK) return NCOK;
-  }
-#ifdef _WIN32
-  say(err, cap, "no trust anchors: the Windows certificate store is not "
-      "read yet; set SSL_CERT_FILE to a PEM bundle");
-#else
-  say(err, cap, "no system CA bundle found; set SSL_CERT_FILE to a PEM "
-      "bundle of trusted roots");
-#endif
-  return NCUSE;
-}
-
 /* the Certificate Transparency log list NOQTIS_CT_LOGS names: *b NULL
  * when it is not set (CT off) */
 static int ctfile(uint8_t **b, size_t *n, char *err, size_t cap) {
@@ -658,11 +627,10 @@ static int xfer(const ncurl *u, const char *head, size_t hn,
   *got = 0;
   if (cut != NULL) *cut = 0;
 #ifdef NQTLSON
-  if (u->tls && cafile(&ca, &can, err, cap) != NCOK) return NCUSE;
-  if (u->tls && ctfile(&ct, &ctn, err, cap) != NCOK) {
-    ncfree(ca, can, 0);
-    return NCUSE;
-  }
+  /* the trust anchors are the library's choice of the system's
+   * (nqtlnew with none: SSL_CERT_FILE, the system bundle, or on Windows
+   * the ROOT store) */
+  if (u->tls && ctfile(&ct, &ctn, err, cap) != NCOK) return NCUSE;
 #endif
   memset(&hint, 0, sizeof hint);
   hint.ai_family = AF_UNSPEC;
@@ -695,8 +663,12 @@ static int xfer(const ncurl *u, const char *head, size_t hn,
     k = nqtlnew(&t, u->host, ca, can, &io);
     if (k != NQOK) {
       say(err, cap, "TLS with %s: %s", u->host,
-          k == NQEDEC ? "the CA bundle holds no usable certificate"
-                      : nqerr(k));
+          k == NQEDEC   ? "the CA bundle holds no usable certificate"
+          : k == NQENOSUP ? "no trust anchors of the system found (set "
+                            "SSL_CERT_FILE to a PEM bundle)"
+          : k == NQEIO  ? "cannot read the system's CA bundle, or the "
+                          "file SSL_CERT_FILE names"
+                        : nqerr(k));
       goto out;
     }
     if (ct != NULL && (k = nqtlct(t, ct, ctn)) != NQOK) {
