@@ -34,3 +34,8 @@ include = [
 
 [build-dependencies]
 cc = "1.2"
+
+# docs.rs builds the documentation for Linux only: the API is the same on
+# every target, and each target would compile the whole C library again
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
