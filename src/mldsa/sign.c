@@ -87,36 +87,40 @@ static void kgint(const nqmdp *p, const uint8_t *xi, uint8_t *pk,
  * changes t0. */
 static int pkof(const nqmdp *p, const uint8_t *sk, uint8_t *pk,
                 uint32_t *d) {
-  kgws w;
+  NQWK(kgws, w);
   nqmdpl r0;
   uint8_t rho[32], key[32];
   unsigned i, j;
   uint32_t x = 0;
   int rc = NQOK;
-  if (nqmdsku(p, sk, rho, key, w.s1, w.s2, w.t0)) {
+  if (NQWKNO(w)) {
+    *d = 1;
+    return NQEMEM;
+  }
+  if (nqmdsku(p, sk, rho, key, w->s1, w->s2, w->t0)) {
     rc = NQEDEC;
     x = 1;
   } else {
     for (i = 0; i < p->l; i++) {
-      w.s1h[i] = w.s1[i];
-      nqmdntt(w.s1h[i].c);
+      w->s1h[i] = w->s1[i];
+      nqmdntt(w->s1h[i].c);
     }
-    nqmdmat(p, rho, w.t, w.s1h, NULL, NULL);
+    nqmdmat(p, rho, w->t, w->s1h, NULL, NULL);
     for (i = 0; i < p->k; i++) {
-      nqmdred(w.t[i].c);
-      nqmdint(w.t[i].c);
-      for (j = 0; j < NQMDN; j++) w.t[i].c[j] += w.s2[i].c[j];
-      nqmdcadd(w.t[i].c);
-      p2r(w.t[i].c, r0.c);
+      nqmdred(w->t[i].c);
+      nqmdint(w->t[i].c);
+      for (j = 0; j < NQMDN; j++) w->t[i].c[j] += w->s2[i].c[j];
+      nqmdcadd(w->t[i].c);
+      p2r(w->t[i].c, r0.c);
       for (j = 0; j < NQMDN; j++) {
-        x |= (uint32_t)(r0.c[j] ^ w.t0[i].c[j]);
+        x |= (uint32_t)(r0.c[j] ^ w->t0[i].c[j]);
       }
     }
     memcpy(pk, rho, 32);
-    for (i = 0; i < p->k; i++) nqmdt1p(pk + 32 + 320 * i, w.t[i].c);
+    for (i = 0; i < p->k; i++) nqmdt1p(pk + 32 + 320 * i, w->t[i].c);
   }
   *d = x;
-  nqwipe(&w, sizeof w);
+  NQWKEND(w);
   nqwipe(&r0, sizeof r0);
   nqwipe(key, sizeof key);
   return rc;
