@@ -1,5 +1,6 @@
 # noqtis 0.3.0
 
+- The package is now available under MIT or Apache 2.0, at the user's option (earlier releases: Apache 2.0 with the LLVM exception).
 - New: `nqboxto()` and `nqunboxfrom()` seal a file to several ML-KEM keys at once, optionally signed by its sender; the secret key of any one recipient opens it.
 - New: text armor (RFC 7468), `nqarmor()` and `nqdearmor()`.
 - New: certificates, CMS and S/MIME. `nqcert()` writes a self-signed X.509 certificate for a signature key and `nqkemcert()` one for an ML-KEM key; `nqcertinfo()` reads one. `nqcmssign()`, `nqcmsverify()`, `nqcmsencrypt()` and `nqcmsdecrypt()` write and read CMS messages, and `nqsmimesign()`, `nqsmimeverify()`, `nqsmimeencrypt()` and `nqsmimedecrypt()` the same as S/MIME mail.

@@ -13,3 +13,4 @@
 ^\.covrignore$
 ^STANDARDS\.md$
 ^\.github$
+^cran-comments\.md$

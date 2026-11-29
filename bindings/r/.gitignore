@@ -4,3 +4,4 @@ src/*.so
 src/*.dll
 src/Makevars
 src/Makevars.win
+cran-comments.md
