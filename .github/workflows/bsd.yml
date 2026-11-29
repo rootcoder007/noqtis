@@ -31,7 +31,11 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - { name: freebsd, version: "15.1", setup: "sudo pkg install -y cmake ninja" }
+          # freebsd: a pkg that upgrades itself inside "pkg install" must
+          # re-create the catalogue with the new schema, and the install in
+          # that same command then finds no package; so pkg first, then a
+          # forced catalogue update, then the tools.
+          - { name: freebsd, version: "15.1", setup: "sudo pkg install -y pkg && sudo pkg update -f && sudo pkg install -y cmake ninja" }
           - { name: openbsd, version: "8.0", setup: "sudo pkg_add cmake ninja" }
           - { name: netbsd, version: "11.0", setup: "sudo pkgin -y install cmake ninja-build" }
     steps:
