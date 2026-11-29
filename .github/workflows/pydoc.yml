@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# The Sphinx manual of the Python package (bindings/py/docs), built on every
+# push and pull request with warnings as errors, and its doctests run. The
+# package is built from this checkout with the docs extra; the HTML goes
+# to bindings/py/docs/_build/html, where a release deploy of the site can
+# take it. This job deploys and uploads nothing. The links
+# are checked by hand before a release (sphinx-build -b linkcheck), not
+# here, so that no run fails because another site is down.
+# Every action is pinned by commit; the version is in the comment.
+name: pydoc
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pydoc-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+jobs:
+  manual:
+    name: Python manual
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the package with the docs extra
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q "./bindings/py[docs]"
+      - name: html, warnings as errors
+        run: >
+          "$RUNNER_TEMP/v/bin/sphinx-build" -W --keep-going -b html
+          bindings/py/docs bindings/py/docs/_build/html
+      - name: doctests
+        run: >
+          "$RUNNER_TEMP/v/bin/sphinx-build" -W --keep-going -b doctest
+          bindings/py/docs bindings/py/docs/_build/doctest
