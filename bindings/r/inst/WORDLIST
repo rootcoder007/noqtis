@@ -2,8 +2,10 @@ ACM
 ACNS
 AES
 al
+Alagic
 allocator
 ArcGIS
+Argon2id
 Assche
 Aumasson
 AuthEnvelopedData
@@ -12,6 +14,7 @@ Benford
 Benford's
 Bertoni
 Biryukov
+BLAKE2b
 Brandner
 Canetti
 Canonicalization
@@ -54,12 +57,14 @@ Duif
 EAX
 ECDH
 ECDSA
+Ed25519
 EdDSA
 Erdtman
 Eronen
 ERS
 et
 EUROCRYPT
+FIPS
 Gaborit
 gcc
 GCM
@@ -113,6 +118,7 @@ nd
 Nir
 NIST
 nonces
+NOQTIS
 npm
 nqa
 nqarmenc
