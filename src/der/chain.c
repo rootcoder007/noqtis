@@ -317,14 +317,19 @@ int nqchain(const nqcert *leaf, const nqxchk *k, const nqcert **path,
     if (n >= cap || n >= NQXMAXPATH) {
       return NQELIM;
     }
+    /* only candidates valid now: an expired anchor or intermediate with
+     * the same name and key as a current one (a re-issued root) would
+     * otherwise end the path, which never backtracks */
     for (i = 0; i < k->nanc && nx == NULL; i++) {
-      if (!inpath(path, n, &k->anc[i]) && issued(&k->anc[i], cur, k->ops)) {
+      if (!inpath(path, n, &k->anc[i]) && valid(&k->anc[i], k->t) &&
+          issued(&k->anc[i], cur, k->ops)) {
         nx = &k->anc[i];
         anch = 1;
       }
     }
     for (i = 0; i < k->npool && nx == NULL; i++) {
-      if (!inpath(path, n, &k->pool[i]) && issued(&k->pool[i], cur, k->ops)) {
+      if (!inpath(path, n, &k->pool[i]) && valid(&k->pool[i], k->t) &&
+          issued(&k->pool[i], cur, k->ops)) {
         nx = &k->pool[i];
       }
     }
@@ -335,7 +340,7 @@ int nqchain(const nqcert *leaf, const nqxchk *k, const nqcert **path,
      * key: a cross-certificate) ends the path at that anchor; nothing
      * else in the alias is used */
     for (i = 0; i < k->nanc && !anch; i++) {
-      if (nqxalias(nx, &k->anc[i])) {
+      if (valid(&k->anc[i], k->t) && nqxalias(nx, &k->anc[i])) {
         nx = &k->anc[i];
         anch = 1;
       }
