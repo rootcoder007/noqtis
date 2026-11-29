@@ -4,30 +4,7 @@ package noqtis
 
 /*
 #include <stdlib.h>
-#include <string.h>
 #include "noqtis.h"
-
-// nqhreq with the options as arguments: the caller's buffers stay where
-// they are and no Go pointer is stored in C memory
-static int nqgoreq(const char *url, const char *meth, const char *hdr,
-                   const uint8_t *body, size_t bn, const uint8_t *ca,
-                   size_t cn, int secs, int rsecs, uint64_t max, int hops,
-                   unsigned fl, nqhres *r) {
-  nqhopt o;
-  memset(&o, 0, sizeof o);
-  o.meth = meth;
-  o.hdr = hdr;
-  o.body = body;
-  o.bodyn = bn;
-  o.ca = ca;
-  o.can = cn;
-  o.secs = secs;
-  o.rsecs = rsecs;
-  o.max = max;
-  o.hops = hops;
-  o.fl = fl;
-  return nqhreq(url, &o, r);
-}
 */
 import "C"
 
@@ -123,15 +100,36 @@ func Request(url string, o *RequestOpts) (*Response, error) {
 	if o.EMS {
 		fl |= C.NQHEMS
 	}
+	// the options in C memory, and in them only C pointers (cgocheck2):
+	// the body and the anchors are copied
+	op := (*C.nqhopt)(C.calloc(1, C.sizeof_nqhopt))
 	r := (*C.nqhres)(C.calloc(1, C.sizeof_nqhres))
-	if r == nil {
+	defer C.free(unsafe.Pointer(op))
+	defer C.free(unsafe.Pointer(r))
+	if op == nil || r == nil {
 		return nil, cerr(-6)
 	}
-	defer C.free(unsafe.Pointer(r))
 	defer C.nqhfree(r)
-	c := C.nqgoreq(cu, cm, ch, u8(o.Body), sz(o.Body), u8(o.CA), sz(o.CA),
-		C.int(o.Timeout), C.int(o.ReadTimeout), C.uint64_t(o.Max),
-		C.int(o.Redirects), fl, r)
+	op.meth = cm
+	op.hdr = ch
+	if len(o.Body) > 0 {
+		b := C.CBytes(o.Body)
+		defer C.free(b)
+		op.body = (*C.uint8_t)(b)
+		op.bodyn = sz(o.Body)
+	}
+	if len(o.CA) > 0 {
+		b := C.CBytes(o.CA)
+		defer C.free(b)
+		op.ca = (*C.uint8_t)(b)
+		op.can = sz(o.CA)
+	}
+	op.secs = C.int(o.Timeout)
+	op.rsecs = C.int(o.ReadTimeout)
+	op.max = C.uint64_t(o.Max)
+	op.hops = C.int(o.Redirects)
+	op.fl = fl
+	c := C.nqhreq(cu, op, r)
 	if c != 0 {
 		return nil, why(int(c), "%s", C.GoString(&r.why[0]))
 	}
