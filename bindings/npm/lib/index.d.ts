@@ -162,12 +162,18 @@ export const sign: {
    * for a hybrid.
    */
   keygen(alg: SignAlg, opts?: { seed?: Bytes }): KeyPair;
+  /**
+   * The signature of msg. Options: `ctx` (at most 255 bytes),
+   * `deterministic` (all-zero per-signature randomness), `rnd` (that
+   * randomness, explicitly), `prehash` (a hash name: HashML-DSA /
+   * HashSLH-DSA; msg is hashed inside).
+   */
   sign(alg: SignAlg, secretKey: Bytes, msg: Data, opts?: SignOptions): Bytes;
-  /** false when the signature does not verify or is malformed. */
   /** The 64-byte message representative mu of FIPS 204 (ML-DSA). */
   mu(alg: SignAlg, publicKey: Bytes, msg: Data, opts?: SignOptions): Bytes;
   /** The signature of the message whose mu is mu; opts.rnd or deterministic. */
   signmu(alg: SignAlg, secretKey: Bytes, mu: Bytes, opts?: SignOptions): Bytes;
+  /** true when sig verifies for the message whose mu is mu. */
   verifymu(alg: SignAlg, publicKey: Bytes, mu: Bytes, sig: Bytes): boolean;
   /** The length of alg's version 2 secret-key container. */
   sxsize(alg: SignAlg): number;
@@ -179,12 +185,19 @@ export const sign: {
   signer(alg: SignAlg, secretKey: Bytes, opts?: SignOptions): Signer;
   /** verify() over a message given in pieces. */
   verifier(alg: SignAlg, publicKey: Bytes, opts?: SignOptions): Verifier;
+  /**
+   * true when sig is a valid signature of msg under publicKey (with the
+   * same `ctx` and `prehash`); false when it does not verify or is not a
+   * well-formed signature. Bad arguments throw.
+   */
   verify(alg: SignAlg, publicKey: Bytes, msg: Data, sig: Bytes,
     opts?: VerifyOptions): boolean;
 };
 
 export const kem: {
+  /** A key pair; `opts.seed` (d || z for ML-KEM) for deterministic keys. */
   keygen(alg: KemAlg, opts?: { seed?: Bytes }): KeyPair;
+  /** { ciphertext, sharedSecret } for publicKey; `opts.seed` for tests. */
   encap(alg: KemAlg, publicKey: Bytes, opts?: { seed?: Bytes }):
     { ciphertext: Bytes; sharedSecret: Bytes };
   /** Implicit rejection: a bad ciphertext gives an unrelated secret. */
@@ -284,6 +297,20 @@ export interface FileEntry {
 export const capsule: {
   /** files may be null when opts.proof is given. */
   check(files: Files | null, opts?: CheckOptions): CheckResult;
+  /**
+   * Seals the files: returns { 'noqtis.json', 'noqtis.sig' } as bytes, to
+   * store beside them. Options: `meta` (a JSON value or JSON text, kept in
+   * the manifest), `time` (creation time in seconds since 1970; default
+   * the clock), `format` (3, the default: a Merkle tree over the files
+   * with a secret salt in each leaf, for capsule.prove, so that a proof
+   * confirms no guess of the other files; 2: the same without salts,
+   * whose proofs let such a guess be confirmed; 1: a flat manifest, signed
+   * whole; 2 and 1 for readers older than 0.3.0), `inputs` (formats 3 and
+   * 2: [{ name, id }], the capsules this one was made from, each id the 32
+   * bytes capsule.id gives), `saltKey` (format 3: 32 secret bytes the
+   * salts are derived from, for a reproducible capsule; else fresh, so two
+   * seals of the same files differ).
+   */
   seal(files: Files, alg: SignAlg, secretKey: Bytes, publicKey: Bytes,
     opts?: SealOptions): { 'noqtis.json': Bytes; 'noqtis.sig': Bytes };
   /** The capsule's id (32 bytes); nothing is checked. */
@@ -370,6 +397,11 @@ export const idcard: {
 };
 
 export const keyfile: {
+  /**
+   * The CLI's key file text for a key: kind is 'pub' or 'sec'; a secret
+   * key with `opts.passphrase` (bytes or text) is kept under it, as
+   * `noqtis keygen --pass-fd` writes it.
+   */
   encode(alg: SignAlg | KemAlg, kind: 'pub' | 'sec', key: Bytes,
     opts?: { passphrase?: Data }): string;
   /** sk under a passphrase (noqtis-pwkey-1). */
@@ -384,6 +416,10 @@ export const keyfile: {
     opts?: { ad?: Data; m?: number; t?: number; p?: number }): Bytes;
   /** The key pwenc() protected; EVRFY for a wrong passphrase. */
   pwdec(passphrase: Data, data: Bytes, opts?: { ad?: Data }): Bytes;
+  /**
+   * { alg, kind, key } from key file text, strictly as the CLI reads it;
+   * a secret key under a passphrase needs `opts.passphrase`.
+   */
   decode(text: string | Bytes, opts?: { passphrase?: Data }):
     { alg: string; kind: 'pub' | 'sec'; key: Bytes };
 };
@@ -417,6 +453,11 @@ export const mail: {
   kemCert(issuerAlg: SignAlg, issuerSecretKey: Bytes,
     issuerCertificate: Bytes, alg: KemAlg, publicKey: Bytes,
     opts?: { notBefore?: number | Date; notAfter?: number | Date }): Bytes;
+  /**
+   * What a certificate (DER) says: { alg, kem, fingerprint, notBefore,
+   * notAfter, ca, name, email, publicKey }. It checks no signature;
+   * cmsVerify() and smimeVerify() do, against anchors.
+   */
   readCert(certificate: Bytes): Cert;
   /** A CMS SignedData (DER). */
   cmsSign(alg: SignAlg, secretKey: Bytes, certificate: Bytes, content: Data,
@@ -430,11 +471,19 @@ export const mail: {
   /** The content, or null when it is not for this key or was changed. */
   cmsDecrypt(alg: KemAlg, secretKey: Bytes, cms: Data,
     opts?: { certificate?: Bytes | null }): Bytes | null;
+  /**
+   * An S/MIME message (RFC 8551) of the MIME entity (header lines, an
+   * empty line, the body), signed as cmsSign() signs:
+   * application/pkcs7-mime, or with `opts.detached` multipart/signed.
+   */
   smimeSign(alg: SignAlg, secretKey: Bytes, certificate: Bytes, entity: Data,
     opts?: { detached?: boolean; at?: number | Date }): string;
+  /** { entity, signer } of a signed S/MIME message, or null. */
   smimeVerify(mime: Data, anchors: Bytes[], opts?: { at?: number | Date }):
     { entity: string; signer: Cert } | null;
+  /** An encrypted S/MIME message of the entity to the certificates. */
   smimeEncrypt(certificates: Bytes[], entity: Data): string;
+  /** The MIME entity inside an encrypted S/MIME message, or null. */
   smimeDecrypt(alg: KemAlg, secretKey: Bytes, mime: Data,
     opts?: { certificate?: Bytes | null }): string | null;
 };
@@ -457,13 +506,30 @@ export const pgp: {
   generate(userId: string, opts?: { alg?: PgpAlg; encAlg?: PgpEncAlg | null;
     passphrase?: Data | null; created?: number | Date }):
     { secretKey: Bytes; certificate: Bytes };
+  /**
+   * What an OpenPGP key or certificate says: { alg, encAlg, secret,
+   * locked, fingerprint, encFingerprint, created, expires, userId }
+   * (encAlg, encFingerprint and expires null when it has none).
+   */
   info(key: Bytes): PgpKey;
+  /**
+   * `content` signed with the secret key: `opts.mode` 'inline' (a signed
+   * message that carries the data, the default), 'detached' (the
+   * signature alone) or 'clear' (the text with the armored signature
+   * under it). Binary packets, except 'clear', which is text as bytes.
+   */
   sign(secretKey: Bytes, content: Data,
     opts?: { mode?: 'inline' | 'detached' | 'clear';
       passphrase?: Data | null; at?: number | Date }): Bytes;
   /** The data and the signature's time, or null. */
   verify(certificate: Bytes, signature: Data,
     opts?: { content?: Data | null }): { data: Bytes; at: number } | null;
+  /**
+   * `content` encrypted to the encryption subkeys of `opts.to`
+   * (certificates, at most 64) and, with `opts.passphrase`, to that
+   * passphrase as well: AES-256 with OCB. With `opts.signer` (a secret
+   * key, `opts.signerPassphrase` its passphrase) it is signed first.
+   */
   encrypt(content: Data, opts?: { to?: Bytes[]; passphrase?: Data | null;
     signer?: Bytes | null; signerPassphrase?: Data | null;
     at?: number | Date }): Bytes;
@@ -471,7 +537,9 @@ export const pgp: {
   decrypt(message: Data, opts?: { key?: Bytes | null;
     passphrase?: Data | null; signer?: Bytes | null }):
     { data: Bytes; signed: boolean; at: number | null } | null;
+  /** Packets as ASCII armor of `kind`: 'message', 'public key', ... */
   armor(kind: PgpArmor, data: Data): string;
+  /** { kind, data } of one OpenPGP armor. */
   dearmor(text: Data): { kind: PgpArmor; data: Bytes };
 };
 
@@ -487,23 +555,61 @@ export interface StoreKey {
 }
 
 export const keystore: {
+  /**
+   * A store of other people's public keys, as files in memory (a Map or
+   * an object of path to bytes; null or {} for a new store): every call
+   * that changes it returns the new files as `files`, to keep. add()
+   * puts the public key in under `name` and `opts.email`, or with
+   * `opts.card` (its identity card; `name` is then undefined) under what
+   * the card says, and returns { files, fingerprint }.
+   */
   add(files: StoreFiles, alg: SignAlg | KemAlg, publicKey: Bytes,
     name: string | undefined,
     opts?: { email?: string | null; card?: Data | null }):
     { files: Map<string, Bytes>; fingerprint: Bytes };
+  /**
+   * The keys whose name, address or fingerprint (hex, from its start)
+   * matches `query` (all with none): [{ alg, kem, fingerprint, name,
+   * email, card, trust, valid, certs }]. A key is valid 'full' when a
+   * valid key trusted 'full' certified it, or three trusted 'marginal';
+   * keys trusted 'ultimate' are the owner's own.
+   */
   list(files: StoreFiles, query?: string | null): StoreKey[];
+  /** { alg, publicKey } of the key with the fingerprint. */
   get(files: StoreFiles, fingerprint: Bytes | string):
     { alg: string; publicKey: Bytes };
+  /**
+   * Signs, with the signature key pair, that the key `fingerprint`
+   * belongs to the name and address the store has for it: { files,
+   * cert }, the certification kept in the store and as text to pass on.
+   */
   certify(files: StoreFiles, alg: SignAlg, secretKey: Bytes,
     publicKey: Bytes, fingerprint: Bytes | string,
     opts?: { at?: number | Date }):
     { files: Map<string, Bytes>; cert: string };
+  /** Puts a certification someone else made into the store: { files }. */
   addCert(files: StoreFiles, cert: Data): { files: Map<string, Bytes> };
+  /**
+   * Sets how far the owner of the key is trusted to certify other keys:
+   * 'unknown', 'never', 'marginal', 'full' or 'ultimate'. { files }.
+   */
   trust(files: StoreFiles, fingerprint: Bytes | string, level: Trust):
     { files: Map<string, Bytes> };
+  /** Removes the key and what the store holds about it: { files }. */
   remove(files: StoreFiles, fingerprint: Bytes | string):
     { files: Map<string, Bytes> };
+  /**
+   * A bundle (text) of a signature key that has an identity card: the
+   * card, then every other key it certified under its own name and
+   * address, each with that certification. It is what another store
+   * imports and what is published at its url().
+   */
   export(files: StoreFiles, fingerprint: Bytes | string): string;
+  /**
+   * Puts the keys of a bundle into the store: { files, fingerprint,
+   * keys }, the first key's fingerprint and how many came in. With
+   * `opts.email` the bundle's keys must be for that address.
+   */
   imports(files: StoreFiles, bundle: Data, opts?: { email?: string | null }):
     { files: Map<string, Bytes>; fingerprint: Bytes; keys: number };
   /** Where the keys of an address are looked for, over https. */
@@ -525,37 +631,115 @@ export type Element = string | Record<string, unknown>;
 
 /** The data layer (noqtis-data(5)): records are their JSON text. */
 export const data: {
+  /** The record (JSON text) in canonical form; throws when it is not one. */
   canon(record: string): string;
+  /**
+   * A record with each of paths (files of the capsule given as files)
+   * recorded as a source, its SHA-256 and size, keeping what record (JSON
+   * text, or null for a new one) says of it; fields (url, title, ...) set
+   * as strings. Returns the new record's text.
+   */
   add(record: string | null, files: Files, paths: string | string[],
     fields?: Record<string, string>): string;
+  /** record with element (JSON text or a value) put in member. */
   put(record: string, member: string, element: Element): string;
+  /** Checks the capsule given as files against its noqtis.data.json. */
   check(files: Files): DReport;
+  /** The schema of the CSV file path of files, a "schemas" element. */
   schema(files: Files, path: string, opts?: CsvOptions): string;
+  /** Checks the CSV file of a "schemas" element against it. */
   schemaCheck(files: Files, schema: Element): DReport;
+  /** The drift summaries of the CSV file path of files, a "stats" element. */
   pin(files: Files, path: string, opts?: CsvOptions): string;
+  /**
+   * Compares the CSV file data (bytes or text) with the "stats" element
+   * stats: { ok, code, rows } with a "drift" or "drift.warn" row per
+   * column. Options: psiwarn, psifail, alpha, minn, benford, delim, header.
+   */
   drift(stats: Element, data: Data, opts?: DriftOptions): DReport;
+  /** What changed from capsule a to capsule b (each as files). */
   diff(a: Files, b: Files): DReport;
+  /**
+   * The addresses the source path of record can be fetched from, in the
+   * order to try them: [{ kind: 'url' | 'portal' | 'mirror' | 'archived',
+   * url }]; none for a synthetic source.
+   */
   addrs(record: string, path: string):
     { kind: 'url' | 'portal' | 'mirror' | 'archived'; url: string }[];
+  /** Whether bytes are the source path's recorded bytes (size, SHA-256). */
   verify(record: string, path: string, bytes: Data): boolean;
+  /** Field name of element i of member, as text; null when there is none. */
   field(record: string, member: string, i: number, name: string):
     string | null;
+  /** The request (a GET address) for a source's resolver (JSON). */
   request(resolver: Element): string;
+  /**
+   * Reads the portal's reply to request(): { url, time }, time the
+   * Wayback Machine copy's ("" for the other portals).
+   */
   reply(resolver: Element, body: Data): { url: string; time: string };
+  /** The raw-bytes address of a Wayback Machine copy. */
   wayback(url: string): string;
+  /** The element of member with key (path or name), or null. */
   key(record: string, member: string, key: string): string | null;
+  /** record without the element of member with key, or the whole member. */
   del(record: string, member: string, key?: string | null): string;
+  /**
+   * Writes a synthetic stand-in for the CSV file path from record's schema
+   * of it (rows rows, 0: the schema's minimum, else 100; the same bytes for
+   * the same seed): { record, data }, the record with it as a synthetic
+   * source. files are the capsule's other files (may be empty).
+   */
   synth(record: string, files: Files, path: string, seed: number,
     rows?: number): { record: string; data: Bytes };
+  /**
+   * The "stats" element stats calibrated on the CSV files datas (bytes or
+   * text each) known not to have drifted from it: drift() then warns only
+   * beyond what they showed. Options as drift() (delim, header).
+   */
   calibrate(stats: Element, datas: Data[], opts?: CsvOptions): string;
+  /**
+   * The SHA-256 of each `chunk` bytes (1,024 to 2^30) of data, the file
+   * path, as a "chunks" element, so that a piece of it can be checked
+   * alone (piece()).
+   */
   chunks(data: Data, path: string, chunk: number): string;
+  /**
+   * Checks piece, the bytes of a "chunks" element's file from byte off on
+   * (a multiple of its chunk), against the element: { ok, code, rows }.
+   */
   piece(element: Element, piece: Data, off?: number): DReport;
+  /** The commitment to m under salt (16 to 1,024 bytes): 64 hex digits. */
   commitment(salt: Bytes, m: Data): string;
+  /**
+   * A commitment to m (a randomisation list, an analysis plan), as `noqtis
+   * commit` records it: { record, salt }, the record with it and the
+   * 32-byte secret salt, to keep outside the capsule until the reveal.
+   * Options: kind ('randomisation', 'preregistration', 'other'), label,
+   * after (a UTC time before which it is not to be revealed), time
+   * (seconds since 1970; default the clock).
+   */
   commit(record: string, m: Data, opts?: { kind?: string; label?: string;
     after?: string; time?: number }): { record: string; salt: Bytes };
+  /** The index in "commits" of the commitment to m under salt, or null. */
   reveal(record: string, m: Data, salt: Bytes): number | null;
+  /** How to cite the data, from record's "cite": fmt 'cff' or 'bib'. */
   cite(record: string, fmt?: 'cff' | 'bib' | 'bibtex'): string;
+  /**
+   * A report of the capsule given as files, as `noqtis report` writes it:
+   * whether every check passed, the capsule's check (with `opts.trust` the
+   * seal must be by that key), what its record says and the record's
+   * check. `opts.format` 'md' (default) or 'txt'.
+   */
   report(files: Files, opts?: { trust?: Bytes; format?: 'md' | 'txt' }): string;
+  /**
+   * record with its "env" set as `noqtis env` records it (os, arch, the
+   * noqtis version, locale, tz), with the JavaScript runtime: Node, Deno
+   * or Bun and its version, or the browser's user agent, and the packages
+   * (opts.packages, else none: a page or module knows no list of its
+   * own). Options: rng and seed, locks ({ path: bytes } of lock files,
+   * recorded with their SHA-256), packages ([{ name, version, source }]).
+   */
   env(record: string, opts?: { rng?: string; seed?: number | string;
     locks?: Record<string, Data>; packages?: Package[] }): string;
 };
