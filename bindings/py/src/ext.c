@@ -3406,6 +3406,53 @@ static PyObject *pp11gen(PyObject *self, PyObject *args) {
   return p11ktuple(&k);
 }
 
+/* ---- the HTTPS client (nqhreq) ---- */
+
+/* request(url, meth, hdr, body, ca, secs, rsecs, max, hops, fl) ->
+ * (code, head, body, url, tlsv, suite, grp, ems); the request runs with
+ * the GIL released; a failure raises with nqhres.why as the message */
+static PyObject *preq(PyObject *self, PyObject *args) {
+  const char *url, *meth, *hdr, *body, *ca;
+  Py_ssize_t bl = 0, cl = 0;
+  int secs, rsecs, hops, rc;
+  unsigned long long max;
+  unsigned fl;
+  nqhopt o;
+  nqhres r;
+  PyObject *out;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "yzzz#z#iiKiI", &url, &meth, &hdr, &body, &bl,
+                        &ca, &cl, &secs, &rsecs, &max, &hops, &fl)) {
+    return NULL;
+  }
+  memset(&o, 0, sizeof o);
+  o.meth = meth;
+  o.hdr = hdr;
+  o.body = U8(body);
+  o.bodyn = SZ(bl);
+  o.ca = U8(ca);
+  o.can = SZ(cl);
+  o.secs = secs;
+  o.rsecs = rsecs;
+  o.max = (uint64_t)max;
+  o.hops = hops;
+  o.fl = fl;
+  Py_BEGIN_ALLOW_THREADS
+  rc = nqhreq(url, &o, &r);
+  Py_END_ALLOW_THREADS
+  if (rc != NQOK) {
+    char why[sizeof r.why];
+    memcpy(why, r.why, sizeof why);
+    nqhfree(&r);
+    return dfail(rc, why);
+  }
+  out = Py_BuildValue("iy#y#sIIIi", r.code, r.h != NULL ? r.h : "",
+                      (Py_ssize_t)r.hn, r.b != NULL ? (const char *)r.b : "",
+                      (Py_ssize_t)r.n, r.url, r.tlsv, r.suite, r.grp, r.ems);
+  nqhfree(&r);
+  return out;
+}
+
 static PyMethodDef meths[] = {
   {"setup", psetup, METH_O, "register the error classes"},
   {"version", pver, METH_NOARGS, "nqver()"},
@@ -3534,6 +3581,7 @@ static PyMethodDef meths[] = {
   {"p11keys", pp11keys, METH_O, "nqp11keys"},
   {"p11use", pp11use, METH_VARARGS, "nqp11pub / nqp11sign / nqp11dec"},
   {"p11gen", pp11gen, METH_VARARGS, "nqp11gen"},
+  {"request", preq, METH_VARARGS, "nqhreq"},
   {NULL, NULL, 0, NULL}
 };
 

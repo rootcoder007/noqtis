@@ -79,6 +79,9 @@ else:
     # -O3 from sysconfig; no debug info in the wheels
     cflags = ["-std=c11", "-fvisibility=hidden", "-g0"]
     defs = [("NQBUILD", None)]
+# the HTTPS client (noqtis.web): sockets, the system trust store, and on
+# POSIX a thread for the name lookup (src/web/net.c)
+defs.append(("NQTLSON", None))
 
 # the module exports PyInit__noqtis only: the library's NQAPI symbols stay
 # inside it, so another noqtis in the process cannot interpose on them
@@ -88,6 +91,8 @@ elif WIN:
     ldx = []
 else:
     ldx = ["-Wl,--version-script=" + os.path.join(HERE, "src", "nq.map")]
+if not WIN:
+    ldx.append("-pthread")
 
 setup(
     version=version(),
@@ -100,7 +105,7 @@ setup(
         define_macros=[("Py_LIMITED_API", "0x03090000")],
         extra_compile_args=[] if WIN else ["-g0"],
         extra_link_args=ldx,
-        libraries=["bcrypt"] if WIN else [],
+        libraries=["bcrypt", "ws2_32", "crypt32"] if WIN else [],
         py_limited_api=True,
     )],
     options={"bdist_wheel": {"py_limited_api": "cp39"}},

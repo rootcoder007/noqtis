@@ -18,7 +18,7 @@ from typing import Any, Iterable, Iterator, List, Mapping, NamedTuple, Optional,
 
 from . import _noqtis as _c
 from . import _upd
-from . import dsse, kem, keyfile, mail, pgp, sign, store, token
+from . import dsse, kem, keyfile, mail, pgp, sign, store, token, web
 from ._alg import HASHES, KEMS, SIGS, Alg, AlgLike, Bytes, buf, find, hid, isshake, path
 from ._err import (
     ArgError,
@@ -106,6 +106,7 @@ __all__ = [
     "sign",
     "store",
     "token",
+    "web",
     "tsput",
     "tsreq",
     "unpack",
