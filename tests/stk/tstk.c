@@ -7,7 +7,8 @@
  * the call are what it used, printed per operation and checked against
  * the bound docs/c-api.md states. With NQTLS, the HTTPS client too:
  * four recorded TLS sessions (1.2 RSA and ECDSA, 1.3) through nqtlhs,
- * nqhrun on a scripted reply, and nqhreq over a loopback socket.
+ * nqhrun on a scripted reply, directly and through a proxy, and nqhreq
+ * over a loopback socket.
  * Argument: a stack size in KiB, to
  * measure a build that needs more. POSIX threads only; elsewhere the
  * test says so and passes. */
@@ -54,12 +55,12 @@ static nqksz ksz;
 
 enum { SKG, SKGD, SIGN, SIGND, SIGNX, SIGNPH, VRFY, VRFYPH, SMU, SIGNMU,
        VRFYMU, STRS, STRV, KKG, KKGD, ENC, ENCD, DEC, SELF, TLHS, HRUN,
-       HREQ };
+       HREQ, HPXY };
 static const char *const opn[] = {
   "nqskg", "nqskgd", "nqsign", "nqsignd", "nqsign(X)", "nqsign(ph)",
   "nqvrfy", "nqvrfy(ph)", "nqsmu", "nqsignmu", "nqvrfymu", "nqsfin",
   "nqvfin", "nqkkg", "nqkkgd", "nqenc", "nqencd", "nqdec", "nqselftest",
-  "nqtlhs", "nqhrun", "nqhreq"};
+  "nqtlhs", "nqhrun", "nqhreq", "nqhrun(proxy)"};
 
 static int strs(nqsalg a, int ph) {
   nqsctx c;
@@ -221,6 +222,8 @@ typedef struct {
 } hsc;
 static const char hrep[] = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
                            "X-A: b\r\n\r\n5;e=1\r\nhello\r\n0\r\n\r\n";
+static const char hdeny[] = "HTTP/1.1 407 Auth\r\nContent-Length: 0\r\n\r\n";
+static const char *hcur = hrep; /* the reply hrd gives */
 static int hopen(void *ctx, const char *host, const char *port,
                  const nqhtime *tm, void **c, char *why, size_t wn) {
   static hsc k;
@@ -242,9 +245,9 @@ static int hwr(void *c, const uint8_t *b, size_t n) {
 }
 static int hrd(void *c, uint8_t *b, size_t cap, size_t *got) {
   hsc *k = (hsc *)c;
-  size_t m = sizeof hrep - 1 - k->at;
+  size_t m = strlen(hcur) - k->at;
   if (m > cap) m = cap;
-  memcpy(b, hrep + k->at, m);
+  memcpy(b, hcur + k->at, m);
   k->at += m;
   *got = m;
   return NQOK;
@@ -269,6 +272,34 @@ static int hscr(void) {
   if (rc == NQOK && (r.code != 200 || r.n != 5)) rc = NQEDEC;
   nqhfree(&r);
   return rc;
+}
+
+/* nqhrun through a proxy: plain http in absolute form, then a CONNECT
+ * the proxy refuses (407) */
+static int hpxy(void) {
+  nqhnet net;
+  nqhopt o;
+  nqhres r;
+  int rc;
+  net.open = hopen;
+  net.wr = hwr;
+  net.rd = hrd;
+  net.close = hcl;
+  net.ctx = NULL;
+  memset(&o, 0, sizeof o);
+  o.fl = NQHPLAIN;
+  o.proxy = "http://u:p@p.test:3128";
+  o.noproxy = "b.test, 10.0.0.0/8, fd00::/8";
+  hcur = hrep;
+  rc = nqhrun("http://a.test/x?y=1", &o, &r, &net);
+  if (rc == NQOK && (r.code != 200 || r.n != 5)) rc = NQEDEC;
+  nqhfree(&r);
+  if (rc != NQOK) return rc;
+  hcur = hdeny;
+  rc = nqhrun("https://a.test/", &o, &r, &net);
+  nqhfree(&r);
+  hcur = hrep;
+  return rc == NQEIO ? NQOK : rc == NQOK ? NQEDEC : rc;
 }
 
 /* nqhreq to a loopback socket that never answers: NQEIO after 1 s */
@@ -353,6 +384,7 @@ static void *run(void *arg) {
   case TLHS: j->rc = tlplay(&ses[j->alg]); break;
   case HRUN: j->rc = hscr(); break;
   case HREQ: j->rc = hnet(); break;
+  case HPXY: j->rc = hpxy(); break;
 #endif
   default: j->rc = nqselftest(); break;
   }
@@ -471,6 +503,7 @@ int main(int argc, char **argv) {
       one(TLHS, (int)i, 0, sn[i]);
     }
     one(HRUN, 0, 0, "-");
+    one(HPXY, 0, 0, "-");
     ls = lsn();
     NQTCHK(ls >= 0);
     if (ls >= 0) {
