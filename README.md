@@ -27,10 +27,11 @@ anyone can check later, offline, that nothing changed.**
 A sealed folder (a capsule) carries a manifest of every file and a
 signature over it, so a check finds any file that changed, was added or
 removed, and shows which key sealed it. NOQTIS is one C11 library with no
-dependencies and a command-line tool, implementing ML-DSA (FIPS 204), SLH-DSA (FIPS 205),
-ML-KEM (FIPS 203), SHA-2 and SHA-3, byte-identical to the NIST test vectors, and HQC
-(experimental, matching its reference known-answer files), with bindings for Python,
-JavaScript, R, Rust, Go and Java.
+dependencies, and a command-line tool. It implements ML-DSA (FIPS 204),
+SLH-DSA (FIPS 205), ML-KEM (FIPS 203), SHA-2 and SHA-3, byte-identical to
+the NIST test vectors, and HQC (experimental, matching its reference
+known-answer files). It has bindings for Python, JavaScript, R, Rust, Go
+and Java.
 
 > An independent audit through OSTIF has been applied for, and is open for
 > [funding](https://app.lfx.dev/crowdfunding/initiatives/noqtis-security-audit-of-a-post-quantum-signing-and-provenance-library-in-c11).
@@ -76,7 +77,7 @@ and the [threat model](https://noqtis.dev/security/).
   decapsulation, SLH-DSA's secret-keyed hash and Ed25519 signing work on
   two random shares of the key, checked by a simulated first-order power
   analysis (TVLA) in CI; no measurement on hardware has been made.
-- **Signatures checked before release**: With a key file of version 2
+- **Signatures checked before release**: with a key file of version 2
   (`noqtis keygen` and `noqtis passwd` write it from 0.3.0), a single fault
   in any stored byte of a signing key, or a single skipped check while it
   signs, ends in NQEFLT and no signature is released; two coordinated
@@ -196,8 +197,10 @@ sh bindings/java/build.sh            # Java (FFM, no JNI)
 sh packaging/pkgtest.sh arch         # one distribution recipe (see the script)
 ```
 
-The recipes for Arch, Alpine, Fedora, Debian, Wolfi and Nixpkgs are in
-`packaging/`. The AUR has the package; the other distributions and CRAN
+The recipes for Alpine, Arch, Debian, Fedora, Gentoo, Homebrew, Void and
+Wolfi are in `packaging/`, and those for other collections (Nixpkgs,
+conda-forge, Conan, vcpkg, winget and more) in `packaging/community/`.
+The AUR has the package; the other distributions and CRAN
 are in review. The [install page](https://noqtis.dev/start/install/) lists
 every channel with its status.
 
@@ -215,7 +218,8 @@ algorithms-only library (it needs only `memcpy`, `memmove`, `memset` and
 `strcmp`; give it a random source with `nqsetrng` and, for Argon2id, an
 allocator with `nqsetal`). The install gives the `noqtis` tool,
 `libnoqtis`, `noqtis.h`, `noqtis.pc`, a CMake package and the manual pages
-(`-DNQMAN=OFF` skips them), so other projects build against it with
+(`-DNQMAN=OFF` skips them), and the data layer `libnqd` and `nqd.h`
+(`-DNQDATA=OFF` skips them). Other projects build against it with
 `pkg-config --cflags --libs noqtis` or
 `find_package(noqtis CONFIG)` and `target_link_libraries(... noqtis::noqtis)`.
 
