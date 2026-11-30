@@ -9,7 +9,7 @@
 \alias{nqchacha20}
 \title{KangarooTwelve, AES-SIV, AES-GCM-SIV and the ChaCha20 stream}
 \usage{
-nqkt(x, n = 32L, bits = 128L, custom = NULL)
+nqkt(x, n = 32L, bits = 128L, custom = NULL, file = FALSE)
 
 nqsivenc(key, x, ad = list())
 
@@ -32,6 +32,8 @@ encryption: a raw vector, or one string (its UTF-8 bytes).}
 
 \item{custom}{\code{NULL}, or the customization string: a raw vector or one
 string.}
+
+\item{file}{\code{TRUE} when \code{x} is the path of a file to hash.}
 
 \item{key}{The key, a raw vector: 32, 48 or 64 bytes for AES-SIV (two
 AES keys), 16 or 32 for AES-GCM-SIV, 32 for ChaCha20.}
@@ -58,7 +60,9 @@ with the key stream (the same call decrypts).
 \code{nqkt()} is KangarooTwelve (RFC 9861): \code{n} bytes of KT128 (\code{bits = 128}) or KT256 (\code{bits = 256}), the tree hash and extendable-output
 function on Keccak with 12 rounds, with an optional customization
 string (a secret key there makes it a MAC). A shorter output is the
-start of a longer one.
+start of a longer one. With \code{file = TRUE}, \code{x} is the path of a file,
+read in pieces (\code{nqktini()}, \code{nqktupd()}, \code{nqktfin()}), so that a file
+larger than memory is hashed.
 }
 \details{
 \code{nqsivenc()} and \code{nqsivdec()} are AES-SIV (RFC 5297), deterministic
@@ -78,13 +82,18 @@ messages give away their XOR. It is for protocols that add their own
 authentication; to encrypt, use \code{nqsivenc()} or \code{nqgsivenc()}.
 
 The ciphers run in time that does not depend on the key or the
-message. They call the library's \code{nqkt()}, \code{nqsivenc()} and
+message. They call the library's \code{nqkt()}, \code{nqktini()}, \code{nqktupd()},
+\code{nqktfin()}, \code{nqsivenc()} and
 \code{nqsivdec()}, \code{nqgsivenc()} and \code{nqgsivdec()}, and \code{nqcha20()}; the
 constructions in full are in the manual pages nqkt(3) and nqsivenc(3).
 }
 \examples{
 nqkt("abc")
 nqkt("abc", n = 64, bits = 256, custom = "my application")
+f <- tempfile()
+writeBin(charToRaw("abc"), f)
+identical(nqkt(f, file = TRUE), nqkt("abc"))
+unlink(f)
 
 key <- as.raw(1:64)
 ct <- nqsivenc(key, "a message", ad = list("header"))

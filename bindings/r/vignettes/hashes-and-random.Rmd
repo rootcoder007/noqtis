@@ -57,11 +57,15 @@ nqcteq(nqblake2b("a"), nqblake2b("a"))
 
 ## KangarooTwelve, AES-SIV, AES-GCM-SIV and the ChaCha20 stream
 
-`nqkt()`, `nqsivenc()`, `nqsivdec()`, `nqgsivenc()`, `nqgsivdec()`, `nqchacha20()`: `nqkt()` is KangarooTwelve (RFC 9861): `n` bytes of KT128 (`bits = 128`) or KT256 (`bits = 256`), the tree hash and extendable-output function on Keccak with 12 rounds, with an optional customization string (a secret key there makes it a MAC). A shorter output is the start of a longer one.
+`nqkt()`, `nqsivenc()`, `nqsivdec()`, `nqgsivenc()`, `nqgsivdec()`, `nqchacha20()`: `nqkt()` is KangarooTwelve (RFC 9861): `n` bytes of KT128 (`bits = 128`) or KT256 (`bits = 256`), the tree hash and extendable-output function on Keccak with 12 rounds, with an optional customization string (a secret key there makes it a MAC). A shorter output is the start of a longer one. With `file = TRUE`, `x` is the path of a file, read in pieces (`nqktini()`, `nqktupd()`, `nqktfin()`), so that a file larger than memory is hashed.
 
 ```{r nqkt}
 nqkt("abc")
 nqkt("abc", n = 64, bits = 256, custom = "my application")
+f <- tempfile()
+writeBin(charToRaw("abc"), f)
+identical(nqkt(f, file = TRUE), nqkt("abc"))
+unlink(f)
 
 key <- as.raw(1:64)
 ct <- nqsivenc(key, "a message", ad = list("header"))

@@ -33,6 +33,21 @@ test_that("KangarooTwelve gives the answers of RFC 9861", {
   expect_error(nqkt("x", n = 1.5), "whole number")
   expect_error(nqkt("x", bits = 192), "128 or 256")
   expect_error(nqkt(complex(1)), "raw vector or one string")
+  # a file, read in pieces, gives what the whole gives
+  f <- tempfile()
+  on.exit(unlink(f))
+  writeBin(big, f)
+  expect_identical(nqkt(f, file = TRUE), nqkt(big))
+  expect_identical(nqkt(f, n = 64, bits = 256, custom = "a", file = TRUE),
+                   nqkt(big, n = 64, bits = 256, custom = "a"))
+  writeBin(raw(0), f)
+  expect_identical(nqkt(f, file = TRUE), nqkt(raw(0)))
+  expect_error(nqkt(tempfile(), file = TRUE), "existing file")
+  cc <- function(...) .Call(get("Cktf", envir = asNamespace("noqtis")), ...)
+  expect_error(cc(192L, f, NULL, 32L), "nqktini")
+  expect_error(cc(128L, f, NULL, 0L), "1 or more")
+  expect_error(cc(128L, dirname(f), NULL, 32L))
+  expect_error(cc(128L, tempfile(), NULL, 32L), "cannot read")
 })
 
 test_that("AES-SIV gives the answer of RFC 5297 and refuses a change", {

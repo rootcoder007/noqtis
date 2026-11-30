@@ -6,7 +6,9 @@
 #' 128`) or KT256 (`bits = 256`), the tree hash and extendable-output
 #' function on Keccak with 12 rounds, with an optional customization
 #' string (a secret key there makes it a MAC). A shorter output is the
-#' start of a longer one.
+#' start of a longer one. With `file = TRUE`, `x` is the path of a file,
+#' read in pieces (`nqktini()`, `nqktupd()`, `nqktfin()`), so that a file
+#' larger than memory is hashed.
 #'
 #' `nqsivenc()` and `nqsivdec()` are AES-SIV (RFC 5297), deterministic
 #' authenticated encryption: no nonce is needed, and the same key,
@@ -25,7 +27,8 @@
 #' authentication; to encrypt, use `nqsivenc()` or `nqgsivenc()`.
 #'
 #' The ciphers run in time that does not depend on the key or the
-#' message. They call the library's `nqkt()`, `nqsivenc()` and
+#' message. They call the library's `nqkt()`, `nqktini()`, `nqktupd()`,
+#' `nqktfin()`, `nqsivenc()` and
 #' `nqsivdec()`, `nqgsivenc()` and `nqgsivdec()`, and `nqcha20()`; the
 #' constructions in full are in the manual pages nqkt(3) and nqsivenc(3).
 #'
@@ -34,6 +37,7 @@
 #' @param n The output length in bytes, 1 or more; 32 bytes of KT128 and
 #'   64 of KT256 give their full strength against collisions.
 #' @param bits `128` (KT128) or `256` (KT256).
+#' @param file `TRUE` when `x` is the path of a file to hash.
 #' @param custom `NULL`, or the customization string: a raw vector or one
 #'   string.
 #' @param key The key, a raw vector: 32, 48 or 64 bytes for AES-SIV (two
@@ -92,6 +96,10 @@
 #' @examples
 #' nqkt("abc")
 #' nqkt("abc", n = 64, bits = 256, custom = "my application")
+#' f <- tempfile()
+#' writeBin(charToRaw("abc"), f)
+#' identical(nqkt(f, file = TRUE), nqkt("abc"))
+#' unlink(f)
 #'
 #' key <- as.raw(1:64)
 #' ct <- nqsivenc(key, "a message", ad = list("header"))
@@ -104,12 +112,18 @@
 #' ks <- nqchacha20(key[1:32], nonce, "not authenticated")
 #' rawToChar(nqchacha20(key[1:32], nonce, ks))
 #' @export
-nqkt <- function(x, n = 32L, bits = 128L, custom = NULL) {
+nqkt <- function(x, n = 32L, bits = 128L, custom = NULL, file = FALSE) {
   if (!.count1(n)) stop("'n' must be a whole number", call. = FALSE)
   if (!.count1(bits) || !bits %in% c(128, 256)) {
     stop("'bits' must be 128 or 256", call. = FALSE)
   }
   if (!is.null(custom)) custom <- .bytes(custom, "custom")
+  if (isTRUE(file)) {
+    if (!.file1(x)) {
+      stop("'x' must be the path of an existing file", call. = FALSE)
+    }
+    return(.Call(Cktf, as.integer(bits), x, custom, as.integer(n)))
+  }
   .Call(Ckt, as.integer(bits), .bytes(x, "x"), custom, as.integer(n))
 }
 

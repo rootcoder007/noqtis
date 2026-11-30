@@ -897,6 +897,37 @@ static SEXP Ckt(SEXP bits, SEXP x, SEXP custom, SEXP len) {
   return out;
 }
 
+/* KangarooTwelve of the file at path, read in pieces of 64 KiB through
+ * nqktini, nqktupd and nqktfin */
+static SEXP Cktf(SEXP bits, SEXP path, SEXP custom, SEXP len) {
+  int b = ival(bits, "bits"), n = ival(len, "n"), rc;
+  nqktctx c;
+  uint8_t *buf;
+  size_t got;
+  FILE *f;
+  SEXP out;
+  chkraw(custom, "custom", 1);
+  if (n < 1) Rf_error("'n' must be 1 or more");
+  rc = nqktini(&c, (unsigned)b);
+  if (rc != NQOK) fail(rc, "nqktini");
+  out = PROTECT(rawn((size_t)n));
+  buf = (uint8_t *)R_alloc(65536, 1);
+  f = fopen(rpath(path), "rb");
+  if (f == NULL) {
+    nqwipe(&c, sizeof c);
+    Rf_error("noqtis: cannot read the file");
+  }
+  while ((got = fread(buf, 1, 65536, f)) > 0) (void)nqktupd(&c, buf, got);
+  rc = ferror(f) ? NQEIO : NQOK;
+  fclose(f);
+  if (rc == NQOK)
+    rc = nqktfin(&c, rp(custom), rn(custom), RAW(out), (size_t)n);
+  nqwipe(&c, sizeof c);
+  if (rc != NQOK) fail(rc, "nqktfin");
+  UNPROTECT(1);
+  return out;
+}
+
 /* ctr: one number from 0 to 2^32 - 1, as a double */
 static SEXP Ccha20(SEXP key, SEXP nonce, SEXP ctr, SEXP x) {
   double c;
@@ -2498,7 +2529,7 @@ static const R_CallMethodDef calls[] = {
   CDEF(Cddrift, 6), CDEF(Cdsha, 2), CDEF(Cddiff, 2),
   CDEF(Cb2b, 3), CDEF(Ca2id, 6), CDEF(Ccteq, 2), CDEF(Cpwenc, 4),
   CDEF(Cpbkdf2, 5), CDEF(Cpwenc2, 5),
-  CDEF(Ckt, 4), CDEF(Ccha20, 4), CDEF(Csiv, 4), CDEF(Cgsiv, 5),
+  CDEF(Ckt, 4), CDEF(Cktf, 4), CDEF(Ccha20, 4), CDEF(Csiv, 4), CDEF(Cgsiv, 5),
   CDEF(Cpwdec, 3), CDEF(Csmu, 5), CDEF(Csignmu, 4), CDEF(Cvrfymu, 4),
   CDEF(Csini, 5), CDEF(Csupd, 2), CDEF(Csfin, 4), CDEF(Cvfin, 3),
   CDEF(Ckseal, 4), CDEF(Ckopen, 4), CDEF(Ckfeini, 4), CDEF(Ckfdini, 4),
