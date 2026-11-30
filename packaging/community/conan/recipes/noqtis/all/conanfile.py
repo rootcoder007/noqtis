@@ -60,8 +60,7 @@ class NoqtisConan(ConanFile):
         cmake.build()
 
     def package(self):
-        for f in ("LICENSE-APACHE", "LICENSE-MIT"):
-            copy(self, f, self.source_folder, os.path.join(self.package_folder, "licenses"))
+        copy(self, "LICENSE*", self.source_folder, os.path.join(self.package_folder, "licenses"))
         cmake = CMake(self)
         cmake.install()
         rmdir(self, os.path.join(self.package_folder, "lib", "cmake"))

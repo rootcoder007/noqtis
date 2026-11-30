@@ -16,8 +16,9 @@ do_check() {
 }
 
 post_install() {
-	vlicense LICENSE-APACHE
-	vlicense LICENSE-MIT
+	for f in LICENSE*; do
+		vlicense "$f"
+	done
 }
 
 noqtis-devel_package() {

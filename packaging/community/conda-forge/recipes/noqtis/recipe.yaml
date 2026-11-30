@@ -65,8 +65,7 @@ about:
     sealed, signed records of the input files an analysis used.
   license: MIT OR Apache-2.0
   license_file:
-    - LICENSE-APACHE
-    - LICENSE-MIT
+    - LICENSE*
 
 extra:
   recipe-maintainers:

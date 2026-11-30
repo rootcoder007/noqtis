@@ -23,6 +23,6 @@ check() {
 
 package() {
   DESTDIR="$pkgdir" cmake --install build
-  install -Dm644 "$pkgname-$pkgver"/{LICENSE-APACHE,LICENSE-MIT} \
+  install -Dm644 "$pkgname-$pkgver"/LICENSE* \
     -t "$pkgdir/usr/share/licenses/$pkgname"
 }
