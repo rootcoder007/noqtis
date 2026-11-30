@@ -9,8 +9,11 @@
 #' session and gives the PIN; `nqtokenkeys()` lists the private keys
 #' noqtis can use; `nqtokenpub()` gives a key's public key;
 #' `nqtokensign()` signs; `nqtokendecap()` decapsulates;
-#' `nqtokenkeygen()` makes a key pair on the token; `nqtokenclose()`
-#' ends the session and unloads the module.
+#' `nqtokenkeygen()` makes a key pair on the token; `nqtokenseal()`
+#' seals a folder as [nqseal()] does, with a signature key of the token
+#' (the public key in the seal is the token's, and the signature is
+#' checked before anything is written); `nqtokenclose()` ends the session
+#' and unloads the module.
 #'
 #' The key types are those of PKCS #11 version 3.2 (ML-DSA, SLH-DSA and
 #' ML-KEM) and Ed25519. A signature made on a token is the one
@@ -19,7 +22,7 @@
 #'
 #' They call the library's `nqp11open()`, `nqp11close()`, `nqp11toks()`,
 #' `nqp11login()`, `nqp11keys()`, `nqp11pub()`, `nqp11sign()`,
-#' `nqp11dec()` and `nqp11gen()` (nqp11open(3)).
+#' `nqp11dec()`, `nqp11gen()` and `nqp11seal()` (nqp11open(3)).
 #'
 #' @param module The path of the PKCS #11 module (a shared library). It
 #'   must have a folder in it: a bare name, which the system would
@@ -35,12 +38,15 @@
 #' @param ct An ML-KEM ciphertext, a raw vector.
 #' @param alg The algorithm of the new key.
 #' @param label The label of the new key, 1 to 64 bytes.
+#' @param dir The folder to seal.
+#' @param meta,format,inputs As for [nqseal()].
 #'
 #' @return `nqtoken()`: a token. `nqtokens()`: a data frame with
 #'   `slot`, `label`, `maker`, `model`, `serial` and `login` (the keys
 #'   need the PIN). `nqtokenkeys()` and `nqtokenkeygen()`: a data frame
 #'   with `alg`, `kem`, `label`, `id` (hexadecimal) and `handle`.
 #'   `nqtokenpub()`, `nqtokensign()`, `nqtokendecap()`: a raw vector.
+#'   `nqtokenseal()`: the paths of the two files written, invisibly.
 #'   `nqtokenlogin()`, `nqtokenclose()`: `NULL`, invisibly.
 #'
 #' @family mail and key functions
@@ -51,6 +57,8 @@
 #' k <- nqtokenkeygen(t, "ML-DSA-65", "release")
 #' sig <- nqtokensign(t, k, charToRaw("a release"))
 #' nqverify(nqtokenpub(t, k), charToRaw("a release"), sig, "ML-DSA-65")
+#' nqtokenseal(t, k, "release")
+#' attr(nqcheck("release", nqtokenpub(t, k)), "ok")
 #' nqtokenclose(t)
 #' }
 #' @export
@@ -128,6 +136,24 @@ nqtokenkeygen <- function(token, alg, label) {
   ))
 }
 
+#' @rdname nqtoken
+#' @export
+nqtokenseal <- function(token, key, dir, meta = NULL, format = 3L,
+                        inputs = NULL) {
+  k <- .tokkey(key)
+  if (!is.null(meta) && !.is1(meta)) {
+    stop("'meta' must be NULL or one string of JSON text", call. = FALSE)
+  }
+  format <- .fmt(format, inputs)
+  d <- .dir(dir)
+  ins <- .inputs(inputs)
+  .Call(
+    Cp11seal, .tokptr(token), k$kem, k$alg, k$handle, k$id, d,
+    as.integer(format), meta, ins$ids, ins$names
+  )
+  invisible(file.path(dir, c("noqtis.json", "noqtis.sig")))
+}
+
 #' @export
 print.nqtoken <- function(x, ...) {
   cat("<noqtis token: a PKCS #11 module>\n")
@@ -158,9 +184,9 @@ print.nqtoken <- function(x, ...) {
   )
 }
 
-#' One operation with a key of the token.
+#' A row of nqtokenkeys() as the C side takes it.
 #' @noRd
-.tokuse <- function(token, op, key, data, ctx) {
+.tokkey <- function(key) {
   ok <- is.data.frame(key) && nrow(key) == 1L &&
     all(c("alg", "kem", "id", "handle") %in% names(key))
   if (!ok) {
@@ -173,8 +199,15 @@ print.nqtoken <- function(x, ...) {
   } else {
     raw(0)
   }
-  .Call(
-    Cp11use, .tokptr(token), op, key$kem, .alg(key$alg, type)$id,
-    as.double(key$handle), id, data, ctx
+  list(
+    kem = key$kem, alg = .alg(key$alg, type)$id,
+    handle = as.double(key$handle), id = id
   )
+}
+
+#' One operation with a key of the token.
+#' @noRd
+.tokuse <- function(token, op, key, data, ctx) {
+  k <- .tokkey(key)
+  .Call(Cp11use, .tokptr(token), op, k$kem, k$alg, k$handle, k$id, data, ctx)
 }

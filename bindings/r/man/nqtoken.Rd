@@ -10,6 +10,7 @@
 \alias{nqtokensign}
 \alias{nqtokendecap}
 \alias{nqtokenkeygen}
+\alias{nqtokenseal}
 \title{Keys on a token (PKCS #11)}
 \usage{
 nqtoken(module)
@@ -29,6 +30,8 @@ nqtokensign(token, key, msg, ctx = NULL)
 nqtokendecap(token, key, ct)
 
 nqtokenkeygen(token, alg, label)
+
+nqtokenseal(token, key, dir, meta = NULL, format = 3L, inputs = NULL)
 }
 \arguments{
 \item{module}{The path of the PKCS #11 module (a shared library). It
@@ -54,6 +57,10 @@ bytes, or \code{NULL}.}
 \item{alg}{The algorithm of the new key.}
 
 \item{label}{The label of the new key, 1 to 64 bytes.}
+
+\item{dir}{The folder to seal.}
+
+\item{meta, format, inputs}{As for \code{\link[=nqseal]{nqseal()}}.}
 }
 \value{
 \code{nqtoken()}: a token. \code{nqtokens()}: a data frame with
@@ -61,6 +68,7 @@ bytes, or \code{NULL}.}
 need the PIN). \code{nqtokenkeys()} and \code{nqtokenkeygen()}: a data frame
 with \code{alg}, \code{kem}, \code{label}, \code{id} (hexadecimal) and \code{handle}.
 \code{nqtokenpub()}, \code{nqtokensign()}, \code{nqtokendecap()}: a raw vector.
+\code{nqtokenseal()}: the paths of the two files written, invisibly.
 \code{nqtokenlogin()}, \code{nqtokenclose()}: \code{NULL}, invisibly.
 }
 \description{
@@ -71,8 +79,11 @@ smart card, a hardware security module, or a software token.
 session and gives the PIN; \code{nqtokenkeys()} lists the private keys
 noqtis can use; \code{nqtokenpub()} gives a key's public key;
 \code{nqtokensign()} signs; \code{nqtokendecap()} decapsulates;
-\code{nqtokenkeygen()} makes a key pair on the token; \code{nqtokenclose()}
-ends the session and unloads the module.
+\code{nqtokenkeygen()} makes a key pair on the token; \code{nqtokenseal()}
+seals a folder as \code{\link[=nqseal]{nqseal()}} does, with a signature key of the token
+(the public key in the seal is the token's, and the signature is
+checked before anything is written); \code{nqtokenclose()} ends the session
+and unloads the module.
 }
 \details{
 The key types are those of PKCS #11 version 3.2 (ML-DSA, SLH-DSA and
@@ -82,7 +93,7 @@ module of version 3.2.
 
 They call the library's \code{nqp11open()}, \code{nqp11close()}, \code{nqp11toks()},
 \code{nqp11login()}, \code{nqp11keys()}, \code{nqp11pub()}, \code{nqp11sign()},
-\code{nqp11dec()} and \code{nqp11gen()} (nqp11open(3)).
+\code{nqp11dec()}, \code{nqp11gen()} and \code{nqp11seal()} (nqp11open(3)).
 }
 \examples{
 \dontrun{
@@ -91,6 +102,8 @@ nqtokenlogin(t, nqtokens(t)$slot[1], "1234")
 k <- nqtokenkeygen(t, "ML-DSA-65", "release")
 sig <- nqtokensign(t, k, charToRaw("a release"))
 nqverify(nqtokenpub(t, k), charToRaw("a release"), sig, "ML-DSA-65")
+nqtokenseal(t, k, "release")
+attr(nqcheck("release", nqtokenpub(t, k)), "ok")
 nqtokenclose(t)
 }
 }

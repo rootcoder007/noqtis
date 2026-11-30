@@ -90,8 +90,9 @@ keys, and CMS and S/MIME messages, signed or encrypted. The `nqpgp`
 functions make version 6 OpenPGP keys (RFC 9580) and sign, verify,
 encrypt and decrypt with them. The `nqks` functions keep other people's
 public keys in a folder, certify them and carry them from one store to
-another. `nqtoken()` and the `nqtoken` functions sign and decapsulate
-with keys that stay on a PKCS #11 token.
+another. `nqtoken()` and the `nqtoken` functions sign, decapsulate
+and seal a folder (`nqtokenseal()`) with keys that stay on a PKCS #11
+token.
 
 ```r
 k <- nqpgpkeygen("Ada Example <ada@example.org>")

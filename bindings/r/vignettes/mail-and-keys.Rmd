@@ -104,7 +104,7 @@ unlink(d, recursive = TRUE)
 
 ## Keys on a token (PKCS #11)
 
-`nqtoken()`, `nqtokenclose()`, `nqtokens()`, `nqtokenlogin()`, `nqtokenkeys()`, `nqtokenpub()`, `nqtokensign()`, `nqtokendecap()`, `nqtokenkeygen()`: Signing and decapsulating with private keys that stay on a token: a smart card, a hardware security module, or a software token. `nqtoken()` loads the PKCS #11 module the token's maker ships; `nqtokens()` lists the tokens present; `nqtokenlogin()` opens a session and gives the PIN; `nqtokenkeys()` lists the private keys noqtis can use; `nqtokenpub()` gives a key's public key; `nqtokensign()` signs; `nqtokendecap()` decapsulates; `nqtokenkeygen()` makes a key pair on the token; `nqtokenclose()` ends the session and unloads the module. The example needs a token, so it is shown and not run.
+`nqtoken()`, `nqtokenclose()`, `nqtokens()`, `nqtokenlogin()`, `nqtokenkeys()`, `nqtokenpub()`, `nqtokensign()`, `nqtokendecap()`, `nqtokenkeygen()`, `nqtokenseal()`: Signing and decapsulating with private keys that stay on a token: a smart card, a hardware security module, or a software token. `nqtoken()` loads the PKCS #11 module the token's maker ships; `nqtokens()` lists the tokens present; `nqtokenlogin()` opens a session and gives the PIN; `nqtokenkeys()` lists the private keys noqtis can use; `nqtokenpub()` gives a key's public key; `nqtokensign()` signs; `nqtokendecap()` decapsulates; `nqtokenkeygen()` makes a key pair on the token; `nqtokenseal()` seals a folder as `nqseal()` does, with a signature key of the token (the public key in the seal is the token's, and the signature is checked before anything is written); `nqtokenclose()` ends the session and unloads the module. The example needs a token, so it is shown and not run.
 
 ```{r nqtoken, eval = FALSE}
 t <- nqtoken("/usr/lib/softhsm/libsofthsm2.so")
@@ -112,5 +112,7 @@ nqtokenlogin(t, nqtokens(t)$slot[1], "1234")
 k <- nqtokenkeygen(t, "ML-DSA-65", "release")
 sig <- nqtokensign(t, k, charToRaw("a release"))
 nqverify(nqtokenpub(t, k), charToRaw("a release"), sig, "ML-DSA-65")
+nqtokenseal(t, k, "release")
+attr(nqcheck("release", nqtokenpub(t, k)), "ok")
 nqtokenclose(t)
 ```

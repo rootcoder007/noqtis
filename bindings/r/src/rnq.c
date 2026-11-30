@@ -535,13 +535,32 @@ static SEXP Cfiles(SEXP dir) {
 }
 
 /* ids: a list of 32-byte raw vectors; names: their names */
+/* The input capsules of a format 2 or 3 seal: ids (a list of 32-byte raw
+ * vectors) and names, R_alloc'd; NULL with *n 0 for none. */
+static nqcin *cins(SEXP ids, SEXP names, size_t *n) {
+  const char **nm = strs(names, "names", 1, n);
+  nqcin *in = NULL;
+  size_t i, k;
+  if (TYPEOF(ids) != VECSXP || (size_t)XLENGTH(ids) != *n)
+    Rf_error("'inputs': one id per name");
+  if (*n > 1024) Rf_error("at most 1024 inputs");
+  if (*n > 0) in = (nqcin *)R_alloc(*n, sizeof *in);
+  for (i = 0; i < *n; i++) {
+    SEXP e = VECTOR_ELT(ids, (R_xlen_t)i);
+    chkraw(e, "inputs", 0);
+    if (XLENGTH(e) != 32) Rf_error("an input id is 32 bytes");
+    for (k = 0; k < 32; k++) in[i].id[k] = RAW(e)[k];
+    in[i].name = nm[i];
+  }
+  return in;
+}
+
 static SEXP Cseal2(SEXP dir, SEXP alg, SEXP sk, SEXP pk, SEXP meta,
                    SEXP ids, SEXP names) {
   int a = ival(alg, "alg"), rc;
   const char *m = NULL, *d;
-  const char **nm;
-  size_t n, i, k;
-  nqcin *in = NULL;
+  size_t n;
+  nqcin *in;
   chkraw(sk, "sk", 0);
   chkraw(pk, "pk", 0);
   if (meta != R_NilValue) {
@@ -550,18 +569,7 @@ static SEXP Cseal2(SEXP dir, SEXP alg, SEXP sk, SEXP pk, SEXP meta,
       Rf_error("'meta' must be one string of JSON text");
     m = Rf_translateCharUTF8(STRING_ELT(meta, 0));
   }
-  nm = strs(names, "names", 1, &n);
-  if (TYPEOF(ids) != VECSXP || (size_t)XLENGTH(ids) != n)
-    Rf_error("'inputs': one id per name");
-  if (n > 1024) Rf_error("at most 1024 inputs");
-  if (n > 0) in = (nqcin *)R_alloc(n, sizeof *in);
-  for (i = 0; i < n; i++) {
-    SEXP e = VECTOR_ELT(ids, (R_xlen_t)i);
-    chkraw(e, "inputs", 0);
-    if (XLENGTH(e) != 32) Rf_error("an input id is 32 bytes");
-    for (k = 0; k < 32; k++) in[i].id[k] = RAW(e)[k];
-    in[i].name = nm[i];
-  }
+  in = cins(ids, names, &n);
   d = rpath(dir);
   rc = nqseal2(d, (nqsalg)a, rp(sk), rn(sk), rp(pk), rn(pk), m, in, n);
   if (rc != NQOK) fail(rc, "nqseal2");
@@ -573,9 +581,8 @@ static SEXP Cseal3(SEXP dir, SEXP alg, SEXP sk, SEXP pk, SEXP meta,
                    SEXP ids, SEXP names, SEXP skey) {
   int a = ival(alg, "alg"), rc;
   const char *m = NULL, *d;
-  const char **nm;
-  size_t n, i, k;
-  nqcin *in = NULL;
+  size_t n;
+  nqcin *in;
   chkraw(sk, "sk", 0);
   chkraw(pk, "pk", 0);
   if (skey != R_NilValue) {
@@ -588,18 +595,7 @@ static SEXP Cseal3(SEXP dir, SEXP alg, SEXP sk, SEXP pk, SEXP meta,
       Rf_error("'meta' must be one string of JSON text");
     m = Rf_translateCharUTF8(STRING_ELT(meta, 0));
   }
-  nm = strs(names, "names", 1, &n);
-  if (TYPEOF(ids) != VECSXP || (size_t)XLENGTH(ids) != n)
-    Rf_error("'inputs': one id per name");
-  if (n > 1024) Rf_error("at most 1024 inputs");
-  if (n > 0) in = (nqcin *)R_alloc(n, sizeof *in);
-  for (i = 0; i < n; i++) {
-    SEXP e = VECTOR_ELT(ids, (R_xlen_t)i);
-    chkraw(e, "inputs", 0);
-    if (XLENGTH(e) != 32) Rf_error("an input id is 32 bytes");
-    for (k = 0; k < 32; k++) in[i].id[k] = RAW(e)[k];
-    in[i].name = nm[i];
-  }
+  in = cins(ids, names, &n);
   d = rpath(dir);
   rc = nqseal3(d, (nqsalg)a, rp(sk), rn(sk), rp(pk), rn(pk), m, in, n,
                skey == R_NilValue ? NULL : RAW(skey),
@@ -2303,6 +2299,18 @@ static SEXP Cp11keys(SEXP x) {
   return p11klist(k, n > 64 ? 64 : n);
 }
 
+/* A key of the token from its fields. */
+static void p11key(nqp11k *k, SEXP kem, SEXP alg, SEXP h, SEXP id) {
+  chkraw(id, "id", 0);
+  memset(k, 0, sizeof *k);
+  k->kem = lval(kem, "kem");
+  k->alg = ival(alg, "alg");
+  k->h = ulval(h, "handle");
+  if (rn(id) > sizeof k->id) Rf_error("'id' is at most 32 bytes");
+  if (rn(id) > 0) memcpy(k->id, rp(id), rn(id));
+  k->idlen = rn(id);
+}
+
 /* op 0: the public key; 1: a signature of data under ctx; 2: the
  * shared secret of the ciphertext data */
 static SEXP Cp11use(SEXP x, SEXP op, SEXP kem, SEXP alg, SEXP h, SEXP id,
@@ -2314,16 +2322,9 @@ static SEXP Cp11use(SEXP x, SEXP op, SEXP kem, SEXP alg, SEXP h, SEXP id,
   size_t on = 0;
   uint8_t *b;
   int o = ival(op, "op"), rc;
-  chkraw(id, "id", 0);
   chkraw(data, "data", 1);
   chkraw(ctx, "ctx", 1);
-  memset(&k, 0, sizeof k);
-  k.kem = lval(kem, "kem");
-  k.alg = ival(alg, "alg");
-  k.h = ulval(h, "handle");
-  if (rn(id) > sizeof k.id) Rf_error("'id' is at most 32 bytes");
-  if (rn(id) > 0) memcpy(k.id, rp(id), rn(id));
-  k.idlen = rn(id);
+  p11key(&k, kem, alg, h, id);
   if (o == 0) {
     b = xbuf(4096);
     rc = nqp11pub(p, &k, b, 4096, &on);
@@ -2343,6 +2344,29 @@ static SEXP Cp11use(SEXP x, SEXP op, SEXP kem, SEXP alg, SEXP h, SEXP id,
     on = kz.ss;
   }
   return rawof(b, on);
+}
+
+/* nqp11seal of dir in format fmt with the key, meta and the inputs as
+ * Cseal2 takes them */
+static SEXP Cp11seal(SEXP x, SEXP kem, SEXP alg, SEXP h, SEXP id, SEXP dir,
+                     SEXP fmt, SEXP meta, SEXP ids, SEXP names) {
+  nqp11 *p = p11of(x);
+  nqp11k k;
+  const char *m = NULL;
+  size_t n;
+  nqcin *in;
+  int rc;
+  p11key(&k, kem, alg, h, id);
+  if (meta != R_NilValue) {
+    if (TYPEOF(meta) != STRSXP || XLENGTH(meta) != 1 ||
+        STRING_ELT(meta, 0) == NA_STRING)
+      Rf_error("'meta' must be one string of JSON text");
+    m = Rf_translateCharUTF8(STRING_ELT(meta, 0));
+  }
+  in = cins(ids, names, &n);
+  rc = nqp11seal(p, &k, rpath(dir), ival(fmt, "format"), m, in, n);
+  if (rc != NQOK) p11fail(p, rc, "nqp11seal");
+  return R_NilValue;
 }
 
 static SEXP Cp11gen(SEXP x, SEXP kem, SEXP alg, SEXP label) {
@@ -2493,6 +2517,7 @@ static const R_CallMethodDef calls[] = {
   CDEF(Ckscert, 6), CDEF(Cksop, 4), CDEF(Cksexp, 2), CDEF(Cksimp, 3),
   CDEF(Cksurl, 1), CDEF(Cp11open, 1), CDEF(Cp11close, 1), CDEF(Cp11toks, 1),
   CDEF(Cp11login, 3), CDEF(Cp11keys, 1), CDEF(Cp11use, 8), CDEF(Cp11gen, 4),
+  CDEF(Cp11seal, 10),
   CDEF(Chreq, 12),
   {NULL, NULL, 0}
 };
