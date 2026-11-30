@@ -37,11 +37,10 @@ permissions:
   contents: read
 
 concurrency:
-  # a push to main replaces the run of an older main commit still waiting
-  # (it tests that commit too); tags, releases and pull requests always
-  # run to the end
-  group: docs-${{ github.ref }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'tip' || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  # every push and scheduled run has its own group: nothing on main is
+  # cancelled or replaced; a pull request cancels its own earlier run
+  group: docs-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   man:
