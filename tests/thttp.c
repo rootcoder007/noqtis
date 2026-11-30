@@ -720,10 +720,12 @@ static void tproxy(void) {
   o.proxy = "u:secret@px.test";
   NQTCHK(run(c200, 1, 0, "https://a.test/", &o, &r, &sc) != NQOK);
   NQTCHK(strncmp(sc.req[0], pre, sizeof pre - 1) == 0);
+#ifdef NQTLSON
   {
     const char *e = strstr(sc.req[0], "\r\n\r\n");
     NQTCHK(e != NULL && e[4] == 0x16); /* a TLS handshake record */
   }
+#endif
   NQTCHK(sc.opens == 1);
   clean(&r);
   nqhfree(&r);
