@@ -6,32 +6,14 @@
  * absolute form. SOCKS and TLS to the proxy are not supported. The
  * user name and password are sent to the proxy only, and never written
  * into an error. */
-#if !defined(_WIN32) && !defined(_GNU_SOURCE)
-#define _GNU_SOURCE /* secure_getenv, where the C library has it */
-#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
-    defined(__OpenBSD__) || defined(__DragonFly__)
-#include <unistd.h> /* issetugid */
-#endif
 
 #include "cap/cap.h"
 #include "core/int.h"
 #include "tls/tls.h"
 #include "web/web.h"
-
-const char *nqhenv(const char *name) {
-#if defined(__GLIBC__) && !defined(__UCLIBC__)
-  return secure_getenv(name);
-#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
-    defined(__OpenBSD__) || defined(__DragonFly__)
-  return issetugid() ? NULL : getenv(name);
-#else
-  return getenv(name);
-#endif
-}
 
 static int lc(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 

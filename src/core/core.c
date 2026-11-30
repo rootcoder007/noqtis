@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
-/* Error strings, version, wiping, constant-time comparison, allocator. */
+/* Error strings, version, wiping, constant-time comparison, allocator,
+ * the environment. */
+#if !defined(_WIN32) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE /* secure_getenv, where the C library has it */
+#endif
 #include "noqtis.h"
 #include "core/int.h"
 #include "core/lock.h"
@@ -7,6 +11,12 @@
 
 #ifndef NQFREE
 #include <stdlib.h>
+#if defined(_WIN32)
+#include <windows.h>
+#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
+    defined(__OpenBSD__) || defined(__DragonFly__)
+#include <unistd.h> /* issetugid */
+#endif
 #endif
 #include <string.h>
 
@@ -177,4 +187,33 @@ unsigned nqlkst = 0;
 unsigned nqlkatt = 0;
 int nqlkzm = 0;
 unsigned nqlkkd = 0;
+#endif
+
+#ifndef NQFREE
+/* The variable name of the process's environment; NULL when unset, and
+ * in a set-user-ID or set-group-ID process. On Windows it is read with
+ * GetEnvironmentVariableA into b (n bytes, n >= 2): getenv there reads
+ * the C runtime's copy, made when that runtime started, and a runtime
+ * linked into the DLL never sees what the host set since (Go's
+ * os.Setenv, a language binding); a value too long for b is "?", which
+ * no caller takes for a valid one. */
+const char *nqenv(const char *name, char *b, size_t n) {
+#if defined(_WIN32)
+  DWORD k = GetEnvironmentVariableA(name, b, (DWORD)n);
+  if (k == 0) return NULL;
+  if (k >= n) memcpy(b, "?", 2);
+  return b;
+#else
+  (void)b;
+  (void)n;
+#if defined(__GLIBC__) && !defined(__UCLIBC__)
+  return secure_getenv(name);
+#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
+    defined(__OpenBSD__) || defined(__DragonFly__)
+  return issetugid() ? NULL : getenv(name);
+#else
+  return getenv(name);
+#endif
+#endif
+}
 #endif

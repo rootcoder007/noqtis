@@ -113,7 +113,4 @@ int nqhnop(const char *l, const char *host);
 int nqhpxr(const char *h, size_t n, int auth, int *code, char *why,
            size_t wn);
 
-/* getenv, but NULL in a set-user-ID or set-group-ID process */
-const char *nqhenv(const char *name);
-
 #endif /* NQWEB_H */

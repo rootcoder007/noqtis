@@ -20,6 +20,10 @@ int nqstop(void);
 void nqtmpev(int ev, const char *path);
 /* Wipes, then frees; size is the size passed to nqmal. */
 void nqfree(void *ptr, size_t size);
+/* The environment variable name, or NULL (unset, or a set-user-ID or
+ * set-group-ID process); b (n bytes, n >= 2) holds the value on Windows,
+ * where the process's own block is read (core.c). */
+const char *nqenv(const char *name, char *b, size_t n);
 
 /* Working memory too large for a thread's stack (musl gives a new thread
  * 128 KiB). NQWK(T, v) declares v, a T * to it from nqmal; NQWKNO(v) is

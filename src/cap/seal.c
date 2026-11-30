@@ -24,7 +24,8 @@
 /* SOURCE_DATE_EPOCH (reproducible builds) when set, else the clock;
  * -1 when SOURCE_DATE_EPOCH is not a plain decimal number. */
 int64_t nqcnow(void) {
-  const char *e = getenv("SOURCE_DATE_EPOCH");
+  char b[32];
+  const char *e = nqenv("SOURCE_DATE_EPOCH", b, sizeof b);
   int64_t v = 0;
   size_t i;
   if (e != NULL && e[0] != 0) {

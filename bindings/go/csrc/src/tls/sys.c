@@ -38,17 +38,10 @@
 #include <Security/Security.h>
 #endif
 #endif
-#if !defined(_WIN32) && !defined(_GNU_SOURCE)
-#define _GNU_SOURCE /* secure_getenv, where the C library has it */
-#endif
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
-    defined(__OpenBSD__) || defined(__DragonFly__)
-#include <unistd.h> /* issetugid */
-#endif
 
 #include "cap/cap.h"
 #include "core/int.h"
@@ -369,15 +362,9 @@ int nqtlsys(uint8_t **b, size_t *n, size_t *cap, const char **src) {
       "/usr/share/certs/ca-root-nss.crt",   /* DragonFly */
   };
   /* not in a set-user-ID program, where the caller's environment must
-   * not choose the trust anchors */
-#if defined(__GLIBC__)
-  const char *e = secure_getenv("SSL_CERT_FILE");
-#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
-    defined(__OpenBSD__) || defined(__DragonFly__)
-  const char *e = issetugid() ? NULL : getenv("SSL_CERT_FILE");
-#else
-  const char *e = getenv("SSL_CERT_FILE");
-#endif
+   * not choose the trust anchors (nqenv) */
+  char eb[1024];
+  const char *e = nqenv("SSL_CERT_FILE", eb, sizeof eb);
   size_t i;
   int rc;
   *b = NULL;

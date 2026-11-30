@@ -992,17 +992,19 @@ static int pxfor(const nqhopt *o, const hurl *u, nqhpx *px, int *use,
                  char *why, size_t wn) {
   const char *s = o->proxy, *l = o->noproxy, *nm = "the proxy";
   int env = (o->fl & NQHENV) != 0, rc;
-  char t[200];
+  char t[200], sb[1024], lb[1024];
   *use = 0;
   if (s == NULL && env) {
     nm = u->tls ? "https_proxy" : "http_proxy";
-    s = nqhenv(nm);
-    if (u->tls && (s == NULL || *s == '\0')) s = nqhenv(nm = "HTTPS_PROXY");
+    s = nqenv(nm, sb, sizeof sb);
+    if (u->tls && (s == NULL || *s == '\0')) {
+      s = nqenv(nm = "HTTPS_PROXY", sb, sizeof sb);
+    }
   }
   if (s == NULL || *s == '\0') return NQOK;
   if (l == NULL && env) {
-    l = nqhenv("no_proxy");
-    if (l == NULL || *l == '\0') l = nqhenv("NO_PROXY");
+    l = nqenv("no_proxy", lb, sizeof lb);
+    if (l == NULL || *l == '\0') l = nqenv("NO_PROXY", lb, sizeof lb);
   }
   if (nqhnop(l, u->host)) return NQOK;
   if ((rc = nqhpxp(s, px, why, wn)) != NQOK) {
