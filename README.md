@@ -80,10 +80,10 @@ and the [threat model](https://noqtis.dev/security/).
 - **Signatures checked before release**: with a key file of version 2
   (`noqtis keygen` and `noqtis passwd` write it from 0.3.0), a single fault
   in any stored byte of a signing key, or a single skipped check while it
-  signs, ends in NQEFLT and no signature is released; two coordinated
-  faults, keys on a token, KEM keys, and version 1 keys (whose
-  randomness-only fields can still give a valid signature) are outside
-  this check.
+  signs, ends in NQEFLT and no signature is released. Outside this
+  check are two coordinated faults, keys on a token, KEM keys, and
+  version 1 keys, whose randomness-only fields can still give a valid
+  signature.
 - **A self-test**: `noqtis selftest` (and `nqselftest()` in every binding)
   runs known answers for every algorithm family (SLH-DSA by its key
   generation only; `nqselftest(3)` lists the tests) in about a tenth of a
