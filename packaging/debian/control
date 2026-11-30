@@ -12,9 +12,10 @@ Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends}, ${misc:Depends}
 Description: post-quantum signing, KEMs and sealed input records
- noqtis records the exact files a result came from, signs that record with
- post-quantum signatures (ML-DSA, SLH-DSA) and timestamps it, so anyone can
- check later that nothing changed. This package has the shared library.
+ noqtis records the exact files a result came from and signs that record
+ with a post-quantum signature (ML-DSA, SLH-DSA, or a hybrid with
+ Ed25519), with an RFC 3161 timestamp when asked, so anyone can check
+ later that nothing changed. This package has the shared library.
 
 Package: libnoqtis-dev
 Section: libdevel
@@ -22,9 +23,10 @@ Architecture: any
 Multi-Arch: same
 Depends: libnoqtis0 (= ${binary:Version}), ${misc:Depends}
 Description: post-quantum signing, KEMs and sealed input records (development)
- noqtis records the exact files a result came from, signs that record with
- post-quantum signatures (ML-DSA, SLH-DSA) and timestamps it, so anyone can
- check later that nothing changed. This package has the header, the
+ noqtis records the exact files a result came from and signs that record
+ with a post-quantum signature (ML-DSA, SLH-DSA, or a hybrid with
+ Ed25519), with an RFC 3161 timestamp when asked, so anyone can check
+ later that nothing changed. This package has the header, the
  pkg-config file and the CMake package config.
 
 Package: noqtis
@@ -32,6 +34,7 @@ Section: utils
 Architecture: any
 Depends: libnoqtis0 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
 Description: post-quantum signing, KEMs and sealed input records (command)
- noqtis records the exact files a result came from, signs that record with
- post-quantum signatures (ML-DSA, SLH-DSA) and timestamps it, so anyone can
- check later that nothing changed. This package has the noqtis command.
+ noqtis records the exact files a result came from and signs that record
+ with a post-quantum signature (ML-DSA, SLH-DSA, or a hybrid with
+ Ed25519), with an RFC 3161 timestamp when asked, so anyone can check
+ later that nothing changed. This package has the noqtis command.

@@ -12,9 +12,10 @@ BuildRequires:  gcc
 BuildRequires:  cmake
 
 %description
-noqtis records the exact files a result came from, signs that record with
-post-quantum signatures (ML-DSA, SLH-DSA) and timestamps it, so anyone can
-check later that nothing changed. This package has the shared library.
+noqtis records the exact files a result came from and signs that record
+with a post-quantum signature (ML-DSA, SLH-DSA, or a hybrid with
+Ed25519), with an RFC 3161 timestamp when asked, so anyone can check
+later that nothing changed. This package has the shared library.
 
 %package        devel
 Summary:        Header, pkg-config file and CMake package for %{name}
