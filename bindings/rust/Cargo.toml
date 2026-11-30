@@ -32,7 +32,8 @@ include = [
 
 [features]
 # the TLS client and the HTTPS client (module web, on by default): noqtis built
-# with NQTLS; sockets, and on Windows ws2_32 and crypt32
+# with NQTLS; sockets, on Windows ws2_32 and crypt32, on macOS the
+# Security and CoreFoundation frameworks
 default = ["tls"]
 tls = []
 

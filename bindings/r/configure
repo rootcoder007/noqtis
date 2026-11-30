@@ -44,7 +44,12 @@ fi
 rm -f nqconf.c nqconf.o
 fl=${fl# }
 
-sed "s/@NQCF@/$fl/" "$mk.in" >"$mk"
+# the trust settings of the Keychain (src/tls/sys.c) on macOS
+lib=
+if test "$(uname -s)" = Darwin; then
+  lib="-framework Security -framework CoreFoundation"
+fi
+sed -e "s/@NQCF@/$fl/" -e "s/@NQLIB@/$lib/" "$mk.in" >"$mk"
 # what is being built, in a few lines before the compiler's
 ver=$(sed -n 's/^Version: *//p' DESCRIPTION)
 # shellcheck disable=SC2086

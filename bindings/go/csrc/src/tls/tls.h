@@ -156,6 +156,7 @@ struct nqtls {
   unsigned fl;          /* nqtlopt's NQTLV13, NQTLEMS */
   int v12;              /* the server answered in TLS 1.2 (t12.c) */
   int hsk;              /* TLS 1.3: the handshake secrets are derived */
+  const char *src;      /* where the trust anchors came from (nqtlsrc) */
   int ems;              /* TLS 1.2 with the extended master secret */
   int stat;             /* TLS 1.2: status_request was acknowledged */
   int ccsok;            /* TLS 1.2: the server's ChangeCipherSpec may come */
@@ -338,7 +339,7 @@ int nqtl2hs(nqtls *t);
 /* the system's trust anchors (sys.c): a PEM text in *b (n bytes of a
  * cap-byte nqmal buffer); NQENOSUP when none is found, NQEIO when
  * SSL_CERT_FILE names a file that cannot be read */
-int nqtlsys(uint8_t **b, size_t *n, size_t *cap);
+int nqtlsys(uint8_t **b, size_t *n, size_t *cap, const char **src);
 
 /* ---- Certificate Transparency (ct.c) ---- */
 

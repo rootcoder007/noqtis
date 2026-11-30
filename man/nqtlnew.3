@@ -7,6 +7,7 @@
 .Nm nqtlct ,
 .Nm nqtlopt ,
 .Nm nqtlinf ,
+.Nm nqtlsrc ,
 .Nm nqtlhs ,
 .Nm nqtlwr ,
 .Nm nqtlrd ,
@@ -39,6 +40,8 @@ typedef struct {
 .Fa "const nqtls *t" "unsigned *ver" "unsigned *suite"
 .Fa "unsigned *grp" "int *ems"
 .Fc
+.Ft "const char *"
+.Fn nqtlsrc "const nqtls *t"
 .Ft int
 .Fn nqtlhs "nqtls *t"
 .Ft int
@@ -106,7 +109,17 @@ and
 .Fa calen
 0 the anchors are the system's: the PEM bundle the environment variable
 .Ev SSL_CERT_FILE
-names (an error when it cannot be read), else the first that exists of
+names (an error when it cannot be read), else on macOS the roots the
+trust settings of the user, admin and system domains make trusted for
+TLS servers (Security.framework): the most specific domain with a
+setting for a certificate decides, a root marked
+.Dq Never Trust
+is left out, one the user or administrator added and trusted is taken
+in, a setting limited to one application or host name is left aside,
+and an error of the API is
+.Er NQEIO
+(fail closed, never a fallback); only when they give no root, the
+first that exists of
 .Pa /etc/ssl/certs/ca-certificates.crt ,
 .Pa /etc/pki/tls/certs/ca-bundle.crt ,
 .Pa /etc/ssl/certs/ca-bundle.crt ,
@@ -119,9 +132,17 @@ names (an error when it cannot be read), else the first that exists of
 (NetBSD) and
 .Pa /usr/share/certs/ca-root-nss.crt ,
 else on Windows the certificates of the ROOT system store.
-One source is read, never a merge.
-macOS's Keychain, Android's and iOS's stores and certificate
-directories are not read: give a bundle there.
+One source is read, never a merge;
+.Fn nqtlsrc
+names it:
+.Qq the caller's ,
+.Qq SSL_CERT_FILE ,
+.Qq macOS trust settings ,
+the path of the bundle read, or
+.Qq Windows ROOT store
+.Pq Qq "" No for Dv NULL No or a build without NQTLS .
+Android's and iOS's stores and certificate directories are not read:
+give a bundle there.
 .Pp
 .Fn nqtlhs
 runs the handshake: one ClientHello offering the groups

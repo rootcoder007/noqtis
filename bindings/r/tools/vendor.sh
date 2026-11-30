@@ -68,7 +68,9 @@ write() {
 }
 
 # the name lookup of the HTTPS client runs on a thread (src/web/net.c)
-write "$dst/Makevars.in" "-pthread"
+# and on macOS the trust settings of the Keychain: configure puts the
+# Security and CoreFoundation frameworks in @NQLIB@
+write "$dst/Makevars.in" "-pthread @NQLIB@"
 # BCryptGenRandom (the CSPRNG nqrand uses on Windows) is in bcrypt; the
 # HTTPS client needs Winsock and the certificate store
 write "$dst/Makevars.win.in" "-lbcrypt -lws2_32 -lcrypt32"

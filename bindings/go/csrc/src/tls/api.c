@@ -142,12 +142,18 @@ int nqtlnew(nqtls **t, const char *host, const uint8_t *ca, size_t calen,
   size_t n = 0, cap = 0;
   int rc;
   if (!ON) return NQENOSUP;
-  if (ca != NULL && calen > 0) return nqtlmk(t, host, ca, calen, io);
+  const char *src = "";
+  if (ca != NULL && calen > 0) {
+    rc = nqtlmk(t, host, ca, calen, io);
+    if (rc == NQOK) (*t)->src = "the caller's";
+    return rc;
+  }
   if (ca != NULL || calen > 0) return NQEARG;
   /* the system's anchors */
-  if ((rc = nqtlsys(&b, &n, &cap)) != NQOK) return rc;
+  if ((rc = nqtlsys(&b, &n, &cap, &src)) != NQOK) return rc;
   rc = nqtlmk(t, host, b, n, io);
   nqfree(b, cap);
+  if (rc == NQOK) (*t)->src = src;
   return rc;
 }
 
@@ -210,6 +216,11 @@ int nqtli(const nqtls *t, unsigned *ver, unsigned *suite, unsigned *grp,
   if (grp != NULL) *grp = t->grp;
   if (ems != NULL) *ems = t->v12 ? t->ems : 1;
   return NQOK;
+}
+
+const char *nqtlsrc(const nqtls *t) {
+  if (!ON || t == NULL || t->src == NULL) return "";
+  return t->src;
 }
 
 const char *nqtlwhy(const nqtls *t) {

@@ -19,6 +19,7 @@ package noqtis
 #cgo windows LDFLAGS: -lbcrypt -lws2_32 -lcrypt32
 #cgo !windows LDFLAGS: -lm -lpthread
 #cgo linux LDFLAGS: -ldl
+#cgo darwin LDFLAGS: -framework Security -framework CoreFoundation
 #include <stdlib.h>
 #include "noqtis.h"
 */

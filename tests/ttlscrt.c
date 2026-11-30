@@ -12,6 +12,9 @@
  * logs, changed ones, unknown logs, one operator, log states and
  * intervals, SCTs from the future, log lists refused, and a public
  * certificate (www.google.com) with an excerpt of Chrome's log list. */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include "tls/tls.h"
 #include "nqt.h"
 #include "tvec.h"
@@ -309,11 +312,26 @@ static void bundles(void) {
     int sk = nqtlnew(&t, "localhost", NULL, 0, &io);
     NQTCHK(sk == NQOK || sk == NQENOSUP);
     NQTCHK(sk == NQOK ? t != NULL && t->nanc > 0 : t == NULL);
+    /* nqtlsrc names the source: the macOS trust settings, a bundle's
+     * path or SSL_CERT_FILE, or the Windows ROOT store */
+    if (sk == NQOK) NQTCHK(*nqtlsrc(t) != '\0');
+#if defined(__APPLE__) && TARGET_OS_OSX
+    /* macOS: the Keychain's trust settings give the system roots */
+    if (getenv("SSL_CERT_FILE") == NULL) {
+      NQTEQI(sk, NQOK);
+      if (sk == NQOK) {
+        NQTCHK(strcmp(nqtlsrc(t), "macOS trust settings") == 0);
+        NQTCHK(t->nanc > 50);
+      }
+    }
+#endif
     nqtlfree(t);
   }
+  NQTCHK(*nqtlsrc(NULL) == '\0');
   NQTEQI(nqtlnew(&t, "localhost", NULL, 1, &io), NQEARG);
   NQTEQI(nqtlnew(&t, "localhost", (const uint8_t *)a, 0, &io), NQEARG);
   NQTEQI(nqtlnew(&t, "localhost", (const uint8_t *)a, n, &io), NQOK);
+  NQTCHK(strcmp(nqtlsrc(t), "the caller's") == 0);
   NQTEQI(nqtlwr(t, (const uint8_t *)"x", 1), NQESTATE);
   nqtlfree(t);
 #endif

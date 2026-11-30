@@ -99,6 +99,11 @@ fn main() {
             println!("cargo:rustc-link-lib=crypt32");
         }
     }
+    if tls && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        // the trust settings of the Keychain (src/tls/sys.c)
+        println!("cargo:rustc-link-lib=framework=Security");
+        println!("cargo:rustc-link-lib=framework=CoreFoundation");
+    }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
         // dlopen, for PKCS #11 modules: in libdl before glibc 2.34
         println!("cargo:rustc-link-lib=dl");

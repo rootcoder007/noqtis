@@ -93,6 +93,9 @@ else:
     ldx = ["-Wl,--version-script=" + os.path.join(HERE, "src", "nq.map")]
 if not WIN:
     ldx.append("-pthread")
+if MAC:
+    # the trust settings of the Keychain (src/tls/sys.c)
+    ldx += ["-framework", "Security", "-framework", "CoreFoundation"]
 
 setup(
     version=version(),

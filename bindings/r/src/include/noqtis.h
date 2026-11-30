@@ -1504,6 +1504,10 @@ NQAPI int nqtlopt(nqtls *t, unsigned fl);
  * before the handshake is done. */
 NQAPI int nqtlinf(const nqtls *t, unsigned *ver, unsigned *suite,
                   unsigned *grp, int *ems);
+/* Where t's trust anchors came from: "the caller's", "SSL_CERT_FILE",
+ * "macOS trust settings", the path of the system bundle read, or
+ * "Windows ROOT store"; "" for NULL or a build with -DNQTLS=OFF. */
+NQAPI const char *nqtlsrc(const nqtls *t);
 
 /* ---- HTTPS client ---------------------------------------------------- */
 
