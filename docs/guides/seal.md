@@ -10,7 +10,9 @@ sealed results with ML-DSA-65
 
 `seal` lists every regular file under `results/`, records each one's path,
 size, SHA-256 and SHA3-256 in `noqtis.json` (canonical JSON, sorted by
-path), signs the exact bytes of `noqtis.json`, checks the new signature
+path), signs the exact bytes of `noqtis.json` (in formats 2 and 3, of
+its head, which holds the Merkle root of the entries but not the list),
+checks the new signature
 with the public key (`-p`, default `me.pub`) and only then writes
 `noqtis.sig`. Sealing again replaces both files.
 
@@ -36,7 +38,6 @@ It also refuses a folder with an evidence record (`noqtis.ers`), which a
 new seal would orphan. A secret key under a passphrase is read with
 `--pass-fd` or `--pass-env` (see [keys](https://noqtis.dev/guides/keys/)).
 
-
 A folder swapped for a link while `seal` or `check` runs is refused, not
 followed: files are opened folder by folder from the capsule folder.
 
@@ -51,9 +52,8 @@ a dataset DOI, a commit).
 
 ### Reproducible capsules
 
-The creation time comes from `SOURCE_DATE_EPOCH` when it is set:
-
-A seal is in format 3 unless `--format` says otherwise: its Merkle
+The creation time comes from `SOURCE_DATE_EPOCH` when it is set. A seal
+is in format 3 unless `--format` says otherwise: its Merkle
 leaves each hold a secret salt, fresh for every seal, so two seals of
 the same files differ. `--salt-key` derives the salts from a secret
 file of 32 bytes instead:
@@ -108,15 +108,16 @@ wrong at once. The rows:
 
 | Row | Passes when |
 |---|---|
-| `seal.read`, `seal.parse`, `seal.canonical`, `seal.fields`, `seal.format` | `noqtis.sig` is canonical JSON with exactly the fields of `noqtis-seal-1` |
-| `seal.alg`, `seal.context`, `seal.key`, `seal.signature` | a known algorithm, the context `noqtis-capsule-1` (`noqtis-capsule-2` and `-3` in formats 2 and 3), a key and signature of the right sizes |
-| `manifest.read`, `manifest.digest` | `noqtis.json` is readable and its SHA-256 is the seal's |
+| `seal.read`, `seal.parse`, `seal.canonical`, `seal.fields`, `seal.format` | `noqtis.sig` is canonical JSON with exactly the fields of its format, `noqtis-seal-1`, `-2` or `-3` |
+| `seal.alg`, `seal.context`, `seal.key`, `seal.signature` | a known post-quantum algorithm, the context `noqtis-capsule-1` (`noqtis-capsule-2` and `-3` in formats 2 and 3), a key and signature of the right sizes |
+| `manifest.read`, `manifest.digest` | `noqtis.json` is readable and its SHA-256 (in formats 2 and 3, that of its head) is the seal's |
 | `key` | the seal's key is the one given with `-p` (or says it was not pinned) |
-| `signature` | the signature over `noqtis.json` verifies |
+| `signature` | the signature over `noqtis.json` (or its head) verifies |
 | `timestamp` | only when the seal has a timestamp; see [timestamps](https://noqtis.dev/guides/timestamps/) |
 | `folder` | the folder could be listed |
 | `file` (one per listed file) | present, a regular file, same size, SHA-256 and SHA3-256 |
-| `manifest.parse`, `manifest.canonical`, `manifest.fields`, `manifest.format`, `manifest.created`, `manifest.order` | `noqtis.json` is canonical `noqtis-capsule-1` with sorted, unique paths |
+| `manifest.parse`, `manifest.canonical`, `manifest.fields`, `manifest.format`, `manifest.created`, `manifest.order` | `noqtis.json` is canonical JSON of its format, `noqtis-capsule-1`, `-2` or `-3`, with sorted, unique paths |
+| `manifest.merkle` | formats 2 and 3: the Merkle tree over the entries has the root and leaf count the signed head gives |
 | `path` | one failing row per bad, duplicate or case-colliding path |
 | `extra` | one failing row per file present but not listed |
 | `unsafe` | one failing row per link, special file or refused name |

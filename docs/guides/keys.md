@@ -44,7 +44,8 @@ ML-DSA-65 key pair: me (secret), me.pub (public)
 The secret key file is created with mode 0600 (owner only) on POSIX
 systems, exclusively and without following links; on Windows it takes the
 folder's permissions, so keep it in a private folder. `keygen` never
-overwrites a file unless given `--force`, which removes the old file first.
+overwrites a file unless given `--force`, and then the new files replace
+the old ones only once both are written.
 
 ## The key file format
 
@@ -58,8 +59,8 @@ aUkpZEKpknBmeJ3AZALNm/fBJWRLYPuawV199DHjRFfjbRKpKyfIa8RsONsUi9zm
 ```
 
 The header is exactly three fields separated by single spaces: the magic
-`noqtis-key-1`, the algorithm name as `noqtis algs` prints it, and `pub` or
-`sec`. Readers accept `\n` or `\r\n` line ends and reject anything else:
+(`noqtis-key-1`, or `noqtis-key-2` for a signature secret key, below),
+the algorithm name as `noqtis algs` prints it, and `pub` or `sec`. Readers accept `\n` or `\r\n` line ends and reject anything else:
 another character, non-canonical padding, the wrong kind of key (`pub`
 where a secret key is needed or the reverse), or a key whose length is not
 the algorithm's. The base64 decoder runs in constant time, so reading a
@@ -125,8 +126,9 @@ puts the passphrase in an error message.
 
 `--seed` derives the key pair from the standard's seed, the way the NIST
 test vectors do: 32 bytes for ML-DSA, 3n bytes for SLH-DSA (48, 72 or 96),
-64 for ML-KEM, 32 for HQC. Give hex digits, or the name of a file holding
-the raw bytes.
+64 for ML-KEM, 32 for HQC, 32 for Ed25519 and 64 for a hybrid (the
+ML-DSA seed, then the Ed25519 one). Give hex digits, or the name of a
+file holding the raw bytes.
 
 ```sh
 $ noqtis keygen -a ml-dsa-44 -o det --seed \

@@ -63,8 +63,8 @@ was asked for. A signal that ends the command while it waits (Ctrl-C,
 SIGTERM, SIGHUP, a closed pipe and the others listed under SIGNALS in
 `noqtis(1)`) does the same, and a seal the folder had before comes back
 as it was; only SIGKILL, a fault or a power cut can leave the folder
-sealed without one. A TSA has 120 seconds in all for a request, its name lookup
-included. `check` accepts a token from any TSA whose anchor it is
+sealed without one. A TSA has 120 seconds in all for a request, its
+name lookup included. `check` accepts a token from any TSA whose anchor it is
 given (`--anchor`, up to 32): one that verifies is enough.
 
 A capsule sealed without one gets a timestamp later, with the same
@@ -82,12 +82,12 @@ time. A capsule with an evidence record (`noqtis.ers`) is refused: renew
 the record with `noqtis ers` instead.
 
 `http://` is enough: the token is signed by the TSA, so TLS adds no
-integrity. `https://` works only in a build with noqtis's own TLS 1.3
-client (the CMake option `NQTLS`, off by default until the client is
-reviewed); other builds refuse it, and say so. Most public TSAs answer on
-`http://`, for example
-`http://timestamp.digicert.com`, `http://timestamp.sectigo.com` and
-`http://freetsa.org/tsr`. There is no proxy support.
+integrity. `https://` works with noqtis's own TLS client, which every
+build has unless it was made with the CMake option `-DNQTLS=OFF`; such
+a build refuses it, and says so. Most public TSAs answer on `http://`,
+for example `http://timestamp.digicert.com`,
+`http://timestamp.sectigo.com` and `http://freetsa.org/tsr`. There is
+no proxy support.
 
 `check --anchor` takes the TSA's root or issuing certificate in DER
 (convert PEM with `openssl x509 -in tsa.pem -outform DER -out tsa.der`).

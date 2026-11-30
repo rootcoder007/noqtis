@@ -56,8 +56,9 @@ With `-p`, a capsule resealed by anyone else fails the `key` and
   exactly the recorded size, SHA-256 and SHA3-256.
 - No other file is in the folder (apart from `noqtis.json`, `noqtis.sig`
   and an evidence record `noqtis.ers`), and no link or special file.
-- The manifest is exactly the bytes the holder of the key signed, with a
-  post-quantum signature.
+- The manifest is exactly what the holder of the key signed, with a
+  post-quantum signature (in formats 2 and 3 the signature is over its
+  head, which fixes the list of files through a Merkle root).
 
 ## What it does not prove
 
