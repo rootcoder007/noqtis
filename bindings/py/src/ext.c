@@ -1816,6 +1816,64 @@ static PyObject *phfin(PyObject *self, PyObject *args) {
   return o;
 }
 
+#define CT "noqtis.ktctx"
+
+/* ktini(bits) -> context */
+static PyObject *pktini(PyObject *self, PyObject *args) {
+  unsigned bits;
+  int rc;
+  void *p;
+  PyObject *c;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "I", &bits)) return NULL;
+  if ((c = cnew(CT, sizeof(nqktctx), &p)) == NULL) return NULL;
+  if ((rc = nqktini((nqktctx *)p, bits)) != NQOK) {
+    Py_DECREF(c);
+    return fail(rc);
+  }
+  return c;
+}
+
+/* ktupd(ctx, data) */
+static PyObject *pktupd(PyObject *self, PyObject *args) {
+  PyObject *c;
+  const char *d;
+  Py_ssize_t dl;
+  nqktctx *k;
+  int rc;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "Oy#", &c, &d, &dl)) return NULL;
+  if ((k = (nqktctx *)cget(c, CT)) == NULL) return NULL;
+  Py_BEGIN_ALLOW_THREADS
+  rc = nqktupd(k, U8(d), SZ(dl));
+  Py_END_ALLOW_THREADS
+  if (rc != NQOK) return fail(rc);
+  Py_RETURN_NONE;
+}
+
+/* ktfin(ctx, custom, n) -> n bytes */
+static PyObject *pktfin(PyObject *self, PyObject *args) {
+  PyObject *c, *o;
+  const char *cu;
+  Py_ssize_t cl, n;
+  nqktctx *k;
+  uint8_t *q;
+  int rc;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "Oy#n", &c, &cu, &cl, &n)) return NULL;
+  if ((k = (nqktctx *)cget(c, CT)) == NULL) return NULL;
+  if (n < 1) return fail(NQEARG);
+  if ((o = obuf(SZ(n), &q)) == NULL) return NULL;
+  Py_BEGIN_ALLOW_THREADS
+  rc = nqktfin(k, U8(cu), SZ(cl), q, SZ(n));
+  Py_END_ALLOW_THREADS
+  if (rc != NQOK) {
+    Py_DECREF(o);
+    return fail(rc);
+  }
+  return o;
+}
+
 /* sini(alg, key, ctx, ph, verify) -> context: nqsini, or nqvini */
 static PyObject *psini(PyObject *self, PyObject *args) {
   int alg, ph, v, rc;
@@ -3562,6 +3620,9 @@ static PyMethodDef meths[] = {
   {"hini", phini, METH_VARARGS, "nqhini"},
   {"hupd", phupd, METH_VARARGS, "nqhupd"},
   {"hfin", phfin, METH_VARARGS, "nqhfin"},
+  {"ktini", pktini, METH_VARARGS, "nqktini"},
+  {"ktupd", pktupd, METH_VARARGS, "nqktupd"},
+  {"ktfin", pktfin, METH_VARARGS, "nqktfin"},
   {"sini", psini, METH_VARARGS, "nqsini / nqvini"},
   {"supd", psupd, METH_VARARGS, "nqsupd"},
   {"sfin", psfin, METH_VARARGS, "nqsfin"},

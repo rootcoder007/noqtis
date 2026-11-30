@@ -27,7 +27,8 @@ given in pieces. :func:`hmac` is HMAC with any of the fixed-length ones.
 :func:`kt256` are KangarooTwelve (RFC 9861), the tree hash on Keccak with 12
 rounds: any number of output bytes, with an optional customization string
 (a secret key there makes it a MAC); an input over 8192 bytes is hashed as
-a tree of chunks. :func:`cteq` compares two byte strings in time that
+a tree of chunks. :class:`KT` takes the input in pieces, for one that is
+not in memory at once. :func:`cteq` compares two byte strings in time that
 depends only on their length: compare MACs and tags with it.
 
 Keys from passwords

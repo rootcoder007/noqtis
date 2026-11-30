@@ -51,6 +51,7 @@ __all__ = [
     "File",
     "FileError",
     "Hasher",
+    "KT",
     "LimitError",
     "MemError",
     "NoqtisError",
@@ -702,6 +703,44 @@ class Hasher:
         if n is not None and not self._shake:
             raise ArgError(-1, "n is for SHAKE")
         return _c.hfin(self._c, self._n if n is None else int(n))
+
+
+class KT:
+    """KangarooTwelve of data given in pieces, as ``kt128`` and
+    ``kt256`` give it for the whole: ``update`` (or ``write``) any number
+    of times, then ``digest`` once, with the customization string and
+    the output length.
+
+    >>> h = KT(128)
+    >>> h.update(b"ab")
+    >>> h.update(b"c")
+    >>> h.digest() == kt128(b"abc")
+    True
+    """
+
+    __slots__ = ("_c", "_n")
+
+    def __init__(self, bits: int = 128) -> None:
+        if bits not in (128, 256):
+            raise ArgError(-1, "bits: 128 or 256")
+        self._n = bits // 4
+        self._c = _c.ktini(bits)
+
+    def update(self, data: Bytes) -> None:
+        """Add ``data``."""
+        _c.ktupd(self._c, buf(data, "data"))
+
+    def write(self, data: Bytes) -> int:
+        """``update``, as a file object's ``write``: returns ``len(data)``."""
+        self.update(data)
+        return len(data)
+
+    def digest(self, n: Optional[int] = None, custom: Bytes = b"") -> bytes:
+        """``n`` bytes of output (32 for KT128, 64 for KT256 by default)
+        under the customization string ``custom``. It ends the hash: a
+        second call raises StateError."""
+        return _c.ktfin(self._c, buf(custom, "custom"),
+                        self._n if n is None else int(n))
 
 
 # ---- what a capsule says, why a seal is refused, timestamps ----

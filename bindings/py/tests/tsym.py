@@ -29,6 +29,23 @@ def test_kt_rfc9861():
     assert noqtis.kt128(big, custom=b"a") != noqtis.kt128(big)
     with pytest.raises(noqtis.NoqtisError):
         noqtis.kt128(b"x", 0)
+    # in pieces, of any size, the same as the whole
+    for bits, one in ((128, noqtis.kt128), (256, noqtis.kt256)):
+        h = noqtis.KT(bits)
+        for i in range(0, len(big), 8191):
+            h.update(big[i:i + 8191])
+        assert h.digest(100, b"a") == one(big, 100, b"a")
+        with pytest.raises(noqtis.StateError):
+            h.digest()
+        with pytest.raises(noqtis.StateError):
+            h.update(b"x")
+    h = noqtis.KT()
+    assert h.write(b"abc") == 3
+    assert h.digest() == noqtis.kt128(b"abc")
+    with pytest.raises(noqtis.ArgError):
+        noqtis.KT(192)
+    with pytest.raises(noqtis.ArgError):
+        noqtis.KT().digest(0)
 
 
 def test_chacha20_rfc8439():
