@@ -16,9 +16,10 @@ and advisory within 90 days. See `SECURITY.md`.
 a folder holds exactly the files a key holder sealed, byte for byte (to
 change a file without changing both digests would need a collision in
 SHA-256 and in SHA3-256), and nothing else; and, with a timestamp, that the seal existed no later than
-the time the TSA signed. The record is signed with a signature (ML-DSA
-or SLH-DSA) designed to resist attacks by quantum computers, which would
-break RSA and elliptic-curve signatures.
+the time the TSA signed. The record is signed with a signature (ML-DSA,
+SLH-DSA, or a hybrid of ML-DSA with Ed25519) designed to resist attacks
+by quantum computers, which would break RSA and elliptic-curve
+signatures.
 
 **Against whom.**
 
@@ -105,7 +106,8 @@ IPv6 address, and a host whose last label is numeric must be a dotted
 IPv4 address, so that the resolver's shorthand (`0x7f.1`, `2130706433`)
 cannot slip a request past a caller's host allow-list. Every TLS
 connection offers ALPN `http/1.1` and refuses any other answer. No
-cookies or authentication to the server of noqtis's own.
+cookies are kept, and noqtis does no authentication of its own to the
+server.
 
 **Proxies.** Only when the caller names one (`proxy`), or sets
 `NQHENV`: the library reads no environment variable otherwise, and a
@@ -199,14 +201,15 @@ key, seed, signing randomness or shared secret; the values the
 standards themselves make public (for example ML-DSA's rejection
 decisions and hint, SLH-DSA's published tree roots) are not secrets.
 ML-DSA signing, ML-KEM and HQC decapsulation, SLH-DSA's secret-keyed
-hash and Ed25519 signing are also first-order masked. The evidence for the masking is a simulated TVLA over the values
-the code computes, not power or EM traces from real hardware: it shows
-the shares are used as intended, not that a given chip leaks nothing,
-and compilers and processors can recombine shares in ways a simulation
-does not see. Masked: secrets are split into two random shares (for ML-KEM drawn fresh
-from the random source on every call), first order in the value model,
-from the point the stored key is split (see the TVLA results below). The base64 coder that reads key files is constant
-time too.
+hash and Ed25519 signing are also first-order masked: secrets are split
+into two random shares (for ML-KEM drawn fresh from the random source
+on every call), first order in the value model, from the point the
+stored key is split (see the TVLA results below). The evidence for the
+masking is a simulated TVLA over the values the code computes, not
+power or EM traces from real hardware: it shows the shares are used as
+intended, not that a given chip leaks nothing, and compilers and
+processors can recombine shares in ways a simulation does not see. The
+base64 coder that reads key files is constant time too.
 
 **How it is tested.**
 
