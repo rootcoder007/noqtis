@@ -18,6 +18,7 @@
 - New: `nqpbkdf2()`, PBKDF2 (RFC 8018) on any HMAC of the library, and `nqpwenc2()`, which protects a key under PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id for places whose rules ask for it; `nqpwdec()` reads both.
 - New: signature secret keys that carry an integrity value. `nqsxmk()` makes the version 2 container of a key, `nqsxchk()` checks one and `nqsxsz()` gives its size. `nqwritekey()` writes signature secret keys as `noqtis-key-2` and `nqreadkey()` returns the container, which every signing function takes in place of the key and checks again after signing; a version 1 file still reads, as the key.
 - `nqseal()` writes capsule format 3 by default: a Merkle tree over the files with a secret salt in each leaf, so that a proof of some files confirms no guess of the others. `format = 1L` writes the flat manifest of 0.2.x for older readers, `format = 2L` the unsalted tree, and `salt_key` makes the salts reproducible.
+- New: `nqhooks()` evaluates an expression with hooks the library calls: `progress` (how far a seal, a check or an SLH-DSA signature has gone), `stop` (a request to stop, the error "stopped" of the library), `tmp` (the temporary files a seal or a record is written through) and `rng` (a random source of the caller's, for tests and test vectors only). An error or an interrupt in a hook never unwinds through the library: the call is asked to stop and `nqhooks()` raises the error.
 - The README shows the project's badges.
 
 # noqtis 0.2.2

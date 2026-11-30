@@ -36,6 +36,7 @@ a[a$type == "kem", c("name", "pk", "sk", "ct", "ss")]
 }
 \seealso{
 Other library functions:
+\code{\link[=nqhooks]{nqhooks()}},
 \code{\link[=nqrand]{nqrand()}},
 \code{\link[=nqselftest]{nqselftest()}},
 \code{\link[=nqver]{nqver()}}

@@ -37,6 +37,7 @@ identical(a, b)
 \seealso{
 Other library functions:
 \code{\link[=nqalgs]{nqalgs()}},
+\code{\link[=nqhooks]{nqhooks()}},
 \code{\link[=nqselftest]{nqselftest()}},
 \code{\link[=nqver]{nqver()}}
 }

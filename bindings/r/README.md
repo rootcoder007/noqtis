@@ -120,6 +120,18 @@ r$code
 nqhreq("https://example.org/big.zip", file = "big.zip")
 ```
 
+## Hooks
+
+`nqhooks(expr, progress, stop, tmp, rng)` evaluates `expr` with
+functions the library calls during a call, and sets the ones before back
+when it ends. `progress` is told how far a seal, a check or an SLH-DSA
+signature has gone; `stop` returning `TRUE` ends the call, and a seal
+then writes nothing; `tmp` is told of each temporary file; `rng` returns
+`n` raw bytes and replaces the random source, for tests and test vectors
+only. An error or an interrupt in a hook never unwinds through the
+library: the call is asked to stop and `nqhooks()` raises the error. The
+allocation hooks are not offered: R manages its own memory.
+
 ## Citation
 
 > Ruhela, V. S. (2026). *NOQTIS: Notary of Quantum-Safe Traceable Inputs

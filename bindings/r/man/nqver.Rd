@@ -20,6 +20,7 @@ utils::packageVersion("noqtis") == nqver()
 \seealso{
 Other library functions:
 \code{\link[=nqalgs]{nqalgs()}},
+\code{\link[=nqhooks]{nqhooks()}},
 \code{\link[=nqrand]{nqrand()}},
 \code{\link[=nqselftest]{nqselftest()}}
 }

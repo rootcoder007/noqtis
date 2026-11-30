@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "noqtis.h"
+#include "nqd.h"
 
 /* NULL for an empty vector, so the library never sees R's placeholder
  * pointer for zero-length data. */
@@ -2512,6 +2513,157 @@ static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
   return out;
 }
 
+/* ---- the hooks: progress, stop, temporary files, randomness -------- */
+
+/* The R functions nqhooks() set (R_NilValue when none), kept from the
+ * collector by hkset, and why one of them failed. A hook runs at the top
+ * level (R_ToplevelExec) with its errors caught there, so neither an
+ * error nor an interrupt ever unwinds through the library's frames: a
+ * failure is kept, the stop hook then asks the library to stop, and
+ * nqhooks() raises it once the call has returned. */
+static SEXP hkfn[4] = {NULL, NULL, NULL, NULL};
+static SEXP hkset = NULL;
+static int hkbad = 0;
+static char hkwhy[512];
+
+struct hkcall {
+  SEXP call, val;
+  int err;
+};
+
+static SEXP hkbody(void *d) {
+  return Rf_eval(((struct hkcall *)d)->call, R_GlobalEnv);
+}
+
+static SEXP hkerr(SEXP cond, void *d) {
+  ((struct hkcall *)d)->err = 1;
+  if (!hkbad && TYPEOF(cond) == VECSXP && XLENGTH(cond) > 0 &&
+      TYPEOF(VECTOR_ELT(cond, 0)) == STRSXP &&
+      XLENGTH(VECTOR_ELT(cond, 0)) > 0)
+    snprintf(hkwhy, sizeof hkwhy, "%s",
+             Rf_translateCharUTF8(STRING_ELT(VECTOR_ELT(cond, 0), 0)));
+  return R_NilValue;
+}
+
+static void hktop(void *d) {
+  struct hkcall *h = (struct hkcall *)d;
+  h->val = R_tryCatchError(hkbody, d, hkerr, d);
+}
+
+/* Calls hook i with the arguments of call (its function filled in here);
+ * 1 with *val its value, or 0 after a failure, which is kept. */
+static int hkrun(SEXP call, SEXP *val) {
+  struct hkcall h;
+  h.call = call;
+  h.val = R_NilValue;
+  h.err = 0;
+  if (!R_ToplevelExec(hktop, &h) || h.err) {
+    if (!hkbad && !h.err) snprintf(hkwhy, sizeof hkwhy, "interrupted");
+    hkbad = 1;
+    return 0;
+  }
+  *val = h.val;
+  return 1;
+}
+
+static void hkprog(int stage, uint64_t done, uint64_t total, void *u) {
+  SEXP call, v;
+  (void)u;
+  if (hkbad || hkfn[0] == R_NilValue) return;
+  call = PROTECT(Rf_lang4(hkfn[0], R_NilValue, R_NilValue, R_NilValue));
+  SETCADR(call, Rf_mkString(stage == NQPSIGN ? "sign" : "hash"));
+  SETCADDR(call, Rf_ScalarReal((double)done));
+  SETCADDDR(call, Rf_ScalarReal((double)total));
+  (void)hkrun(call, &v);
+  UNPROTECT(1);
+}
+
+static int hkstop(void *u) {
+  SEXP call, v;
+  int r;
+  (void)u;
+  if (hkbad) return 1;
+  if (hkfn[1] == R_NilValue) return 0;
+  call = PROTECT(Rf_lang1(hkfn[1]));
+  r = !hkrun(call, &v) || (TYPEOF(v) == LGLSXP && XLENGTH(v) == 1 &&
+                           LOGICAL(v)[0] == TRUE);
+  UNPROTECT(1);
+  return r;
+}
+
+static void hktmp(int ev, const char *path, void *u) {
+  static const char *evs[] = {"pre", "new", "not", "end"};
+  SEXP call, v;
+  (void)u;
+  if (hkbad || hkfn[2] == R_NilValue || ev < 0 || ev > 3) return;
+  call = PROTECT(Rf_lang3(hkfn[2], R_NilValue, R_NilValue));
+  SETCADR(call, Rf_mkString(evs[ev]));
+  SETCADDR(call, Rf_mkString(path));
+  (void)hkrun(call, &v);
+  UNPROTECT(1);
+}
+
+/* the random source: n raw bytes from the R function, or a failure */
+static int hkrng(uint8_t *buf, size_t len, void *u) {
+  SEXP call, v;
+  (void)u;
+  if (hkbad || hkfn[3] == R_NilValue) return 1;
+  call = PROTECT(Rf_lang2(hkfn[3], R_NilValue));
+  SETCADR(call, Rf_ScalarReal((double)len));
+  if (!hkrun(call, &v)) {
+    UNPROTECT(1);
+    return 1;
+  }
+  if (TYPEOF(v) != RAWSXP || (size_t)XLENGTH(v) != len) {
+    hkbad = 1;
+    snprintf(hkwhy, sizeof hkwhy, "the rng hook must return %lu raw bytes",
+             (unsigned long)len);
+    UNPROTECT(1);
+    return 1;
+  }
+  if (len > 0) memcpy(buf, RAW(v), len);
+  UNPROTECT(1);
+  return 0;
+}
+
+/* Chooks(list(progress, stop, tmp, rng)): sets the four (each a function
+ * or NULL) and returns the list set before; a kept failure is dropped */
+static SEXP Chooks(SEXP fns) {
+  SEXP old;
+  int i, any = 0;
+  if (TYPEOF(fns) != VECSXP || XLENGTH(fns) != 4) Rf_error("bad hooks");
+  for (i = 0; i < 4; i++) {
+    SEXP f = VECTOR_ELT(fns, i);
+    if (f != R_NilValue && !Rf_isFunction(f))
+      Rf_error("a hook must be a function or NULL");
+    any |= f != R_NilValue;
+  }
+  old = PROTECT(hkset != NULL ? hkset : Rf_allocVector(VECSXP, 4));
+  R_PreserveObject(fns);
+  if (hkset != NULL) R_ReleaseObject(hkset);
+  hkset = fns;
+  for (i = 0; i < 4; i++) hkfn[i] = VECTOR_ELT(fns, i);
+  hkbad = 0;
+  hkwhy[0] = '\0';
+  nqsetprog(hkfn[0] != R_NilValue ? hkprog : NULL, NULL);
+  nqsetstop(any ? hkstop : NULL, NULL);
+  nqsettmp(hkfn[2] != R_NilValue ? hktmp : NULL, NULL);
+  nqdsettmp(hkfn[2] != R_NilValue ? hktmp : NULL, NULL);
+  nqsetrng(hkfn[3] != R_NilValue ? hkrng : NULL, NULL);
+  UNPROTECT(1);
+  return old;
+}
+
+/* why a hook failed (and the failure dropped), or NULL */
+static SEXP Chkwhy(void) {
+  SEXP w;
+  if (!hkbad) return R_NilValue;
+  w = Rf_ScalarString(Rf_mkCharCE(hkwhy, CE_UTF8));
+  hkbad = 0;
+  hkwhy[0] = '\0';
+  return w;
+}
+
 #define CDEF(f, n) {#f, (DL_FUNC)(void (*)(void))&f, n}
 
 static const R_CallMethodDef calls[] = {
@@ -2548,7 +2700,7 @@ static const R_CallMethodDef calls[] = {
   CDEF(Ckscert, 6), CDEF(Cksop, 4), CDEF(Cksexp, 2), CDEF(Cksimp, 3),
   CDEF(Cksurl, 1), CDEF(Cp11open, 1), CDEF(Cp11close, 1), CDEF(Cp11toks, 1),
   CDEF(Cp11login, 3), CDEF(Cp11keys, 1), CDEF(Cp11use, 8), CDEF(Cp11gen, 4),
-  CDEF(Cp11seal, 10),
+  CDEF(Cp11seal, 10), CDEF(Chooks, 1), CDEF(Chkwhy, 0),
   CDEF(Chreq, 12),
   {NULL, NULL, 0}
 };

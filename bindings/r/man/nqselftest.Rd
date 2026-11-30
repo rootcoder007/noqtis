@@ -59,6 +59,7 @@ Requirements for Cryptographic Modules}, FIPS 140-3.
 \seealso{
 Other library functions:
 \code{\link[=nqalgs]{nqalgs()}},
+\code{\link[=nqhooks]{nqhooks()}},
 \code{\link[=nqrand]{nqrand()}},
 \code{\link[=nqver]{nqver()}}
 }

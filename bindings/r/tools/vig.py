@@ -45,9 +45,9 @@ GROUPS = [
     ("data-records", "Data records: sources, schemas, drift and the environment",
      "What a capsule says of its data: where each file came from, the schema of its tables, summaries that show drift later, the environment of the run, and commitments.",
      ["nqdata", "nqdaddr", "nqschema", "nqdpin", "nqdparse", "nqdenv", "nqdcommit"]),
-    ("the-library", "The library: algorithms, version, self-test and HTTPS",
-     "Which algorithms the bundled library has and their sizes, its version, the known-answer test that shows it computes them correctly, and its own HTTPS client.",
-     ["nqalgs", "nqver", "nqselftest", "nqhreq"]),
+    ("the-library", "The library: algorithms, version, self-test, HTTPS and hooks",
+     "Which algorithms the bundled library has and their sizes, its version, the known-answer test that shows it computes them correctly, its own HTTPS client, and the hooks it calls during a call.",
+     ["nqalgs", "nqver", "nqselftest", "nqhreq", "nqhooks"]),
 ]
 
 # pages whose example R CMD check does not run (\dontrun): shown, not run
