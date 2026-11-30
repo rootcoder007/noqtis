@@ -13,17 +13,23 @@ ChaCha20-Poly1305), TLS 1.2 with ECDHE and those AEADs only, SNI for
 host names, ALPN `http/1.1`, IPv4 and IPv6, the system's trust anchors
 or a bundle, stapled OCSP, optional Certificate Transparency, one
 HTTP/1.1 request per connection, redirects on the same server, one
-deadline over the whole request. What it does not: HTTP/2, proxies,
+deadline over the whole request, an `http://` proxy (CONNECT for https)
+when asked for. What it does not: HTTP/2, SOCKS or TLS to a proxy,
 cookies, compression, connection reuse, client certificates, session
 resumption, CRL or OCSP queries, internationalised names (give the
-`xn--` form), the macOS Keychain (`/etc/ssl/cert.pem` is read there).
+`xn--` form).
 
 ## The tool
 
 ```sh
 noqtis get -o forces.json https://data.police.uk/api/forces
 noqtis get -i -I https://www150.statcan.gc.ca/    # the head and the TLS used
+noqtis get --proxy http://proxy.example:3128 https://data.ontario.ca/
 ```
+
+The tool follows `https_proxy`, `HTTPS_PROXY`, `http_proxy` and
+`no_proxy` (or `NO_PROXY`) unless `--proxy` or `--noproxy` is given;
+`--proxy ""` goes direct.
 
 See `noqtis-get(1)`.
 
@@ -66,16 +72,39 @@ anchors, a body limit, three timeouts (connect, each read or write, the
 whole request), the number of redirects, and flags: `NQHPLAIN` allows
 `http://`, `NQHANY` redirects to other hosts (the caller's header lines
 stay behind), `NQHV13` TLS 1.3 only, `NQHEMS` TLS 1.2 only with the
-extended master secret. The result says which TLS version, suite and
-group the last connection used.
+extended master secret, `NQHENV` takes the proxy from the environment.
+The result says which TLS version, suite and group the last connection
+used.
+
+## Proxies
+
+`o.proxy = "http://user:password@proxy.example:3128"` sends the request
+through an HTTP proxy: https in a CONNECT tunnel, with the TLS handshake
+to the server inside it, so the server's certificate and host name are
+checked exactly as without a proxy; plain http (with `NQHPLAIN`) in
+absolute form. The user name and password, if any, go to the proxy only
+(Basic), never to the server, and never appear in `why`. `o.noproxy`
+lists the hosts reached directly: names (`example.org` also covers
+`a.example.org`), addresses and CIDR blocks, comma-separated, or `*`.
+The library reads no environment variable unless the flag `NQHENV` is
+set: then a `NULL` proxy comes from `https_proxy` or `HTTPS_PROXY` (for
+https) or `http_proxy` (for http; `HTTP_PROXY` is never read, since a
+CGI request can set it), and a `NULL` noproxy from `no_proxy` or
+`NO_PROXY`. The proxy is chosen again on each redirect; one deadline
+covers the proxy, the CONNECT and the handshake. A proxy reached over
+TLS, and SOCKS, are not supported.
 
 ## Trust anchors
 
 With no anchors of its own the client takes the system's: the PEM file
-`SSL_CERT_FILE` names, else the first bundle found at the paths Linux,
-the BSDs and macOS keep theirs (`/etc/ssl/certs/ca-certificates.crt`,
-`/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/cert.pem`, ...), else on
-Windows the ROOT certificate store. On Android and iOS, and to trust a
+`SSL_CERT_FILE` names; else on macOS the roots the Keychain's trust
+settings (user, admin and system) make trusted for TLS servers, with a
+root marked "Never Trust" left out and one an administrator added and
+trusted taken in (`/etc/ssl/cert.pem` only when they give none); else
+the first bundle found at the paths Linux and the BSDs keep theirs
+(`/etc/ssl/certs/ca-certificates.crt`,
+`/etc/pki/tls/certs/ca-bundle.crt`, ...); else on Windows the ROOT
+certificate store. `nqtlsrc` names the source a TLS context used. On Android and iOS, and to trust a
 private CA, give a bundle (`ca`, `can`). There is no switch that turns
 the certificate or host name check off.
 
@@ -89,11 +118,13 @@ use `fetch()` there.
 from noqtis import web
 r = web.get("https://data.police.uk/api/forces")
 r.status, r.header("content-type"), len(r.body), r.tls
+web.get(url, proxy="http://proxy.example:3128")   # or env=True
 ```
 
 ```go
 r, err := noqtis.Get("https://data.police.uk/api/forces")
 // noqtis.Request(url, &noqtis.RequestOpts{Timeout: 60, CA: pem})
+// noqtis.Request(url, &noqtis.RequestOpts{Proxy: "http://proxy:3128"})
 ```
 
 ```java
@@ -124,8 +155,12 @@ handshake byte flipped; `tnet` shows that a peer that never answers, a
 peer that never reads and a name lookup that does not answer each end
 the request at its deadline; `tstk` runs the client on a 128 KiB thread
 stack; `tests/tls/srv.sh` runs the client and `noqtis get` against
-OpenSSL's `s_server` on the loopback, and each binding's tests run
-against a TLS server of its own language on the loopback. Nothing in
+OpenSSL's `s_server` on the loopback, the proxy cases through a small
+CONNECT proxy (`tests/tls/pxy.c`), with an origin that shows the
+proxy's credentials never reach it, and each binding's tests run
+against a TLS server (and most against a proxy) of its own language on
+the loopback; `fuzz/fpxy` fuzzes the replies to CONNECT, proxy URLs and
+no-proxy lists. Nothing in
 the default tests uses the internet. With `NQNET=1` in the environment
 `tests/tls/net.sh` fetches from public servers; the table of the hosts it
 reached, with the version, suite, group and key each used, is in

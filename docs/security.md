@@ -105,8 +105,25 @@ IPv6 address, and a host whose last label is numeric must be a dotted
 IPv4 address, so that the resolver's shorthand (`0x7f.1`, `2130706433`)
 cannot slip a request past a caller's host allow-list. Every TLS
 connection offers ALPN `http/1.1` and refuses any other answer. No
-cookies, proxies (no environment variable such as `HTTPS_PROXY` is read)
-or authentication of noqtis's own.
+cookies or authentication to the server of noqtis's own.
+
+**Proxies.** Only when the caller names one (`proxy`), or sets
+`NQHENV`: the library reads no environment variable otherwise, and a
+set-user-ID or set-group-ID program never does; `HTTP_PROXY` is never
+read (a CGI request can set it). https goes through a CONNECT tunnel
+with the TLS handshake to the origin inside it: the proxy sees the host
+name and port and the encrypted bytes, and cannot pass for the origin,
+whose certificate and host name are checked as without a proxy. The
+reply to CONNECT is read under the head limits; only a 2xx opens the
+tunnel, and bytes after it are refused, so nothing the proxy sends can
+be taken for the origin's TLS. Plain http through a proxy (with
+`NQHPLAIN`) is wholly the proxy's to read and change. Basic credentials
+go to the proxy only, in the clear on the way to it (no TLS to the
+proxy): in the CONNECT or the proxied request, never inside the tunnel,
+never in an error message; the memory that held them is wiped. The
+proxy is chosen again on each redirect, and the deadline covers the
+proxy's connection, the CONNECT and the handshake. Not supported: SOCKS,
+TLS to the proxy, authentication schemes other than Basic.
 
 **Time.** One deadline bounds the whole request (`secs`, 300 s by
 default) on a monotonic clock; each connect waits at most `csecs` and
@@ -121,14 +138,23 @@ lookup is bounded by the system's resolver alone).
 - Revocation: only an OCSP response the server staples is checked, and
   only for its own certificate. No CRL, no OCSP query: a revoked
   certificate whose server does not staple is accepted until it expires.
-- Trust anchors: the system's bundle is taken as it is (`SSL_CERT_FILE`,
-  not read by a set-user-ID program; else the first of the Unix bundle
-  paths; else the Windows ROOT store less what its Disallowed store
-  holds and less roots whose stored key usage leaves out server
-  authentication). A bundle that exists but cannot be read is an error,
-  never a reason to read the next path. Not seen: macOS Keychain trust
-  settings (`/etc/ssl/cert.pem` is read there), roots Windows fetches on
-  demand; Android and iOS need a bundle from the caller.
+- Trust anchors: the system's are taken as they are (`SSL_CERT_FILE`,
+  not read by a set-user-ID program; else on macOS the roots the
+  Keychain's trust settings make trusted for TLS servers, judged by the
+  most specific domain (user, admin, system) that has a setting: "Never
+  Trust" leaves a root out, a root an administrator or user added and
+  trusted comes in, a setting for one application or host name is left
+  aside; at most 4096 certificates and 16 MiB; an error of the API fails
+  closed, and `/etc/ssl/cert.pem` is read only when the settings give no
+  root; else the first of the Unix bundle paths; else the Windows ROOT
+  store less what its Disallowed store holds and less roots whose stored
+  key usage leaves out server authentication). Whoever can change those
+  settings or files (the administrator; on macOS the user for their own
+  domain) decides what is trusted. A bundle that exists but cannot be
+  read is an error, never a reason to read the next path. `nqtlsrc`
+  names the source used. Not seen: intermediate certificates or
+  constraints in the trust settings, roots Windows fetches on demand;
+  Android and iOS need a bundle from the caller.
 - TLS 1.2 warning alerts other than user_canceled end the connection
   (stricter than RFC 5246, and never weaker).
 - Over `http://` (allowed only with `NQHPLAIN`) nothing is protected, and

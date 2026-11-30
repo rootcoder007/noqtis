@@ -31,9 +31,20 @@ What it checks, on every connection, with no switch to turn a check off:
   the name lookup included, and at most ``read_timeout`` per read or
   write.
 
-Not done: proxies (no environment variable is read), cookies,
-compression, HTTP/2, connection reuse, client certificates, names
-outside ASCII (give the ``xn--`` form).
+- An ``http://`` proxy when ``proxy`` names one (``http://user:password@
+  host:port``; port 1080 when none): https through a CONNECT tunnel, the
+  server's certificate checked as without a proxy; the user name and
+  password go to the proxy only, never into an error. ``no_proxy`` lists
+  the hosts reached directly (names with their subdomains, addresses,
+  CIDR blocks, or ``*``). The environment (``https_proxy``,
+  ``HTTPS_PROXY``, ``http_proxy``, ``no_proxy``, ``NO_PROXY``) is read
+  only with ``env=True``.
+- On macOS the system's trust anchors are the roots the Keychain's trust
+  settings make trusted for TLS servers.
+
+Not done: SOCKS or TLS to a proxy, cookies, compression, HTTP/2,
+connection reuse, client certificates, names outside ASCII (give the
+``xn--`` form).
 
 .. code-block:: python
 
