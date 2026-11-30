@@ -46,6 +46,27 @@ fn kangarootwelve_rfc9861() {
     );
     assert_eq!(noqtis::kt256(&big, b"", 64).unwrap().len(), 64);
     assert_eq!(code(noqtis::kt128(b"x", b"", 0)), Code::Arg);
+    // in pieces, of any size, the same as the whole
+    for bits in [128u32, 256] {
+        let mut h = noqtis::Kt::new(bits).unwrap();
+        for p in big.chunks(8191) {
+            h.update(p).unwrap();
+        }
+        let whole = if bits == 128 {
+            noqtis::kt128(&big, b"a", 100)
+        } else {
+            noqtis::kt256(&big, b"a", 100)
+        };
+        assert_eq!(h.finish(b"a", 100).unwrap(), whole.unwrap());
+        assert_eq!(code(h.finish(b"", 32)), Code::State);
+        assert_eq!(code(h.update(b"x")), Code::State);
+    }
+    let mut h = noqtis::Kt::new(128).unwrap();
+    std::io::Write::write_all(&mut h, b"abc").unwrap();
+    std::io::Write::flush(&mut h).unwrap();
+    assert!(format!("{h:?}") == "Kt");
+    assert_eq!(code(h.finish(b"", 0)), Code::Arg);
+    assert_eq!(code(noqtis::Kt::new(192)), Code::Arg);
 }
 
 #[test]

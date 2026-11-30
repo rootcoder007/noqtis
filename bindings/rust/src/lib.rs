@@ -445,6 +445,84 @@ pub fn kt256(data: &[u8], custom: &[u8], n: usize) -> Result<Vec<u8>> {
     kt(256, data, custom, n)
 }
 
+/// KangarooTwelve of data given in pieces, as [`kt128`] and [`kt256`] give
+/// it for the whole: [`update`](Kt::update) (or `io::Write`) any number of
+/// times, then [`finish`](Kt::finish) once, with the customization string
+/// and the output length.
+///
+/// ```
+/// let mut h = noqtis::Kt::new(128)?;
+/// h.update(b"ab")?;
+/// h.update(b"c")?;
+/// assert_eq!(h.finish(b"", 32)?, noqtis::kt128(b"abc", b"", 32)?);
+/// # Ok::<(), noqtis::Error>(())
+/// ```
+pub struct Kt {
+    c: Box<ffi::Ktctx>,
+}
+
+impl Kt {
+    /// A new KT128 (`bits` 128) or KT256 (`bits` 256).
+    pub fn new(bits: u32) -> Result<Kt> {
+        let mut c = Box::new(ffi::Ktctx { opq: [0; 62] });
+        // SAFETY: c is a context of the size noqtis.h gives
+        rc(unsafe { ffi::nqktini(&mut *c, bits) })?;
+        Ok(Kt { c })
+    }
+
+    /// Adds `data`.
+    pub fn update(&mut self, data: &[u8]) -> Result<()> {
+        // SAFETY: data holds len bytes
+        rc(unsafe { ffi::nqktupd(&mut *self.c, data.as_ptr(), data.len()) })
+    }
+
+    /// `n` bytes of output under the customization string `custom`. It
+    /// ends the hash: a second call is a state error.
+    pub fn finish(&mut self, custom: &[u8], n: usize) -> Result<Vec<u8>> {
+        let mut out = vec![0u8; n];
+        // SAFETY: custom and out hold their lengths
+        rc(unsafe {
+            ffi::nqktfin(
+                &mut *self.c,
+                custom.as_ptr(),
+                custom.len(),
+                out.as_mut_ptr(),
+                n,
+            )
+        })?;
+        Ok(out)
+    }
+}
+
+impl std::io::Write for Kt {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.update(b)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl fmt::Debug for Kt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Kt")
+    }
+}
+
+impl Drop for Kt {
+    fn drop(&mut self) {
+        // SAFETY: the context is ours
+        unsafe {
+            ffi::nqwipe(
+                self.c.opq.as_mut_ptr().cast(),
+                std::mem::size_of::<ffi::Ktctx>(),
+            )
+        }
+    }
+}
+
 /// The ChaCha20 stream cipher (RFC 8439): `data` XORed with the key
 /// stream of the 32-byte `key` and the 12-byte `nonce`, from block
 /// `counter`. The same call decrypts.

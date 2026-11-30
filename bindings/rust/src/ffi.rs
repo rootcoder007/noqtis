@@ -450,6 +450,12 @@ pub struct Hctx {
     pub opq: [u64; 52],
 }
 
+/// nqktctx (noqtis.h)
+#[repr(C)]
+pub struct Ktctx {
+    pub opq: [u64; 62],
+}
+
 #[repr(C)]
 pub struct Sctx {
     pub opq: [u64; 160],
@@ -497,6 +503,10 @@ extern "C" {
         out: *mut u8,
         ol: usize,
     ) -> c_int;
+    pub fn nqktini(ctx: *mut Ktctx, bits: std::os::raw::c_uint) -> c_int;
+    pub fn nqktupd(ctx: *mut Ktctx, inp: *const u8, n: usize) -> c_int;
+    pub fn nqktfin(ctx: *mut Ktctx, custom: *const u8, cl: usize, out: *mut u8, ol: usize)
+        -> c_int;
     pub fn nqcha20(
         key: *const u8,
         kl: usize,
