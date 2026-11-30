@@ -54,7 +54,8 @@ set(NQMANAKA
   "nqdchunk:nqdpiece,nqdpieceat"
   "nqdaddr:nqdvrfy,nqdfld,nqdrslv,nqdrsp,nqdwb"
   "nqsetal:nqdsetal"
-  "nqsettmp:nqdsettmp")
+  "nqsettmp:nqdsettmp"
+  "nqsxmk:nqsxchk,nqsxsz")
 foreach(e ${NQMANAKA})
   string(REPLACE ":" ";" e "${e}")
   list(GET e 0 page)
