@@ -4,7 +4,7 @@
 .Os
 .Sh NAME
 .Nm noqtis-capsule
-.Nd the noqtis capsule format, version 1
+.Nd the noqtis capsule format, versions 1, 2 and 3
 .Sh DESCRIPTION
 A capsule is a folder that holds the files of a result together with
 .Pa noqtis.json ,
@@ -12,7 +12,8 @@ the manifest, and
 .Pa noqtis.sig ,
 the seal, both at the top of the folder.
 The manifest lists every file with its size and two digests; the seal
-signs the manifest's exact bytes with a post-quantum signature.
+signs the manifest's exact bytes with a post-quantum signature (in
+formats 2 and 3, below, the bytes of its head).
 .Pp
 The key words MUST, MUST NOT, SHOULD and MAY are to be read as in
 RFC 2119 and RFC 8174.
@@ -257,7 +258,7 @@ and
 A capsule's
 .Em id
 is the SHA-256 of the bytes its seal signs: the manifest in format 1,
-the head in format 2.
+the head in formats 2 and 3.
 .Ss Format 3
 A format 3 capsule has the manifest format
 .Ql noqtis-capsule-3 ,
@@ -603,9 +604,11 @@ of the source tree; its README gives the bounds.
 .Sh SECURITY CONSIDERATIONS
 The signature's context is always
 .Ql noqtis-capsule-1
-(format 1) or
+(format 1),
 .Ql noqtis-capsule-2
-(format 2), and a checker refuses any other,
+(format 2) or
+.Ql noqtis-capsule-3
+(format 3), and a checker refuses any other,
 so a signature its key holder made for
 another purpose over the same bytes is never a seal.
 Key statements and identity cards have contexts of their own
