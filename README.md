@@ -161,23 +161,45 @@ Every input and output (`ok`, `status`, `verified`, `changed`, `failed`,
 
 ## Install
 
-Every channel, with its status, is on the
-[install page](https://noqtis.dev/start/install/).
-In short:
+From a package:
 
-| Platform | From source | Packages |
-|---|---|---|
-| Linux, macOS, Windows, FreeBSD | build from source (below) | release archives with `install.sh` / `install.ps1`, Homebrew (`brew install rootcoder007/noqtis/noqtis`), Scoop on Windows (`scoop bucket add noqtis https://github.com/rootcoder007/scoop-noqtis`, then `scoop install noqtis/noqtis`); RPMs and debs from the openSUSE Build Service and Fedora COPR |
-| Containers | `docker build -t noqtis .` | `ghcr.io/rootcoder007/noqtis` |
-| Nix | `nix build` (`flake.nix`) | Nixpkgs after its review |
-| Arch, Alpine, Fedora, Debian, Wolfi | recipes in `packaging/` (`packaging/pkgtest.sh` builds one) | AUR first; the distributions after their review |
-| JavaScript (Node, Deno, Bun, browsers) | `sh bindings/npm/build.sh` (wasi-sdk) | `npm install noqtis` |
-| Python | `pip install ./bindings/py` | `pip install noqtis` |
-| R | `R CMD INSTALL bindings/r` | r-universe (`rootcoder007.r-universe.dev`); `install.packages("noqtis")` after CRAN's review |
-| Rust | `cargo add noqtis --git https://github.com/rootcoder007/noqtis` | `cargo add noqtis` |
-| Go | `go get github.com/rootcoder007/noqtis/bindings/go` (cgo) | the same, at a release (`@latest`) |
-| Java (JDK 22 or later) | `sh bindings/java/build.sh` (FFM, no JNI) | Maven Central `io.github.rootcoder007:noqtis`, the library inside the jar |
+```sh
+brew install rootcoder007/noqtis/noqtis          # macOS and Linux
+scoop bucket add noqtis https://github.com/rootcoder007/scoop-noqtis
+scoop install noqtis/noqtis                      # Windows
+docker pull ghcr.io/rootcoder007/noqtis          # container
+pip install noqtis                               # Python
+npm install noqtis                               # Node, Deno, Bun, browsers
+cargo add noqtis                                 # Rust
+go get github.com/rootcoder007/noqtis/bindings/go@latest   # Go (cgo)
+```
 
+```r
+install.packages("noqtis", repos = c("https://rootcoder007.r-universe.dev",
+                                     "https://cloud.r-project.org"))
+```
+
+Java (JDK 22 or later) takes `io.github.rootcoder007:noqtis` from Maven
+Central; the library is inside the jar. Each release also carries archives
+with `install.sh` and `install.ps1`, and there are RPMs and debs on Fedora
+COPR and the openSUSE Build Service.
+
+From this repository:
+
+```sh
+docker build -t noqtis .             # container
+nix build                            # Nix (flake.nix)
+pip install ./bindings/py            # Python
+R CMD INSTALL bindings/r             # R
+sh bindings/npm/build.sh             # JavaScript (needs wasi-sdk)
+sh bindings/java/build.sh            # Java (FFM, no JNI)
+sh packaging/pkgtest.sh arch         # one distribution recipe (see the script)
+```
+
+The recipes for Arch, Alpine, Fedora, Debian, Wolfi and Nixpkgs are in
+`packaging/`. The AUR has the package; the other distributions and CRAN
+are in review. The [install page](https://noqtis.dev/start/install/) lists
+every channel with its status.
 
 ## Build
 

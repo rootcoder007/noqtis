@@ -339,5 +339,4 @@ Licensed under MIT OR Apache-2.0, at your option.
 > and Seals.* <https://github.com/rootcoder007/noqtis>
 
 [CITATION.cff](https://github.com/rootcoder007/noqtis/blob/main/CITATION.cff)
-in the repository holds the same reference, with the version, for
-reference managers.
+gives the same reference with the version number.

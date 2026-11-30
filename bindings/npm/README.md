@@ -305,8 +305,7 @@ npm test        # NOQTIS_CLI=/path/to/noqtis also runs the CLI cross-checks
 > and Seals.* <https://github.com/rootcoder007/noqtis>
 
 [CITATION.cff](https://github.com/rootcoder007/noqtis/blob/main/CITATION.cff)
-in the repository holds the same reference, with the version, for
-reference managers.
+gives the same reference with the version number.
 
 ## License
 
