@@ -36,6 +36,8 @@ fi
 # serve ARGS...: an s_server on a fresh port; sets pid and port
 serve() {
   port=$((port + 1))
+  # the last server's log says ACCEPT too: gone before the wait reads
+  rm -f "$tmp/log"
   ( cd "$tmp" && exec "$o" s_server -accept "$port" "$@" ) \
     > "$tmp/log" 2>&1 < /dev/null &
   pid=$!
