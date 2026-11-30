@@ -15,7 +15,7 @@
 #
 # The archive noqtis-<version>-<target>.tar.gz (.zip on Windows) holds one
 # top directory with bin/noqtis, lib/ (library, noqtis.pc, the CMake
-# package), include/noqtis.h, share/man, LICENSE, LICENSE-APACHE and
+# package), include/noqtis.h, share/man, LICENSE-APACHE and
 # LICENSE-MIT (also in share/doc/noqtis).
 #
 # Reproducible: SOURCE_DATE_EPOCH is the commit time (git log) unless set;
@@ -122,7 +122,7 @@ cmake --build "$b" --config Release --parallel "$j" >&2
 # shellcheck disable=SC2086
 cmake --install "$b" --config Release --prefix "$st" $strip >&2
 
-for f in LICENSE LICENSE-APACHE LICENSE-MIT; do
+for f in LICENSE-APACHE LICENSE-MIT; do
   cp "$src/$f" "$st/$f"
   mkdir -p "$st/share/doc/noqtis"
   cp "$src/$f" "$st/share/doc/noqtis/$f"

@@ -9,7 +9,7 @@ dynamic = ["version"]  # from NQVMAJ/NQVMIN/NQVPAT in noqtis.h
 description = "Post-quantum signatures, KEMs and sealed file capsules (ML-DSA, SLH-DSA, ML-KEM, HQC) in one C library"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
-license-files = ["LICENSE", "LICENSE-APACHE", "LICENSE-MIT"]
+license-files = ["LICENSE-APACHE", "LICENSE-MIT"]
 requires-python = ">=3.9"
 authors = [{ name = "Vansh Singh Ruhela" }]
 keywords = ["post-quantum", "pqc", "ml-dsa", "slh-dsa", "ml-kem", "hqc",

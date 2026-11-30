@@ -32,5 +32,5 @@ for f in "$top"/nqd/*.c "$top"/nqd/*.h; do
   n=$((n + 1))
 done
 cp "$top/include/noqtis.h" "$top/include/nqd.h" "$here/vendor/include/"
-cp "$top/LICENSE" "$top/LICENSE-APACHE" "$top/LICENSE-MIT" "$here/"
+cp "$top/LICENSE-APACHE" "$top/LICENSE-MIT" "$here/"
 echo "vendor.sh: copied $n files, include/noqtis.h and nqd.h"

@@ -68,5 +68,5 @@ srcs=$(ls "$root"/src/*/*.c "$root"/nqd/*.c)
   -Wl,-z,stack-size=8388608 -Wl,--strip-debug $exp \
   -o "$out/noqtis.wasm"
 
-cp "$root/LICENSE" "$root/LICENSE-APACHE" "$root/LICENSE-MIT" "$here/"
+cp "$root/LICENSE-APACHE" "$root/LICENSE-MIT" "$here/"
 ls -l "$out"

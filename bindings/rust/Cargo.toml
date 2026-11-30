@@ -20,7 +20,6 @@ include = [
   "Cargo.toml",
   "build.rs",
   "README.md",
-  "LICENSE",
   "LICENSE-APACHE",
   "LICENSE-MIT",
   "src/**/*.rs",

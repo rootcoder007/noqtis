@@ -10,7 +10,7 @@ Author: Vansh Singh Ruhela
 PackageName: noqtis
 PackageUrl: https://github.com/rootcoder007/noqtis
 License: MIT OR Apache-2.0
-LicenseUrl: https://github.com/rootcoder007/noqtis/blob/v0.0.0/LICENSE
+LicenseUrl: https://github.com/rootcoder007/noqtis/blob/v0.0.0/README.md#licence
 ShortDescription: Post-quantum signing, KEMs and sealed input records in C11
 Description: |-
   noqtis (Notary of Quantum-Safe Traceable Inputs and Seals) signs and checks files with post-quantum

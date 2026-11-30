@@ -42,7 +42,7 @@ def vendor():
     # the rest
     shutil.copytree(os.path.join(ROOT, "nqd"), os.path.join(VEN, "src", "nqd"),
                     ignore=shutil.ignore_patterns("*.o", "*~", "*.txt"))
-    for f in ("LICENSE", "LICENSE-APACHE", "LICENSE-MIT"):
+    for f in ("LICENSE-APACHE", "LICENSE-MIT"):
         shutil.copyfile(os.path.join(ROOT, f), os.path.join(HERE, f))
 
 

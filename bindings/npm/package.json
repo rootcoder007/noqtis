@@ -73,7 +73,6 @@
     "lib/node.d.ts",
     "lib/node.d.cts",
     "dist/noqtis.wasm",
-    "LICENSE",
     "LICENSE-APACHE",
     "LICENSE-MIT",
     "README.md"

@@ -19,12 +19,12 @@ authors:
     alias: rootcoder007
 version: 0.3.0
 date-released: 2026-11-20
-# MIT OR Apache-2.0 (see LICENSE): in CFF 1.2.0 a list of licences
+# MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE): in CFF 1.2.0 a list of licences
 # means any one of them.
 license:
   - MIT
   - Apache-2.0
-license-url: "https://github.com/rootcoder007/noqtis/blob/main/LICENSE"
+license-url: "https://github.com/rootcoder007/noqtis/blob/main/README.md#licence"
 repository-code: "https://github.com/rootcoder007/noqtis"
 url: "https://noqtis.dev/"
 keywords:

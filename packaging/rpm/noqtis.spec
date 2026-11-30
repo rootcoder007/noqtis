@@ -44,7 +44,7 @@ export NQSLSUB=8 NQFAST=1
 %ctest
 
 %files
-%license LICENSE LICENSE-APACHE LICENSE-MIT
+%license LICENSE-APACHE LICENSE-MIT
 %doc README.md
 %{_libdir}/libnoqtis.so.0{,.*}
 %{_libdir}/libnqd.so.0{,.*}
