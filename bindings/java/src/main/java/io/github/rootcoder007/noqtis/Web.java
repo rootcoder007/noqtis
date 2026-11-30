@@ -28,7 +28,7 @@ public final class Web {
   private Web() {}
 
   // nqhopt and nqhres of noqtis.h on a 64-bit platform (Native checks)
-  private static final long OSZ = 96, RSZ = 4424;
+  private static final long OSZ = 112, RSZ = 4424;
 
   private static final MethodHandle NQHREQ = Native.fn("nqhreq", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
   private static final MethodHandle NQHFREE = Native.fn("nqhfree", null, ADDRESS);
@@ -48,6 +48,15 @@ public final class Web {
    * @param anyHost follow redirects to other hosts (the header lines stay behind)
    * @param tls13 refuse TLS 1.2
    * @param ems refuse TLS 1.2 without the extended master secret
+   * @param proxy an http:// proxy, "http://[user:password@]host[:port]" (1080 when no port):
+   *     https goes through CONNECT, the origin's certificate checked as without it, the user
+   *     name and password to the proxy only; "" for none; null for none, or with {@code env}
+   *     the environment's
+   * @param noProxy the hosts reached directly: names (each also covers its subdomains),
+   *     addresses or CIDR blocks, comma-separated, or "*"; null for none, or with {@code env}
+   *     no_proxy / NO_PROXY
+   * @param env take a null proxy from https_proxy / HTTPS_PROXY (https) or http_proxy (http)
+   *     and a null noProxy from no_proxy / NO_PROXY; without it no variable is read
    */
   public record Opts(
       String method,
@@ -61,7 +70,10 @@ public final class Web {
       boolean plain,
       boolean anyHost,
       boolean tls13,
-      boolean ems) {}
+      boolean ems,
+      String proxy,
+      String noProxy,
+      boolean env) {}
 
   /**
    * The defaults: a GET, the system's trust anchors.
@@ -69,7 +81,7 @@ public final class Web {
    * @return the options
    */
   public static Opts opts() {
-    return new Opts(null, List.of(), null, null, 0, 0, 0, 0, false, false, false, false);
+    return new Opts(null, List.of(), null, null, 0, 0, 0, 0, false, false, false, false, null, null, false);
   }
 
   /**
@@ -132,7 +144,8 @@ public final class Web {
 
   private static MemorySegment cs(Arena m, String s) {
     if (s.indexOf('\0') >= 0) {
-      throw new NoqtisException(-1, "a NUL character in \"" + s + "\"");
+      // the string is not repeated: it may be a proxy URL with a password
+      throw new NoqtisException(-1, "a NUL character in a string argument");
     }
     return m.allocateFrom(s);
   }
@@ -166,7 +179,10 @@ public final class Web {
       op.set(JAVA_INT, 60, o.readTimeout());
       op.set(JAVA_INT, 64, o.timeout());
       op.set(JAVA_INT, 68, o.redirects());
-      op.set(JAVA_INT, 72, (o.plain() ? 1 : 0) | (o.anyHost() ? 2 : 0) | (o.tls13() ? 4 : 0) | (o.ems() ? 8 : 0));
+      op.set(JAVA_INT, 72, (o.plain() ? 1 : 0) | (o.anyHost() ? 2 : 0) | (o.tls13() ? 4 : 0) | (o.ems() ? 8 : 0)
+          | (o.env() ? 16 : 0));
+      op.set(ADDRESS, 96, o.proxy() == null ? MemorySegment.NULL : cs(m, o.proxy()));
+      op.set(ADDRESS, 104, o.noProxy() == null ? MemorySegment.NULL : cs(m, o.noProxy()));
       int rc = (int) NQHREQ.invoke(cs(m, url), op, r);
       try {
         if (rc != 0) {
