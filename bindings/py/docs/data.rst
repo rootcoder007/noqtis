@@ -48,7 +48,7 @@ Large files, commitments and the rest
 
 :func:`chunks` records the SHA-256 of each chunk of a large file (chunks of
 :math:`2^{10}` to :math:`2^{30}` bytes), so that :func:`piece` checks one
-piece alone. :func:`commit` commits to a file now (a randomisation list, an
+piece alone, or with no piece the whole file in the capsule. :func:`commit` commits to a file now (a randomisation list, an
 analysis plan) with a 32-byte secret salt, and :func:`reveal` checks it
 later. :func:`env` records the environment, :func:`cite` prints how to cite
 the data, :func:`synth` writes a synthetic stand-in from a schema,

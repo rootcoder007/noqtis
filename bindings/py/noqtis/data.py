@@ -315,13 +315,28 @@ def chunks(dir: PathLike, file: str, chunk: int = 1 << 20) -> dict:
     return json.loads(e)
 
 
-def piece(dir: PathLike, file: str, piece: PathLike, off: int = 0
-          ) -> DReport:
+def piece(dir: PathLike, file: str, piece: Optional[PathLike] = None,
+          off: int = 0) -> DReport:
     """Checks the file ``piece``, the bytes of ``file`` from byte ``off``
-    on (a multiple of its chunk), against its recorded chunk digests."""
-    e = _c.dkey(path(dir), "chunks", file)
+    on (a multiple of its chunk), against its recorded chunk digests.
+    With no ``piece``, checks the whole ``file`` in ``dir`` instead: it
+    must be as long as recorded, and a link is refused (nqdpieceat(3)).
+
+    >>> import os, tempfile
+    >>> d = tempfile.mkdtemp()
+    >>> with open(os.path.join(d, "big.bin"), "wb") as f:
+    ...     _ = f.write(bytes(range(256)) * 8)
+    >>> _ = chunks(d, "big.bin", 1024)
+    >>> piece(d, "big.bin").ok
+    True
+    """
+    d = path(dir)
+    e = _c.dkey(d, "chunks", file)
     if e is None:
         raise ValueError("no chunk digests of %s: record them first" % file)
+    if piece is None:
+        # the file of the capsule is opened inside it, never through a link
+        return _rep(_c.dpieceat(e, d, file))
     return _rep(_c.dpiece(e, path(piece), int(off)))
 
 

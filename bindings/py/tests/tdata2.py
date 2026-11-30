@@ -130,6 +130,21 @@ def test_chunks_and_piece(cap, tmp_path):
     p.write_bytes(big[2048:3072] + b"x" + big[3073:])
     r = data.piece(cap, "big.bin", p, 2048)
     assert not r.ok and r.rows[0].check == "chunk"
+    # the whole file in the capsule (nqdpieceat)
+    assert data.piece(cap, "big.bin").ok
+    (cap / "big.bin").write_bytes(big[:4000])
+    assert not data.piece(cap, "big.bin").ok
+    (cap / "big.bin").write_bytes(big[:3000] + b"x" + big[3001:])
+    r = data.piece(cap, "big.bin")
+    assert not r.ok and r.rows[0].check == "chunk"
+    if hasattr(os, "symlink") and os.name != "nt":
+        p.write_bytes(big)
+        (cap / "big.bin").unlink()
+        os.symlink(p, cap / "big.bin")
+        assert not data.piece(cap, "big.bin").ok
+        (cap / "big.bin").unlink()
+    with pytest.raises(ValueError):
+        data.piece(cap, "none.bin")
     with pytest.raises(noqtis.ArgError):
         data.chunks(cap, "big.bin", 10)
 

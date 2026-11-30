@@ -2422,6 +2422,20 @@ static PyObject *pdpiece(PyObject *self, PyObject *args) {
   return ddone(rc, r);
 }
 
+/* dpieceat(elem, dir, path) -> rows: the whole file path of dir */
+static PyObject *pdpieceat(PyObject *self, PyObject *args) {
+  const char *e, *d, *p;
+  Py_ssize_t el;
+  nqdrep *r = NULL;
+  int rc;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "s#ys", &e, &el, &d, &p)) return NULL;
+  Py_BEGIN_ALLOW_THREADS
+  rc = nqdpieceat(e, SZ(el), d, p, &r);
+  Py_END_ALLOW_THREADS
+  return ddone(rc, r);
+}
+
 /* dcommit(salt, m) -> 64 hex digits */
 static PyObject *pdcommit(PyObject *self, PyObject *args) {
   const char *s, *m;
@@ -3545,6 +3559,7 @@ static PyMethodDef meths[] = {
   {"dcal", pdcal, METH_VARARGS, "nqddcal"},
   {"dchunk", pdchunk, METH_VARARGS, "nqdchunk"},
   {"dpiece", pdpiece, METH_VARARGS, "nqdpiece"},
+  {"dpieceat", pdpieceat, METH_VARARGS, "nqdpieceat"},
   {"dcommit", pdcommit, METH_VARARGS, "nqdcommit"},
   {"dreveal", pdreveal, METH_VARARGS, "nqdreveal"},
   {"dcite", pdcite, METH_VARARGS, "nqdcite"},
