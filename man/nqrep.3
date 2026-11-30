@@ -69,17 +69,20 @@ in canonical form
 .It Cm seal.fields
 exactly the seal's fields, with their types
 .It Cm seal.format
-.Ql noqtis-seal-1
-or
+.Ql noqtis-seal-1 ,
 .Ql noqtis-seal-2
+or
+.Ql noqtis-seal-3
 .It Cm seal.alg
-a known signature algorithm
+a known post-quantum signature algorithm (not Ed25519 alone)
 .It Cm seal.context
 the context
 .Ql noqtis-capsule-1 ,
 or
 .Ql noqtis-capsule-2
-for format 2
+for format 2 and
+.Ql noqtis-capsule-3
+for format 3
 .It Cm seal.key
 the public key's size
 .It Cm seal.signature
@@ -88,7 +91,7 @@ the signature's size
 .Pa noqtis.json
 read within the limit
 .It Cm manifest.digest
-its SHA-256 (of its head, for format 2) is the seal's
+its SHA-256 (of its head, for formats 2 and 3) is the seal's
 .It Cm key
 pinned or not, and whether it matches
 .It Cm signature
@@ -111,15 +114,16 @@ in canonical form
 .It Cm manifest.fields
 exactly the manifest's fields
 .It Cm manifest.format
-.Ql noqtis-capsule-1
-or
+.Ql noqtis-capsule-1 ,
 .Ql noqtis-capsule-2
+or
+.Ql noqtis-capsule-3
 .It Cm manifest.created
 RFC 3339 UTC
 .It Cm manifest.order
 sorted by path, no repeats
 .It Cm manifest.merkle
-format 2: the tree over the entries has the signed root
+formats 2 and 3: the tree over the entries has the signed root
 .It Cm lineage
 one per input, with
 .Xr nqchkx 3

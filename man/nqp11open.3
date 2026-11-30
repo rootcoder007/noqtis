@@ -155,9 +155,18 @@ does
 .Pq Fa fmt No 1
 or as
 .Fn nqseal2
-does
-.Pq Fa fmt No 2 , with Fa in No and Fa nin No as there ; for format 1 they are Dv NULL No and 0 ,
-with the signature key
+.Pq Fa fmt No 2
+or
+.Fn nqseal3
+with fresh salts
+.Pq Fa fmt No 3
+does, with
+.Fa in
+and
+.Fa nin
+as there (for format 1 they are
+.Dv NULL
+and 0), with the signature key
 .Fa k
 of the token.
 noqtis never reads the secret key (the token signs); a key made by
@@ -182,11 +191,12 @@ so that a token seal is the same object as one of
 .Xr nqseal 3 :
 .Bd -literal -offset indent
 pk  = the public key of the token's key (nqp11pub)
-man = the manifest (format 1) or its head (format 2), as nqseal(3)
+man = the manifest (format 1) or its head (formats 2 and 3), as nqseal(3)
+ctx = "noqtis-capsule-1", "noqtis-capsule-2" or "noqtis-capsule-3"
 C_SignInit(session, {CKM_ML_DSA or CKM_SLH_DSA,
-       CK_SIGN_ADDITIONAL_CONTEXT{hedge 0, "noqtis-capsule-1"}}, key)
+       CK_SIGN_ADDITIONAL_CONTEXT{hedge 0, ctx}}, key)
 sig = C_Sign(session, man)
-written only if Verify(pk, man, sig, "noqtis-capsule-1") holds
+written only if Verify(pk, man, sig, ctx) holds
 .Ed
 .Pp
 The hedge value 0 asks for a hedged signature when the token can make
@@ -221,7 +231,7 @@ for a bad argument and a key of the wrong kind
 .Fn nqp11seal ,
 a KEM key or a
 .Fa fmt
-other than 1 and 2).
+other than 1, 2 and 3).
 .Fn nqp11seal
 gives also the returns of
 .Xr nqseal 3 ,

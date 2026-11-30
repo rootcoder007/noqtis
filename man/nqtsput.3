@@ -79,9 +79,10 @@ It checks, in order, that:
 .It
 .Pa noqtis.sig
 is a canonical
-.Ql noqtis-seal-1
-or
+.Ql noqtis-seal-1 ,
 .Ql noqtis-seal-2
+or
+.Ql noqtis-seal-3
 seal;
 .It
 the reply is a strict DER RFC 3161 reply and its status is granted or
@@ -153,9 +154,10 @@ is too small.
 .It Bq Er NQEDEC
 .Pa noqtis.sig
 is not a canonical
-.Ql noqtis-seal-1
-or
+.Ql noqtis-seal-1 ,
 .Ql noqtis-seal-2
+or
+.Ql noqtis-seal-3
 seal.
 .It Bq Er NQEVRFY
 The reply does not check: not granted, signed with SHA-1, not a token in
