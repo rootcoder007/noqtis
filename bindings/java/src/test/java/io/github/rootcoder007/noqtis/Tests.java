@@ -780,6 +780,7 @@ public final class Tests {
     ts.put("keystore", Extra::keystore);
     ts.put("token", Extra::token);
     ts.put("web", WebT::web);
+    ts.put("hooks", HooksT::hooks);
     int bad = 0;
     for (var e : ts.entrySet()) {
       long t0 = System.nanoTime();

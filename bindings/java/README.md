@@ -337,6 +337,20 @@ read only when asked. There are no cookies and no compression. See the guide `do
 Web.Response r = Web.get("https://data.police.uk/api/forces");
 ```
 
+## Hooks
+
+`try (Hooks h = Hooks.set(progress, stop, tmp, rng)) { ... }` sets
+functions the library calls during a call, and `close()` sets the ones
+before back. The progress function is told how far a seal, a check or an
+SLH-DSA signature has gone; a stop function returning true ends the call
+with `STOPPED`, and a seal then writes nothing; the temporary file
+function is told of each temporary file; the random source fills an
+array and replaces the library's, for tests and test vectors only. An
+exception in a hook never crosses the library: the call is asked to stop
+and `close()` throws it. A random source that throws makes the call fail
+with `RAND`. The allocation hook is not offered: the JVM manages its own
+memory.
+
 ## Errors
 
 Every failure is a `NoqtisException` (unchecked): `code()` is the
