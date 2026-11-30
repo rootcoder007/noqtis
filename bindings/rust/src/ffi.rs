@@ -974,6 +974,13 @@ extern "C" {
         off: u64,
         rep: *mut *mut Drep,
     ) -> c_int;
+    pub fn nqdpieceat(
+        elem: *const c_char,
+        n: usize,
+        dir: *const c_char,
+        path: *const c_char,
+        rep: *mut *mut Drep,
+    ) -> c_int;
     pub fn nqdcommit(salt: *const u8, sl: usize, m: *const u8, n: usize, hex: *mut c_char)
         -> c_int;
     pub fn nqdreveal(

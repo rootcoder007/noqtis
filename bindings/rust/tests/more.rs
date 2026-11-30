@@ -293,6 +293,25 @@ fn synth_calibrate_chunks_schema() {
     fs::write(&p, &bad).unwrap();
     let r = data::piece(&c, "big.bin", &p, 2048).unwrap();
     assert!(!r.ok() && r.rows[0].check == "chunk");
+    // the whole file in the capsule (nqdpieceat)
+    assert!(data::whole(&c, "big.bin").unwrap().ok());
+    fs::write(c.join("big.bin"), &big[..4000]).unwrap();
+    assert!(!data::whole(&c, "big.bin").unwrap().ok());
+    let mut bad = big.clone();
+    bad[3000] ^= 1;
+    fs::write(c.join("big.bin"), &bad).unwrap();
+    let r = data::whole(&c, "big.bin").unwrap();
+    assert!(!r.ok() && r.rows[0].check == "chunk");
+    #[cfg(unix)]
+    {
+        fs::write(&p, &big).unwrap();
+        fs::remove_file(c.join("big.bin")).unwrap();
+        std::os::unix::fs::symlink(&p, c.join("big.bin")).unwrap();
+        assert!(!data::whole(&c, "big.bin").unwrap().ok());
+        fs::remove_file(c.join("big.bin")).unwrap();
+        fs::write(c.join("big.bin"), &big).unwrap();
+    }
+    assert_eq!(data::whole(&c, "none.bin").unwrap_err().kind(), Code::Io);
     assert_eq!(
         data::chunks(&c, "big.bin", 10).unwrap_err().kind(),
         Code::Arg

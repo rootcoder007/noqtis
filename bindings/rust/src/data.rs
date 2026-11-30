@@ -933,6 +933,29 @@ pub fn piece(
     drep(c, r)
 }
 
+/// Checks the whole `file` in `dir` against its recorded chunk digests:
+/// it must be as long as recorded, and a link on the way or in its place
+/// is refused, never followed (nqdpieceat(3)).
+///
+/// ```
+/// # let d = std::env::temp_dir().join(format!("nqwhole{}", std::process::id()));
+/// # std::fs::create_dir_all(&d).unwrap();
+/// std::fs::write(d.join("big.bin"), vec![7u8; 3000]).unwrap();
+/// noqtis::data::chunks(&d, "big.bin", 1024).unwrap();
+/// assert!(noqtis::data::whole(&d, "big.bin").unwrap().ok());
+/// # std::fs::remove_dir_all(&d).unwrap();
+/// ```
+pub fn whole(dir: impl AsRef<Path>, file: &str) -> Result<Report> {
+    let d = cpath(dir.as_ref())?;
+    let e = key(dir, "chunks", file)?
+        .ok_or_else(|| Error::why(-7, format!("no chunk digests of {file}: record them first")))?;
+    let (ec, f) = (cs(&e)?, cs(file)?);
+    let mut r = ptr::null_mut();
+    // SAFETY: valid strings
+    let c = unsafe { ffi::nqdpieceat(ec.as_ptr(), e.len(), d.as_ptr(), f.as_ptr(), &mut r) };
+    drep(c, r)
+}
+
 /// The commitment to `m` under `salt` (16 to 1,024 bytes): 64 hex digits
 /// of SHA3-256 (nqdcommit(3)).
 pub fn commitment(salt: &[u8], m: &[u8]) -> Result<String> {

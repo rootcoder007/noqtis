@@ -269,7 +269,7 @@ an external mu; `blake2b`, `argon2id`, `pbkdf2`, `cteq` and `wipe` the
 primitives. `cap::sealwhy`, `tsreq`, `tsput`, `ersreq`, `ersput`, `rotate`,
 `revoke`, `expire` and the `dsse` module reach the rest of the capsule
 functions; `data::checkschema`, `synth`, `calibrate`, `chunks`,
-`piece`, `commit`, `reveal`, `commitment`, `cite`, `report`, `pack`,
+`piece`, `whole`, `commit`, `reveal`, `commitment`, `cite`, `report`, `pack`,
 `unpack`, `checkpack`, `chain` and `env` the rest of the data layer
 (`env` reads the packages from the folder's `Cargo.lock`).
 
