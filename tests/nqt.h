@@ -34,7 +34,7 @@ static int nqtn = 0;
 #define NQTEQM(a, b, n)                                                     \
   do {                                                                      \
     nqtn++;                                                                 \
-    if (memcmp((a), (b), (n)) != 0) {                                       \
+    if ((n) != 0 && memcmp((a), (b), (n)) != 0) {                        \
       nqtfail++;                                                            \
       fprintf(stderr, "%s:%d: %s differs from %s\n", __FILE__, __LINE__,    \
               #a, #b);                                                      \

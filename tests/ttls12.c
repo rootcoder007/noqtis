@@ -77,7 +77,7 @@ static int frd(void *u, uint8_t *b, size_t cap, size_t *got) {
   size_t m = f->n - f->at;
   if (m > cap) m = cap;
   if (f->step != 0 && m > f->step) m = f->step;
-  memcpy(b, f->b + f->at, m);
+  if (m > 0) memcpy(b, f->b + f->at, m);
   f->at += m;
   *got = m;
   return NQOK;
