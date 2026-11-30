@@ -369,10 +369,10 @@ jobs:
             xorriso -osirrox on -indev /w/t2.iso -extract /rootfs.sqf /tmp/r.sqf 2>/dev/null &&
             unsquashfs -q -n -d /tmp/r /tmp/r.sqf >&2 && tar -C /tmp/r -cf - ." | docker import - t2
           rm t2.iso
-      - name: the T2 tree (rxrbln/t2sde, the git mirror of svn t2/trunk r101039)
+      - name: the T2 tree (rxrbln/t2sde, the git mirror of svn t2/trunk r102233)
         run: |
           git init -q /tmp/t2
-          git -C /tmp/t2 fetch -q --depth 1 https://github.com/rxrbln/t2sde.git 1d1bca4a3e2b0102d8af6ab241ec4ab0b358de41
+          git -C /tmp/t2 fetch -q --depth 1 https://github.com/rxrbln/t2sde.git 6db3082c9806a99c5e480d10dace5dc85367bcff
           git -C /tmp/t2 checkout -q FETCH_HEAD
       - name: Check-PkgFormat, Download, Emerge-Pkg (with the tests), use, -O2 and -Os -Werror
         run: |

@@ -3,7 +3,6 @@
 [SIZE] 1.56 MB, 189 files
 
 [DEP] bash
-[DEP] binutils
 [DEP] cmake
 [DEP] coreutils
 [DEP] diffutils
