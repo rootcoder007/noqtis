@@ -101,15 +101,15 @@ test_that("nqhreq fetches over https (NQNET=1 only)", {
 })
 
 test_that("nqhreq sends the header lines and splits the reply's head", {
-  got <- NULL
+  got <- new.env()
   local_mocked_bindings(.hreq = function(...) {
-    got <<- list(...)[[3L]]
+    got$v <- list(...)[[3L]]
     list(code = 200L, body = raw(0L),
          head = paste0("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n",
                        "X-A:  b \r\n\r\n"))
   })
   r <- nqhreq("https://a.test/", headers = c(Accept = "text/plain", B = "c"))
-  expect_identical(got, "Accept: text/plain\r\nB: c\r\n")
+  expect_identical(got$v, "Accept: text/plain\r\nB: c\r\n")
   expect_identical(r$headers, c("content-type" = "text/plain", "x-a" = "b"))
 })
 
@@ -168,11 +168,12 @@ test_that("the C interface checks what reaches it", {
 })
 
 test_that("a body and anchors given as text reach the C call as bytes", {
-  got <- NULL
+  got <- new.env()
   local_mocked_bindings(.hreq = function(...) {
-    got <<- list(...)[4:5]
+    got$v <- list(...)[4:5]
     list(code = 200L, body = raw(0L), head = "HTTP/1.1 200 OK\r\n\r\n")
   })
   nqhreq("https://a.test/", method = "POST", body = "h\u00e9", ca = "PEM")
-  expect_identical(got, list(charToRaw(enc2utf8("h\u00e9")), charToRaw("PEM")))
+  expect_identical(got$v,
+                   list(charToRaw(enc2utf8("h\u00e9")), charToRaw("PEM")))
 })

@@ -102,4 +102,7 @@ nqhreq <- function(url, method = "GET", headers = NULL, body = NULL,
 }
 
 # the C call, apart so that the tests can stand in for it
-.hreq <- function(...) .Call(Chreq, ...)
+.hreq <- function(url, meth, hdr, body, ca, max, tm, hops, fl, file, px,
+                  npx) {
+  .Call(Chreq, url, meth, hdr, body, ca, max, tm, hops, fl, file, px, npx)
+}
