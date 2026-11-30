@@ -102,16 +102,15 @@ given TSA certificates.
 
 ### Format 3, proofs and lineage
 
-`seal` writes format 3 by default: a Merkle tree over the files, with a
-secret salt in each leaf, in the manifest, whose head is signed. The
-salts are fresh, so two seals of the same files differ unless
-`salt_key=` is given; `format=1` writes the flat manifest of before
-0.3.0. `prove` then
+`seal` writes format 3 by default: the manifest holds a Merkle tree
+over the files, with a secret salt in each leaf, and the seal signs its
+head. The salts are fresh, so two seals of the same files differ unless
+`salt_key=` (32 secret bytes) makes them reproducible. `prove` then
 shows some files to a reader without the names, sizes or digests of the
-others, and with nothing that confirms a guess of them
-(`salt_key=` 32 secret bytes makes the salts reproducible). `format=2`
-is the same tree unsalted, for readers older than 0.3.0: its proofs let
-a guess of another file be confirmed.
+others, and nothing in the proof confirms a guess of them. `format=2` is
+the same tree unsalted, for readers older than 0.3.0: its proofs let a
+guess of another file be confirmed. `format=1` writes the flat manifest
+of before 0.3.0.
 
 ```python
 noqtis.seal("results/", sk, pk, format=3)
@@ -139,7 +138,9 @@ rv = noqtis.revoke(old_sk, old_pk, at=1767225600)
 A statement (bytes, or a file path) needs `pk`, the trusted key. With
 it, `check` accepts a seal by a key the trusted key was rotated to, and
 requires a verified timestamp from before a seal key was rotated away or
-revoked. Ed25519 alone cannot make statements.
+revoked. `noqtis.expire(sk, pk, at=...)` says until when a key seals;
+from then on its seals need a verified timestamp from before that time.
+Ed25519 alone cannot make statements.
 
 ### Identity cards
 
@@ -176,12 +177,12 @@ raises `DecodeError` for text that is not an envelope.
 
 `noqtis.keyfile` reads and writes the text key files `noqtis keygen`
 makes (`noqtis-key-1 <alg> <pub|sec>`, then base64), as strictly as the
-command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`, the
-version 2 container (`noqtis.sign.sxmake`: the key with an integrity value), and read
-back as that container, which every signing function takes in place of
-the key and checks again after signing, so that a change to any stored
-byte of the key is refused rather than signed with; a version 1 file
-still reads, as the key.
+command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`: the
+version 2 container of `noqtis.sign.sxmake`, which holds the key with an
+integrity value. Reading the file gives that container back. Every
+signing function takes it in place of the key and checks it again
+after signing, so a change to any stored byte of the key is refused
+rather than signed with. A version 1 file still reads, as the key.
 
 ```python
 from noqtis import keyfile
@@ -260,14 +261,15 @@ pgp.verify(cert, sig, b"a message")   # VerifyError when it does not verify
 
 ## HTTPS
 
-`noqtis.web` fetches with the library's own client (`nqhreq`), over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
-1.3, with the server's certificate checked against the system's trust
-anchors or a bundle given; redirects stay on the same server and never
-go from https to http; one deadline bounds the whole request. An
-http:// proxy with `proxy=`, `no_proxy=` and `env=True` (CONNECT for https, the
-server's certificate checked as without it; the environment read only
-when asked); on macOS the Keychain's trust settings give the system's
-roots. No cookie or compression. See the guide `docs/guides/web.md` and
+`noqtis.web` fetches with the library's own client (`nqhreq`), over
+TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+1.3. The server's certificate is checked against the system's trust
+anchors or a given bundle; on macOS the Keychain's trust settings
+give the system's roots. Redirects stay on the same server and never
+go from https to http, and one deadline bounds the whole request.
+`proxy=`, `no_proxy=` and `env=True` set an http:// proxy: CONNECT for https, with the
+server's certificate checked as without a proxy, and the environment
+read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
 `docs/security.md` of the repository.
 
 ```python
@@ -281,7 +283,7 @@ r.status, r.header("content-type"), len(r.body)
 Every failure raises a subclass of `noqtis.NoqtisError`, one per library
 error code: `ArgError`, `BufError`, `VerifyError`, `DecodeError`,
 `RandError`, `MemError`, `FileError`, `UnsupportedError`, `LimitError`,
-`StateError`. Each has `.code`, the library's `NQE*` value.
+`StateError`, `FaultError`, `SelfTestError`, `StopError`. Each has `.code`, the library's `NQE*` value.
 
 ## Notes
 
