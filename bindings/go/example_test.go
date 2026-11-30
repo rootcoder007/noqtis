@@ -97,3 +97,19 @@ func Example_card() {
 	// changed: true
 	// refused: true
 }
+
+func ExampleWhole() {
+	d, _ := os.MkdirTemp("", "noqtis-go-whole")
+	defer os.RemoveAll(d)
+	_ = os.WriteFile(filepath.Join(d, "big.bin"), bytes.Repeat([]byte{7}, 3000), 0o644)
+	if _, err := noqtis.Chunks(d, "big.bin", 1024); err != nil {
+		panic(err)
+	}
+	r, err := noqtis.Whole(d, "big.bin")
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("whole file:", r.OK())
+	// Output:
+	// whole file: true
+}

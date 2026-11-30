@@ -9,6 +9,7 @@ package noqtis
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -245,6 +246,33 @@ func TestSynthCalibrateChunks(t *testing.T) {
 	must(0, os.WriteFile(p, b, 0o644))
 	if r := must(Piece(c, "big.bin", p, 2048)); r.OK() || r.Rows[0].Check != "chunk" {
 		t.Fatal("changed piece passed")
+	}
+	// the whole file in the capsule (nqdpieceat)
+	if !must(Whole(c, "big.bin")).OK() {
+		t.Fatal("whole")
+	}
+	must(0, os.WriteFile(filepath.Join(c, "big.bin"), big[:4000], 0o644))
+	if must(Whole(c, "big.bin")).OK() {
+		t.Fatal("short file passed")
+	}
+	b = append([]byte{}, big...)
+	b[3000] ^= 1
+	must(0, os.WriteFile(filepath.Join(c, "big.bin"), b, 0o644))
+	if r := must(Whole(c, "big.bin")); r.OK() || r.Rows[0].Check != "chunk" {
+		t.Fatal("changed file passed")
+	}
+	if runtime.GOOS != "windows" {
+		must(0, os.WriteFile(p, big, 0o644))
+		must(0, os.Remove(filepath.Join(c, "big.bin")))
+		must(0, os.Symlink(p, filepath.Join(c, "big.bin")))
+		if must(Whole(c, "big.bin")).OK() {
+			t.Fatal("link followed")
+		}
+		must(0, os.Remove(filepath.Join(c, "big.bin")))
+		must(0, os.WriteFile(filepath.Join(c, "big.bin"), big, 0o644))
+	}
+	if _, err := Whole(c, "none.bin"); !errors.Is(err, ErrIO) {
+		t.Fatal("no digests", err)
 	}
 	if _, err := Chunks(c, "big.bin", 10); code(err) != -1 {
 		t.Fatal("small chunk", err)

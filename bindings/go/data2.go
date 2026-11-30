@@ -168,6 +168,36 @@ func Piece(dir, file, piece string, off uint64) (*DReport, error) {
 	return dreport(c, r)
 }
 
+// Whole checks the whole file in dir against its recorded chunk digests:
+// it must be as long as recorded, and a link on the way or in its place is
+// refused, never followed (nqdpieceat(3)).
+func Whole(dir, file string) (*DReport, error) {
+	e, ok, err := DataKey(dir, "chunks", file)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, why(-7, "no chunk digests of %s: record them first", file)
+	}
+	var m cmem
+	defer m.free()
+	ec, err := m.str(e)
+	if err != nil {
+		return nil, err
+	}
+	dc, err := m.str(dir)
+	if err != nil {
+		return nil, err
+	}
+	fc, err := m.str(file)
+	if err != nil {
+		return nil, err
+	}
+	var r *C.nqdrep
+	c := C.nqdpieceat(ec, C.size_t(len(e)), dc, fc, &r)
+	return dreport(c, r)
+}
+
 // Commitment is the commitment to msg under salt (16 to 1,024 bytes): 64
 // hex digits of SHA3-256 (nqdcommit(3)).
 func Commitment(salt, msg []byte) (string, error) {

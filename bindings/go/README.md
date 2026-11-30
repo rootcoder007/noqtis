@@ -241,7 +241,7 @@ message; `Mu`, `SignMu` and `VerifyMu` ML-DSA with an external mu;
 `Blake2b`, `Argon2id`, `PBKDF2`, `CTEq` and `Wipe` the primitives. `SealWhy`,
 `TSReq`, `TSPut`, `ERSReq`, `ERSPut`, `Rotate`, `Revoke`, `Expire`, `DSSE` and
 `DSSEVerify` reach the rest of the capsule functions; `SchemaCheckElem`,
-`Synth`, `Calibrate`, `Chunks`, `Piece`, `Commit`, `Reveal`,
+`Synth`, `Calibrate`, `Chunks`, `Piece`, `Whole`, `Commit`, `Reveal`,
 `Commitment`, `Cite`, `DataReport`, `Pack`, `Unpack`, `CheckPack`,
 `Chain` and `Env` the rest of the data layer (`Env` takes the modules
 from the program's build information).
