@@ -92,7 +92,7 @@ public final class Capsule {
    * @param anchors TSA trust anchors (DER certificates, at most 32): the
    *     seal must then carry an RFC 3161 timestamp that verifies under one
    * @param only a partial check of these paths ('/' separated)
-   * @param lineage capsule folders to find a format 2 capsule's inputs in
+   * @param lineage capsule folders to find a format 3 or 2 capsule's inputs in
    * @param stmts key statements (noqtis-keys-1), at most 32; they need a
    *     trusted key
    */
@@ -148,7 +148,7 @@ public final class Capsule {
   }
 
   /**
-   * An input of a format 2 capsule.
+   * An input of a format 3 or 2 capsule.
    *
    * @param id the input capsule's id ({@link #capid})
    * @param name a short name for it, 1 to 255 bytes of UTF-8

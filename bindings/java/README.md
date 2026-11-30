@@ -185,7 +185,7 @@ FAIL file report.txt: size differs
   check passed. `Capsule.check(dir)` (or no `withTrust`) accepts the key
   in the seal, and the `key` row says so. `Capsule.Opts` also takes TSA
   anchors (`withAnchors`, DER), a partial check (`withOnly`; `partial()` then says only some files were checked), folders to
-  find a format 2 capsule's inputs in (`withLineage`) and key statements
+  find a format 3 or 2 capsule's inputs in (`withLineage`) and key statements
   (`withStmts`).
 - `seal` seals in format 3 with fresh salts and no inputs; `seal1`
   writes format 1, as `seal` did before 0.3.0, for older readers.
@@ -223,12 +223,12 @@ never a seal or a key statement. It is self-signed: compare
 
 `KeyFile` reads and writes the text key files `noqtis keygen` makes
 (`noqtis-key-1 <alg> <pub|sec>`, then base64), as strictly as the
-command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`, the
-version 2 container (`Sign.sxmake`: the key with an integrity value), and read
-back as that container, which every signing function takes in place of
-the key and checks again after signing, so that a change to any stored
-byte of the key is refused rather than signed with; a version 1 file
-still reads, as the key.
+command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`: the
+version 2 container of `Sign.sxmake`, which holds the key with an
+integrity value. Reading the file gives that container back. Every
+signing function takes it in place of the key and checks it again
+after signing, so a change to any stored byte of the key is refused
+rather than signed with. A version 1 file still reads, as the key.
 
 ```java
 KeyFile.Key k = KeyFile.read(Path.of("me"), "sec");          // alg(), kind(), key()
@@ -290,7 +290,7 @@ PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id;
 streams; `Kem.seal` and `Kem.open` a message; `Sign.mu`, `signmu` and
 `verifymu` ML-DSA with an external mu; `Noqtis.blake2b`, `argon2id`,
 `pbkdf2`, `cteq` and `wipe` the primitives. `Capsule.sealWhy`, `tsreq`,
-`tsput`, `ersreq`, `ersput`, `rotate`, `revoke` and the `Dsse` class
+`tsput`, `ersreq`, `ersput`, `rotate`, `revoke`, `expire` and the `Dsse` class
 reach the rest of the capsule functions; `Data.checkSchema`, `synth`,
 `calibrate`, `chunks`, `piece`, `commit`, `reveal`, `commitment`,
 `cite`, `report`, `pack`, `unpack`, `checkPack`, `chain` and `env` the
@@ -321,14 +321,15 @@ Pgp.verify(k.cert(), sig, msg);   // throws when it does not verify
 
 ## HTTPS
 
-`Web.get` and `Web.request` fetch with the library's own client (`nqhreq`), over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
-1.3, with the server's certificate checked against the system's trust
-anchors or a bundle given; redirects stay on the same server and never
-go from https to http; one deadline bounds the whole request. An
-http:// proxy with `Opts.proxy`, `noProxy` and `env` (CONNECT for https, the
-server's certificate checked as without it; the environment read only
-when asked); on macOS the Keychain's trust settings give the system's
-roots. No cookie or compression. See the guide `docs/guides/web.md` and
+`Web.get` and `Web.request` fetch with the library's own client (`nqhreq`), over
+TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+1.3. The server's certificate is checked against the system's trust
+anchors or a given bundle; on macOS the Keychain's trust settings
+give the system's roots. Redirects stay on the same server and never
+go from https to http, and one deadline bounds the whole request.
+`Opts.proxy`, `noProxy` and `env` set an http:// proxy: CONNECT for https, with the
+server's certificate checked as without a proxy, and the environment
+read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
 `docs/security.md` of the repository.
 
 ```java
@@ -340,7 +341,8 @@ Web.Response r = Web.get("https://data.police.uk/api/forces");
 Every failure is a `NoqtisException` (unchecked): `code()` is the
 library's `NQE*` value (-1 for NQEARG, ...), `kind()` the same as a
 `NoqtisException.Code` (`ARG`, `BUF`, `VERIFY`, `DECODE`, `RAND`, `MEM`,
-`IO`, `UNSUPPORTED`, `LIMIT`, `STATE`), `nqerr()` the library's message,
+`IO`, `UNSUPPORTED`, `LIMIT`, `STATE`, `FAULT`, `SELFTEST`, `STOPPED`),
+`nqerr()` the library's message,
 and `getMessage()` adds what was wrong.
 
 ## Notes
