@@ -9,6 +9,7 @@
 #define _POSIX_C_SOURCE 200809L /* setenv */
 #endif
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,6 +30,10 @@ static void env(const char *name, const char *v) {
     unsetenv(name);
 #endif
 }
+
+/* the token's key file: in the temporary directory, as the tests run
+ * in the source tree, which may be read-only (T2 mounts it so) */
+static char tok[1024];
 
 static uint8_t pk[4096], sig[50000], ct[2048], ss[32], ss2[32], msg[300];
 
@@ -105,8 +110,14 @@ int main(void) {
   nqp11k k[32], g;
   size_t n = 0, i, nk;
   for (i = 0; i < sizeof msg; i++) msg[i] = (uint8_t)(i * 7 + 3);
-  remove("q.tok");
-  env("NQTOKFILE", "q.tok");
+  {
+    const char *d = getenv("TMPDIR");
+    if (d == NULL || d[0] == '\0') d = getenv("TEMP");
+    if (d == NULL || d[0] == '\0') d = ".";
+    snprintf(tok, sizeof tok, "%s/nqtp11.tok", d);
+  }
+  remove(tok);
+  env("NQTOKFILE", tok);
   env("NQTOK240", NULL);
   /* what is not a module */
   NQTEQI(nqp11open(NULL, &p), NQEARG);
@@ -197,7 +208,7 @@ int main(void) {
   nqp11close(p);
   env("NQTOK240", NULL);
   env("NQTOKFILE", NULL);
-  remove("q.tok");
+  remove(tok);
   return nqtdone("tp11");
 }
 #endif
