@@ -113,7 +113,12 @@ int main(void) {
   {
     const char *d = getenv("TMPDIR");
     if (d == NULL || d[0] == '\0') d = getenv("TEMP");
+#ifdef _WIN32
     if (d == NULL || d[0] == '\0') d = ".";
+#else
+    /* never the working directory: it is the source tree */
+    if (d == NULL || d[0] == '\0') d = "/tmp";
+#endif
     snprintf(tok, sizeof tok, "%s/nqtp11.tok", d);
   }
   remove(tok);
