@@ -382,13 +382,26 @@ if(NQTESTS)
                              ${PROJECT_SOURCE_DIR}/tests)
   target_compile_options(tstk PRIVATE ${NQWARN})
   # NQTEST: the TLS sessions it replays set the test hooks of nqint
-  target_compile_definitions(tstk PRIVATE NQTEST
-                             NQTDIR="${PROJECT_SOURCE_DIR}/tests")
+  # NQTDIR: the vectors; on Android the tests run in their copy on the
+  # device (tests/adb.sh), in the working directory
+  if(ANDROID)
+    target_compile_definitions(tstk PRIVATE NQTEST NQTDIR=".")
+  else()
+    target_compile_definitions(tstk PRIVATE NQTEST
+                               NQTDIR="${PROJECT_SOURCE_DIR}/tests")
+  endif()
   if(Threads_FOUND)
     target_link_libraries(tstk PRIVATE Threads::Threads)
   endif()
-  add_test(NAME tstk COMMAND sh ${PROJECT_SOURCE_DIR}/tests/stk/run.sh
-           $<TARGET_FILE:tstk>)
+  if(CMAKE_CROSSCOMPILING)
+    # ctest puts CMAKE_CROSSCOMPILING_EMULATOR before a target only: run
+    # by sh, the program would start on the build machine
+    add_test(NAME tstk COMMAND tstk
+             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests)
+  else()
+    add_test(NAME tstk COMMAND sh ${PROJECT_SOURCE_DIR}/tests/stk/run.sh
+             $<TARGET_FILE:tstk>)
+  endif()
   # tslh signs every 4th "s" sigGen vector of SLH-DSA, seconds each: 1,736 s
   # on a 4-core arm64 machine under light load, about twice that with
   # sanitizers, past ctest's default of 1,500 s

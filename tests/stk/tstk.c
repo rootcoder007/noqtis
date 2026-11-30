@@ -12,7 +12,14 @@
  * Argument: a stack size in KiB, to
  * measure a build that needs more. POSIX threads only; elsewhere the
  * test says so and passes. */
-#define _DEFAULT_SOURCE /* pthread_attr_setstack, MAP_ANONYMOUS */
+/* under -std=c11 glibc hides pthread_attr_setstack (POSIX 2008) and
+ * MAP_ANONYMOUS (_DEFAULT_SOURCE, or _BSD_SOURCE before glibc 2.19); the
+ * BSDs hide MAP_ANON under _POSIX_C_SOURCE, so it is set on Linux only */
+#if defined(__linux__)
+#define _POSIX_C_SOURCE 200809L
+#define _BSD_SOURCE
+#endif
+#define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
 #include "noqtis.h"
 
@@ -26,6 +33,8 @@ int main(void) {
 }
 #else
 
+#include <errno.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -397,19 +406,26 @@ static uint8_t *mem;
 
 /* Runs one operation on the painted stack; returns the bytes it used. */
 static size_t one(int op, int alg, int ph, const char *name) {
+  int k;
   pthread_attr_t at;
   pthread_t t;
   job j;
   size_t i;
   uint8_t *lo = mem + pg;
-  memset(lo, PAT, stksz);
   j.op = op;
   j.alg = alg;
   j.ph = ph;
   j.rc = -1;
   NQTEQI(pthread_attr_init(&at), 0);
-  NQTEQI(pthread_attr_setstack(&at, lo, stksz), 0);
-  NQTEQI(pthread_create(&t, &at, run, &j), 0);
+  k = pthread_attr_setstack(&at, lo, stksz);
+  if (k != 0) fprintf(stderr, "tstk: pthread_attr_setstack: %s\n", strerror(k));
+  NQTEQI(k, 0);
+  /* painted after setstack: OpenBSD maps the stack anew there (MAP_FIXED
+   * | MAP_STACK), which zeroes what was in it */
+  memset(lo, PAT, stksz);
+  k = pthread_create(&t, &at, run, &j);
+  if (k != 0) fprintf(stderr, "tstk: pthread_create: %s\n", strerror(k));
+  NQTEQI(k, 0);
   NQTEQI(pthread_join(t, NULL), 0);
   pthread_attr_destroy(&at);
   for (i = 0; i < stksz && lo[i] == PAT; i++) {
@@ -423,6 +439,36 @@ static size_t one(int op, int alg, int ph, const char *name) {
   return stksz - i;
 }
 
+/* the measured stack: stksz rounded up to whole pages, at least
+ * PTHREAD_STACK_MIN, with a guard page below it (running past it faults).
+ * MAP_STACK where it is a plain flag: OpenBSD runs threads on such memory
+ * only (its pthread_attr_setstack maps the range so again); on FreeBSD it
+ * makes a stack that grows on demand, which the painting would defeat */
+static uint8_t *salloc(void) {
+  int fl = MAP_PRIVATE | MAP_ANONYMOUS;
+  size_t u = (size_t)pg;
+  void *p;
+#ifdef PTHREAD_STACK_MIN
+  if (stksz < (size_t)PTHREAD_STACK_MIN) stksz = (size_t)PTHREAD_STACK_MIN;
+#endif
+  stksz = (stksz + u - 1) / u * u;
+#if defined(MAP_STACK) && !defined(__FreeBSD__)
+  fl |= MAP_STACK;
+#endif
+  p = mmap(NULL, stksz + u, PROT_READ | PROT_WRITE, fl, -1, 0);
+  if (p == MAP_FAILED) {
+    fprintf(stderr, "tstk: mmap of %lu bytes: %s\n",
+            (unsigned long)(stksz + u), strerror(errno));
+    return NULL;
+  }
+  if (mprotect(p, u, PROT_NONE) != 0) {
+    fprintf(stderr, "tstk: mprotect: %s\n", strerror(errno));
+    munmap(p, stksz + u);
+    return NULL;
+  }
+  return (uint8_t *)p;
+}
+
 static int slow(nqsalg a) {
   const char *n = nqsname(a);
   /* the "s" sets of SLH-DSA sign in seconds; NQFAST keeps the 128-bit */
@@ -434,12 +480,12 @@ int main(int argc, char **argv) {
   int a;
   if (argc > 1) stksz = (size_t)strtoul(argv[1], NULL, 10) << 10;
   pg = sysconf(_SC_PAGESIZE);
-  /* a guard page below the stack: running past it faults */
-  mem = mmap(NULL, stksz + (size_t)pg, PROT_READ | PROT_WRITE,
-             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  NQTCHK(mem != MAP_FAILED);
-  if (mem == MAP_FAILED) return 1;
-  NQTEQI(mprotect(mem, (size_t)pg, PROT_NONE), 0);
+  /* each line out at once: a test killed by a signal still names the
+   * last operation it finished */
+  setvbuf(stdout, NULL, _IOLBF, 0);
+  mem = salloc();
+  NQTCHK(mem != NULL);
+  if (mem == NULL) return 1;
   memset(seed, 7, sizeof seed);
   memset(rnd, 0, sizeof rnd);
   for (a = NQMLDSA44; a <= NQMDED87; a++) {
