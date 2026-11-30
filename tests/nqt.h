@@ -31,10 +31,22 @@ static int nqtn = 0;
     }                                                                       \
   } while (0)
 
+/* The comparison is a function, not text in the caller: with an empty
+ * range no pointer reaches memcmp (a null one is undefined there), and
+ * the compiler draws no conclusion about n in the code that follows. */
+#if defined(__GNUC__)
+__attribute__((noinline, unused)) static int
+#else
+static inline int
+#endif
+nqtmne(const void *a, const void *b, size_t n) {
+  return n != 0 && memcmp(a, b, n) != 0;
+}
+
 #define NQTEQM(a, b, n)                                                     \
   do {                                                                      \
     nqtn++;                                                                 \
-    if ((n) != 0 && memcmp((a), (b), (n)) != 0) {                        \
+    if (nqtmne((a), (b), (size_t)(n))) {                                    \
       nqtfail++;                                                            \
       fprintf(stderr, "%s:%d: %s differs from %s\n", __FILE__, __LINE__,    \
               #a, #b);                                                      \
