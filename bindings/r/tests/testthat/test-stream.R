@@ -72,7 +72,7 @@ test_that("nqpbkdf2 gives the RFC 7914 answer", {
   expect_error(nqpbkdf2("pw", raw(8), 1, alg = "shake128"), "SHA-2 or SHA-3")
 })
 
-test_that("a key file under PBKDF2 round-trips", {
+test_that("a key file under PBKDF2 or Argon2id round-trips", {
   k <- nqkeygen("ML-DSA-44")
   ad <- charToRaw("noqtis-key-1 ML-DSA-44 sec")
   x <- nqpwenc2(k$sk, "pw", "pbkdf2", ad = ad, t = 100000)
@@ -85,6 +85,9 @@ test_that("a key file under PBKDF2 round-trips", {
   expect_error(nqreadkey(f, pass = "no"), "verification failed")
   expect_error(nqpwenc2(k$sk, "pw", "pbkdf2", t = 99999))
   expect_error(nqpwenc2(k$sk, "pw", "scrypt"))
+  y <- nqpwenc2(k$sk, "pw", m = 8192, t = 1, p = 1)
+  expect_identical(y[6L], as.raw(1L))
+  expect_identical(nqpwdec(y, "pw"), k$sk)
 })
 
 test_that("streamed signatures are the one-call ones", {
