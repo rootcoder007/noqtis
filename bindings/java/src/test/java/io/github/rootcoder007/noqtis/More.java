@@ -342,6 +342,30 @@ final class More {
     ok(Arrays.equals(Noqtis.kt256(z, z, 32), h("b23d2e9cea9f4904e02bec06817fc10ce38ce8e93ef4c89e6537076af8646404")), "KT256 empty");
     ok(!Arrays.equals(Noqtis.kt128(p17, b("a"), 32), Noqtis.kt128(p17, null, 32)), "KT customization");
     eq(fails(() -> Noqtis.kt128(new byte[0], null, 0)), Code.ARG, "KT 0 bytes");
+    // in pieces, of any size, the same as the whole
+    byte[] big = new byte[20000];
+    for (int i = 0; i < big.length; i++) {
+      big[i] = (byte) (i % 251);
+    }
+    for (int bits : new int[] {128, 256}) {
+      try (Kt kh = new Kt(bits)) {
+        for (int i = 0; i < big.length; i += 8191) {
+          kh.update(big, i, Math.min(8191, big.length - i));
+        }
+        byte[] one = bits == 128 ? Noqtis.kt128(big, b("a"), 100) : Noqtis.kt256(big, b("a"), 100);
+        ok(Arrays.equals(kh.digest(b("a"), 100), one), "KT in pieces " + bits);
+        eq(fails(() -> kh.digest(null, 32)), Code.STATE, "a second digest");
+        eq(fails(() -> kh.update(b("x"))), Code.STATE, "update after digest");
+      }
+    }
+    try (Kt kh = new Kt(128)) {
+      kh.update(b("abc"));
+      ok(Arrays.equals(kh.digest(null, 32), Noqtis.kt128(b("abc"), null, 32)), "KT whole update");
+    }
+    eq(fails(() -> new Kt(192)), Code.ARG, "KT 192");
+    try (Kt kh = new Kt(128)) {
+      eq(fails(() -> kh.digest(null, 0)), Code.ARG, "KT 0 bytes in pieces");
+    }
     ok(Arrays.equals(Noqtis.chacha20(new byte[32], new byte[12], 0, new byte[32]),
         h("76b8e0ada0f13d90405d6ae55386bd28bdd219b8a08ded1aa836efcc8b770dc7")), "ChaCha20");
     byte[] ck = Noqtis.kt128(b("key"), null, 32);
