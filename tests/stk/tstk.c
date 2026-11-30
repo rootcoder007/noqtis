@@ -44,6 +44,19 @@ int main(void) {
 
 #include "nqt.h"
 
+/* under valgrind's memcheck a thread's stack is no-access once the thread
+ * has given it up: the test says that the memory is its own again before
+ * it paints it and before it reads it back (no-ops outside valgrind) */
+#if defined(__has_include)
+#if __has_include(<valgrind/memcheck.h>)
+#include <valgrind/memcheck.h>
+#endif
+#endif
+#ifndef VALGRIND_MAKE_MEM_UNDEFINED
+#define VALGRIND_MAKE_MEM_UNDEFINED(p, n) ((void)(p), (void)(n))
+#define VALGRIND_MAKE_MEM_DEFINED(p, n) ((void)(p), (void)(n))
+#endif
+
 #define NQSTKSZ ((size_t)128 << 10)
 #define NQSTKMAX ((size_t)64 << 10) /* the bound in docs/c-api.md */
 #define PAT 0xa5
@@ -422,12 +435,14 @@ static size_t one(int op, int alg, int ph, const char *name) {
   NQTEQI(k, 0);
   /* painted after setstack: OpenBSD maps the stack anew there (MAP_FIXED
    * | MAP_STACK), which zeroes what was in it */
+  (void)VALGRIND_MAKE_MEM_UNDEFINED(lo, stksz);
   memset(lo, PAT, stksz);
   k = pthread_create(&t, &at, run, &j);
   if (k != 0) fprintf(stderr, "tstk: pthread_create: %s\n", strerror(k));
   NQTEQI(k, 0);
   NQTEQI(pthread_join(t, NULL), 0);
   pthread_attr_destroy(&at);
+  (void)VALGRIND_MAKE_MEM_DEFINED(lo, stksz);
   for (i = 0; i < stksz && lo[i] == PAT; i++) {
   }
   printf("%-12s %-22s %7lu\n", opn[op], name, (unsigned long)(stksz - i));
