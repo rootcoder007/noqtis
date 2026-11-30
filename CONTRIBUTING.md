@@ -74,8 +74,8 @@ NQSLSUB=8 NQFAST=1 ctest --test-dir build-san -j4 --output-on-failure
 
 CI also runs every test under valgrind (with the sampling in
 `.github/workflows/ci.yml`), the constant-time (ctgrind) tests, 32-bit
-and big-endian Linux, macOS, Windows, FreeBSD and a dozen Linux
-distributions. A change that touches secret data needs a ctgrind test
+and big-endian Linux, macOS, Windows, FreeBSD, OpenBSD, NetBSD and a
+dozen Linux distributions. A change that touches secret data needs a ctgrind test
 (`tests/t*ct.c`); a change to a parser needs tests for what it refuses.
 
 The bindings have their own tests: `bindings/py` (`pytest`),
