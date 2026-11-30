@@ -49,6 +49,7 @@ public final class Token implements AutoCloseable {
   private static final MethodHandle SIGN = Native.fn("nqp11sign", I, P, P, P, Z, P, Z, P, Z, P);
   private static final MethodHandle DEC = Native.fn("nqp11dec", I, P, P, P, Z, P, Z);
   private static final MethodHandle GEN = Native.fn("nqp11gen", I, P, I, I, P, P);
+  private static final MethodHandle SEAL = Native.fn("nqp11seal", I, P, P, P, I, P, P, Z);
 
   // nqp11t and nqp11k of noqtis.h: sizes and offsets, by the size of long
   private static final long TSIZE = align(ULS + 33 + 33 + 17 + 17 + 4, ULS);
@@ -342,6 +343,38 @@ public final class Token implements AutoCloseable {
                   Mail.cs(m, label == null ? "" : label, "label"),
                   k));
       return key(k);
+    } catch (Throwable t) {
+      throw Native.wrap(t);
+    }
+  }
+
+  /**
+   * Seals dir in format (1, 2 or 3) as {@link Capsule#seal1}, {@link
+   * Capsule#seal2} and {@link Capsule#seal3} with fresh salts do, with the
+   * signature key k of the token: the key never leaves it, and the public
+   * key in the seal is the token's. The signature is checked before
+   * anything is written. A KEM key throws ARG, an Ed25519 key
+   * UNSUPPORTED.
+   *
+   * @param k the signature key
+   * @param dir the folder
+   * @param format 1, 2 or 3
+   * @param meta JSON text (an object) kept in the manifest, or null
+   * @param inputs the capsules it was made from (formats 2 and 3), or an
+   *     empty list
+   */
+  public void seal(Key k, Path dir, int format, String meta, List<Capsule.Input> inputs) {
+    List<Capsule.Input> ins = inputs == null ? List.of() : inputs;
+    if (format < 1 || format > 3 || (format == 1 && !ins.isEmpty())) {
+      throw new NoqtisException(-1, "format: 1, 2 or 3; inputs need 2 or 3");
+    }
+    try (Arena m = Arena.ofConfined()) {
+      MemorySegment h = live(), c = ck(m, k, k.kem() ? "kem" : "sign");
+      MemorySegment mt = meta == null ? MemorySegment.NULL : Capsule.cs(m, meta);
+      Native.rc(
+          (int)
+              SEAL.invoke(
+                  h, c, Capsule.dir(m, dir), format, mt, Capsule.ins(m, ins), (long) ins.size()));
     } catch (Throwable t) {
       throw Native.wrap(t);
     }

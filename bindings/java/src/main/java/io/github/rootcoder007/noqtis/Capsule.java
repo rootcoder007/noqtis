@@ -155,14 +155,31 @@ public final class Capsule {
    */
   public record Input(byte[] id, String name) {}
 
-  private static MemorySegment cs(Arena m, String s) {
+  static MemorySegment cs(Arena m, String s) {
     if (s.indexOf('\0') >= 0) {
       throw new NoqtisException(-1, "a NUL character in \"" + s + "\"");
     }
     return m.allocateFrom(s);
   }
 
-  private static MemorySegment dir(Arena m, Path d) {
+  /** The inputs as an nqcin array in m, or NULL for none. */
+  static MemorySegment ins(Arena m, List<Input> inputs) {
+    if (inputs.isEmpty()) {
+      return MemorySegment.NULL;
+    }
+    MemorySegment in = m.allocate(40L * inputs.size(), 8);
+    for (int i = 0; i < inputs.size(); i++) {
+      Input x = inputs.get(i);
+      if (x.id().length != 32) {
+        throw new NoqtisException(-1, "an input id is 32 bytes");
+      }
+      MemorySegment.copy(x.id(), 0, in, JAVA_BYTE, 40L * i, 32);
+      in.set(ADDRESS, 40L * i + 32, cs(m, x.name()));
+    }
+    return in;
+  }
+
+  static MemorySegment dir(Arena m, Path d) {
     return cs(m, d.toString());
   }
 
@@ -304,18 +321,7 @@ public final class Capsule {
       MemorySegment ks = Native.in(m, sk), ps = Native.in(m, pk);
       MemorySegment sks = saltKey == null ? MemorySegment.NULL : Native.in(m, saltKey);
       List<Input> ins = inputs == null ? List.of() : inputs;
-      MemorySegment in = MemorySegment.NULL;
-      if (!ins.isEmpty()) {
-        in = m.allocate(40L * ins.size(), 8);
-        for (int i = 0; i < ins.size(); i++) {
-          Input x = ins.get(i);
-          if (x.id().length != 32) {
-            throw new NoqtisException(-1, "an input id is 32 bytes");
-          }
-          MemorySegment.copy(x.id(), 0, in, JAVA_BYTE, 40L * i, 32);
-          in.set(ADDRESS, 40L * i + 32, cs(m, x.name()));
-        }
-      }
+      MemorySegment in = ins(m, ins);
       int c =
           (int)
               Native.NQSEAL3.invoke(
@@ -355,18 +361,7 @@ public final class Capsule {
                 Native.NQSEAL.invoke(
                     d, a.id(), ks, (long) sk.length, ps, (long) pk.length, mt, MemorySegment.NULL);
       } else {
-        MemorySegment in = MemorySegment.NULL;
-        if (!inputs.isEmpty()) {
-          in = m.allocate(40L * inputs.size(), 8);
-          for (int i = 0; i < inputs.size(); i++) {
-            Input x = inputs.get(i);
-            if (x.id().length != 32) {
-              throw new NoqtisException(-1, "an input id is 32 bytes");
-            }
-            MemorySegment.copy(x.id(), 0, in, JAVA_BYTE, 40L * i, 32);
-            in.set(ADDRESS, 40L * i + 32, cs(m, x.name()));
-          }
-        }
+        MemorySegment in = ins(m, inputs);
         c =
             (int)
                 Native.NQSEAL2.invoke(

@@ -8,6 +8,7 @@ import static io.github.rootcoder007.noqtis.Tests.mk;
 import static io.github.rootcoder007.noqtis.Tests.ok;
 
 import io.github.rootcoder007.noqtis.NoqtisException.Code;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
@@ -160,7 +161,7 @@ final class Extra {
     eq(fails(() -> KeyStore.url("no address")), Code.ARG, "no address");
   }
 
-  static void token() {
+  static void token() throws Exception {
     eq(fails(() -> Token.open(Path.of("nqtok"))), Code.ARG, "a bare module name");
     eq(fails(() -> Token.open(Path.of("./no/such/module.so"))), Code.IO, "a missing module");
     String mod = System.getenv("NQTOKPATH");
@@ -184,6 +185,27 @@ final class Extra {
       Kem.Encap enc = Kem.encap("ML-KEM-768", t.publicKey(kk));
       ok(Arrays.equals(t.decap(kk, enc.ct()), enc.ss()), "decapsulates");
       eq(fails(() -> t.generate("HQC-128", "x")), Code.UNSUPPORTED, "no key type");
+      // a folder sealed with the key on the token, in each format
+      Path c = mk("nqjtk"), src = mk("nqjts");
+      Path z = mk("nqjtz");
+      Files.writeString(c.resolve("a.txt"), "data");
+      for (int f = 1; f <= 3; f++) {
+        t.seal(k, c, f, "{\"by\":\"token\"}", List.of());
+        ok(Capsule.check(c, Capsule.Opts.none().withTrust(pk)).ok(), "a token seal, format " + f);
+        Files.delete(c.resolve("noqtis.json"));
+        Files.delete(c.resolve("noqtis.sig"));
+      }
+      Files.writeString(src.resolve("b.txt"), "in");
+      t.seal(k, src, 3, null, null);
+      List<Capsule.Input> in = List.of(new Capsule.Input(Capsule.capid(src), "src"));
+      t.seal(k, c, 3, null, in);
+      eq(fails(() -> t.seal(kk, z, 3, null, null)), Code.ARG, "a KEM key");
+      ok(!Files.exists(z.resolve("noqtis.sig")), "nothing written");
+      eq(fails(() -> t.seal(k, z, 1, null, in)), Code.ARG, "inputs in format 1");
+      eq(fails(() -> t.seal(k, z, 4, null, null)), Code.ARG, "format 4");
+      try (Token t2 = Token.open(Path.of(mod))) {
+        ok(fails(() -> t2.seal(k, z, 3, null, null)) != null, "no login");
+      }
       ok(t.keys().size() >= 2, "lists its keys");
     }
   }

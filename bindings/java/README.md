@@ -308,8 +308,9 @@ class path's jars).
 and CMS and S/MIME messages, signed or encrypted. `Pgp` makes version 6
 OpenPGP keys (RFC 9580) and signs, verifies, encrypts and decrypts with
 them. `KeyStore` keeps other people's public keys in a folder, certifies
-them and carries them from one store to another. `Token` signs and
-decapsulates with keys that stay on a PKCS #11 token.
+them and carries them from one store to another. `Token` signs,
+decapsulates and seals a folder (`Token.seal`) with keys that stay on a
+PKCS #11 token.
 
 ```java
 byte[] msg = "a message".getBytes(StandardCharsets.UTF_8);
