@@ -226,10 +226,10 @@ capsule functions (on files in memory, returning what changed);
 layer (`noqtis/node`'s `packages()` reads a `package-lock.json` for
 `env`).
 
-`kt128` and `kt256` are KangarooTwelve (RFC 9861); `sivenc` / `sivdec`
-AES-SIV (RFC 5297) and `gsivenc` / `gsivdec` AES-GCM-SIV (RFC 8452),
-authenticated encryption; `chacha20` the ChaCha20 stream of RFC 8439,
-which is not authenticated.
+`kt128` and `kt256` are KangarooTwelve (RFC 9861), `ktHasher` the same
+in pieces; `sivenc` / `sivdec` AES-SIV (RFC 5297) and `gsivenc` /
+`gsivdec` AES-GCM-SIV (RFC 8452), authenticated encryption; `chacha20`
+the ChaCha20 stream of RFC 8439, which is not authenticated.
 
 ## Mail, OpenPGP, a key store and tokens
 

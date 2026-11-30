@@ -2,7 +2,7 @@
 // Compiled with `tsc -p test/tsconfig.json` (no output): the types cover
 // the API as the tests use it.
 import nq, { init, sign, kem, hash, capsule, dsse, idcard, algs,
-  NoqtisError, codes, data, keyfile, hasher, blake2b, argon2id, cteq,
+  NoqtisError, codes, data, keyfile, hasher, ktHasher, blake2b, argon2id, cteq,
   armor, mail, pgp, keystore }
   from 'noqtis';
 import { checkDir, packages } from 'noqtis/node';
@@ -24,6 +24,7 @@ async function main(): Promise<void> {
   const pw: Uint8Array = keyfile.pwdec('p', keyfile.pwenc('p', sb, { m: 8192 }));
   const kd = keyfile.decode(keyfile.encode('ML-DSA-44', 'sec', sb, { passphrase: 'p' }), { passphrase: 'p' });
   const hh: Uint8Array = hasher('sha256').update('x').digest();
+  const kh: Uint8Array = ktHasher(256).update('x').digest({ length: 64, custom: 'c' });
   const bb: Uint8Array = blake2b('x', { key: 'k', length: 32 });
   const aa: Uint8Array = argon2id('pw', 'saltsalt', { t: 1, m: 8, p: 1 });
   const ce: boolean = cteq(bb, aa);

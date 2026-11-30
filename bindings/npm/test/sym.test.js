@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  init, kt128, kt256, chacha20, sivenc, sivdec, gsivenc, gsivdec, codes,
+  init, kt128, kt256, ktHasher, chacha20, sivenc, sivdec, gsivenc, gsivdec, codes,
 } from '../lib/main.js';
 
 await init();
@@ -31,6 +31,22 @@ test('KangarooTwelve gives the answers of RFC 9861', () => {
   assert.equal(kt256(big).length, 64);
   assert.notDeepEqual(kt128(big, { custom: 'a' }), kt128(big));
   assert.equal(code(() => kt128('x', { length: 0 })), codes.EARG);
+  // in pieces, of any size, the same as the whole
+  for (const [bits, one] of [[128, kt128], [256, kt256]]) {
+    const h = ktHasher(bits);
+    for (let i = 0; i < big.length; i += 8191) h.update(big.subarray(i, i + 8191));
+    assert.deepEqual(h.digest({ length: 100, custom: 'a' }),
+      one(big, { length: 100, custom: 'a' }));
+    assert.equal(code(() => h.digest()), codes.ESTATE);
+    assert.equal(code(() => h.update('x')), codes.ESTATE);
+    h.end();
+  }
+  assert.deepEqual(ktHasher().update('ab').update('c').digest(), kt128('abc'));
+  assert.equal(code(() => ktHasher(192)), codes.EARG);
+  assert.equal(code(() => ktHasher().digest({ length: 0 })), codes.EARG);
+  const e = ktHasher();
+  e.end();
+  assert.equal(code(() => e.update('x')), codes.ESTATE);
 });
 
 test('ChaCha20 gives the answer of RFC 8439 and is its own inverse', () => {

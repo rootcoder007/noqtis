@@ -94,6 +94,15 @@ export interface Verifier {
   end(): void;
 }
 
+/** KangarooTwelve in pieces: update() any number of times, digest() once. */
+export interface KtHasher {
+  update(data: Data): KtHasher;
+  /** opts.length bytes (default 32 or 64) under opts.custom; ends it. */
+  digest(opts?: { length?: number; custom?: Data }): Bytes;
+  /** Wipes and frees the context. */
+  end(): void;
+}
+
 export interface Hasher {
   update(data: Data): Hasher;
   /** For SHAKE, len bytes more each call. */
@@ -156,6 +165,8 @@ export function pbkdf2(alg: Exclude<HashAlg, 'shake128' | 'shake256'>, pw: Data,
   salt: Data, iters: number, opts?: { length?: number }): Bytes;
 /** A digest of data given in pieces. */
 export function hasher(alg: HashAlg): Hasher;
+/** KangarooTwelve (bits 128 or 256, default 128) of data given in pieces. */
+export function ktHasher(bits?: 128 | 256): KtHasher;
 
 export const sign: {
   /**

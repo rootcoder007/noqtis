@@ -662,6 +662,43 @@ export function kt256(data, opts = {}) {
 }
 
 /**
+ * KangarooTwelve of data given in pieces, as kt128() and kt256() give it
+ * for the whole: update() any number of times, then digest() once, with
+ * `opts.length` (default 32 for KT128, 64 for KT256) and `opts.custom`.
+ */
+export function ktHasher(bits = 128) {
+  if (bits !== 128 && bits !== 256) {
+    throw new NoqtisError(CODES.EARG, 'bits: 128 or 256');
+  }
+  const c = new Ctx(62 * 8);
+  check(M._nqktini(c.p, bits));
+  return Object.freeze({
+    update(data) {
+      const d = bytes(data, 'data');
+      run((h) => check(M._nqktupd(c.live(), h.put(d), d.length)));
+      return this;
+    },
+    digest(opts = {}) {
+      const n = opts.length ?? bits / 4;
+      const cu = opts.custom === undefined ? new Uint8Array(0)
+        : bytes(opts.custom, 'custom');
+      if (!Number.isInteger(n) || n < 1) {
+        throw new NoqtisError(CODES.EARG, 'length: 1 or more');
+      }
+      return run((h) => {
+        const o = h.alloc(n);
+        check(M._nqktfin(c.live(), h.put(cu), cu.length, o, n));
+        return h.get(o, n);
+      });
+    },
+    /** Wipes and frees the context. */
+    end() {
+      c.end();
+    },
+  });
+}
+
+/**
  * The ChaCha20 stream cipher (RFC 8439): data XORed with the key stream
  * of the 32-byte key and the 12-byte nonce, from block `opts.counter`
  * (default 0). The same call decrypts.
@@ -3540,5 +3577,5 @@ export const keystore = Object.freeze({
 export default {
   init, version, selftest, algs, random, hash, hmac, sign, kem, capsule, dsse,
   idcard, keyfile, data, armor, mail, pgp, keystore, NoqtisError, codes, errmsg, cteq, blake2b, argon2id,
-  pbkdf2, hasher, kt128, kt256, chacha20, sivenc, sivdec, gsivenc, gsivdec,
+  pbkdf2, hasher, kt128, kt256, ktHasher, chacha20, sivenc, sivdec, gsivenc, gsivdec,
 };
