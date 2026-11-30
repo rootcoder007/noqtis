@@ -76,13 +76,13 @@ after edit: false
 FAIL file report.txt: size differs
 ```
 
-- `Capsule.seal` writes `noqtis.json` and `noqtis.sig` into the folder;
-  `meta` is JSON text (an object), signed with the manifest and never
-  interpreted, in format 3 (fresh salts; `Capsule.seal1` writes format 1).
-  `Capsule.seal3` seals in format 3 (a Merkle tree with a
-  secret salt in each leaf, for proofs that confirm no guess of other
-  files), with the capsules it was made from; `Capsule.seal2` in format
-  2, unsalted, for readers older than 0.3.0.
+- `Capsule.seal` writes `noqtis.json` and `noqtis.sig` into the folder
+  in format 3, with fresh salts; `meta` is JSON text (an object), signed
+  with the manifest and never interpreted. Format 3 is a Merkle tree
+  with a secret salt in each leaf, for proofs that confirm no guess of
+  other files. `Capsule.seal3` also records the capsules the folder was
+  made from, and takes a salt key; `Capsule.seal2` writes format 2,
+  unsalted, for readers older than 0.3.0, and `Capsule.seal1` format 1.
 - `Capsule.check` returns a `Report` also when the capsule fails: `ok()`
   is true only when every check passed, and `rows()` lists every check.
   Without `withTrust` it accepts the key in the seal, and the `key` row
