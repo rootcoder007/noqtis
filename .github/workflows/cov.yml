@@ -18,8 +18,8 @@ permissions:
   id-token: write # the Codecov upload's identity; nothing else uses it
 
 concurrency:
-  group: cov-${{ github.ref }}
-  cancel-in-progress: true
+  group: cov-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CTEST_OUTPUT_ON_FAILURE: "1"
