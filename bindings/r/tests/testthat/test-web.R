@@ -30,14 +30,14 @@ test_that("proxy options are checked, the password never shown", {
                        proxy = "http://u:secret@h/p"),
                 error = conditionMessage)
   expect_match(e, "path")
-  expect_false(grepl("secret", e))
+  expect_false(grepl("secret", e, fixed = TRUE))
   expect_error(nqhreq("https://example.org/", proxy = 1), "proxy")
   undo <- setproxy("https://u:secret@h:1")
   on.exit(undo())
   e <- tryCatch(nqhreq("https://example.org/", env = TRUE),
                 error = conditionMessage)
   expect_match(e, "https_proxy.*over TLS")
-  expect_false(grepl("secret", e))
+  expect_false(grepl("secret", e, fixed = TRUE))
 })
 
 test_that("a server that never answers times out (loopback only)", {
@@ -73,7 +73,7 @@ test_that("nqhreq against OpenSSL's s_server on the loopback", {
   undo <- setproxy("http://127.0.0.1:1")
   on.exit(undo(), add = TRUE)
   for (i in 1:50) {
-    if (any(grepl("ACCEPT", readLines(log, warn = FALSE)))) break
+    if (any(grepl("ACCEPT", readLines(log, warn = FALSE), fixed = TRUE))) break
     Sys.sleep(0.1)
   }
   r <- nqhreq(sprintf("https://localhost:%d/", p),
@@ -91,11 +91,11 @@ test_that("nqhreq fetches over https (NQNET=1 only)", {
   skip_if_not(identical(Sys.getenv("NQNET"), "1"), "NQNET is not 1")
   r <- nqhreq("https://www.example.com/")
   expect_identical(r$code, 200L)
-  expect_true(length(r$body) > 0)
+  expect_gt(length(r$body), 0)
   expect_true("content-type" %in% names(r$headers))
   f <- tempfile()
   on.exit(unlink(f))
   r <- nqhreq("https://www.example.com/", file = f)
-  expect_identical(length(r$body), 0L)
-  expect_true(file.size(f) > 0)
+  expect_length(r$body, 0L)
+  expect_gt(file.size(f), 0)
 })
