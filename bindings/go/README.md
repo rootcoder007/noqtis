@@ -289,6 +289,20 @@ r, err := noqtis.Request("https://data.police.uk/api/forces",
 	&noqtis.RequestOpts{Timeout: 60})
 ```
 
+## Hooks
+
+`WithHooks(Hooks{Progress, Stop, Tmp, Rand}, f)` sets functions the
+library calls during a call, and sets the ones before back when `f`
+returns. `Progress` is told how far a seal, a check or an SLH-DSA
+signature has gone; `Stop` returning true ends the call with
+`ErrStopped`, and a seal then writes nothing; `Tmp` is told of each
+temporary file; `Rand` fills a slice and replaces the random source, for
+tests and test vectors only. A panic in a hook is recovered before it
+reaches the library: the call is asked to stop and `WithHooks` panics
+with it again. An error from `Rand` makes the call fail with `ErrRand`,
+joined to the hook's error. The allocation hook is not offered: Go
+manages its own memory.
+
 ## Errors
 
 Every failure is an `*noqtis.Error`: `Code` is the library's `NQE*`

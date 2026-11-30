@@ -127,3 +127,21 @@ func ExampleWhole() {
 	// Output:
 	// whole file: true
 }
+
+func ExampleWithHooks() {
+	// a fixed random source, for a test vector only
+	fixed := noqtis.Hooks{Rand: func(b []byte) error {
+		for i := range b {
+			b[i] = byte(i)
+		}
+		return nil
+	}}
+	var r []byte
+	err := noqtis.WithHooks(fixed, func() (err error) {
+		r, err = noqtis.Random(4)
+		return err
+	})
+	fmt.Println(r, err)
+	// Output:
+	// [0 1 2 3] <nil>
+}
