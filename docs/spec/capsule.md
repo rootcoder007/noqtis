@@ -1,9 +1,9 @@
-# Capsule format, version 1
+# Capsule format, versions 1 to 3
 
 | | |
 |---|---|
-| **Manifest format** | `noqtis-capsule-1` |
-| **Seal format** | `noqtis-seal-1` |
+| **Manifest format** | `noqtis-capsule-1`; `noqtis-capsule-2` (§11) and `noqtis-capsule-3` (§16) |
+| **Seal format** | `noqtis-seal-1`; `noqtis-seal-2` (§11) and `noqtis-seal-3` (§16) |
 | **Status** | Version 1, stable within the 0.x series of NOQTIS; any incompatible change gets new format strings |
 | **Reference implementation** | `src/cap/` of NOQTIS (`nqseal`, `nqchk`, `nqchkt`) |
 
@@ -193,8 +193,9 @@ A sealer:
    link, a reparse point, a device, pipe, socket or other non-regular file,
    a name §4 refuses, two paths equal but for ASCII case, a file larger
    than 2^53 − 1 bytes, a file whose first line is that of a NOQTIS
-   secret key (`noqtis-key-1 <alg> sec`), which would ship with the
-   capsule, or more than any limit of §8 allows.
+   secret key (`noqtis-key-1 <alg> sec` or `noqtis-key-2 <alg> sec`),
+   which would ship with the capsule, or more than any limit of §8
+   allows.
 3. MUST write the manifest and the seal in canonical form (§2).
 4. MUST verify the new signature with `public_key` before it writes
    `noqtis.sig`, so that a seal made with a secret key and a public key
@@ -276,12 +277,12 @@ input over a limit with a failing check, and MUST NOT silently truncate.
   this.
 - Two independent digests per file mean that a second-preimage attack on
   one hash function alone does not let an attacker swap a file. In
-  format 2 the list of entries is bound to the signature through a
-  SHA-256 Merkle tree, so there it rests on SHA-256 alone.
+  formats 2 and 3 the list of entries is bound to the signature through
+  a SHA-256 Merkle tree, so there it rests on SHA-256 alone.
 - Case-colliding and non-portable names are refused so that a capsule
   checks the same on every file system.
-- In format 2 the signature covers the file list only through the Merkle
-  root: a checker that skips §11.2 accepts any list of entries. A partial
+- In formats 2 and 3 the signature covers the file list only through the
+  Merkle root: a checker that skips §11.2 accepts any list of entries. A partial
   check (`--only`) or a proof shows the files it names and nothing about
   the others; the report says so.
 
@@ -346,7 +347,7 @@ the head where format 1 makes it over the manifest, then §11.2.
 ### 11.4 Ids and lineage
 
 A capsule's **id** is the SHA-256 of the bytes its seal signs: the
-manifest in format 1, the head in format 2 (`manifest_sha256` or
+manifest in format 1, the head in formats 2 and 3 (`manifest_sha256` or
 `head_sha256`, once the seal checks). `noqtis seal --input` records the id
 of each input after checking it; `noqtis check --lineage <dir>` finds each
 input among the folders given by its id and checks it in full, with its
@@ -465,7 +466,7 @@ A card is self-signed: it shows that the holder of `key` wrote it and
 that it is unchanged, not that the name is true. A checker that knows
 the key (pinned, or by the SHA-256 of `key` its holder published where
 people know them) and finds it is the key of a capsule's seal may say
-who sealed the capsule. Seals (`noqtis-capsule-1`, `-2`), key
+who sealed the capsule. Seals (`noqtis-capsule-1`, `-2`, `-3`), key
 statements (`noqtis-keys-1`) and cards each sign under their own
 context, so none of the three passes for another.
 
@@ -525,7 +526,7 @@ listed file missing from it, or an unlisted file in it, fails.
 ## 15. Chains
 
 A **chain** is an append-only log of capsules: the first sealed in
-format 2 (the reference checker also takes a format 1 first link, which
+format 3 or 2 (the reference checker also takes a format 1 first link, which
 has no inputs), each next one sealed with the last as its only input (§11.4,
 `noqtis seal --input prev=<last>`), so that the seal of each signs the
 id of the one before. It needs no format of its own. A checker
