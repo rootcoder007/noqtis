@@ -90,13 +90,13 @@ pub struct Opts {
     pub anchors: Vec<Vec<u8>>,
     /// A partial check: only these paths ('/' separated).
     pub only: Vec<String>,
-    /// Capsule folders to find a format 2 capsule's inputs in.
+    /// Capsule folders to find a format 3 or 2 capsule's inputs in.
     pub lineage: Vec<PathBuf>,
     /// Key statements (noqtis-keys-1), at most 32; they need `trust`.
     pub stmts: Vec<Vec<u8>>,
 }
 
-/// An input of a format 2 capsule: the input capsule's id ([`capid`]) and
+/// An input of a format 3 or 2 capsule: the input capsule's id ([`capid`]) and
 /// a short name for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Input {
