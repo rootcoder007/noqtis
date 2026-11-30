@@ -185,6 +185,7 @@ public final class Data {
     static final MethodHandle CAL = fn("nqddcal", I, P, Z, P, Z, P, P, Z, P, P, Z);
     static final MethodHandle CHUNK = fn("nqdchunk", I, P, P, Z, P, Z, P, P, Z);
     static final MethodHandle PIECE = fn("nqdpiece", I, P, Z, P, Z, P);
+    static final MethodHandle PIECEAT = fn("nqdpieceat", I, P, Z, P, P, P);
     static final MethodHandle COMMIT = fn("nqdcommit", I, P, Z, P, Z, P);
     static final MethodHandle REVEAL = fn("nqdreveal", I, P, P, Z, P, Z, P);
     static final MethodHandle CITE = fn("nqdcite", I, P, I, P, Z, P);
@@ -1140,6 +1141,30 @@ public final class Data {
     try (Arena m = Arena.ofConfined()) {
       MemorySegment rp = m.allocate(ADDRESS);
       int c = (int) N.PIECE.invoke(cs(m, e), blen(e), cs(m, piece.toString()), off, rp);
+      return report(c, rp);
+    } catch (Throwable t) {
+      throw Native.wrap(t);
+    }
+  }
+
+  /**
+   * Checks the whole file in dir against its recorded chunk digests: it
+   * must be as long as recorded, and a link on the way or in its place is
+   * refused, never followed (nqdpieceat(3)).
+   *
+   * @param dir the capsule folder
+   * @param file the large file's path in it
+   * @return the "chunk" rows
+   */
+  public static Report whole(Path dir, String file) {
+    String e =
+        key(dir, "chunks", file)
+            .orElseThrow(
+                () -> new NoqtisException(-7, "no chunk digests of " + file + ": record them first"));
+    try (Arena m = Arena.ofConfined()) {
+      MemorySegment rp = m.allocate(ADDRESS);
+      int c =
+          (int) N.PIECEAT.invoke(cs(m, e), blen(e), cs(m, dir.toString()), cs(m, file), rp);
       return report(c, rp);
     } catch (Throwable t) {
       throw Native.wrap(t);

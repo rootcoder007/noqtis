@@ -292,7 +292,7 @@ streams; `Kem.seal` and `Kem.open` a message; `Sign.mu`, `signmu` and
 `pbkdf2`, `cteq` and `wipe` the primitives. `Capsule.sealWhy`, `tsreq`,
 `tsput`, `ersreq`, `ersput`, `rotate`, `revoke`, `expire` and the `Dsse` class
 reach the rest of the capsule functions; `Data.checkSchema`, `synth`,
-`calibrate`, `chunks`, `piece`, `commit`, `reveal`, `commitment`,
+`calibrate`, `chunks`, `piece`, `whole`, `commit`, `reveal`, `commitment`,
 `cite`, `report`, `pack`, `unpack`, `checkPack`, `chain` and `env` the
 rest of the data layer (`env` lists the boot layer's modules and the
 class path's jars).

@@ -158,6 +158,24 @@ final class More2 {
     Files.write(p, bad);
     Data.Report r = Data.piece(c, "big.bin", p, 2048);
     ok(!r.ok() && r.rows().get(0).check().equals("chunk"), "changed piece");
+    // the whole file in the capsule (nqdpieceat)
+    ok(Data.whole(c, "big.bin").ok(), "whole");
+    Files.write(c.resolve("big.bin"), Arrays.copyOf(big, 4000));
+    ok(!Data.whole(c, "big.bin").ok(), "short file");
+    bad = big.clone();
+    bad[3000] ^= 1;
+    Files.write(c.resolve("big.bin"), bad);
+    r = Data.whole(c, "big.bin");
+    ok(!r.ok() && r.rows().get(0).check().equals("chunk"), "changed file");
+    if (!System.getProperty("os.name").startsWith("Windows")) {
+      Files.write(p, big);
+      Files.delete(c.resolve("big.bin"));
+      Files.createSymbolicLink(c.resolve("big.bin"), p);
+      ok(!Data.whole(c, "big.bin").ok(), "link refused");
+      Files.delete(c.resolve("big.bin"));
+      Files.write(c.resolve("big.bin"), big);
+    }
+    eq(fails(() -> Data.whole(c, "none.bin")), Code.IO, "no digests");
     eq(fails(() -> Data.chunks(c, "big.bin", 10)), Code.ARG, "small chunk");
   }
 }
