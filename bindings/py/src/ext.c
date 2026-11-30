@@ -3408,11 +3408,12 @@ static PyObject *pp11gen(PyObject *self, PyObject *args) {
 
 /* ---- the HTTPS client (nqhreq) ---- */
 
-/* request(url, meth, hdr, body, ca, secs, rsecs, max, hops, fl) ->
+/* request(url, meth, hdr, body, ca, secs, rsecs, max, hops, fl, proxy,
+ * noproxy) ->
  * (code, head, body, url, tlsv, suite, grp, ems); the request runs with
  * the GIL released; a failure raises with nqhres.why as the message */
 static PyObject *preq(PyObject *self, PyObject *args) {
-  const char *url, *meth, *hdr, *body, *ca;
+  const char *url, *meth, *hdr, *body, *ca, *px, *npx;
   Py_ssize_t bl = 0, cl = 0;
   int secs, rsecs, hops, rc;
   unsigned long long max;
@@ -3421,8 +3422,9 @@ static PyObject *preq(PyObject *self, PyObject *args) {
   nqhres r;
   PyObject *out;
   (void)self;
-  if (!PyArg_ParseTuple(args, "yzzz#z#iiKiI", &url, &meth, &hdr, &body, &bl,
-                        &ca, &cl, &secs, &rsecs, &max, &hops, &fl)) {
+  if (!PyArg_ParseTuple(args, "yzzz#z#iiKiIzz", &url, &meth, &hdr, &body,
+                        &bl, &ca, &cl, &secs, &rsecs, &max, &hops, &fl, &px,
+                        &npx)) {
     return NULL;
   }
   memset(&o, 0, sizeof o);
@@ -3437,6 +3439,8 @@ static PyObject *preq(PyObject *self, PyObject *args) {
   o.max = (uint64_t)max;
   o.hops = hops;
   o.fl = fl;
+  o.proxy = px;
+  o.noproxy = npx;
   Py_BEGIN_ALLOW_THREADS
   rc = nqhreq(url, &o, &r);
   Py_END_ALLOW_THREADS

@@ -205,5 +205,6 @@ def p11gen(h: Any, kem: int, alg: int, label: str, /) -> _P11K: ...
 # the HTTPS client (nqhreq): code, head, body, url, tlsv, suite, grp, ems
 def request(url: bytes, meth: Optional[str], hdr: Optional[str],
             body: Optional[bytes], ca: Optional[bytes], secs: int,
-            rsecs: int, max: int, hops: int, fl: int, /
+            rsecs: int, max: int, hops: int, fl: int,
+            proxy: Optional[str], noproxy: Optional[str], /
             ) -> Tuple[int, bytes, bytes, str, int, int, int, int]: ...

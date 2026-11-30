@@ -26,7 +26,8 @@
 # ftlsc from the TLS test PKI (tests/vectors/tls/pki); ftls12 from the
 # TLS 1.2 sessions recorded in tests/vectors/tls/t12 (each server flight,
 # under each option byte); fhttp from HTTP replies of every framing,
-# with a piece-size byte first; farm, fcms, fpgp
+# with a piece-size byte first; fpxy from replies to CONNECT, proxy URLs
+# and no-proxy lists (fuzz/corpus/fpxy); farm, fcms, fpgp
 # and fkst from armors, certificates, messages and bundles the Python
 # package makes (fuzz/seed.py). fdiff's corpus
 # also keeps inputs found by fuzzing that reach new coverage; to add more,

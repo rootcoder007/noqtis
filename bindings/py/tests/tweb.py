@@ -20,6 +20,7 @@ PKI = REPO / "tests" / "vectors" / "tls" / "pki"
 
 class _H(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
+        SEEN.append(str(self.headers))
         if self.path == "/moved":
             self.send_response(302)
             self.send_header("Location", "/hello")
@@ -106,6 +107,93 @@ def test_deadline():
                     read_timeout=1)
     finally:
         s.close()
+
+
+SEEN = []  # the origin's request headers, for the proxy test
+
+
+class _P(threading.Thread):
+    """A CONNECT proxy on the loopback: each request head kept in heads;
+    the tunnel goes to 127.0.0.1 at the port asked for."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.s = socket.socket()
+        self.s.bind(("127.0.0.1", 0))
+        self.s.listen(4)
+        self.heads = []
+        self.url = "127.0.0.1:%d" % self.s.getsockname()[1]
+
+    def run(self):
+        while True:
+            try:
+                c, _ = self.s.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.one, args=(c,), daemon=True).start()
+
+    def one(self, c):
+        h = b""
+        while b"\r\n\r\n" not in h:
+            d = c.recv(1)
+            if not d:
+                c.close()
+                return
+            h += d
+        self.heads.append(h)
+        port = int(h.split(b" ")[1].rsplit(b":", 1)[1])
+        o = socket.create_connection(("127.0.0.1", port))
+        c.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+
+        def pipe(a, b):
+            try:
+                while True:
+                    d = a.recv(16384)
+                    if not d:
+                        break
+                    b.sendall(d)
+            except OSError:
+                pass
+            for x in (a, b):
+                try:
+                    x.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+        threading.Thread(target=pipe, args=(o, c), daemon=True).start()
+        pipe(c, o)
+
+
+def test_proxy(srv, monkeypatch):
+    p = _P()
+    p.start()
+    try:
+        del SEEN[:]
+        r = web.get(srv + "/hello", ca=ca(),
+                    proxy="http://u:secret@" + p.url)
+        assert r.status == 200 and r.body == b"hello "
+        port = srv.rsplit(":", 1)[1]
+        assert p.heads[0].startswith(
+            ("CONNECT localhost:%s HTTP/1.1\r\n" % port).encode())
+        assert b"\r\nProxy-Authorization: Basic dTpzZWNyZXQ=\r\n" in \
+            p.heads[0]
+        # the credentials stay with the proxy
+        assert SEEN and all("Proxy-Authorization" not in h for h in SEEN)
+        # the environment only with env=True
+        monkeypatch.setenv("https_proxy", "http://127.0.0.1:1")
+        assert web.get(srv + "/hello", ca=ca()).status == 200
+        with pytest.raises(FileError):
+            web.get(srv + "/hello", ca=ca(), env=True)
+        assert web.get(srv + "/hello", ca=ca(), env=True,
+                       no_proxy="localhost").status == 200
+        monkeypatch.setenv("https_proxy", "http://" + p.url)
+        n = len(p.heads)
+        assert web.get(srv + "/hello", ca=ca(), env=True).status == 200
+        assert len(p.heads) == n + 1
+        with pytest.raises(ArgError):
+            web.get(srv + "/", ca=ca(), proxy="http://u:secret@h/p")
+    finally:
+        p.s.close()
 
 
 @pytest.mark.skipif(os.environ.get("NQNET") != "1", reason="NQNET=1 only")

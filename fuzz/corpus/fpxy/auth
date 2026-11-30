@@ -1,0 +1,5 @@
+HTTP/1.1 407 Auth
+Proxy-Authenticate: Basic realm=x
+Content-Length: 5
+
+hello
