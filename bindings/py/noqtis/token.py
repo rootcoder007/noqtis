@@ -11,7 +11,7 @@ version 3.2.
 ...     sig = t.sign(k, b"a release")
 """
 import os
-from typing import Any, List, NamedTuple, Optional, Union
+from typing import Any, Iterable, List, Mapping, NamedTuple, Optional, Union
 
 from . import _noqtis as _c
 from ._alg import KEMS, SIGS, AlgLike, Bytes, buf, find, opt, path
@@ -119,6 +119,23 @@ class Token:
         the token. The module must be of PKCS #11 version 3.2; an older
         one raises UnsupportedError."""
         return self._use(2, key, buf(ct, "ct"), None)
+
+    def seal(self, key: Key, dir: Any,
+             meta: Union[None, str, Mapping[str, Any]] = None,
+             format: Optional[int] = None,
+             inputs: Optional[Iterable[Any]] = None) -> None:
+        """Seals ``dir`` as noqtis.seal does (``meta``, ``format`` and
+        ``inputs`` as there), with the signature key ``key`` of the token:
+        the key never leaves it, and the public key in the seal is the
+        token's. The signature is checked before anything is written. A
+        KEM key raises ArgError, an Ed25519 key UnsupportedError."""
+        from . import _fmt, _inputs, _meta
+        m = _meta(meta)
+        f = _fmt(format, inputs)
+        ins = () if inputs is None else _inputs(inputs)
+        a = find(key.alg, "kem" if key.kem else "sign")
+        _c.p11seal(self._h, int(key.kem), a.id, key.handle, key.id,
+                   path(dir), f, m, ins)
 
     def generate(self, alg: AlgLike, label: str) -> Key:
         """A new key pair of ``alg`` on the token under ``label``; the

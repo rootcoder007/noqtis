@@ -592,38 +592,58 @@ out:
   return out;
 }
 
-/* seal2(dir, alg, sk, pk, meta or None, ((id, name), ...)) -> None */
-static PyObject *pseal2(PyObject *self, PyObject *args) {
-  int alg, rc;
-  const char *dir, *sk, *pk, *meta = NULL;
-  Py_ssize_t kl, pl, k, i;
-  PyObject *ins;
+/* The input capsules ((id, name), ...) of a format 2 or 3 seal as an
+ * array to PyMem_Free (NULL for none) and its length; 0 with an exception
+ * set on an error. */
+static int cinof(PyObject *ins, nqcin **out, Py_ssize_t *n) {
+  Py_ssize_t k = PyTuple_Size(ins), i;
   nqcin *in = NULL;
-  (void)self;
-  if (!PyArg_ParseTuple(args, "yiy#y#zO!", &dir, &alg, &sk, &kl, &pk, &pl,
-                        &meta, &PyTuple_Type, &ins))
-    return NULL;
-  k = PyTuple_Size(ins);
-  if (k < 0) return NULL;
-  if (k > NLIN) return fail(NQELIM);
+  *out = NULL;
+  *n = 0;
+  if (k < 0) return 0;
+  if (k > NLIN) {
+    fail(NQELIM);
+    return 0;
+  }
   if (k > 0) {
     in = (nqcin *)PyMem_Malloc(sizeof *in * (size_t)k);
-    if (in == NULL) return PyErr_NoMemory();
+    if (in == NULL) {
+      PyErr_NoMemory();
+      return 0;
+    }
   }
   for (i = 0; i < k; i++) {
     const char *id, *nm;
     Py_ssize_t il;
     if (!PyArg_ParseTuple(PyTuple_GetItem(ins, i), "y#y", &id, &il, &nm)) {
       PyMem_Free(in);
-      return NULL;
+      return 0;
     }
     if (il != 32) {
       PyMem_Free(in);
-      return fail(NQEARG);
+      fail(NQEARG);
+      return 0;
     }
     memcpy(in[i].id, id, 32);
     in[i].name = nm;
   }
+  *out = in;
+  *n = k;
+  return 1;
+}
+
+/* seal2(dir, alg, sk, pk, meta or None, ((id, name), ...)) -> None */
+static PyObject *pseal2(PyObject *self, PyObject *args) {
+  int alg, rc;
+  const char *dir, *sk, *pk, *meta = NULL;
+  Py_ssize_t kl, pl, k;
+  PyObject *ins;
+  nqcin *in = NULL;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "yiy#y#zO!", &dir, &alg, &sk, &kl, &pk, &pl,
+                        &meta, &PyTuple_Type, &ins))
+    return NULL;
+  if (!cinof(ins, &in, &k)) return NULL;
   Py_BEGIN_ALLOW_THREADS
   rc = nqseal2(dir, (nqsalg)alg, U8(sk), SZ(kl), U8(pk), SZ(pl), meta, in,
                SZ(k));
@@ -638,7 +658,7 @@ static PyObject *pseal2(PyObject *self, PyObject *args) {
 static PyObject *pseal3(PyObject *self, PyObject *args) {
   int alg, rc;
   const char *dir, *sk, *pk, *meta = NULL, *key = NULL;
-  Py_ssize_t kl, pl, k, i, nk = 0;
+  Py_ssize_t kl, pl, k, nk = 0;
   PyObject *ins;
   nqcin *in = NULL;
   (void)self;
@@ -646,27 +666,7 @@ static PyObject *pseal3(PyObject *self, PyObject *args) {
                         &meta, &PyTuple_Type, &ins, &key, &nk))
     return NULL;
   if (key != NULL && nk != 32) return fail(NQEARG);
-  k = PyTuple_Size(ins);
-  if (k < 0) return NULL;
-  if (k > NLIN) return fail(NQELIM);
-  if (k > 0) {
-    in = (nqcin *)PyMem_Malloc(sizeof *in * (size_t)k);
-    if (in == NULL) return PyErr_NoMemory();
-  }
-  for (i = 0; i < k; i++) {
-    const char *id, *nm;
-    Py_ssize_t il;
-    if (!PyArg_ParseTuple(PyTuple_GetItem(ins, i), "y#y", &id, &il, &nm)) {
-      PyMem_Free(in);
-      return NULL;
-    }
-    if (il != 32) {
-      PyMem_Free(in);
-      return fail(NQEARG);
-    }
-    memcpy(in[i].id, id, 32);
-    in[i].name = nm;
-  }
+  if (!cinof(ins, &in, &k)) return NULL;
   Py_BEGIN_ALLOW_THREADS
   rc = nqseal3(dir, (nqsalg)alg, U8(sk), SZ(kl), U8(pk), SZ(pl), meta, in,
                SZ(k), U8(key), key != NULL ? 32 : 0);
@@ -3420,6 +3420,32 @@ static PyObject *pp11gen(PyObject *self, PyObject *args) {
   return p11ktuple(&k);
 }
 
+/* p11seal(handle, kem, alg, h, id, dir, fmt, meta or None,
+ * ((id, name), ...)) -> None */
+static PyObject *pp11seal(PyObject *self, PyObject *args) {
+  PyObject *c, *ins;
+  const char *id, *dir, *meta = NULL;
+  Py_ssize_t il, k;
+  unsigned long h;
+  nqp11k key;
+  nqp11 *p;
+  nqcin *in;
+  int kem, alg, fmt, rc;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "Oiiky#yizO!", &c, &kem, &alg, &h, &id, &il,
+                        &dir, &fmt, &meta, &PyTuple_Type, &ins))
+    return NULL;
+  p = p11of(c);
+  if (p == NULL || !p11kof(kem, alg, h, id, il, &key)) return NULL;
+  if (!cinof(ins, &in, &k)) return NULL;
+  Py_BEGIN_ALLOW_THREADS
+  rc = nqp11seal(p, &key, dir, fmt, meta, in, SZ(k));
+  Py_END_ALLOW_THREADS
+  PyMem_Free(in);
+  if (rc != NQOK) return fail(rc);
+  Py_RETURN_NONE;
+}
+
 /* ---- the HTTPS client (nqhreq) ---- */
 
 /* request(url, meth, hdr, body, ca, secs, rsecs, max, hops, fl, proxy,
@@ -3600,6 +3626,7 @@ static PyMethodDef meths[] = {
   {"p11keys", pp11keys, METH_O, "nqp11keys"},
   {"p11use", pp11use, METH_VARARGS, "nqp11pub / nqp11sign / nqp11dec"},
   {"p11gen", pp11gen, METH_VARARGS, "nqp11gen"},
+  {"p11seal", pp11seal, METH_VARARGS, "nqp11seal"},
   {"request", preq, METH_VARARGS, "nqhreq"},
   {NULL, NULL, 0, NULL}
 };

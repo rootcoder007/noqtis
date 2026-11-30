@@ -295,6 +295,25 @@ def _inputs(inputs: Iterable[Any]) -> Tuple[Tuple[bytes, bytes], ...]:
     return tuple(out)
 
 
+def _meta(meta: Union[None, str, Mapping[str, Any]]) -> Optional[str]:
+    # the meta of a seal as JSON text, or None
+    if meta is None or isinstance(meta, str):
+        return meta
+    if isinstance(meta, Mapping):
+        return json.dumps(dict(meta), allow_nan=False, separators=(",", ":"))
+    raise TypeError("meta: a dict, a JSON string or None")
+
+
+def _fmt(format: Optional[int], inputs: Optional[Iterable[Any]]) -> int:
+    # the capsule format of a seal, 3 by default
+    f = 3 if format is None else format
+    if f not in (1, 2, 3):
+        raise ArgError(-1, "format: 1, 2 or 3")
+    if f == 1 and inputs is not None:
+        raise ArgError(-1, "inputs need format 3 or 2")
+    return f
+
+
 def seal(dir: PathLike, sk: Bytes, pk: Bytes,
          meta: Union[None, str, Mapping[str, Any]] = None,
          alg: Optional[AlgLike] = None, format: Optional[int] = None,
@@ -320,18 +339,8 @@ def seal(dir: PathLike, sk: Bytes, pk: Bytes,
     ``check(lineage=...)`` follows them back."""
     s, p = buf(sk, "sk"), buf(pk, "pk")
     a = _salg(s, p) if alg is None else find(alg, "sign")
-    m: Optional[str]
-    if meta is None or isinstance(meta, str):
-        m = meta
-    elif isinstance(meta, Mapping):
-        m = json.dumps(dict(meta), allow_nan=False, separators=(",", ":"))
-    else:
-        raise TypeError("meta: a dict, a JSON string or None")
-    f = 3 if format is None else format
-    if f not in (1, 2, 3):
-        raise ArgError(-1, "format: 1, 2 or 3")
-    if f == 1 and inputs is not None:
-        raise ArgError(-1, "inputs need format 3 or 2")
+    m = _meta(meta)
+    f = _fmt(format, inputs)
     if salt_key is not None and f != 3:
         raise ArgError(-1, "salt_key: format 3 only")
     k = None if salt_key is None else buf(salt_key, "salt_key")

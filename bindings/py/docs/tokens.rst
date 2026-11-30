@@ -11,8 +11,9 @@ SoftHSM. :class:`Token` loads the module from a path with a folder in it
 (a bare name, which the system would search for, is refused) and lists the
 tokens present (:class:`Info`); after ``login`` it lists the keys noqtis
 can use (:class:`Key`), makes ML-DSA, SLH-DSA, Ed25519 and ML-KEM keys on
-the token (``generate``), and signs and decapsulates with them (``sign``,
-``decap``); ``publickey`` reads a key's public half. The post-quantum key
+the token (``generate``), signs and decapsulates with them (``sign``,
+``decap``), and seals a folder with a signature key (``seal``, the public
+key in the seal the token's); ``publickey`` reads a key's public half. The post-quantum key
 types are those of PKCS #11 version 3.2. A signature made there is one
 :func:`noqtis.sign.verify` checks.
 

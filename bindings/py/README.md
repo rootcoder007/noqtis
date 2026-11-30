@@ -248,8 +248,8 @@ noqtis keys, and CMS and S/MIME messages, signed or encrypted.
 `noqtis.pgp` makes version 6 OpenPGP keys (RFC 9580) and signs,
 verifies, encrypts and decrypts with them. `noqtis.store` keeps other
 people's public keys in a folder, certifies them and carries them from
-one store to another. `noqtis.token` signs and decapsulates with keys
-that stay on a PKCS #11 token.
+one store to another. `noqtis.token` signs, decapsulates and seals a
+folder (`Token.seal`) with keys that stay on a PKCS #11 token.
 
 ```python
 from noqtis import pgp

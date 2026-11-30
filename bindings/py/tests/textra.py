@@ -186,7 +186,7 @@ def test_token_module():
         Token("./no/such/module.so")
 
 
-def test_token():
+def test_token(tmp_path):
     mod = os.environ.get("NQTOKPATH")
     if not mod:
         pytest.skip("NQTOKPATH is not set")
@@ -209,6 +209,34 @@ def test_token():
         assert t.decap(kk, ct) == ss
         with pytest.raises(noqtis.UnsupportedError):
             t.generate("HQC-128", "x")
+        # a folder sealed with the key on the token, in each format
+        d = tmp_path / "cap"
+        d.mkdir()
+        (d / "a.txt").write_text("data")
+        for f in (1, 2, 3):
+            t.seal(k, d, meta={"by": "token"}, format=f)
+            assert noqtis.check(d, pk).ok
+            (d / "noqtis.json").unlink()
+            (d / "noqtis.sig").unlink()
+        src = tmp_path / "src"
+        src.mkdir()
+        (src / "b.txt").write_text("in")
+        t.seal(k, src)
+        t.seal(k, d, inputs=[("src", src)])
+        assert noqtis.check(d, pk, lineage=[src]).ok
+        z = tmp_path / "z"
+        z.mkdir()
+        with pytest.raises(noqtis.ArgError):
+            t.seal(kk, z)
+        assert not (z / "noqtis.sig").exists()
+        with pytest.raises(noqtis.ArgError):
+            t.seal(k, z, format=1, inputs=[src])
+        with pytest.raises(TypeError):
+            t.seal(k, z, meta=1)
+        # a session with no login cannot sign
+        with Token(mod) as t2:
+            with pytest.raises(noqtis.NoqtisError):
+                t2.seal(k, z)
         assert len(t.keys()) >= 2
     with pytest.raises(noqtis.StateError):
         t.tokens()  # closed
