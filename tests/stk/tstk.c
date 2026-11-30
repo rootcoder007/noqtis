@@ -66,7 +66,25 @@ typedef struct {
   int alg;
   int ph;
   int rc;
+  size_t used; /* the bytes of the stack it used */
 } job;
+
+static size_t stksz = NQSTKSZ, worst;
+static long pg;
+static uint8_t *mem;
+
+/* the bytes of the painted stack no longer holding the pattern, counted
+ * by the thread itself before it returns: glibc before 2.23 gives back
+ * (MADV_DONTNEED, so zeroes) the part of a caller's stack below its frame
+ * when a thread ends, which would leave nothing to read after the join */
+static size_t used(void) {
+  const uint8_t *lo = mem + pg;
+  size_t i;
+  (void)VALGRIND_MAKE_MEM_DEFINED(lo, stksz);
+  for (i = 0; i < stksz && lo[i] == PAT; i++) {
+  }
+  return stksz - i;
+}
 
 static uint8_t pk[8192], sk[8192], sig[65536], ct[32768], ss[64];
 static uint8_t seed[128], rnd[64], mu[NQMU], x[16384];
@@ -410,12 +428,9 @@ static void *run(void *arg) {
 #endif
   default: j->rc = nqselftest(); break;
   }
+  j->used = used();
   return NULL;
 }
-
-static size_t stksz = NQSTKSZ, worst;
-static long pg;
-static uint8_t *mem;
 
 /* Runs one operation on the painted stack; returns the bytes it used. */
 static size_t one(int op, int alg, int ph, const char *name) {
@@ -423,12 +438,12 @@ static size_t one(int op, int alg, int ph, const char *name) {
   pthread_attr_t at;
   pthread_t t;
   job j;
-  size_t i;
   uint8_t *lo = mem + pg;
   j.op = op;
   j.alg = alg;
   j.ph = ph;
   j.rc = -1;
+  j.used = 0;
   NQTEQI(pthread_attr_init(&at), 0);
   k = pthread_attr_setstack(&at, lo, stksz);
   if (k != 0) fprintf(stderr, "tstk: pthread_attr_setstack: %s\n", strerror(k));
@@ -442,16 +457,13 @@ static size_t one(int op, int alg, int ph, const char *name) {
   NQTEQI(k, 0);
   NQTEQI(pthread_join(t, NULL), 0);
   pthread_attr_destroy(&at);
-  (void)VALGRIND_MAKE_MEM_DEFINED(lo, stksz);
-  for (i = 0; i < stksz && lo[i] == PAT; i++) {
-  }
-  printf("%-12s %-22s %7lu\n", opn[op], name, (unsigned long)(stksz - i));
+  printf("%-12s %-22s %7lu\n", opn[op], name, (unsigned long)j.used);
   if (j.rc != NQOK) {
     fprintf(stderr, "%s %s: rc %d\n", opn[op], name, j.rc);
   }
   NQTEQI(j.rc, NQOK);
-  if (stksz - i > worst) worst = stksz - i;
-  return stksz - i;
+  if (j.used > worst) worst = j.used;
+  return j.used;
 }
 
 /* the measured stack: stksz rounded up to whole pages, at least
