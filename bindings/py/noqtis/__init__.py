@@ -51,6 +51,7 @@ __all__ = [
     "File",
     "FileError",
     "Hasher",
+    "Hooks",
     "KT",
     "LimitError",
     "MemError",
@@ -741,6 +742,67 @@ class KT:
         second call raises StateError."""
         return _c.ktfin(self._c, buf(custom, "custom"),
                         self._n if n is None else int(n))
+
+
+class Hooks:
+    """Hooks set in the library for the ``with`` block, and set back to
+    the ones before when it ends.
+
+    ``progress(stage, done, total)`` is told how far a long call has
+    gone: the bytes of the files ``seal`` and ``check`` hash (stage
+    ``"hash"``) and the trees of an SLH-DSA signature (``"sign"``).
+    ``stop()`` is asked, as the files are hashed, whether to stop: a true
+    value ends the call with StopError, and a seal writes nothing. It
+    must be quick and must not call noqtis. ``tmp(event, path)`` is told
+    of each temporary file a seal, a timestamp or a data record is
+    written through: ``"pre"`` before it is made, then ``"new"`` or
+    ``"not"``, and ``"end"`` once it is renamed into place or removed.
+    ``rng(n)`` replaces the library's random source and must return
+    ``n`` bytes.
+
+    The library calls a hook from the thread doing the work, with the
+    GIL taken for it. An exception never crosses the library: the first
+    one is kept, the library is asked to stop at its next check, and the
+    block raises it when it ends (as the cause of the error the call
+    raised, when it raised one). A random source that fails makes the
+    call raise RandError; the library never falls back to another
+    source.
+
+    ``rng`` is for tests and deterministic test vectors only: every key,
+    signature, salt and nonce made in the block comes from it. The hooks
+    are those of the whole process, every thread included. The
+    allocation hooks (nqsetal) are not offered: Python manages its own
+    memory, and the library's allocator is the one it wipes.
+
+    >>> with Hooks(rng=lambda n: bytes(range(n))):
+    ...     list(rand(4))
+    [0, 1, 2, 3]
+    """
+
+    __slots__ = ("_fns", "_old")
+
+    def __init__(self, progress: Optional[Any] = None,
+                 stop: Optional[Any] = None, tmp: Optional[Any] = None,
+                 rng: Optional[Any] = None) -> None:
+        self._fns = (progress, stop, tmp, rng)
+        for f in self._fns:
+            if f is not None and not callable(f):
+                raise TypeError("a hook must be callable or None")
+        self._old = (None, None, None, None)
+
+    def __enter__(self) -> "Hooks":
+        self._old = _c.hooks(self._fns)
+        return self
+
+    def __exit__(self, t: Any, v: Any, tb: Any) -> bool:
+        e = _c.hkexc()
+        _c.hooks(self._old)
+        if e is not None:
+            if v is None:
+                raise e
+            if v.__cause__ is None:
+                v.__cause__ = e
+        return False
 
 
 # ---- what a capsule says, why a seal is refused, timestamps ----

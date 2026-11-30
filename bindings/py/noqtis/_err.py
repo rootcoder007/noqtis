@@ -37,7 +37,8 @@ class DecodeError(NoqtisError, ValueError):
 
 
 class RandError(NoqtisError):
-    """The operating system's random source failed (NQERNG)."""
+    """The random source failed (NQERNG): the operating system's, or
+    the one Hooks set."""
     code = -5
 
 

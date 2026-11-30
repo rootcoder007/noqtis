@@ -3504,6 +3504,158 @@ static PyObject *pp11seal(PyObject *self, PyObject *args) {
   Py_RETURN_NONE;
 }
 
+/* ---- the hooks: progress, stop, temporary files, randomness ---- */
+
+/* The Python callables of Hooks (NULL when none), and the first
+ * exception one raised. The library calls a hook from the thread doing
+ * the work, which has released the GIL: the hook takes it, and an
+ * exception never leaves it. It is kept, the stop hook then asks the
+ * library to stop, and Hooks raises it when its block ends. */
+static PyObject *hkfn[4];
+static PyObject *hkexc;
+static int hkbad;
+
+/* keeps the exception set, the first one only; the GIL is held */
+static void hkkeep(void) {
+  PyObject *t, *v, *tb;
+  PyErr_Fetch(&t, &v, &tb);
+  PyErr_NormalizeException(&t, &v, &tb);
+  if (v != NULL && tb != NULL) PyException_SetTraceback(v, tb);
+  if (!hkbad && v != NULL) {
+    hkexc = v;
+    v = NULL;
+  }
+  hkbad = 1;
+  Py_XDECREF(t);
+  Py_XDECREF(v);
+  Py_XDECREF(tb);
+}
+
+/* hook i called with args (a new reference, or NULL on an error made
+ * building it); its result, or NULL after a failure, which is kept */
+static PyObject *hkcall(int i, PyObject *args) {
+  PyObject *f = hkfn[i], *r = NULL;
+  if (args != NULL && f != NULL && !hkbad) {
+    Py_INCREF(f);
+    r = PyObject_CallObject(f, args);
+    Py_DECREF(f);
+  }
+  Py_XDECREF(args);
+  if (PyErr_Occurred()) hkkeep();
+  return r;
+}
+
+static void hkprog(int stage, uint64_t done, uint64_t total, void *u) {
+  PyGILState_STATE g = PyGILState_Ensure();
+  (void)u;
+  Py_XDECREF(hkcall(0, Py_BuildValue("(sKK)",
+                                     stage == NQPSIGN ? "sign" : "hash",
+                                     (unsigned long long)done,
+                                     (unsigned long long)total)));
+  PyGILState_Release(g);
+}
+
+static int hkstop(void *u) {
+  PyGILState_STATE g = PyGILState_Ensure();
+  PyObject *r;
+  int s = hkbad;
+  (void)u;
+  if (!s && hkfn[1] != NULL) {
+    r = hkcall(1, PyTuple_New(0));
+    s = r == NULL ? 1 : PyObject_IsTrue(r);
+    Py_XDECREF(r);
+    if (s < 0) {
+      hkkeep();
+      s = 1;
+    }
+  }
+  PyGILState_Release(g);
+  return s;
+}
+
+static void hktmp(int ev, const char *path, void *u) {
+  static const char *evs[] = {"pre", "new", "not", "end"};
+  PyGILState_STATE g = PyGILState_Ensure();
+  (void)u;
+  if (ev >= 0 && ev <= 3)
+    Py_XDECREF(hkcall(2, Py_BuildValue("(sN)", evs[ev],
+                                       PyUnicode_DecodeFSDefault(path))));
+  PyGILState_Release(g);
+}
+
+/* the random source: len bytes from the callable, or a failure */
+static int hkrng(uint8_t *buf, size_t len, void *u) {
+  PyGILState_STATE g = PyGILState_Ensure();
+  PyObject *r = hkfn[3] != NULL ? hkcall(3, Py_BuildValue("(n)", (Py_ssize_t)len))
+                                : NULL;
+  int bad = 1;
+  (void)u;
+  if (r != NULL) {
+    if (PyBytes_Check(r) && SZ(PyBytes_Size(r)) == len) {
+      if (len > 0) memcpy(buf, PyBytes_AsString(r), len);
+      bad = 0;
+    } else {
+      PyErr_Format(PyExc_ValueError, "the rng hook must return %zd bytes",
+                   (Py_ssize_t)len);
+      hkkeep();
+    }
+    Py_DECREF(r);
+  }
+  PyGILState_Release(g);
+  return bad;
+}
+
+/* hooks((progress, stop, tmp, rng)) -> the four set before; each a
+ * callable or None. A kept exception is dropped. */
+static PyObject *phooks(PyObject *self, PyObject *args) {
+  PyObject *t, *old;
+  int i, any = 0;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "O!", &PyTuple_Type, &t)) return NULL;
+  if (PyTuple_Size(t) != 4) return fail(NQEARG);
+  for (i = 0; i < 4; i++) {
+    PyObject *f = PyTuple_GetItem(t, i);
+    if (f != Py_None && !PyCallable_Check(f)) {
+      PyErr_SetString(PyExc_TypeError, "a hook must be callable or None");
+      return NULL;
+    }
+    any |= f != Py_None;
+  }
+  old = PyTuple_New(4);
+  if (old == NULL) return NULL;
+  for (i = 0; i < 4; i++) {
+    PyObject *f = PyTuple_GetItem(t, i);
+    PyObject *o = hkfn[i] != NULL ? hkfn[i] : Py_None;
+    Py_INCREF(o);
+    PyTuple_SetItem(old, i, o);
+    Py_XDECREF(hkfn[i]);
+    hkfn[i] = NULL;
+    if (f != Py_None) {
+      Py_INCREF(f);
+      hkfn[i] = f;
+    }
+  }
+  hkbad = 0;
+  Py_CLEAR(hkexc);
+  nqsetprog(hkfn[0] != NULL ? hkprog : NULL, NULL);
+  nqsetstop(any ? hkstop : NULL, NULL);
+  nqsettmp(hkfn[2] != NULL ? hktmp : NULL, NULL);
+  nqdsettmp(hkfn[2] != NULL ? hktmp : NULL, NULL);
+  nqsetrng(hkfn[3] != NULL ? hkrng : NULL, NULL);
+  return old;
+}
+
+/* hkexc() -> the exception a hook raised (and dropped), or None */
+static PyObject *phkexc(PyObject *self, PyObject *noargs) {
+  PyObject *e = hkexc;
+  (void)self;
+  (void)noargs;
+  hkexc = NULL;
+  hkbad = 0;
+  if (e == NULL) Py_RETURN_NONE;
+  return e;
+}
+
 /* ---- the HTTPS client (nqhreq) ---- */
 
 /* request(url, meth, hdr, body, ca, secs, rsecs, max, hops, fl, proxy,
@@ -3688,6 +3840,8 @@ static PyMethodDef meths[] = {
   {"p11use", pp11use, METH_VARARGS, "nqp11pub / nqp11sign / nqp11dec"},
   {"p11gen", pp11gen, METH_VARARGS, "nqp11gen"},
   {"p11seal", pp11seal, METH_VARARGS, "nqp11seal"},
+  {"hooks", phooks, METH_VARARGS, "nqsetprog / nqsetstop / nqsettmp / nqsetrng"},
+  {"hkexc", phkexc, METH_NOARGS, "the exception a hook raised"},
   {"request", preq, METH_VARARGS, "nqhreq"},
   {NULL, NULL, 0, NULL}
 };

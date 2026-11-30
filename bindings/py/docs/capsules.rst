@@ -74,3 +74,18 @@ request. ``check(anchors=...)`` then requires a timestamp from an authority
 under one of the given certificates. :func:`ersreq` and :func:`ersput` start
 and renew an evidence record (RFC 4998), which keeps a capsule verifiable
 after its algorithms age.
+
+Progress, stopping, temporary files and the random source
+---------------------------------------------------------
+
+``with Hooks(progress=..., stop=..., tmp=..., rng=...):`` sets functions
+the library calls during a call, and sets the ones before back when the
+block ends (:class:`Hooks`). ``progress(stage, done, total)`` is told how
+far a seal or a check has hashed the files (stage ``"hash"``) and how far
+an SLH-DSA signature has gone (``"sign"``). ``stop()`` is asked as the
+files are hashed: a true value ends the call with :class:`StopError`, and
+a seal then writes nothing. ``tmp(event, path)`` is told of each
+temporary file a file is written through, so that one left behind can be
+removed. ``rng(n)`` returns ``n`` bytes and replaces the random source;
+it is for tests and test vectors only. An exception in a hook never
+crosses the library: the call is asked to stop, and the block raises it.

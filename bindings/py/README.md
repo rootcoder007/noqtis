@@ -279,6 +279,20 @@ r = web.get("https://data.police.uk/api/forces")
 r.status, r.header("content-type"), len(r.body)
 ```
 
+## Hooks
+
+`with noqtis.Hooks(progress=..., stop=..., tmp=..., rng=...):` sets
+functions the library calls during a call, and sets the ones before back
+when the block ends. `progress(stage, done, total)` is told how far a
+seal, a check or an SLH-DSA signature has gone; `stop()` returning true
+ends the call with `StopError`, and a seal then writes nothing;
+`tmp(event, path)` is told of each temporary file; `rng(n)` returns `n`
+bytes and replaces the random source, for tests and test vectors only.
+An exception in a hook never crosses the library: the call is asked to
+stop and the block raises it. A random source that fails makes the call
+raise `RandError`. The allocation hook is not offered: Python manages its
+own memory.
+
 ## Errors
 
 Every failure raises a subclass of `noqtis.NoqtisError`, one per library
