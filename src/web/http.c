@@ -188,6 +188,17 @@ static int parse(const char *s, hurl *u, char *why, size_t wn) {
   return NQOK;
 }
 
+int nqhurl(const char *s, char *host, char *port, int *v6, char *why,
+           size_t wn) {
+  hurl u;
+  int rc = parse(s, &u, why, wn);
+  if (rc != NQOK) return rc;
+  memcpy(host, u.host, sizeof u.host);
+  memcpy(port, u.port, sizeof u.port);
+  *v6 = u.v6;
+  return NQOK;
+}
+
 /* the URL a Location (v, vl bytes) names, from the URL cur (parsed in
  * u): absolute, scheme-relative (//host/...), absolute-path (/...) or a
  * reference relative to cur's last path segment (RFC 3986 5.2, without
@@ -639,8 +650,8 @@ static void drop(nqhres *r) {
   r->code = 0;
 }
 
-/* reads one reply head into r->h; NQOK with *code and the framing */
-static int head(hio *h, nqhres *r, int *code, int *te, uint64_t *cl) {
+/* reads one reply head into r->h (r->hn bytes, NUL-terminated) */
+static int rdh(hio *h, nqhres *r) {
   size_t k = 0;
   int rc;
   if (r->h == NULL && (r->h = (char *)nqmal(NQHHDR + 1)) == NULL) {
@@ -671,7 +682,14 @@ static int head(hio *h, nqhres *r, int *code, int *te, uint64_t *cl) {
     snprintf(r->why, sizeof r->why, "the reply's head holds a NUL byte");
     return NQEDEC;
   }
-  return nqhhead(r->h, k, code, te, cl, r->why, sizeof r->why);
+  return NQOK;
+}
+
+/* reads one reply head into r->h; NQOK with *code and the framing */
+static int head(hio *h, nqhres *r, int *code, int *te, uint64_t *cl) {
+  int rc = rdh(h, r);
+  if (rc != NQOK) return rc;
+  return nqhhead(r->h, r->hn, code, te, cl, r->why, sizeof r->why);
 }
 
 /* the body, framed by te / cl or by the end of the stream */
@@ -753,12 +771,66 @@ static int isredir(int c) {
   return c == 301 || c == 302 || c == 303 || c == 307 || c == 308;
 }
 
-/* one request to u, the reply's head read; its body read unless it is
- * a redirect to follow (*more 1) */
+/* u's authority, host:port, as CONNECT names it */
+static void auth(char *q, size_t cap, size_t *k, const hurl *u) {
+  if (u->v6) adds(q, cap, k, "[");
+  adds(q, cap, k, u->host);
+  if (u->v6) adds(q, cap, k, "]");
+  adds(q, cap, k, ":");
+  adds(q, cap, k, u->port);
+}
+
+/* the tunnel to u through the proxy px on h (RFC 9110 section 9.3.6):
+ * NQOK when it is up, with nothing of the proxy's left unread; the
+ * user name and password go in the CONNECT only */
+static int tunnel(hio *h, const hurl *u, const nqhpx *px, nqhres *r) {
+  size_t qc = 2 * 270 + sizeof px->auth + 96, k = 0;
+  char *q = (char *)nqmal(qc), t[200];
+  int rc, code = 0;
+  if (q == NULL) {
+    snprintf(r->why, sizeof r->why, "out of memory");
+    return NQEMEM;
+  }
+  adds(q, qc, &k, "CONNECT ");
+  auth(q, qc, &k, u);
+  adds(q, qc, &k, " HTTP/1.1\r\nHost: ");
+  auth(q, qc, &k, u);
+  adds(q, qc, &k, "\r\nUser-Agent: noqtis/");
+  adds(q, qc, &k, nqver());
+  adds(q, qc, &k, "\r\n");
+  adds(q, qc, &k, px->auth);
+  adds(q, qc, &k, "\r\n");
+  rc = k < qc ? h->net->wr(h->c, (const uint8_t *)q, k) : NQELIM;
+  nqwipe(q, qc);
+  nqfree(q, qc);
+  if (rc != NQOK) {
+    snprintf(r->why, sizeof r->why, "cannot send CONNECT to the proxy");
+    return rc == NQELIM ? NQELIM : NQEIO;
+  }
+  if ((rc = rdh(h, r)) != NQOK) {
+    snprintf(t, sizeof t, "%s", r->why);
+    snprintf(r->why, sizeof r->why, "the proxy: %s", t);
+    return rc;
+  }
+  rc = nqhpxr(r->h, r->hn, px->auth[0] != '\0', &code, r->why,
+              sizeof r->why);
+  r->h[0] = '\0';
+  r->hn = 0;
+  if (rc != NQOK) return rc;
+  if (h->bp != h->bn) {
+    snprintf(r->why, sizeof r->why, "the proxy sent bytes after its reply "
+             "to CONNECT");
+    return NQEDEC;
+  }
+  return NQOK;
+}
+
+/* one request to u (through the proxy px, or direct when NULL), the
+ * reply's head read; its body read unless it is a redirect to follow */
 static int once(const char *cur, const hurl *u, const char *meth,
                 const char *hdr, int ua, const uint8_t *bd, size_t bn,
                 const nqhopt *o, const nqhtime *tm, int follow, nqhres *r,
-                const nqhnet *net) {
+                const nqhnet *net, const nqhpx *px) {
   hio *h = NULL;
   char *q = NULL, num[24];
   size_t qn = 0, qc, k = 0;
@@ -774,6 +846,7 @@ static int once(const char *cur, const hurl *u, const char *meth,
   h->net = net;
   /* the request head */
   qc = strlen(meth) + u->pn + strlen(u->host) + (hdr ? strlen(hdr) : 0) + 256;
+  if (px != NULL) qc += strlen(u->host) + sizeof px->auth + 16;
   if ((q = (char *)nqmal(qc)) == NULL) {
     rc = NQEMEM;
     snprintf(r->why, sizeof r->why, "out of memory");
@@ -781,6 +854,17 @@ static int once(const char *cur, const hurl *u, const char *meth,
   }
   adds(q, qc, &k, meth);
   adds(q, qc, &k, " ");
+  if (px != NULL && !u->tls) {
+    /* to the proxy, in absolute form (RFC 9112 section 3.2.2) */
+    adds(q, qc, &k, "http://");
+    if (u->v6) adds(q, qc, &k, "[");
+    adds(q, qc, &k, u->host);
+    if (u->v6) adds(q, qc, &k, "]");
+    if (!dflt) {
+      adds(q, qc, &k, ":");
+      adds(q, qc, &k, u->port);
+    }
+  }
   if (u->slash) adds(q, qc, &k, "/");
   add(q, qc, &k, cur + u->ps, u->pn);
   adds(q, qc, &k, " HTTP/1.1\r\nHost: ");
@@ -797,6 +881,7 @@ static int once(const char *cur, const hurl *u, const char *meth,
     adds(q, qc, &k, nqver());
     adds(q, qc, &k, "\r\n");
   }
+  if (px != NULL && !u->tls) adds(q, qc, &k, px->auth);
   if (hdr != NULL) adds(q, qc, &k, hdr);
   if (bd != NULL || strcmp(meth, "POST") == 0 || strcmp(meth, "PUT") == 0 ||
       strcmp(meth, "PATCH") == 0) {
@@ -812,9 +897,11 @@ static int once(const char *cur, const hurl *u, const char *meth,
   }
   qn = k;
   /* connect, then TLS */
-  rc = net->open(net->ctx, u->host, u->port, tm, &h->c, r->why,
+  rc = net->open(net->ctx, px != NULL ? px->host : u->host,
+                 px != NULL ? px->port : u->port, tm, &h->c, r->why,
                  sizeof r->why);
   if (rc != NQOK) goto out;
+  if (px != NULL && u->tls && (rc = tunnel(h, u, px, r)) != NQOK) goto out;
   if (u->tls) {
     nqtlio io;
     io.wr = tlwr;
@@ -876,7 +963,10 @@ static int once(const char *cur, const hurl *u, const char *meth,
 out:
   if (h->t != NULL) nqtlfree(h->t);
   if (h->c != NULL) net->close(h->c);
-  if (q != NULL) nqfree(q, qc);
+  if (q != NULL) {
+    nqwipe(q, qc); /* the proxy's password, in absolute form */
+    nqfree(q, qc);
+  }
   nqfree(h, sizeof *h);
   return rc;
 }
@@ -893,6 +983,36 @@ static int nqhhdr2(const nqhres *r, const char *name) {
   return 0;
 }
 
+/* the proxy for u into px, *use 0 for none: o->proxy, or with NQHENV
+ * and o->proxy NULL https_proxy, HTTPS_PROXY (for https) or http_proxy
+ * (for http; never HTTP_PROXY, which a CGI request can set); hosts in
+ * o->noproxy (or with NQHENV and it NULL no_proxy, NO_PROXY) direct */
+static int pxfor(const nqhopt *o, const hurl *u, nqhpx *px, int *use,
+                 char *why, size_t wn) {
+  const char *s = o->proxy, *l = o->noproxy, *nm = "the proxy";
+  int env = (o->fl & NQHENV) != 0, rc;
+  char t[200];
+  *use = 0;
+  if (s == NULL && env) {
+    nm = u->tls ? "https_proxy" : "http_proxy";
+    s = nqhenv(nm);
+    if (u->tls && (s == NULL || *s == '\0')) s = nqhenv(nm = "HTTPS_PROXY");
+  }
+  if (s == NULL || *s == '\0') return NQOK;
+  if (l == NULL && env) {
+    l = nqhenv("no_proxy");
+    if (l == NULL || *l == '\0') l = nqhenv("NO_PROXY");
+  }
+  if (nqhnop(l, u->host)) return NQOK;
+  if ((rc = nqhpxp(s, px, why, wn)) != NQOK) {
+    snprintf(t, sizeof t, "%s", why);
+    snprintf(why, wn, "%s: %s", nm, t);
+    return rc;
+  }
+  *use = 1;
+  return NQOK;
+}
+
 int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
            const nqhnet *net) {
   static const char *const meths[] = {"GET", "HEAD", "POST", "PUT",
@@ -902,8 +1022,9 @@ int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
   const char *meth, *hdr, *v;
   const uint8_t *bd;
   size_t bn, i, vl = 0;
-  int ua = 0, rc, hop = 0, hops;
+  int ua = 0, rc, hop = 0, hops, use = 0;
   char *nx = NULL;
+  nqhpx *px = NULL;
   hurl u, first, t;
   nqhtime tm;
   if (r == NULL) return NQEARG;
@@ -916,7 +1037,7 @@ int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
       (o->ca == NULL && o->can > 0) || o->csecs < 0 || o->rsecs < 0 ||
       o->secs < 0 || o->csecs > NQHSMAX || o->rsecs > NQHSMAX ||
       o->secs > NQHSMAX || o->hops < -1 ||
-      (o->fl & ~(NQHPLAIN | NQHANY | NQHV13 | NQHEMS)) != 0) {
+      (o->fl & ~(NQHPLAIN | NQHANY | NQHV13 | NQHEMS | NQHENV)) != 0) {
     snprintf(r->why, sizeof r->why, "a NULL or out-of-range argument");
     return NQEARG;
   }
@@ -948,13 +1069,18 @@ int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
              "https://, or NQHPLAIN to allow it");
     return NQEARG;
   }
-  if ((nx = (char *)nqmal(sizeof r->url)) == NULL) {
+  if ((nx = (char *)nqmal(sizeof r->url)) == NULL ||
+      (px = (nqhpx *)nqmal(sizeof *px)) == NULL) {
+    if (nx != NULL) nqfree(nx, sizeof r->url);
     snprintf(r->why, sizeof r->why, "out of memory");
     return NQEMEM;
   }
   u = first;
   for (;;) {
-    rc = once(r->url, &u, meth, hdr, ua, bd, bn, o, &tm, hops > 0, r, net);
+    /* the proxy, chosen again for each hop */
+    if ((rc = pxfor(o, &u, px, &use, r->why, sizeof r->why)) != NQOK) break;
+    rc = once(r->url, &u, meth, hdr, ua, bd, bn, o, &tm, hops > 0, r, net,
+              use ? px : NULL);
     if (rc != NQOK || !isredir(r->code) || hops <= 0) break;
     /* a redirect */
     v = nqhhdr(r, "location", &vl);
@@ -1016,6 +1142,8 @@ int nqhrun(const char *url, const nqhopt *o0, nqhres *r,
     drop(r);
   }
   nqfree(nx, sizeof r->url);
+  nqwipe(px, sizeof *px);
+  nqfree(px, sizeof *px);
   if (rc != NQOK) {
     /* why stays; what was received of a failed reply is not kept */
     char why[sizeof r->why];

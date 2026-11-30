@@ -1519,13 +1519,19 @@ NQAPI const char *nqtlsrc(const nqtls *t);
  * from chunks, never decompressed (Accept-Encoding: identity). https://
  * only, unless NQHPLAIN; redirects (301, 302, 303, 307, 308) followed
  * only to the same host and port (or from http on 80 to https on 443 of
- * the same host), never from https to http; no cookies, no proxy, no
- * authentication of noqtis's own. Built with -DNQTLS=OFF,
+ * the same host), never from https to http; no cookies, no
+ * authentication of noqtis's own. An http:// proxy when asked for
+ * (proxy, or NQHENV): https through a CONNECT tunnel, the origin's
+ * certificate checked as without it; plain http in absolute form; no
+ * SOCKS, no TLS to the proxy. Built with -DNQTLS=OFF,
  * nqhreq returns NQENOSUP. See nqhreq(3). */
 #define NQHPLAIN 1u /* http:// URLs (and redirects to them from http) */
 #define NQHANY 2u   /* redirects to other hosts; hdr is then not sent */
 #define NQHV13 4u   /* TLS 1.3 only (NQTLV13) */
 #define NQHEMS 8u   /* TLS 1.2 only with the extended master secret */
+#define NQHENV 16u  /* proxy NULL: https_proxy or HTTPS_PROXY (https),
+                       http_proxy (http); noproxy NULL: no_proxy or
+                       NO_PROXY. Without it no variable is read */
 
 typedef struct {
   const char *meth;     /* NULL for GET; "GET", "HEAD", "POST", "PUT",
@@ -1545,12 +1551,20 @@ typedef struct {
   int secs;             /* seconds for the whole request with redirects
                            and the name lookups; 0: 300 */
   int hops;             /* redirects followed; 0: 5; -1: none */
-  unsigned fl;          /* NQHPLAIN | NQHANY | NQHV13 | NQHEMS */
+  unsigned fl;          /* NQHPLAIN | NQHANY | NQHV13 | NQHEMS | NQHENV */
   /* with a sink, the body of a 2xx reply goes to it as it arrives
    * (return 0 to go on, anything else to stop: NQESTOP) and is not kept;
    * any other reply's body is kept, up to 64 KiB */
   int (*sink)(void *user, const uint8_t *b, size_t n);
   void *user;
+  const char *proxy;    /* NULL (none, or with NQHENV the environment's),
+                           "" (none), or "http://[user:password@]host
+                           [:port]" (1080 when none): user and password
+                           go to the proxy only, in Basic authentication */
+  const char *noproxy;  /* NULL, or the hosts reached directly: names
+                           (each also covers its subdomains), IP
+                           addresses or CIDR blocks, split by commas;
+                           "*" for all */
 } nqhopt;
 
 typedef struct {

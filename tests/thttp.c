@@ -637,6 +637,191 @@ static void treview(void) {
   }
 }
 
+/* ---- proxies ---- */
+
+/* r's why names neither the password nor its Basic form */
+static void clean(const nqhres *r) {
+  NQTCHK(strstr(r->why, "secret") == NULL);
+  NQTCHK(strstr(r->why, "dTpzZWNyZXQ") == NULL);
+}
+
+static void tproxy(void) {
+  static const site s[] = {
+      {"px.test", "3128", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", 0},
+      {"a.test", "80", "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nd", 0}};
+  static const site c407[] = {{"px.test", "3128",
+                               "HTTP/1.1 407 Auth\r\nProxy-Authenticate: "
+                               "Basic realm=x\r\nContent-Length: 0\r\n\r\n",
+                               0}};
+  static const site c403[] = {
+      {"px.test", "3128", "HTTP/1.1 403 No\r\nContent-Length: 3\r\n\r\nno!", 0}};
+  static const site cx[] = {
+      {"px.test", "3128", "HTTP/1.1 200 OK\r\n\r\nX", 0}};
+  static const site c200[] = {
+      {"px.test", "1080", "HTTP/1.1 200 Connection established\r\n\r\n", 0}};
+  static const site rd[] = {
+      {"px.test", "3128", "HTTP/1.1 302 F\r\nLocation: http://b.test/\r\n"
+                          "Content-Length: 0\r\n\r\n", 0},
+      {"b.test", "80", "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nb", 0}};
+  static const char pre[] = "CONNECT a.test:443 HTTP/1.1\r\nHost: "
+                            "a.test:443\r\nUser-Agent: noqtis/";
+  script sc;
+  nqhres r;
+  nqhopt o;
+  nqhpx p;
+  char why[256];
+  /* plain http in absolute form, the credentials to the proxy */
+  memset(&o, 0, sizeof o);
+  o.proxy = "http://u:secret@px.test:3128";
+  NQTEQI(run(s, 2, 0, "http://a.test/x?y", &o, &r, &sc), NQOK);
+  NQTCHK(r.n == 2 && memcmp(r.b, "ok", 2) == 0);
+  NQTCHK(strncmp(sc.req[0], "GET http://a.test/x?y HTTP/1.1\r\nHost: "
+                 "a.test\r\n", 46) == 0);
+  NQTCHK(strstr(sc.req[0], "\r\nProxy-Authorization: Basic dTpzZWNyZXQ=\r\n")
+         != NULL);
+  nqhfree(&r);
+  /* a host in noproxy goes direct, and nothing of the proxy's is sent */
+  o.noproxy = "z.test, .a.test";
+  NQTEQI(run(s, 2, 0, "http://a.test/x?y", &o, &r, &sc), NQOK);
+  NQTCHK(strncmp(sc.req[0], "GET /x?y HTTP/1.1\r\n", 19) == 0);
+  NQTCHK(strstr(sc.req[0], "Proxy-") == NULL);
+  nqhfree(&r);
+  /* "" is no proxy */
+  o.proxy = "";
+  o.noproxy = NULL;
+  NQTEQI(run(s, 2, 0, "http://a.test/", &o, &r, &sc), NQOK);
+  NQTCHK(r.n == 1);
+  nqhfree(&r);
+  /* CONNECT refused: 407 without and with credentials, 403 */
+  o.proxy = "px.test:3128";
+  NQTEQI(run(c407, 1, 0, "https://a.test/", &o, &r, &sc), NQEIO);
+  NQTCHK(strstr(r.why, "asks for a user name") != NULL && r.code == 0);
+  NQTCHK(strncmp(sc.req[0], pre, sizeof pre - 1) == 0);
+  NQTCHK(strstr(sc.req[0], "Proxy-Authorization") == NULL);
+  nqhfree(&r);
+  o.proxy = "http://u:secret@px.test:3128/";
+  NQTEQI(run(c407, 1, 1, "https://a.test/", &o, &r, &sc), NQEIO);
+  NQTCHK(strstr(r.why, "refused the user name") != NULL);
+  NQTCHK(strstr(sc.req[0], "\r\nProxy-Authorization: Basic dTpzZWNyZXQ=\r\n"
+                "\r\n") != NULL);
+  clean(&r);
+  nqhfree(&r);
+  NQTEQI(run(c403, 1, 0, "https://a.test/", &o, &r, &sc), NQEIO);
+  NQTCHK(strstr(r.why, "refused the tunnel (HTTP 403)") != NULL);
+  clean(&r);
+  nqhfree(&r);
+  /* bytes after the 200 are refused: TLS starts on a clean stream */
+  NQTEQI(run(cx, 1, 0, "https://a.test/", &o, &r, &sc), NQEDEC);
+  NQTCHK(strstr(r.why, "bytes after") != NULL);
+  nqhfree(&r);
+  /* a tunnel up (port 1080 when none), then TLS: the ClientHello is the
+   * next thing sent, after the CONNECT head; the proxy closes, which
+   * TLS reports; the credentials sent once, in the CONNECT */
+  o.proxy = "u:secret@px.test";
+  NQTCHK(run(c200, 1, 0, "https://a.test/", &o, &r, &sc) != NQOK);
+  NQTCHK(strncmp(sc.req[0], pre, sizeof pre - 1) == 0);
+  {
+    const char *e = strstr(sc.req[0], "\r\n\r\n");
+    NQTCHK(e != NULL && e[4] == 0x16); /* a TLS handshake record */
+  }
+  NQTCHK(sc.opens == 1);
+  clean(&r);
+  nqhfree(&r);
+  /* the proxy chosen again on each hop: b.test is in noproxy */
+  o.proxy = "px.test:3128";
+  o.noproxy = "b.test";
+  o.fl = NQHANY;
+  NQTEQI(run(rd, 2, 0, "http://a.test/", &o, &r, &sc), NQOK);
+  NQTCHK(sc.nreq == 2 && strncmp(sc.req[1], "GET / HTTP/1.1\r\n", 16) == 0);
+  NQTCHK(r.n == 1 && r.b[0] == 'b');
+  nqhfree(&r);
+  o.fl = 0;
+  o.noproxy = NULL;
+  /* proxy URLs refused, the password never in why */
+  {
+    static const char *const no[] = {"https://u:secret@px.test",
+                                     "socks5://u:secret@px.test"};
+    static const char *const bad[] = {
+        "ftp://u:secret@px.test", "http://u:secret@px.test/p",
+        "http://u:secret@", "http://:secret@px.test", "http://u:se%zzt@h",
+        "http://u:se%0acret@h", "http://u:secret@px.test:0",
+        "http://u:secret@a b", "http://u:secret@px.test?q"};
+    size_t i;
+    for (i = 0; i < sizeof no / sizeof no[0]; i++) {
+      o.proxy = no[i];
+      NQTEQI(run(s, 2, 0, "https://a.test/", &o, &r, &sc), NQENOSUP);
+      NQTCHK(strncmp(r.why, "the proxy: ", 11) == 0);
+      clean(&r);
+      nqhfree(&r);
+    }
+    for (i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+      NQTEQI(nqhpxp(bad[i], &p, why, sizeof why), NQEARG);
+      NQTCHK(strstr(why, "secret") == NULL && strstr(why, "se%") == NULL);
+    }
+  }
+  NQTEQI(nqhpxp("http://[::1]", &p, why, sizeof why), NQOK);
+  NQTCHK(strcmp(p.host, "::1") == 0 && strcmp(p.port, "1080") == 0 && p.v6);
+  NQTEQI(nqhpxp("HTTP://[::1]:8080/", &p, why, sizeof why), NQOK);
+  NQTCHK(strcmp(p.port, "8080") == 0 && p.auth[0] == '\0');
+  /* "u@x:p:q" */
+  NQTEQI(nqhpxp("u%40x:p%3aq@h:1", &p, why, sizeof why), NQOK);
+  NQTCHK(strcmp(p.auth, "Proxy-Authorization: Basic dUB4OnA6cQ==\r\n") == 0);
+  NQTCHK(strcmp(p.host, "h") == 0 && strcmp(p.port, "1") == 0);
+  /* the no-proxy table */
+  {
+    static const struct {
+      const char *l, *h;
+      int m;
+    } t[] = {{"*", "a.test", 1},
+             {"a.test", "a.test", 1},
+             {"a.test", "x.a.test", 1},
+             {"a.test", "xa.test", 0},
+             {".a.test", "a.test", 1},
+             {"*.a.test", "y.x.a.test", 1},
+             {"A.Test.", "a.TEST", 1},
+             {"a.test", "a.test.", 1},
+             {"b.test,a.test", "a.test", 1},
+             {" b.test \t a.test ", "a.test", 1},
+             {"b.test", "a.test", 0},
+             {"", "a.test", 0},
+             {",,", "a.test", 0},
+             {"test", "a.test", 1},
+             {"10.1.2.3", "10.1.2.3", 1},
+             {"10.1.2.3", "10.1.2.4", 0},
+             {"10.0.0.0/8", "10.200.1.1", 1},
+             {"10.0.0.0/8", "11.0.0.1", 0},
+             {"10.0.0.0/8", "ten.test", 0},
+             {"192.168.4.0/22", "192.168.7.255", 1},
+             {"192.168.4.0/22", "192.168.8.0", 0},
+             {"0.0.0.0/0", "1.2.3.4", 1},
+             {"10.0.0.0/33", "10.0.0.1", 0},
+             {"10.0.0.0/", "10.0.0.1", 0},
+             {"10.0.0.0/8x", "10.0.0.1", 0},
+             {"::1", "::1", 1},
+             {"[::1]", "::1", 1},
+             {"fd00::/8", "fd12::5", 1},
+             {"[fd00::]/8", "fe00::5", 0},
+             {"fd00::/8", "10.0.0.1", 0},
+             {"10.0.0.0/8", "::ffff:10.0.0.1", 0},
+             {"a.test/8", "a.test", 0},
+             {"*", "", 0}};
+    size_t i;
+    for (i = 0; i < sizeof t / sizeof t[0]; i++) {
+      if (nqhnop(t[i].l, t[i].h) != t[i].m) {
+        printf("nqhnop(\"%s\", \"%s\") != %d\n", t[i].l, t[i].h, t[i].m);
+        NQTCHK(0);
+      }
+    }
+    NQTEQI(nqhnop(NULL, "a.test"), 0);
+  }
+  /* the environment is read only with NQHENV: with it, and no variable
+   * set here, the request goes direct (tests/tls/srv.sh sets them) */
+  o.proxy = NULL;
+  NQTEQI(run(s, 2, 0, "http://a.test/", &o, &r, &sc), NQOK);
+  NQTCHK(strncmp(sc.req[0], "GET / HTTP/1.1\r\n", 16) == 0);
+  nqhfree(&r);
+}
+
 int main(void) {
   treview();
   tchunk();
@@ -644,5 +829,6 @@ int main(void) {
   tlimits();
   treq();
   tredir();
+  tproxy();
   return nqtdone("thttp");
 }

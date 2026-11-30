@@ -85,6 +85,7 @@ OBJECTS = \
   tls/t12.o \
   web/http.o \
   web/net.o \
+  web/pxy.o \
   xdh/hyb.o \
   xdh/x25519.o \
   nqd/bnd.o \

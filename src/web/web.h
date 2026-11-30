@@ -77,4 +77,43 @@ int nqhunch(nqhchk *k, const uint8_t *in, size_t n, size_t *used,
 int nqhhead(const char *h, size_t n, int *code, int *te, uint64_t *cl,
             char *why, size_t wn);
 
+/* parses the http:// or https:// URL s (http.c): its host (without
+ * [ ]), port and whether the host is an IPv6 address */
+int nqhurl(const char *s, char *host, char *port, int *v6, char *why,
+           size_t wn);
+
+/* ---- proxies (pxy.c) ---- */
+
+/* an http:// proxy: where to connect, and the Proxy-Authorization line
+ * (CRLF ended) of its user name and password, or "" */
+typedef struct {
+  char host[256];
+  char port[6];
+  int v6;
+  char auth[768];
+} nqhpx;
+
+/* parses the proxy URL s, "[http://][user[:password]@]host[:port][/]"
+ * (port 1080 when none), into p. NQOK; NQENOSUP for https:// (TLS to
+ * the proxy) and socks; NQEARG else. why never holds s nor any part of
+ * the user name or password */
+int nqhpxp(const char *s, nqhpx *p, char *why, size_t wn);
+
+/* 1 when host (as the URL gave it, without [ ]) is in the no-proxy
+ * list l: entries split by commas or white space, each "*" (every
+ * host), an IP address, a CIDR block (a.b.c.d/n, x::y/n) or a name
+ * (with or without a leading "." or "*."), which also covers its
+ * subdomains; an address entry matches only a host given as that
+ * address (no name is resolved) */
+int nqhnop(const char *l, const char *host);
+
+/* the reply head h (n bytes) to a CONNECT: NQOK for 2xx, NQEIO for a
+ * refusal (407 says whether credentials were sent: auth), else
+ * nqhhead's error; *code its status. why never holds header values */
+int nqhpxr(const char *h, size_t n, int auth, int *code, char *why,
+           size_t wn);
+
+/* getenv, but NULL in a set-user-ID or set-group-ID process */
+const char *nqhenv(const char *name);
+
 #endif /* NQWEB_H */
