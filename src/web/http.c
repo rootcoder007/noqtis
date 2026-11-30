@@ -785,7 +785,7 @@ static void auth(char *q, size_t cap, size_t *k, const hurl *u) {
  * user name and password go in the CONNECT only */
 static int tunnel(hio *h, const hurl *u, const nqhpx *px, nqhres *r) {
   size_t qc = 2 * 270 + sizeof px->auth + 96, k = 0;
-  char *q = (char *)nqmal(qc), t[200];
+  char *q = (char *)nqmal(qc), t[sizeof r->why];
   int rc, code = 0;
   if (q == NULL) {
     snprintf(r->why, sizeof r->why, "out of memory");
@@ -808,8 +808,9 @@ static int tunnel(hio *h, const hurl *u, const nqhpx *px, nqhres *r) {
     return rc == NQELIM ? NQELIM : NQEIO;
   }
   if ((rc = rdh(h, r)) != NQOK) {
-    snprintf(t, sizeof t, "%s", r->why);
-    snprintf(r->why, sizeof r->why, "the proxy: %s", t);
+    memcpy(t, r->why, sizeof t);
+    t[sizeof t - 1] = '\0';
+    snprintf(r->why, sizeof r->why, "the proxy: %.200s", t);
     return rc;
   }
   rc = nqhpxr(r->h, r->hn, px->auth[0] != '\0', &code, r->why,
@@ -1005,8 +1006,8 @@ static int pxfor(const nqhopt *o, const hurl *u, nqhpx *px, int *use,
   }
   if (nqhnop(l, u->host)) return NQOK;
   if ((rc = nqhpxp(s, px, why, wn)) != NQOK) {
-    snprintf(t, sizeof t, "%s", why);
-    snprintf(why, wn, "%s: %s", nm, t);
+    snprintf(t, sizeof t, "%.199s", why);
+    snprintf(why, wn, "%s: %.180s", nm, t);
     return rc;
   }
   *use = 1;
