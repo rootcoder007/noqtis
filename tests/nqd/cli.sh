@@ -182,6 +182,11 @@ ok 0 "schema check" "$nq" schema check "$s"
 has "$w/out" "3 rows, 4 columns as the schema says" "schema check passes"
 ok 2 "schema check, file with no schema" "$nq" schema check "$s" data/b.csv
 has "$w/err" "schema infer --put" "says how to pin one"
+# a name with a control character is looked up in its JSON form (\u0009)
+tb=$(printf 'data/t\tb.csv')
+cp "$s/data/b.csv" "$s/$tb"
+ok 2 "schema check, a name with a tab and no schema" "$nq" schema check "$s" "$tb"
+rm -f "$s/$tb"
 ok 0 "data check with the schema" "$nq" data check "$s"
 printf '4,dan,9,2024-04-01\n' >>"$s/data/a.csv"
 ok 1 "schema check, a changed file" "$nq" schema check "$s" data/a.csv
