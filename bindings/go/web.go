@@ -28,6 +28,19 @@ type RequestOpts struct {
 	AnyHost     bool   // follow redirects to other hosts (Header stays behind)
 	TLS13       bool   // refuse TLS 1.2
 	EMS         bool   // refuse TLS 1.2 without the extended master secret
+	// Proxy is an http:// proxy, "http://[user:password@]host[:port]"
+	// (1080 when no port): https goes through CONNECT, the origin's
+	// certificate checked as without it; the user name and password go
+	// to the proxy only. "": none, or with Env the environment's.
+	Proxy string
+	// NoProxy lists the hosts reached directly: names (each also covers
+	// its subdomains), addresses or CIDR blocks, comma-separated, or "*".
+	// "": none, or with Env no_proxy / NO_PROXY.
+	NoProxy string
+	// Env takes an empty Proxy from https_proxy / HTTPS_PROXY (https) or
+	// http_proxy (http), and an empty NoProxy from no_proxy / NO_PROXY
+	// (NQHENV); without it no variable is read.
+	Env bool
 }
 
 // Response is the final reply of Request. Status is the HTTP status
@@ -61,16 +74,18 @@ func (r *Response) Header(name string) string {
 // Request makes one HTTPS request with the library's client (nqhreq(3)):
 // TLS 1.3, or TLS 1.2 with ECDHE and an AEAD for a server without 1.3,
 // the certificate checked against the system's trust anchors or o.CA;
-// redirects on the same server only, never from https to http; no proxy,
-// cookie or compression. The error is an *Error whose Why is the
+// redirects on the same server only, never from https to http; an
+// http:// proxy when o.Proxy or o.Env asks for one; no cookie or
+// compression. The error is an *Error whose Why is the
 // client's reason (ErrIO for the name, connection or a timeout,
 // ErrVerify for the certificate, ...).
 func Request(url string, o *RequestOpts) (*Response, error) {
 	if o == nil {
 		o = &RequestOpts{}
 	}
-	if strings.IndexByte(url, 0) >= 0 || strings.IndexByte(o.Method, 0) >= 0 {
-		return nil, why(-1, "a NUL byte in the URL or method")
+	if strings.IndexByte(url, 0) >= 0 || strings.IndexByte(o.Method, 0) >= 0 ||
+		strings.IndexByte(o.Proxy, 0) >= 0 || strings.IndexByte(o.NoProxy, 0) >= 0 {
+		return nil, why(-1, "a NUL byte in the URL, method or proxy options")
 	}
 	cu := C.CString(url)
 	defer C.free(unsafe.Pointer(cu))
@@ -99,6 +114,9 @@ func Request(url string, o *RequestOpts) (*Response, error) {
 	}
 	if o.EMS {
 		fl |= C.NQHEMS
+	}
+	if o.Env {
+		fl |= C.NQHENV
 	}
 	// the options in C memory, and in them only C pointers (cgocheck2):
 	// the body and the anchors are copied
@@ -129,6 +147,16 @@ func Request(url string, o *RequestOpts) (*Response, error) {
 	op.max = C.uint64_t(o.Max)
 	op.hops = C.int(o.Redirects)
 	op.fl = fl
+	if o.Proxy != "" {
+		cp := C.CString(o.Proxy)
+		defer C.free(unsafe.Pointer(cp))
+		op.proxy = cp
+	}
+	if o.NoProxy != "" {
+		cn := C.CString(o.NoProxy)
+		defer C.free(unsafe.Pointer(cn))
+		op.noproxy = cn
+	}
 	c := C.nqhreq(cu, op, r)
 	if c != 0 {
 		return nil, why(int(c), "%s", C.GoString(&r.why[0]))

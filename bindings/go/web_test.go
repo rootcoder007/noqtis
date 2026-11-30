@@ -7,6 +7,7 @@
 package noqtis
 
 import (
+	"bufio"
 	"crypto/tls"
 	"errors"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -49,6 +51,11 @@ func websrv(t *testing.T) (string, []byte) {
 				b, _ := io.ReadAll(q.Body)
 				_, _ = w.Write(b)
 			default:
+				// the proxy's credentials never reach the origin
+				if q.Header.Get("Proxy-Authorization") != "" {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
 				w.Header().Set("X-Echo", "yes")
 				_, _ = w.Write([]byte("hello " + q.Header.Get("X-Test")))
 			}
@@ -111,6 +118,89 @@ func TestWebRefusals(t *testing.T) {
 		&RequestOpts{Plain: true, ReadTimeout: 1})
 	if !errors.Is(err, ErrIO) {
 		t.Fatalf("timeout: %v", err)
+	}
+}
+
+// a CONNECT proxy on the loopback: the request heads it got, the tunnel
+// to 127.0.0.1 at the port asked for
+func webproxy(t *testing.T) (string, func() []string) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	var mu sync.Mutex
+	heads := []string{}
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				br := bufio.NewReader(c)
+				h := ""
+				for !strings.HasSuffix(h, "\r\n\r\n") {
+					b, err := br.ReadByte()
+					if err != nil {
+						return
+					}
+					h += string(b)
+				}
+				mu.Lock()
+				heads = append(heads, h)
+				mu.Unlock()
+				f := strings.Fields(h)
+				_, port, _ := net.SplitHostPort(f[1])
+				o, err := net.Dial("tcp", "127.0.0.1:"+port)
+				if err != nil {
+					return
+				}
+				defer o.Close()
+				_, _ = c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n"))
+				go func() { _, _ = io.Copy(c, o); c.Close() }()
+				_, _ = io.Copy(o, br)
+			}(c)
+		}
+	}()
+	return l.Addr().String(), func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), heads...)
+	}
+}
+
+func TestWebProxy(t *testing.T) {
+	u, root := websrv(t)
+	px, heads := webproxy(t)
+	r, err := Request(u+"/hello", &RequestOpts{CA: root,
+		Proxy: "http://u:secret@" + px})
+	if err != nil || r.Status != 200 || string(r.Body) != "hello " {
+		t.Fatalf("via proxy: %v %v", r, err)
+	}
+	_, port, _ := net.SplitHostPort(strings.TrimPrefix(u, "https://"))
+	h := heads()[0]
+	if !strings.HasPrefix(h, "CONNECT localhost:"+port+" HTTP/1.1\r\n") ||
+		!strings.Contains(h, "\r\nProxy-Authorization: Basic dTpzZWNyZXQ=\r\n") {
+		t.Fatalf("CONNECT: %q", h)
+	}
+	// the environment only with Env
+	t.Setenv("https_proxy", "http://127.0.0.1:1")
+	if _, err := Request(u+"/hello", &RequestOpts{CA: root}); err != nil {
+		t.Fatalf("no Env: %v", err)
+	}
+	_, err = Request(u+"/hello", &RequestOpts{CA: root, Env: true})
+	if !errors.Is(err, ErrIO) {
+		t.Fatalf("Env: %v", err)
+	}
+	if _, err := Request(u+"/hello", &RequestOpts{CA: root, Env: true,
+		NoProxy: "localhost"}); err != nil {
+		t.Fatalf("NoProxy: %v", err)
+	}
+	_, err = Request(u+"/", &RequestOpts{CA: root, Proxy: "http://u:secret@h/p"})
+	if !errors.Is(err, ErrArg) || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("bad proxy URL: %v", err)
 	}
 }
 
