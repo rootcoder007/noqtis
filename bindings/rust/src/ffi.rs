@@ -69,7 +69,18 @@ pub struct Rep {
     _p: [u8; 0],
 }
 
+/// nqprogfn, nqstopfn, nqtmpfn and nqrngfn (noqtis.h)
+pub type Progfn = extern "C" fn(c_int, u64, u64, *mut std::os::raw::c_void);
+pub type Stopfn = extern "C" fn(*mut std::os::raw::c_void) -> c_int;
+pub type Tmpfn = extern "C" fn(c_int, *const c_char, *mut std::os::raw::c_void);
+pub type Rngfn = extern "C" fn(*mut u8, usize, *mut std::os::raw::c_void) -> c_int;
+
 extern "C" {
+    pub fn nqsetprog(f: Option<Progfn>, user: *mut std::os::raw::c_void) -> c_int;
+    pub fn nqsetstop(f: Option<Stopfn>, user: *mut std::os::raw::c_void) -> c_int;
+    pub fn nqsettmp(f: Option<Tmpfn>, user: *mut std::os::raw::c_void) -> c_int;
+    pub fn nqdsettmp(f: Option<Tmpfn>, user: *mut std::os::raw::c_void) -> c_int;
+    pub fn nqsetrng(f: Option<Rngfn>, user: *mut std::os::raw::c_void) -> c_int;
     pub fn nqerr(err: c_int) -> *const c_char;
     pub fn nqver() -> *const c_char;
     pub fn nqselftest() -> c_int;

@@ -315,6 +315,19 @@ read only when asked. There are no cookies and no compression. See the guide `do
 let r = noqtis::web::get("https://data.police.uk/api/forces")?;
 ```
 
+## Hooks
+
+`hooks::with(Hooks { progress, stop, tmp, rng }, || ...)` sets functions
+the library calls during a call, and sets the ones before back when the
+closure returns. `progress` is told how far a seal, a check or an
+SLH-DSA signature has gone; `stop` returning `true` ends the call with
+`Code::Stopped`, and a seal then writes nothing; `tmp` is told of each
+temporary file; `rng` fills a buffer and replaces the random source, for
+tests and test vectors only. A panic in a hook never unwinds through the
+library: the call is asked to stop and `with` resumes the panic. A random
+source that fails makes the call fail with `Code::Rand`. The allocation
+hook is not offered: Rust owns its memory.
+
 ## Errors
 
 Every failure is a `noqtis::Error`: `code()` is the library's `NQE*`

@@ -28,6 +28,7 @@ pub mod cap;
 pub mod card;
 pub mod data;
 pub mod dsse;
+pub mod hooks;
 pub mod kem;
 pub mod keyfile;
 pub mod mail;
@@ -49,7 +50,8 @@ pub enum Code {
     Verify,
     /// Input is not in the encoding the standard defines (NQEDEC).
     Decode,
-    /// The operating system's random source failed (NQERNG).
+    /// The random source failed (NQERNG): the operating system's, or
+    /// the one [`hooks::with`] set.
     Rand,
     /// An allocation failed (NQEMEM).
     Mem,
