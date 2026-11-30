@@ -39,7 +39,8 @@ static int lsn(char *p, size_t pn) {
   (void)setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
   memset(&a, 0, sizeof a);
   a.sin_family = AF_INET;
-  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  /* 127.0.0.1 (no INADDR_LOOPBACK in POSIX) */
+  a.sin_addr.s_addr = htonl(0x7f000001u);
   if (bind(s, (struct sockaddr *)&a, sizeof a) != 0 || listen(s, 4) != 0 ||
       getsockname(s, (struct sockaddr *)&a, &al) != 0) {
     close(s);

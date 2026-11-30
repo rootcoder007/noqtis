@@ -225,7 +225,7 @@ static int macres(SecCertificateRef c, SecTrustSettingsDomain d) {
       const void *oid;
       int ssl = 0;
       if (CFGetTypeID(pol) != SecPolicyGetTypeID()) continue;
-      pp = SecPolicyCopyProperties((SecPolicyRef)pol);
+      pp = SecPolicyCopyProperties((SecPolicyRef)(uintptr_t)pol);
       if (pp == NULL) continue;
       oid = CFDictionaryGetValue(pp, kSecPolicyOid);
       ssl = oid != NULL && CFEqual(oid, kSecPolicyAppleSSL);
@@ -303,7 +303,7 @@ static int macroot(uint8_t **b, size_t *n, size_t *cap) {
     CFIndex i, m = all[k] != NULL ? CFArrayGetCount(all[k]) : 0;
     for (i = 0; i < m && rc == NQOK; i++) {
       SecCertificateRef c =
-          (SecCertificateRef)CFArrayGetValueAtIndex(all[k], i);
+          (SecCertificateRef)(uintptr_t)CFArrayGetValueAtIndex(all[k], i);
       CFDataRef der;
       int j, v = TUNSPEC, dup = 0;
       if (++seen > MACMAX) {
