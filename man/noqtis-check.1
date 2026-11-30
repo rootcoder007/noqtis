@@ -34,9 +34,8 @@ it reads and checks the seal
 .Pa noqtis.sig ,
 checks that the SHA-256 of
 .Pa noqtis.json
-is the one in the seal, verifies the signature over the exact bytes of
-.Pa noqtis.json ,
-then lists the folder and checks every listed file (present, a regular
+(in formats 2 and 3, of its head) is the one in the seal, verifies the
+signature over those exact bytes, then lists the folder and checks every listed file (present, a regular
 file, the size, the SHA-256 and the SHA3-256) and that no file is present
 that the manifest does not list.
 .Pp
@@ -287,9 +286,10 @@ and
 do not apply.
 .It Fl -keys Ar file
 A key statement from
-.Xr noqtis-rotate 1
+.Xr noqtis-rotate 1 ,
+.Xr noqtis-revoke 1
 or
-.Xr noqtis-revoke 1 ,
+.Xr noqtis-expire 1 ,
 up to 32 times; it needs
 .Fl p .
 The statements are followed from the
@@ -327,21 +327,34 @@ exists, is a regular file (not a link) and is at most 1 MiB.
 .It Cm seal.parse , seal.canonical
 It is a JSON object in canonical form (RFC 8785).
 .It Cm seal.fields
-It has exactly the fields of
+It has exactly the fields of its format,
 .Ql noqtis-seal-1 ,
+.Ql noqtis-seal-2
+or
+.Ql noqtis-seal-3 ,
 with the right types;
 .Ql manifest_sha256
-is 64 lower-case hex digits.
+(format 1) or
+.Ql head_sha256
+(formats 2 and 3) is 64 lower-case hex digits.
 .It Cm seal.format
 .Ql format
 is
-.Ql noqtis-seal-1 .
+.Ql noqtis-seal-1 ,
+.Ql noqtis-seal-2
+or
+.Ql noqtis-seal-3 .
 .It Cm seal.alg
 .Ql alg
-names a signature algorithm noqtis knows.
+names a post-quantum signature algorithm noqtis knows: ML-DSA, SLH-DSA
+or a hybrid; Ed25519 alone fails.
 .It Cm seal.context
 .Ql context
-is at most 255 bytes.
+is the capsule context of the seal's format:
+.Ql noqtis-capsule-1 ,
+.Ql noqtis-capsule-2
+or
+.Ql noqtis-capsule-3 .
 .It Cm seal.key , seal.signature
 .Ql public_key
 and
@@ -352,13 +365,16 @@ are base64 of the algorithm's sizes.
 exists, is a regular file and is at most 512 MiB.
 .It Cm manifest.digest
 Its SHA-256 is the seal's
-.Ql manifest_sha256 .
+.Ql manifest_sha256 ;
+in formats 2 and 3 the SHA-256 of its head is the seal's
+.Ql head_sha256 .
 .It Cm key
 Whether the key was pinned with
 .Fl p .
 .It Cm signature
 The signature verifies over the exact bytes of
-.Pa noqtis.json .
+.Pa noqtis.json ,
+or of its head in formats 2 and 3.
 .It Cm timestamp
 Present only when the seal has a timestamp or
 .Fl -anchor
@@ -375,22 +391,26 @@ The folder could be listed within the limits.
 .It Cm file
 One row per listed file.
 .It Cm manifest.parse , manifest.canonical , manifest.fields
-The manifest is canonical JSON with exactly the fields of
-.Ql noqtis-capsule-1 .
+The manifest is canonical JSON with exactly the fields of its format;
+in format 3 no two entries have the same salt.
 .It Cm manifest.format , manifest.created , manifest.order
 .Ql format
 is
-.Ql noqtis-capsule-1
-(or
+.Ql noqtis-capsule-1 ,
+or
 .Ql noqtis-capsule-2
+or
+.Ql noqtis-capsule-3
 under a
 .Ql noqtis-seal-2
-seal),
+or
+.Ql noqtis-seal-3
+seal,
 .Ql created
 is an RFC 3339 UTC time, and the files are sorted by path with no repeats.
 .It Cm manifest.merkle
-Format 2: the Merkle tree over the file entries has the root and leaf
-count the signed head gives.
+Formats 2 and 3: the Merkle tree over the file entries has the root and
+leaf count the signed head gives.
 .It Cm lineage
 With
 .Fl -lineage :
@@ -424,8 +444,10 @@ what the check left out; never a failure.
 With
 .Fl -proof :
 the proof is canonical JSON with exactly the fields of
-.Ql noqtis-proof-1 ,
-and each entry's audit path leads to the signed root.
+.Ql noqtis-proof-1
+(of a format 2 capsule) or
+.Ql noqtis-proof-2
+(of a format 3 capsule), and each entry's audit path leads to the signed root.
 .It Cm path
 One row per refused, non-normal, duplicate or too long path, and per two
 paths that differ only in case.
