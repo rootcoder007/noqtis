@@ -6,6 +6,8 @@
  * oversized heads and bodies), redirects and their rules, the sink, the
  * caller's header lines and URLs. TLS itself is tested by ttls*.c and
  * tests/tls/srv.sh. */
+#define _POSIX_C_SOURCE 200809L /* setenv */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -647,6 +649,18 @@ static void clean(const nqhres *r) {
   NQTCHK(strstr(r->why, "dTpzZWNyZXQ") == NULL);
 }
 
+/* sets the variable name to v, or removes it for NULL */
+static void env(const char *name, const char *v) {
+#ifdef _WIN32
+  _putenv_s(name, v != NULL ? v : "");
+#else
+  if (v != NULL)
+    setenv(name, v, 1);
+  else
+    unsetenv(name);
+#endif
+}
+
 static void tproxy(void) {
   static const site s[] = {
       {"px.test", "3128", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", 0},
@@ -831,12 +845,51 @@ static void tproxy(void) {
     }
     NQTEQI(nqhnop(NULL, "a.test"), 0);
   }
-  /* the environment is read only with NQHENV: with it, and no variable
-   * set here, the request goes direct (tests/tls/srv.sh sets them) */
+  /* the environment is read only with NQHENV, and only when proxy and
+   * noproxy are NULL: http_proxy for http; https_proxy, then
+   * HTTPS_PROXY for https; no_proxy, then NO_PROXY */
   o.proxy = NULL;
+  o.noproxy = NULL;
+  env("http_proxy", "px.test:3128");
+  env("https_proxy", NULL);
+  env("HTTPS_PROXY", "socks5://u:secret@px.test");
+  env("no_proxy", NULL);
+  env("NO_PROXY", NULL);
   NQTEQI(run(s, 2, 0, "http://a.test/", &o, &r, &sc), NQOK);
   NQTCHK(strncmp(sc.req[0], "GET / HTTP/1.1\r\n", 16) == 0);
   nqhfree(&r);
+  o.fl = NQHENV;
+  NQTEQI(run(s, 2, 0, "http://a.test/", &o, &r, &sc), NQOK);
+  NQTCHK(strncmp(sc.req[0], "GET http://a.test/ HTTP/1.1\r\n", 29) == 0);
+  nqhfree(&r);
+  env("no_proxy", "a.test");
+  NQTEQI(run(s, 2, 0, "http://a.test/", &o, &r, &sc), NQOK);
+  NQTCHK(strncmp(sc.req[0], "GET / HTTP/1.1\r\n", 16) == 0);
+  nqhfree(&r);
+  env("no_proxy", "");
+  env("NO_PROXY", "a.test");
+  NQTEQI(run(s, 2, 0, "http://a.test/", &o, &r, &sc), NQOK);
+  NQTCHK(strncmp(sc.req[0], "GET / HTTP/1.1\r\n", 16) == 0);
+  nqhfree(&r);
+  env("NO_PROXY", NULL);
+  /* https: an empty https_proxy falls through to HTTPS_PROXY, named
+   * (and its password not shown) when it is refused */
+  env("https_proxy", "");
+  NQTEQI(run(s, 2, 0, "https://a.test/", &o, &r, &sc), NQENOSUP);
+  NQTCHK(strncmp(r.why, "HTTPS_PROXY: ", 13) == 0);
+  NQTCHK(strstr(r.why, "secret") == NULL);
+  clean(&r);
+  nqhfree(&r);
+  env("https_proxy", "socks5://px.test");
+  NQTEQI(run(s, 2, 0, "https://a.test/", &o, &r, &sc), NQENOSUP);
+  NQTCHK(strncmp(r.why, "https_proxy: ", 13) == 0);
+  clean(&r);
+  nqhfree(&r);
+  env("http_proxy", NULL);
+  env("https_proxy", NULL);
+  env("HTTPS_PROXY", NULL);
+  env("no_proxy", NULL);
+  o.fl = 0;
 }
 
 int main(void) {
