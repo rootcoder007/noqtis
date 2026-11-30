@@ -147,5 +147,15 @@ test('synth, calibrate, chunks, schema checks', () => {
   const p = data.piece(ch, bad, 2048);
   assert.equal(p.ok, false);
   assert.equal(p.rows[0].check, 'chunk');
+  // the whole file (nqdpieceat)
+  assert.equal(data.whole(ch, big).ok, true);
+  assert.equal(data.whole(JSON.parse(ch), big.subarray(0, 4000)).ok, false);
+  const bw = big.slice();
+  bw[3000] ^= 1;
+  const w = data.whole(ch, bw);
+  assert.equal(w.ok, false);
+  assert.equal(w.rows[0].check, 'chunk');
+  assert.equal(code(() => data.whole('{}', big)), codes.EDEC);
+  assert.equal(code(() => data.whole('x', big)), codes.EDEC);
   assert.equal(code(() => data.chunks(big, 'big.bin', 10)), codes.EARG);
 });

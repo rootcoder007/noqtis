@@ -62,6 +62,7 @@ async function main(): Promise<void> {
     data.env('{}', { packages: await Promise.resolve(packages('.')) }) +
     data.calibrate('{}', ['x']) + data.chunks('x', 'f', 1024);
   const pc: boolean = data.piece('{}', 'x', 0).ok;
+  const wh: boolean = data.whole('{}', 'x').ok;
   const sy: string = data.synth('{}', new Map(), 'f', 7).record;
   const rec: string = data.add(null, new Map([['a.csv', 'x\n1\n']]), 'a.csv');
   const ad: { kind: string; url: string }[] = data.addrs(rec, 'a.csv');

@@ -221,7 +221,7 @@ streams; `kem.seal` and `kem.open` a message; `sign.mu`, `signmu` and
 and `cteq` the primitives. `capsule.inspect`, `sealWhy`, `tsreq`, `tsput`,
 `ersreq`, `ersput`, `pack`, `unpack` and `chain` reach the rest of the
 capsule functions (on files in memory, returning what changed);
-`data.key`, `del`, `synth`, `calibrate`, `chunks`, `piece`, `commit`,
+`data.key`, `del`, `synth`, `calibrate`, `chunks`, `piece`, `whole`, `commit`,
 `reveal`, `commitment`, `cite`, `report` and `env` the rest of the data
 layer (`noqtis/node`'s `packages()` reads a `package-lock.json` for
 `env`).

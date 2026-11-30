@@ -2669,6 +2669,30 @@ export const data = Object.freeze({
     }));
   },
 
+  /**
+   * Checks data, the whole file of a "chunks" element, against the
+   * element: every chunk, and a file shorter than recorded fails
+   * (nqdpieceat). { ok, code, rows }.
+   */
+  whole(element, data) {
+    const j = elem(element);
+    let path;
+    try {
+      path = JSON.parse(j).path;
+    } catch {
+      path = undefined;
+    }
+    if (typeof path !== 'string') {
+      throw new NoqtisError(CODES.EDEC, 'element: not a "chunks" element');
+    }
+    return withdir(new Map([[path, data]]), (dir) => run((h) => {
+      const rp = h.alloc(4);
+      M.HEAPU32[rp >>> 2] = 0;
+      return dreport(h, M._nqdpieceat(h.str(j), enc.encode(j).length,
+        h.str(dir), h.str(path), rp), rp);
+    }));
+  },
+
   /** The commitment to m under salt (16 to 1,024 bytes): 64 hex digits. */
   commitment(salt, m) {
     const s = key(salt, 'salt');

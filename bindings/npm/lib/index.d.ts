@@ -711,6 +711,11 @@ export const data: {
    * (a multiple of its chunk), against the element: { ok, code, rows }.
    */
   piece(element: Element, piece: Data, off?: number): DReport;
+  /**
+   * Checks data, the whole file of a "chunks" element, against the
+   * element: every chunk, and a file shorter than recorded fails.
+   */
+  whole(element: Element, data: Data): DReport;
   /** The commitment to m under salt (16 to 1,024 bytes): 64 hex digits. */
   commitment(salt: Bytes, m: Data): string;
   /**
