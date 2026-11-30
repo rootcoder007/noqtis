@@ -10,6 +10,25 @@ test_that("nqhreq refuses what it must, without a network", {
   expect_error(nqhreq("https://user@example.org/"), "host")
 })
 
+test_that("proxy options are checked, the password never shown", {
+  expect_error(nqhreq("https://example.org/", proxy = "socks5://h:1"),
+               "SOCKS")
+  e <- tryCatch(nqhreq("https://example.org/",
+                       proxy = "http://u:secret@h/p"),
+                error = conditionMessage)
+  expect_match(e, "path")
+  expect_false(grepl("secret", e))
+  expect_error(nqhreq("https://example.org/", proxy = 1), "proxy")
+  old <- Sys.getenv("https_proxy", NA)
+  on.exit(if (is.na(old)) Sys.unsetenv("https_proxy") else
+    Sys.setenv(https_proxy = old))
+  Sys.setenv(https_proxy = "https://u:secret@h:1")
+  e <- tryCatch(nqhreq("https://example.org/", env = TRUE),
+                error = conditionMessage)
+  expect_match(e, "https_proxy.*over TLS")
+  expect_false(grepl("secret", e))
+})
+
 test_that("a server that never answers times out (loopback only)", {
   s <- NULL
   for (p in sample(40000:59999, 5)) {
@@ -38,6 +57,11 @@ test_that("nqhreq against OpenSSL's s_server on the loopback", {
             "-cert", file.path(pki, "rsa.pem"), "-key", file.path(pki, "rsa.key"),
             "-cert_chain", file.path(pki, "inter.pem"))
   system2("openssl", args, stdout = log, stderr = log, wait = FALSE)
+  # without env = TRUE the variables are not read
+  old <- Sys.getenv("https_proxy", NA)
+  on.exit(if (is.na(old)) Sys.unsetenv("https_proxy") else
+    Sys.setenv(https_proxy = old), add = TRUE)
+  Sys.setenv(https_proxy = "http://127.0.0.1:1")
   for (i in 1:50) {
     if (any(grepl("ACCEPT", readLines(log, warn = FALSE)))) break
     Sys.sleep(0.1)

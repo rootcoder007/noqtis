@@ -2364,10 +2364,12 @@ static int fsink(void *u, const uint8_t *b, size_t n) {
 
 /* nqhreq: url, method, header lines (one string or NULL), body (raw or
  * NULL), anchors (raw or NULL), max (double), times (3 integers), hops,
- * flags, file (NULL or a path the 2xx body is written to). A list:
+ * flags, file (NULL or a path the 2xx body is written to), proxy and
+ * noproxy (NULL or one string). A list:
  * code, body, head, url, tls (version, suite, group, ems). */
 static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
-                  SEXP max, SEXP tm, SEXP hops, SEXP fl, SEXP file) {
+                  SEXP max, SEXP tm, SEXP hops, SEXP fl, SEXP file,
+                  SEXP px, SEXP npx) {
   nqhopt o;
   nqhres r;
   FILE *f = NULL;
@@ -2397,6 +2399,18 @@ static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
   o.secs = INTEGER(tm)[2];
   o.hops = ival(hops, "hops");
   o.fl = (unsigned)ival(fl, "flags");
+  if (px != R_NilValue) {
+    if (TYPEOF(px) != STRSXP || XLENGTH(px) != 1 ||
+        STRING_ELT(px, 0) == NA_STRING)
+      Rf_error("'proxy' must be NULL or one string");
+    o.proxy = CHAR(STRING_ELT(px, 0));
+  }
+  if (npx != R_NilValue) {
+    if (TYPEOF(npx) != STRSXP || XLENGTH(npx) != 1 ||
+        STRING_ELT(npx, 0) == NA_STRING)
+      Rf_error("'noproxy' must be NULL or one string");
+    o.noproxy = CHAR(STRING_ELT(npx, 0));
+  }
   if (file != R_NilValue) {
     f = fopen(rpath(file), "wb");
     if (f == NULL) Rf_error("noqtis: cannot write the file");
@@ -2481,7 +2495,7 @@ static const R_CallMethodDef calls[] = {
   CDEF(Ckscert, 6), CDEF(Cksop, 4), CDEF(Cksexp, 2), CDEF(Cksimp, 3),
   CDEF(Cksurl, 1), CDEF(Cp11open, 1), CDEF(Cp11close, 1), CDEF(Cp11toks, 1),
   CDEF(Cp11login, 3), CDEF(Cp11keys, 1), CDEF(Cp11use, 8), CDEF(Cp11gen, 4),
-  CDEF(Chreq, 10),
+  CDEF(Chreq, 12),
   {NULL, NULL, 0}
 };
 

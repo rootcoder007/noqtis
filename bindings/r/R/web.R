@@ -8,13 +8,18 @@
 #' decompressed). Redirects are followed only on the same host and port
 #' (or from http on 80 to https on 443 of that host) unless `anyhost` is
 #' `TRUE`, and never from https to http; `headers` are not sent to
-#' another host. No cookies, no proxy.
+#' another host. No cookies. An `http://` proxy when `proxy` names one
+#' (or `env = TRUE` and the environment does): https goes through a
+#' CONNECT tunnel, the origin's certificate checked as without it; plain
+#' http in absolute form. SOCKS and TLS to the proxy are not supported.
 #'
 #' The trust anchors of the system are the PEM bundle the environment
 #' variable `SSL_CERT_FILE` names, else the first of the bundles Linux
 #' and the BSDs keep (`/etc/ssl/certs/ca-certificates.crt`,
-#' `/etc/pki/tls/certs/ca-bundle.crt`, ...) or macOS's
-#' `/etc/ssl/cert.pem`, else on Windows the ROOT certificate store.
+#' `/etc/pki/tls/certs/ca-bundle.crt`, ...); on macOS the roots the
+#' Keychain's trust settings make trusted for TLS servers (a root marked
+#' "Never Trust" left out, `/etc/ssl/cert.pem` only when they give none);
+#' on Windows the ROOT certificate store.
 #'
 #' @param url An `https://` URL (or `http://` with `plain = TRUE`).
 #' @param method `"GET"`, `"HEAD"`, `"POST"`, `"PUT"`, `"PATCH"`,
@@ -37,6 +42,18 @@
 #' @param tls13 TLS 1.3 only.
 #' @param ems TLS 1.2 only with the extended master secret (RFC 7627);
 #'   by default it is used whenever the server offers it.
+#' @param proxy `NULL`, or an `http://` proxy:
+#'   `"http://user:password@host:port"` (user, password and port
+#'   optional; port 1080 when none); `""` for none. The user name and
+#'   password go to the proxy only, never to the server, never into an
+#'   error message.
+#' @param noproxy `NULL`, or the hosts reached directly: names (each also
+#'   covers its subdomains), IP addresses or CIDR blocks, comma-separated,
+#'   or `"*"`.
+#' @param env Take a `NULL` `proxy` from the environment variables
+#'   `https_proxy` or `HTTPS_PROXY` (https) or `http_proxy` (http), and a
+#'   `NULL` `noproxy` from `no_proxy` or `NO_PROXY`. Without it no
+#'   variable is read.
 #'
 #' @return A list: `code` (the HTTP status of the final reply, any
 #'   status), `body` (a raw vector; empty when it went to `file`),
@@ -56,7 +73,8 @@
 nqhreq <- function(url, method = "GET", headers = NULL, body = NULL,
                    ca = NULL, file = NULL, max = 0, timeout = c(0, 0, 0),
                    hops = 0, plain = FALSE, anyhost = FALSE,
-                   tls13 = FALSE, ems = FALSE) {
+                   tls13 = FALSE, ems = FALSE, proxy = NULL,
+                   noproxy = NULL, env = FALSE) {
   stopifnot(is.character(url), length(url) == 1L,
             is.character(method), length(method) == 1L,
             is.numeric(timeout), length(timeout) == 3L,
@@ -71,9 +89,10 @@ nqhreq <- function(url, method = "GET", headers = NULL, body = NULL,
   if (is.character(ca)) ca <- charToRaw(ca)
   if (!is.null(file)) file <- path.expand(file)
   fl <- as.integer(isTRUE(plain)) + 2L * isTRUE(anyhost) +
-    4L * isTRUE(tls13) + 8L * isTRUE(ems)
+    4L * isTRUE(tls13) + 8L * isTRUE(ems) + 16L * isTRUE(env)
   r <- .Call(Chreq, url, method, h, body, ca, as.double(max),
-             as.integer(timeout), as.integer(hops), as.integer(fl), file)
+             as.integer(timeout), as.integer(hops), as.integer(fl), file,
+             proxy, noproxy)
   ln <- strsplit(r$head, "\r\n", fixed = TRUE)[[1L]][-1L]
   ln <- ln[nzchar(ln)]
   i <- regexpr(":", ln, fixed = TRUE)

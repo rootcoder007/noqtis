@@ -17,7 +17,10 @@ nqhreq(
   plain = FALSE,
   anyhost = FALSE,
   tls13 = FALSE,
-  ems = FALSE
+  ems = FALSE,
+  proxy = NULL,
+  noproxy = NULL,
+  env = FALSE
 )
 }
 \arguments{
@@ -54,6 +57,21 @@ and for the whole request; 0 for the defaults (30, 30, 300).}
 
 \item{ems}{TLS 1.2 only with the extended master secret (RFC 7627);
 by default it is used whenever the server offers it.}
+
+\item{proxy}{\code{NULL}, or an \verb{http://} proxy:
+\code{"http://user:password@host:port"} (user, password and port
+optional; port 1080 when none); \code{""} for none. The user name and
+password go to the proxy only, never to the server, never into an
+error message.}
+
+\item{noproxy}{\code{NULL}, or the hosts reached directly: names (each also
+covers its subdomains), IP addresses or CIDR blocks, comma-separated,
+or \code{"*"}.}
+
+\item{env}{Take a \code{NULL} \code{proxy} from the environment variables
+\code{https_proxy} or \code{HTTPS_PROXY} (https) or \code{http_proxy} (http), and a
+\code{NULL} \code{noproxy} from \code{no_proxy} or \code{NO_PROXY}. Without it no
+variable is read.}
 }
 \value{
 A list: \code{code} (the HTTP status of the final reply, any
@@ -74,14 +92,19 @@ reply is read whole (Content-Length, chunked, or to the end; never
 decompressed). Redirects are followed only on the same host and port
 (or from http on 80 to https on 443 of that host) unless \code{anyhost} is
 \code{TRUE}, and never from https to http; \code{headers} are not sent to
-another host. No cookies, no proxy.
+another host. No cookies. An \verb{http://} proxy when \code{proxy} names one
+(or \code{env = TRUE} and the environment does): https goes through a
+CONNECT tunnel, the origin's certificate checked as without it; plain
+http in absolute form. SOCKS and TLS to the proxy are not supported.
 }
 \details{
 The trust anchors of the system are the PEM bundle the environment
 variable \code{SSL_CERT_FILE} names, else the first of the bundles Linux
 and the BSDs keep (\verb{/etc/ssl/certs/ca-certificates.crt},
-\verb{/etc/pki/tls/certs/ca-bundle.crt}, ...) or macOS's
-\verb{/etc/ssl/cert.pem}, else on Windows the ROOT certificate store.
+\verb{/etc/pki/tls/certs/ca-bundle.crt}, ...); on macOS the roots the
+Keychain's trust settings make trusted for TLS servers (a root marked
+"Never Trust" left out, \verb{/etc/ssl/cert.pem} only when they give none);
+on Windows the ROOT certificate store.
 }
 \examples{
 \dontrun{
