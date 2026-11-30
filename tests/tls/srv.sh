@@ -65,7 +65,7 @@ check() {
   while :; do
     out=$("$cli" "$@" 2>&1 | head -1)
     case $out in
-    "fail: cannot connect"*) ;;
+    "fail: cannot connect"* | "noqtis get: "*": cannot connect"*) ;;
     *) break ;;
     esac
     t=$((t + 1))
@@ -247,6 +247,9 @@ if [ -n "$nq" ] && [ "$tlson" = on ]; then
   tcli=$cli
   cli=$nq
   serve $c -www $hg && check "get, TLS 1.3" "<HTML>*" get --ca $r $u:$port/
+  # IPv4 only: localhost names ::1 first on most systems, so the client
+  # must go on to the next address when the first one refuses
+  serve -4 $c -www && check "get, IPv4-only server" "<HTML>*" get --ca $r $u:$port/
   serve $c -www -alpn http/1.1 && check "get, ALPN http/1.1" "<HTML>*" get --ca $r $u:$port/
   serve $c -www -tls1_2 -no_ems && check "get, TLS 1.2 no EMS" "<HTML>*" get --ca $r $u:$port/
   serve $c -www -tls1_2 -no_ems && check "get --ems, TLS 1.2 no EMS" "noqtis get: *extended master secret*" get --ems --ca $r $u:$port/
