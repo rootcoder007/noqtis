@@ -37,6 +37,7 @@ export interface InitOptions {
 
 /** Loads the WebAssembly module; call (and await) once before anything else. */
 export function init(opts?: InitOptions): Promise<void>;
+/** The library version (nqver). */
 export function version(): string;
 /** The known-answer self-test; throws (code EKAT) when an answer differs. */
 export function selftest(): void;
@@ -56,6 +57,7 @@ export function algs(): AlgInfo[];
 /** SHAKE takes opts.length (default 32 for shake128, 64 for shake256). */
 export function hash(alg: HashAlg, data: Data, opts?: { length?: number }):
   Bytes;
+/** HMAC of data under key, with a SHA-2 or SHA-3 hash. */
 export function hmac(alg: Exclude<HashAlg, 'shake128' | 'shake256'>,
   key: Data, data: Data): Bytes;
 
@@ -257,9 +259,9 @@ export interface CheckOptions {
   anchors?: Bytes[];
   /** Check just these paths; "partial" rows say what was left out. */
   only?: string[];
-  /** Capsules among which a format 2 capsule's inputs are found by id. */
+  /** Capsules among which a format 3 or 2 capsule's inputs are found by id. */
   lineage?: Files[];
-  /** Key statements from capsule.rotate / capsule.revoke; need trust. */
+  /** Key statements from capsule.rotate, revoke or expire; need trust. */
   keys?: Data[];
   /** A proof from capsule.prove, checked instead of (or with) the files. */
   proof?: Data;

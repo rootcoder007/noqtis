@@ -56,34 +56,32 @@ after `init()` is synchronous.
 
 ## API
 
-| Call | Returns |
-|---|---|
-| `init({ wasm })` | a promise; `wasm` is noqtis.wasm as bytes, a `WebAssembly.Module` or a `Response`, and on Node, Deno and Bun also a path or `file:` URL; optional there (the package's own file is read), required in a browser |
-| `algs()` | every algorithm with its sizes in bytes: `{ name, kind: 'sign', publicKey, secretKey, signature }`, `{ name, kind: 'kem', publicKey, secretKey, ciphertext, sharedSecret }`, `{ name, kind: 'hash', digest }` |
-| `sign.keygen(alg, { seed })` | `{ publicKey, secretKey }`; `seed` is the standard's seed (xi, 32 bytes, for ML-DSA; SK.seed, SK.prf, PK.seed for SLH-DSA; the 32-byte private key for Ed25519; xi and the Ed25519 key, 64 bytes, for a hybrid) |
-| `sign.sign(alg, sk, msg, { ctx, deterministic, rnd, prehash })` | the signature (FIPS 204/205 encoding); `ctx` at most 255 bytes; `deterministic` uses all-zero per-signature randomness; `prehash` names a hash for HashML-DSA / HashSLH-DSA |
-| `sign.verify(alg, pk, msg, sig, { ctx, prehash })` | `true` or `false` (`false` also for a malformed signature) |
-| `kem.keygen(alg, { seed })` | `{ publicKey, secretKey }` |
-| `kem.encap(alg, pk)` | `{ ciphertext, sharedSecret }` |
-| `kem.decap(alg, sk, ct)` | the shared secret; a tampered ciphertext gives an unrelated secret, not an error (implicit rejection, as FIPS 203 and HQC require) |
-| `hash(alg, data, { length })` | the digest; `length` for SHAKE only |
-| `hmac(alg, key, data)` | HMAC with a SHA-2 or SHA-3 hash |
-| `random(n)` | `n` bytes from `crypto.getRandomValues` |
-| `capsule.seal(files, alg, sk, pk, { meta, time, format, inputs })` | `{ 'noqtis.json', 'noqtis.sig' }`; `format: 2` adds a Merkle tree over the files; `inputs: [{ name, id }]` records the capsules it was made from |
-| `capsule.check(files, { trust, anchors, only, lineage, keys, proof })` | `{ ok, code, checks: [{ check, ok, detail }] }` |
-| `capsule.id(files)` | the capsule's id, 32 bytes (nothing checked) |
-| `capsule.prove(files, paths)` | a proof (JSON bytes) that `paths` are in the format 3 or 2 capsule |
-| `capsule.files(files)` | `[{ path, size, sha256 }]` as the manifest lists them (nothing checked) |
-| `capsule.rotate(alg, sk, pk, newAlg, newSk, newPk, { at, reason })`, `capsule.revoke(alg, sk, pk, { at, reason })` | a key statement (JSON bytes) for `check`'s `keys` |
-| `idcard.make(alg, sk, pk, { name, orcid, email, url, affil }, { at })` | an identity card (JSON bytes) for the key, signed by it; the ORCID check digit is verified |
-| `idcard.verify(card, { trust })` | `{ name, orcid, email, url, affil, created, alg, publicKey, keySha256 }`, or `null` when it does not verify or is not `trust`'s |
-| `dsse.sign(alg, sk, pk, type, payload)` | a DSSE envelope (canonical JSON bytes) |
-| `dsse.verify(alg, pk, envelope)` | `{ payload, payloadType }`, or `null` when no signature verifies |
-| `keyfile.encode(alg, 'pub' \| 'sec', key)`, `keyfile.decode(text)` | the CLI's key file text, and back (`{ alg, kind, key }`) |
-| `sign.sxmake(alg, sk)`, `sign.sxcheck(alg, x)`, `sign.sxsize(alg)` | the version 2 secret-key container: the key with an integrity value that signing checks again; `keyfile` writes signature secret keys in it (`noqtis-key-2`) and reads it back |
-| `NoqtisError`, `codes`, `errmsg(code)` | errors carry the library's `NQE*` code in `.code` and its message |
-| `version()` | the library version |
-| `selftest()` | runs the library's known-answer self-test; throws (code `EKAT`) when an answer differs |
+- `init({ wasm })`: a promise; `wasm` is noqtis.wasm as bytes, a `WebAssembly.Module` or a `Response`, and on Node, Deno and Bun also a path or `file:` URL; optional there (the package's own file is read), required in a browser
+- `algs()`: every algorithm with its sizes in bytes: `{ name, kind: 'sign', publicKey, secretKey, signature }`, `{ name, kind: 'kem', publicKey, secretKey, ciphertext, sharedSecret }`, `{ name, kind: 'hash', digest }`
+- `sign.keygen(alg, { seed })`: `{ publicKey, secretKey }`; `seed` is the standard's seed (xi, 32 bytes, for ML-DSA; SK.seed, SK.prf, PK.seed for SLH-DSA; the 32-byte private key for Ed25519; xi and the Ed25519 key, 64 bytes, for a hybrid)
+- `sign.sign(alg, sk, msg, { ctx, deterministic, rnd, prehash })`: the signature (FIPS 204/205 encoding); `ctx` at most 255 bytes; `deterministic` uses all-zero per-signature randomness; `prehash` names a hash for HashML-DSA / HashSLH-DSA
+- `sign.verify(alg, pk, msg, sig, { ctx, prehash })`: `true` or `false` (`false` also for a malformed signature)
+- `kem.keygen(alg, { seed })`: `{ publicKey, secretKey }`
+- `kem.encap(alg, pk)`: `{ ciphertext, sharedSecret }`
+- `kem.decap(alg, sk, ct)`: the shared secret; a tampered ciphertext gives an unrelated secret, not an error (implicit rejection, as FIPS 203 and HQC require)
+- `hash(alg, data, { length })`: the digest; `length` for SHAKE only
+- `hmac(alg, key, data)`: HMAC with a SHA-2 or SHA-3 hash
+- `random(n)`: `n` bytes from `crypto.getRandomValues`
+- `capsule.seal(files, alg, sk, pk, { meta, time, format, inputs, saltKey })`: `{ 'noqtis.json', 'noqtis.sig' }`; format 3 by default, a Merkle tree over the files with a secret salt in each leaf (fresh unless `saltKey` is given), `format: 2` the same tree unsalted, `format: 1` the flat manifest; `inputs: [{ name, id }]` records the capsules it was made from
+- `capsule.check(files, { trust, anchors, only, lineage, keys, proof })`: `{ ok, code, checks: [{ check, ok, detail }] }`
+- `capsule.id(files)`: the capsule's id, 32 bytes (nothing checked)
+- `capsule.prove(files, paths)`: a proof (JSON bytes) that `paths` are in the format 3 or 2 capsule
+- `capsule.files(files)`: `[{ path, size, sha256 }]` as the manifest lists them (nothing checked)
+- `capsule.rotate(alg, sk, pk, newAlg, newSk, newPk, { at, reason })`, `capsule.revoke(alg, sk, pk, { at, reason })`, `capsule.expire(alg, sk, pk, { at, reason })`: a key statement (JSON bytes) for `check`'s `keys`
+- `idcard.make(alg, sk, pk, { name, orcid, email, url, affil }, { at })`: an identity card (JSON bytes) for the key, signed by it; the ORCID check digit is verified
+- `idcard.verify(card, { trust })`: `{ name, orcid, email, url, affil, created, alg, publicKey, keySha256 }`, or `null` when it does not verify or is not `trust`'s
+- `dsse.sign(alg, sk, pk, type, payload)`: a DSSE envelope (canonical JSON bytes)
+- `dsse.verify(alg, pk, envelope)`: `{ payload, payloadType }`, or `null` when no signature verifies
+- `keyfile.encode(alg, 'pub' | 'sec', key)`, `keyfile.decode(text)`: the CLI's key file text, and back (`{ alg, kind, key }`)
+- `sign.sxmake(alg, sk)`, `sign.sxcheck(alg, x)`, `sign.sxsize(alg)`: the version 2 secret-key container: the key with an integrity value that signing checks again; `keyfile` writes signature secret keys in it (`noqtis-key-2`) and reads it back
+- `NoqtisError`, `codes`, `errmsg(code)`: errors carry the library's `NQE*` code in `.code` and its message
+- `version()`: the library version
+- `selftest()`: runs the library's known-answer self-test; throws (code `EKAT`) when an answer differs
 
 Algorithm names are the standards' (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`,
 `SLH-DSA-SHA2-128s` ... `SLH-DSA-SHAKE-256f`, the hybrids
@@ -133,21 +131,23 @@ capsule.check(files, { proof, trust: pk }).ok;  // and the proven files
 
 A proof holds the seal, the manifest's head and each proven file's entry
 and Merkle audit path, and none of the other files' names, sizes or
-digests; of a format 3 capsule (salted leaves; the default of
-`capsule.seal`, whose salts are fresh unless `saltKey` makes them
-reproducible) nothing in it confirms a guess of another file, of a
-format 2 one (`format: 2`, for readers older than 0.3.0) its hashes do;
-`format: 1` writes the flat manifest of before 0.3.0.
+digests. Format 3, the default of `capsule.seal`, salts the leaves:
+the salts are fresh unless `saltKey` makes them reproducible, and
+nothing in a proof confirms a guess of another file. In a format 2
+capsule (`format: 2`, for readers older than 0.3.0) the proof's hashes
+do confirm such a guess. `format: 1` writes the flat manifest of
+before 0.3.0.
 `seal(..., { inputs: [{ name: 'raw', id: capsule.id(raw) }] })` records
 the capsules one was made from; `check(files, { lineage: [raw] })` finds
 each among those capsules by id and checks it, to 64 levels.
 `check(files, { only: ['data/a.csv'] })` checks just those files and says
 so in `partial` rows and in `partial: true` on the result.
 
-`capsule.rotate` and `capsule.revoke` write key statements; pass them to
-`check` as `keys` with `trust`. A seal by a key the trusted key was
-rotated to then checks, and a seal by a key rotated away or revoked
-needs a verified timestamp from before that time. Ed25519 alone cannot
+`capsule.rotate`, `capsule.revoke` and `capsule.expire` write key
+statements; pass them to `check` as `keys` with `trust`. A seal by a
+key the trusted key was rotated to then checks, and a seal by a key
+rotated away, revoked or expired needs a verified timestamp from before
+that time. Ed25519 alone cannot
 make statements, or seals.
 
 ## Identity cards

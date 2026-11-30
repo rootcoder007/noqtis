@@ -1439,9 +1439,9 @@ export const capsule = Object.freeze({
    * without it the seal's own key is accepted and the report says so),
    * `anchors` (DER certificates of TSA trust anchors, at most 32),
    * `only` (check just these paths; "partial" rows say what was left out),
-   * `lineage` (capsules, as files, among which a format 2 capsule's inputs
-   * are found by id and checked, to 64 levels), `keys` (key statements
-   * from capsule.rotate / capsule.revoke, at most 32; they need `trust`),
+   * `lineage` (capsules, as files, among which a format 3 or 2 capsule's
+   * inputs are found by id and checked, to 64 levels), `keys` (key statements
+   * from capsule.rotate, revoke or expire, at most 32; they need `trust`),
    * `proof` (a proof from capsule.prove: checked instead of the files,
    * which may then be null; given, the proven files are checked too).
    * Returns { ok, code, checks: [{ check, ok, detail }], partial }: ok when
