@@ -150,18 +150,17 @@ nqhreq("https://example.org/big.zip", file = "big.zip")
 
 The unit tests run the HTTP layer on scripted replies (framing,
 refusals, redirects, limits, sinks), the TLS 1.2 PRF on its published
-vectors, recorded TLS 1.2 sessions with every bit of every fifth
-handshake byte flipped; `tnet` shows that a peer that never answers, a
+vectors, and recorded TLS 1.2 sessions with every bit of every fifth
+handshake byte flipped. `tnet` shows that a peer that never answers, a
 peer that never reads and a name lookup that does not answer each end
-the request at its deadline; `tstk` runs the client on a 128 KiB thread
-stack; `tests/tls/srv.sh` runs the client and `noqtis get` against
-OpenSSL's `s_server` on the loopback, the proxy cases through a small
-CONNECT proxy (`tests/tls/pxy.c`), with an origin that shows the
-proxy's credentials never reach it, and each binding's tests run
-against a TLS server (and most against a proxy) of its own language on
-the loopback; `fuzz/fpxy` fuzzes the replies to CONNECT, proxy URLs and
-no-proxy lists. Nothing in
-the default tests uses the internet. With `NQNET=1` in the environment
+the request at its deadline. `tstk` runs the client on a 128 KiB thread
+stack. `tests/tls/srv.sh` runs the client and `noqtis get` against
+OpenSSL's `s_server` on the loopback, and the proxy cases through a
+small CONNECT proxy (`tests/tls/pxy.c`), with an origin that shows the
+proxy's credentials never reach it. Each binding's tests run against a
+TLS server (and most against a proxy) of its own language on the
+loopback. `fuzz/fpxy` fuzzes the replies to CONNECT, proxy URLs and
+no-proxy lists. Nothing in the default tests uses the internet. With `NQNET=1` in the environment
 `tests/tls/net.sh` fetches from public servers; the table of the hosts it
 reached, with the version, suite, group and key each used, is in
 `tests/tls/hosts.md`.
