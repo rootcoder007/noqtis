@@ -18,6 +18,8 @@
 .Op Fl -any-host
 .Op Fl -no-fallback
 .Op Fl -ems
+.Op Fl -proxy Ar url
+.Op Fl -noproxy Ar list
 .Ar url
 .Sh DESCRIPTION
 Makes one GET (or HEAD) request of
@@ -34,7 +36,13 @@ or those of
 The body goes to standard output as it arrives.
 Redirects (301, 302, 303, 307, 308; at most 5) are followed on the same
 server, never from https to http.
-No proxy, cookie or compression is used.
+No cookie or compression is used.
+An http:// proxy is used when
+.Fl -proxy
+names one, or else when the environment does (see
+.Sx ENVIRONMENT ) :
+https through a CONNECT tunnel, the server's certificate checked as
+without a proxy.
 .Bl -tag -width Ds
 .It Fl o , Fl -out Ar file
 Write the body to
@@ -72,6 +80,41 @@ Follow redirects to other hosts.
 Refuse TLS 1.2.
 .It Fl -ems
 Refuse TLS 1.2 without the extended master secret (RFC 7627).
+.It Fl -proxy Ar url
+The proxy,
+.Li http://[user[:password]@]host[:port]
+(port 1080 when none);
+.Qq
+for none, whatever the environment says.
+The user name and password go to the proxy only and are never printed.
+SOCKS and TLS to the proxy are not supported.
+.It Fl -noproxy Ar list
+The hosts reached directly: names (each also covers its subdomains), IP
+addresses or CIDR blocks, separated by commas, or
+.Qq * .
+.El
+.Sh ENVIRONMENT
+Unlike the library, which reads them only when asked
+.Pq Dv NQHENV ,
+.Nm
+follows these unless
+.Fl -proxy
+or
+.Fl -noproxy
+is given:
+.Bl -tag -width Ds
+.It Ev https_proxy , HTTPS_PROXY
+the proxy for https:// URLs.
+.It Ev http_proxy
+the proxy for http:// URLs (lower case only:
+.Ev HTTP_PROXY
+is not read, since a CGI request can set it).
+.It Ev no_proxy , NO_PROXY
+the hosts reached directly, as
+.Fl -noproxy .
+.It Ev SSL_CERT_FILE
+a PEM bundle used as the system's trust anchors
+.Pq Xr nqtlnew 3 .
 .El
 .Sh EXIT STATUS
 0 for a 2xx reply, 1 for any other status or a request that failed
@@ -80,6 +123,7 @@ formed), 2 on a usage error.
 .Sh EXAMPLES
 .Dl noqtis get -o data.csv https://data.ontario.ca/dataset.csv
 .Dl noqtis get -i -I https://www150.statcan.gc.ca/
+.Dl noqtis get --proxy http://proxy.example:3128 https://data.ontario.ca/
 .Sh SEE ALSO
 .Xr nqhreq 3 ,
 .Xr nqtlnew 3
