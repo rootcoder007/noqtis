@@ -46,6 +46,16 @@ const FNS = [
 
 const dec = new TextDecoder();
 
+// the caller's random source (withRandom), or null for getRandomValues
+let rsrc = null;
+
+/** Sets the random source (a function that fills a view), or null. */
+export function setrand(f) {
+  const o = rsrc;
+  rsrc = f;
+  return o;
+}
+
 /**
  * src: the module's bytes (ArrayBuffer or a view), a compiled
  * WebAssembly.Module, or a Response the caller fetched. rnd: an object
@@ -55,7 +65,7 @@ export async function instance(src, rnd) {
   if (!rnd || typeof rnd.getRandomValues !== 'function') {
     throw new Error('noqtis: crypto.getRandomValues is not available');
   }
-  const h = host((v) => rnd.getRandomValues(v));
+  const h = host((v) => (rsrc !== null ? rsrc(v) : rnd.getRandomValues(v)));
   const imports = { wasi_snapshot_preview1: h.imports };
   let inst;
   if (src instanceof WebAssembly.Module) {

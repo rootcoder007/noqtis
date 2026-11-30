@@ -250,6 +250,22 @@ const sig = pgp.sign(k.secretKey, 'a message', { mode: 'detached' });
 pgp.verify(k.certificate, sig, { content: 'a message' });   // null when it does not verify
 ```
 
+## Randomness, and what WebAssembly does not offer
+
+`withRandom(fill, body)` runs `body` with `fill(view)` as the random
+source, for tests and test vectors only; when `fill` throws, the call
+fails with `ERNG`, never with another source. These parts of the
+library are not in this package:
+
+- PKCS #11 tokens (`nqp11*`): the module loads no shared library.
+- The HTTPS client (`nqhreq`) and raw TLS: WebAssembly here has no
+  sockets.
+- The progress, stop and temporary file hooks (`nqsetprog`, `nqsetstop`,
+  `nqsettmp`): a call runs to its end on the one JavaScript thread, so
+  nothing could read the progress or ask to stop meanwhile, and the
+  temporary files live in the module's memory and go with the call.
+- The allocation hook (`nqsetal`): the module's memory is its own.
+
 ## Security notes
 
 The C library's HTTPS client (`nqhreq`) is not in this package:

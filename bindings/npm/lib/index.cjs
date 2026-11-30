@@ -53,6 +53,7 @@ module.exports = {
   gsivdec: (...a) => need().gsivdec(...a),
   hasher: (...a) => need().hasher(...a),
   ktHasher: (...a) => need().ktHasher(...a),
+  withRandom: (...a) => need().withRandom(...a),
   sign: Object.freeze({
     keygen: fwd('sign', 'keygen'),
     sign: fwd('sign', 'sign'),

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { init, sign, kem, keyfile, hash, hasher, blake2b, argon2id, cteq,
-  pbkdf2, algs, codes, NoqtisError } from '../lib/main.js';
+  pbkdf2, algs, codes, NoqtisError, withRandom, random } from '../lib/main.js';
 
 await init();
 
@@ -320,4 +320,34 @@ test('external mu, BLAKE2b, Argon2id', () => {
   assert.equal(cteq('abc', 'abc'), true);
   assert.equal(cteq('abc', 'abd'), false);
   assert.equal(cteq('a', 'ab'), false);
+});
+
+test('withRandom: the caller\'s random source, failing closed', async () => {
+  const fixed = (v) => { v.forEach((_, i) => { v[i] = i; }); };
+  assert.deepEqual(withRandom(fixed, () => random(4)), Uint8Array.of(0, 1, 2, 3));
+  const a = withRandom(fixed, () => sign.keygen('ML-DSA-65'));
+  const b = withRandom(fixed, () => sign.keygen('ML-DSA-65'));
+  assert.deepEqual(a.publicKey, b.publicKey);
+  assert.notDeepEqual(random(16), random(16));
+  // a source that throws: ERNG, with its error as the cause
+  const none = new Error('no entropy');
+  assert.throws(() => withRandom(() => { throw none; }, () => random(4)),
+    (e) => e instanceof NoqtisError && e.code === codes.ERNG && e.cause === none);
+  // the call's error caught in body: the source's error is thrown after
+  assert.throws(() => withRandom(() => { throw none; }, () => {
+    try { random(4); } catch { /* failed, as it must */ }
+    return 1;
+  }), (e) => e === none);
+  // nested: the outer source comes back; body's own error goes through
+  const r = withRandom(fixed, () => {
+    assert.deepEqual(withRandom((v) => v.fill(0), () => random(2)), new Uint8Array(2));
+    return random(2);
+  });
+  assert.deepEqual(r, Uint8Array.of(0, 1));
+  assert.throws(() => withRandom(fixed, () => { throw new RangeError('own'); }), RangeError);
+  // a promise: the source holds until it settles
+  assert.deepEqual(await withRandom(fixed, async () => random(3)), Uint8Array.of(0, 1, 2));
+  await assert.rejects(withRandom(fixed, async () => { throw new RangeError('x'); }), RangeError);
+  assert.notDeepEqual(random(16), random(16));
+  assert.throws(() => withRandom(1, () => 0), TypeError);
 });

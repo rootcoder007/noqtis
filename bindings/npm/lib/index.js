@@ -5,7 +5,7 @@
 // synchronous. Every buffer the wrapper places in WebAssembly memory is
 // wiped (nqwipe) before it is freed, on every path.
 
-import { instance } from './wasm.js';
+import { instance, setrand } from './wasm.js';
 
 const CODES = Object.freeze({
   OK: 0, EARG: -1, EBUF: -2, EVRFY: -3, EDEC: -4, ERNG: -5, EMEM: -6,
@@ -248,6 +248,56 @@ export function random(n) {
     check(M._nqrand(p, n));
     return h.get(p, n);
   });
+}
+
+/**
+ * Runs body() with fill(view), which fills a Uint8Array, as the
+ * library's random source, then sets the one before back (also when
+ * body throws, or when the promise it returns settles). For tests and
+ * deterministic test vectors only: every key, signature, salt and nonce
+ * made meanwhile comes from it, and so does any call made while a
+ * promise of body is pending. When fill throws, the call fails with
+ * ERNG (the library never falls back to another source), and the
+ * error is thrown when body is done, or is the cause of body's error.
+ */
+export function withRandom(fill, body) {
+  need();
+  if (typeof fill !== 'function' || typeof body !== 'function') {
+    throw new TypeError('noqtis: withRandom(fill, body) takes two functions');
+  }
+  let err;
+  const old = setrand((v) => {
+    try {
+      fill(v);
+    } catch (e) {
+      if (err === undefined) err = e;
+      throw e;
+    }
+  });
+  const done = (e) => {
+    setrand(old);
+    if (e !== undefined) {
+      if (err !== undefined && e instanceof Error && e.cause === undefined) {
+        e.cause = err;
+      }
+      throw e;
+    }
+    if (err !== undefined) throw err;
+  };
+  let r;
+  try {
+    r = body();
+  } catch (e) {
+    done(e);
+  }
+  if (r && typeof r.then === 'function') {
+    return r.then((v) => {
+      done();
+      return v;
+    }, (e) => done(e));
+  }
+  done();
+  return r;
 }
 
 // ---- hashes -------------------------------------------------------------
@@ -3577,5 +3627,6 @@ export const keystore = Object.freeze({
 export default {
   init, version, selftest, algs, random, hash, hmac, sign, kem, capsule, dsse,
   idcard, keyfile, data, armor, mail, pgp, keystore, NoqtisError, codes, errmsg, cteq, blake2b, argon2id,
-  pbkdf2, hasher, kt128, kt256, ktHasher, chacha20, sivenc, sivdec, gsivenc, gsivdec,
+  pbkdf2, hasher, kt128, kt256, ktHasher, withRandom, chacha20, sivenc,
+  sivdec, gsivenc, gsivdec,
 };

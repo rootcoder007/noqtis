@@ -163,6 +163,12 @@ export function pbkdf2(alg: Exclude<HashAlg, 'shake128' | 'shake256'>, pw: Data,
   salt: Data, iters: number, opts?: { length?: number }): Bytes;
 /** A digest of data given in pieces. */
 export function hasher(alg: HashAlg): Hasher;
+/**
+ * Runs body with fill as the library's random source, then sets the one
+ * before back. For tests and deterministic test vectors only. When fill
+ * throws, the call fails with ERNG and its error is thrown afterwards.
+ */
+export function withRandom<T>(fill: (view: Uint8Array) => void, body: () => T): T;
 /** KangarooTwelve (bits 128 or 256, default 128) of data given in pieces. */
 export function ktHasher(bits?: 128 | 256): KtHasher;
 
