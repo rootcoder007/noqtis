@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -319,6 +320,47 @@ func TestToken(t *testing.T) {
 	}
 	if _, err := tk.Generate("HQC-128", "x"); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("a key type tokens have not: %v", err)
+	}
+	// a folder sealed with the key on the token, in each format
+	c, src, z := t.TempDir(), t.TempDir(), t.TempDir()
+	must(0, os.WriteFile(filepath.Join(c, "a.txt"), []byte("data"), 0o644))
+	for f := 1; f <= 3; f++ {
+		if err := tk.Seal(k, c, f, `{"by":"token"}`, nil); err != nil {
+			t.Fatal(f, err)
+		}
+		if r, err := Check(c, &CheckOpts{Trust: pk}); err != nil || !r.OK() {
+			t.Fatalf("check of a token seal, format %d: %v", f, err)
+		}
+		must(0, os.Remove(filepath.Join(c, "noqtis.json")))
+		must(0, os.Remove(filepath.Join(c, "noqtis.sig")))
+	}
+	must(0, os.WriteFile(filepath.Join(src, "b.txt"), []byte("in"), 0o644))
+	if err := tk.Seal(k, src, 3, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	in := []Input{{ID: must(CapID(src)), Name: "src"}}
+	if err := tk.Seal(k, c, 3, "", in); err != nil {
+		t.Fatal(err)
+	}
+	if err := tk.Seal(kk, z, 3, "", nil); !errors.Is(err, ErrArg) {
+		t.Fatalf("a KEM key: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(z, "noqtis.sig")); err == nil {
+		t.Fatal("a failed seal wrote a file")
+	}
+	if err := tk.Seal(k, z, 1, "", in); !errors.Is(err, ErrArg) {
+		t.Fatalf("inputs in format 1: %v", err)
+	}
+	t2, err := OpenToken(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := t2.Seal(k, z, 3, "", nil); err == nil {
+		t.Fatal("a session with no login sealed")
+	}
+	t2.Close()
+	if err := t2.Seal(k, z, 3, "", nil); !errors.Is(err, ErrState) {
+		t.Fatalf("a closed token: %v", err)
 	}
 	ks, err := tk.Keys()
 	if err != nil || len(ks) < 2 {

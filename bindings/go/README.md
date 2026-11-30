@@ -258,8 +258,9 @@ text armor (RFC 7468), X.509 certificates for noqtis keys, and CMS and
 S/MIME messages, signed or encrypted. The `PGP` functions make version 6
 OpenPGP keys (RFC 9580) and sign, verify, encrypt and decrypt with them.
 The `Store` functions keep other people's public keys in a folder,
-certify them and carry them from one store to another. `OpenToken` signs
-and decapsulates with keys that stay on a PKCS #11 token.
+certify them and carry them from one store to another. `OpenToken` signs,
+decapsulates and seals a folder (`Token.Seal`) with keys that stay on a
+PKCS #11 token.
 
 ```go
 msg := []byte("a message")

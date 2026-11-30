@@ -226,3 +226,35 @@ func (t *Token) Generate(alg, label string) (TokenKey, error) {
 	}
 	return tokkey(&k), nil
 }
+
+// Seal seals dir in format (1, 2 or 3) as Seal1, Seal2 and Seal3 with
+// fresh salts do (meta and in as there; no inputs for format 1), with
+// the signature key k of the token: the key never leaves it, and the
+// public key in the seal is the token's. The signature is checked before
+// anything is written. A KEM key gives ErrArg, an Ed25519 key
+// ErrUnsupported.
+func (t *Token) Seal(k TokenKey, dir string, format int, meta string, in []Input) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	if format < 1 || format > 3 || format == 1 && len(in) > 0 {
+		return why(-1, "format: 1, 2 or 3; inputs need 2 or 3")
+	}
+	var m cmem
+	defer m.free()
+	d, err := m.str(dir)
+	if err != nil {
+		return err
+	}
+	var mt *C.char
+	if meta != "" {
+		if mt, err = m.str(meta); err != nil {
+			return err
+		}
+	}
+	ci, err := cinputs(&m, in)
+	if err != nil {
+		return err
+	}
+	return rc(C.nqp11seal(t.p, &k.k, d, C.int(format), mt, ci, C.size_t(len(in))))
+}

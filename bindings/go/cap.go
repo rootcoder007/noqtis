@@ -234,6 +234,25 @@ func report(c C.int, r *C.nqrep) (*Report, error) {
 	return out, nil
 }
 
+// cinputs is in as the C side takes it, in m; nil for none.
+func cinputs(m *cmem, in []Input) (*C.nqcin, error) {
+	if len(in) == 0 {
+		return nil, nil
+	}
+	ci := (*C.nqcin)(m.alloc(uintptr(len(in)), unsafe.Sizeof(C.nqcin{})))
+	cs := unsafe.Slice(ci, len(in))
+	for i, x := range in {
+		for j := range x.ID {
+			cs[i].id[j] = C.uint8_t(x.ID[j])
+		}
+		var err error
+		if cs[i].name, err = m.str(x.Name); err != nil {
+			return nil, err
+		}
+	}
+	return ci, nil
+}
+
 func seal(dir, alg string, sk, pk []byte, meta string, in []Input, ver int, skey []byte) error {
 	a, err := find(alg, "sign")
 	if err != nil {
@@ -255,18 +274,9 @@ func seal(dir, alg string, sk, pk []byte, meta string, in []Input, ver int, skey
 	if ver == 1 {
 		return rc(C.nqseal(d, C.nqsalg(a.ID), csk, sz(sk), cpk, sz(pk), mt, nil))
 	}
-	var ci *C.nqcin
-	if len(in) > 0 {
-		ci = (*C.nqcin)(m.alloc(uintptr(len(in)), unsafe.Sizeof(C.nqcin{})))
-		cs := unsafe.Slice(ci, len(in))
-		for i, x := range in {
-			for j := range x.ID {
-				cs[i].id[j] = C.uint8_t(x.ID[j])
-			}
-			if cs[i].name, err = m.str(x.Name); err != nil {
-				return err
-			}
-		}
+	ci, err := cinputs(&m, in)
+	if err != nil {
+		return err
 	}
 	if ver == 3 {
 		var ck *C.uint8_t
