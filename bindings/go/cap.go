@@ -98,13 +98,13 @@ type CheckOpts struct {
 	Anchors [][]byte
 	// Only makes a partial check of these paths ('/' separated).
 	Only []string
-	// Lineage lists capsule folders to find a format 2 capsule's inputs in.
+	// Lineage lists capsule folders to find a format 3 or 2 capsule's inputs in.
 	Lineage []string
 	// Stmts are key statements (noqtis-keys-1), at most 32; they need Trust.
 	Stmts [][]byte
 }
 
-// Input is an input of a format 2 capsule: the input capsule's id
+// Input is an input of a format 3 or 2 capsule: the input capsule's id
 // (CapID) and a short name for it (1 to 255 bytes of UTF-8).
 type Input struct {
 	ID   [32]byte

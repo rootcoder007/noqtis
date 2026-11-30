@@ -143,7 +143,7 @@ for _, row := range r.Failed() {
   every check passed. A nil `*CheckOpts` (or a nil `Trust`) accepts the
   key in the seal, and the `key` row says so. `CheckOpts` also takes TSA
   `Anchors` (DER), `Only` (a partial check: `Partial()` then says only some files were checked), `Lineage` (folders to find
-  a format 2 capsule's inputs in) and key statements (`Stmts`).
+  a format 3 or 2 capsule's inputs in) and key statements (`Stmts`).
 - `Seal` seals in format 3 with fresh salts and no inputs; `Seal1`
   writes format 1, as `Seal` did before 0.3.0, for older readers.
 - `Seal3(dir, alg, sk, pk, meta, inputs, saltKey)` seals in format 3 (a
@@ -179,12 +179,12 @@ with the one its holder published, or pass the key.
 
 `ReadKey`, `WriteKey`, `EncodeKey` and `DecodeKey` read and write the
 text key files `noqtis keygen` makes (`noqtis-key-1 <alg> <pub|sec>`,
-then base64), as strictly as the command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`, the
-version 2 container (`SxMake`: the key with an integrity value), and read
-back as that container, which every signing function takes in place of
-the key and checks again after signing, so that a change to any stored
-byte of the key is refused rather than signed with; a version 1 file
-still reads, as the key.
+then base64), as strictly as the command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`: the
+version 2 container of `SxMake`, which holds the key with an
+integrity value. Reading the file gives that container back. Every
+signing function takes it in place of the key and checks it again
+after signing, so a change to any stored byte of the key is refused
+rather than signed with. A version 1 file still reads, as the key.
 
 ```go
 k, err := noqtis.ReadKey("me", "sec")        // *Key{Alg, Kind, Key}
@@ -239,7 +239,7 @@ err = noqtis.Box("ML-KEM-768", kemPK, in, out, nil, 0)
 streams (`io.Writer`s where they take bytes); `KSeal` and `KOpen` a
 message; `Mu`, `SignMu` and `VerifyMu` ML-DSA with an external mu;
 `Blake2b`, `Argon2id`, `PBKDF2`, `CTEq` and `Wipe` the primitives. `SealWhy`,
-`TSReq`, `TSPut`, `ERSReq`, `ERSPut`, `Rotate`, `Revoke`, `DSSE` and
+`TSReq`, `TSPut`, `ERSReq`, `ERSPut`, `Rotate`, `Revoke`, `Expire`, `DSSE` and
 `DSSEVerify` reach the rest of the capsule functions; `SchemaCheckElem`,
 `Synth`, `Calibrate`, `Chunks`, `Piece`, `Commit`, `Reveal`,
 `Commitment`, `Cite`, `DataReport`, `Pack`, `Unpack`, `CheckPack`,
@@ -271,14 +271,15 @@ _, _, err = noqtis.PGPVerify(cert, sig, msg) // an error when it does not verify
 
 ## HTTPS
 
-`Get` and `Request` fetch with the library's own client (`nqhreq`), over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
-1.3, with the server's certificate checked against the system's trust
-anchors or a bundle given; redirects stay on the same server and never
-go from https to http; one deadline bounds the whole request. An
-http:// proxy with `RequestOpts.Proxy`, `NoProxy` and `Env` (CONNECT for https, the
-server's certificate checked as without it; the environment read only
-when asked); on macOS the Keychain's trust settings give the system's
-roots. No cookie or compression. See the guide `docs/guides/web.md` and
+`Get` and `Request` fetch with the library's own client (`nqhreq`), over
+TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+1.3. The server's certificate is checked against the system's trust
+anchors or a given bundle; on macOS the Keychain's trust settings
+give the system's roots. Redirects stay on the same server and never
+go from https to http, and one deadline bounds the whole request.
+`RequestOpts.Proxy`, `NoProxy` and `Env` set an http:// proxy: CONNECT for https, with the
+server's certificate checked as without a proxy, and the environment
+read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
 `docs/security.md` of the repository.
 
 ```go
@@ -292,7 +293,8 @@ Every failure is an `*noqtis.Error`: `Code` is the library's `NQE*`
 value (-1 for NQEARG, ...), `Msg` the library's message (`nqerr`) and
 `Why` what was wrong. `errors.Is(err, noqtis.ErrVerify)` (and `ErrArg`,
 `ErrBuf`, `ErrDecode`, `ErrRand`, `ErrMem`, `ErrIO`, `ErrUnsupported`,
-`ErrLimit`, `ErrState`) matches by code.
+`ErrLimit`, `ErrState`, `ErrFault`, `ErrSelfTest`, `ErrStopped`) matches
+by code.
 
 ## Notes
 
