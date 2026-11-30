@@ -81,8 +81,9 @@ g <- system.file("extdata", "capsule", package = "noqtis")
 attr(nqcheck(g), "ok")
 ```
 
-A format 2 capsule can also prove single files to a reader who should not
-see the others, and records the capsules it was made from:
+A capsule of format 3, the default, can also prove single files to a
+reader who should not see the others, and record the capsules it was
+made from:
 
 ```{r}
 d2 <- file.path(tempdir(), "model")
@@ -95,8 +96,8 @@ attr(nqcheck(NULL, k$pk, proof = p), "ok")
 attr(nqcheck(d2, k$pk, lineage = g), "ok")
 ```
 
-`nqrotate()` and `nqrevoke()` write key statements that `nqcheck(keys = )`
-follows, and `nqdsse()` signs a DSSE envelope, the wrapper in-toto and
+`nqrotate()`, `nqrevoke()` and `nqexpire()` write key statements that
+`nqcheck(keys = )` follows, and `nqdsse()` signs a DSSE envelope, the wrapper in-toto and
 SLSA use.
 
 ## Randomness

@@ -36,16 +36,25 @@ GROUPS = [
     ("capsules", "Capsules: sealing a folder and checking it later",
      "Sealing every file of a folder under one signature, checking it, proving some files without the rest, bundling capsules and comparing two of them.",
      ["nqseal", "nqinspect", "nqcapid", "nqpack", "nqdiff"]),
+    ("mail-and-keys", "Mail, OpenPGP, the key store and tokens",
+     "Signing and encrypting for people, in the formats mail and key tools read: text armor, X.509 certificates with CMS and S/MIME, OpenPGP, a store of other people's keys, and keys that stay on a token.",
+     ["nqarmor", "nqcert", "nqcmssign", "nqpgpkeygen", "nqksadd", "nqtoken"]),
     ("timestamps", "Timestamps and evidence records",
      "Asking a time-stamping authority to date a capsule, and renewing that evidence so it outlives the algorithms it was made with.",
      ["nqtsreq"]),
     ("data-records", "Data records: sources, schemas, drift and the environment",
      "What a capsule says of its data: where each file came from, the schema of its tables, summaries that show drift later, the environment of the run, and commitments.",
      ["nqdata", "nqdaddr", "nqschema", "nqdpin", "nqdparse", "nqdenv", "nqdcommit"]),
-    ("the-library", "The library: algorithms, version and self-test",
-     "Which algorithms the bundled library has and their sizes, its version, and the known-answer test that shows it computes them correctly.",
-     ["nqalgs", "nqver", "nqselftest"]),
+    ("the-library", "The library: algorithms, version, self-test and HTTPS",
+     "Which algorithms the bundled library has and their sizes, its version, the known-answer test that shows it computes them correctly, and its own HTTPS client.",
+     ["nqalgs", "nqver", "nqselftest", "nqhreq"]),
 ]
+
+# pages whose example R CMD check does not run (\dontrun): shown, not run
+NOTRUN = {
+    "nqtoken": "The example needs a token, so it is shown and not run.",
+    "nqhreq": "The example needs the network, so it is shown and not run.",
+}
 
 HEAD = '''---
 title: "{title}"
@@ -89,9 +98,16 @@ for name, title, lead, names in GROUPS:
         fns = [a for a in p["aliases"] if a in exports]
         shown |= set(fns)
         desc = re.sub("[‘’]", "`", p["desc"])
+        ex, opt = p["ex"], ""
+        if n in NOTRUN:
+            ex = "\n".join(l[4:] if l.startswith("##D ") else l
+                           for l in ex.splitlines()
+                           if not l.startswith(("## Not run", "## End(Not run)")))
+            opt = ", eval = FALSE"
+            desc += " " + NOTRUN[n]
         body += ["## %s" % p["title"].rstrip("."), "",
                  "%s: %s" % (", ".join("`%s()`" % f for f in fns), desc), "",
-                 "```{r %s}" % n, p["ex"], "```", ""]
+                 "```{r %s%s}" % (n, opt), ex.strip("\n"), "```", ""]
     (repo / "vignettes" / (name + ".Rmd")).write_text(
         (HEAD.format(title=title, lead=lead) + "\n".join(body)).rstrip("\n") + "\n", encoding="utf-8")
     print("%-20s %d pages" % (name, len(names)))

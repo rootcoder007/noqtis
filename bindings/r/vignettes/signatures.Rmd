@@ -77,7 +77,7 @@ unlink(f)
 
 ## ML-DSA with an external mu
 
-`nqmu()`, `nqsignmu()`, `nqverifymu()`: `nqmu()` computes the 64-byte message representative mu of FIPS 204 for a message under a public key, as `nqsign()` computes it, so that a large message can be hashed apart from where the secret key is (a token, a hardware module). `nqsignmu()` signs that mu: the signature is the one `nqsign()` gives for the message with the same randomness. `nqverifymu()` checks a signature against a mu.
+`nqmu()`, `nqsignmu()`, `nqverifymu()`: `nqmu()` computes the 64-byte message representative mu of FIPS 204 for a message under a public key, as `nqsign()` computes it, so that a large message can be hashed apart from where the secret key is (a token, a hardware module). `nqsignmu()` signs that mu: the signature is the one `nqsign()` gives for the message with the same randomness. `nqverifymu()` checks a signature against a mu. In symbols, mu = SHAKE256(tr || 0x00 || |ctx| || ctx || M, 64 bytes) with tr = SHAKE256(pk, 64 bytes), or with 0x01, the hash's DER object identifier and the hash of M in place of 0x00 and M for a pre-hash. They call the library's `nqsmu()`, `nqsignmu()` and `nqvrfymu()`.
 
 ```{r nqmu}
 k <- nqkeygen("ML-DSA-44")

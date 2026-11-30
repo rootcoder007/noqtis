@@ -55,11 +55,11 @@ sig <- nqsignfile("big.csv", sk, "ML-DSA-65")   # 64 KiB at a time
 nqbox("big.csv", "big.csv.nqk", kem$pk, "ML-KEM-768")
 ```
 
-`nqwritekey()` writes a signature secret key as `noqtis-key-2`, the
-version 2 container of `nqsxmk()` (the key with an integrity value that
-every signature checks again), and `nqreadkey()` returns that container,
-which the signing functions take in place of the key; a version 1 file
-still reads, as the key.
+`nqwritekey()` writes a signature secret key as `noqtis-key-2`: the
+version 2 container of `nqsxmk()`, which holds the key with an
+integrity value that every signature checks again. `nqreadkey()`
+returns that container, and the signing functions take it in place of
+the key. A version 1 file still reads, as the key.
 
 `nqpwenc2(sk, pass, kdf = "pbkdf2")` gives the protected key (noqtis-pwkey-1, the body of such a key file) under
 PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id; `nqpwdec()`
@@ -101,14 +101,15 @@ nqpgpverify(k$pub, sig, charToRaw("a message"))
 
 ## HTTPS
 
-`nqhreq()` fetches with the library's own client, over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
-1.3, with the server's certificate checked against the system's trust
-anchors or a bundle given; redirects stay on the same server and never
-go from https to http; one deadline bounds the whole request. An
-http:// proxy with `proxy`, `noproxy` and `env = TRUE` (CONNECT for https, the
-server's certificate checked as without it; the environment read only
-when asked); on macOS the Keychain's trust settings give the system's
-roots. No cookie or compression. See the guide `docs/guides/web.md` and
+`nqhreq()` fetches with the library's own client, over
+TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+1.3. The server's certificate is checked against the system's trust
+anchors or a given bundle; on macOS the Keychain's trust settings
+give the system's roots. Redirects stay on the same server and never
+go from https to http, and one deadline bounds the whole request.
+`proxy`, `noproxy` and `env = TRUE` set an http:// proxy: CONNECT for https, with the
+server's certificate checked as without a proxy, and the environment
+read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
 `docs/security.md` of the repository.
 
 ```r
