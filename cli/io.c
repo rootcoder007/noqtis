@@ -1907,7 +1907,7 @@ char *ncabs(const char *p) {
       getcwd(cwd, sizeof cwd) != NULL) {
     o = (char *)malloc(strlen(cwd) + strlen(p) + 2);
     if (o != NULL)
-      sprintf(o, "%s/%s", cwd, p);
+      snprintf(o, strlen(cwd) + strlen(p) + 2, "%s/%s", cwd, p);
     return o;
   }
 #endif

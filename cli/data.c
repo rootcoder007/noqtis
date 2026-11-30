@@ -35,7 +35,7 @@ char *ncjq(const char *s) {
       b[o++] = '\\';
       b[o++] = (char)c;
     } else if (c < 0x20) {
-      o += (size_t)sprintf(b + o, "\\u%04x", c);
+      o += (size_t)snprintf(b + o, 7, "\\u%04x", c);
     } else {
       b[o++] = (char)c;
     }
@@ -214,7 +214,7 @@ static int dadd(int argc, char **argv) {
         free(q);
         return nclib("data add", "memory", NQEMEM);
       }
-      sprintf(v, "{\"url\":%s}", q);
+      snprintf(v, strlen(q) + 16, "{\"url\":%s}", q);
       free(q);
       e = nqdset(r, "sources", p, "archived", v, strlen(v), why, sizeof why);
       free(v);
@@ -588,7 +588,7 @@ static int haspath(const char *e, const char *path) {
     return 0;
   k = (char *)malloc(strlen(q) + 10);
   if (k != NULL) {
-    sprintf(k, "\"path\":%s", q);
+    snprintf(k, strlen(q) + 10, "\"path\":%s", q);
     for (f = strstr(e, k); f != NULL && !hit; f = strstr(f + 1, k)) {
       char a = f[strlen(k)];
       hit = (f > e && (f[-1] == ',' || f[-1] == '{')) && (a == ',' || a == '}');
