@@ -1567,7 +1567,7 @@ SEXP Cdschk(SEXP dir, SEXP schema);
 SEXP Cdsyn(SEXP dir, SEXP path, SEXP seed, SEXP rows);
 SEXP Cdcal(SEXP stats, SEXP files, SEXP delim, SEXP noh);
 SEXP Cdchunk(SEXP dir, SEXP path, SEXP chunk);
-SEXP Cdpiece(SEXP elem, SEXP piece, SEXP off);
+SEXP Cdpiece(SEXP elem, SEXP piece, SEXP off, SEXP dir);
 SEXP Cdcommit(SEXP salt, SEXP m);
 SEXP Cdreveal(SEXP dir, SEXP salt, SEXP m);
 SEXP Cdcite(SEXP dir, SEXP fmt);
@@ -2481,7 +2481,7 @@ static const R_CallMethodDef calls[] = {
   CDEF(Ckfupd, 5), CDEF(Ckmpeek, 1), CDEF(Ckmeini, 5), CDEF(Ckmdini, 4),
   CDEF(Ckmupd, 6), CDEF(Cinsp, 1), CDEF(Csealwhy, 1), CDEF(Ctsreq, 4),
   CDEF(Ctsput, 6), CDEF(Cdparse, 1), CDEF(Cdschk, 2), CDEF(Cdsyn, 4),
-  CDEF(Cdcal, 4), CDEF(Cdchunk, 3), CDEF(Cdpiece, 3), CDEF(Cdcommit, 2),
+  CDEF(Cdcal, 4), CDEF(Cdchunk, 3), CDEF(Cdpiece, 4), CDEF(Cdcommit, 2),
   CDEF(Cdreveal, 3), CDEF(Cdcite, 2), CDEF(Cdrpt, 5), CDEF(Cdpack, 3),
   CDEF(Cdunpack, 3), CDEF(Cdchain, 2), CDEF(Calfail, 1),
   CDEF(Cctxbad, 1),

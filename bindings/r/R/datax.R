@@ -13,10 +13,11 @@
 #' only beyond what they showed. `nqdchunk()` records the SHA-256 of each
 #' run of `chunk` bytes of a large file, and `nqdpiece()` checks a piece
 #' of that file (the bytes from `off` on) against them, reading only the
-#' piece.
+#' piece. With no `piece`, `nqdpiece()` checks the whole file in `dir`
+#' instead: it must be as long as recorded, and a link is refused.
 #'
 #' They call libnqd's `nqdparse()`, `nqdschk()`, `nqdsyn()`, `nqddcal()`,
-#' `nqdchunk()` and `nqdpiece()` (nqdnew(3), nqdsyn(3), nqdstats(3),
+#' `nqdchunk()`, `nqdpiece()` and `nqdpieceat()` (nqdnew(3), nqdsyn(3), nqdstats(3),
 #' nqdchunk(3), which give the synthetic stream and the chunk digests in
 #' full).
 #'
@@ -29,7 +30,8 @@
 #' @param known Paths of CSV files known not to have drifted.
 #' @param delim,header As for [nqschema()].
 #' @param chunk The run size in bytes, 1024 to 2^30.
-#' @param piece The path of a file holding the piece.
+#' @param piece The path of a file holding the piece, or `NULL` to check
+#'   the whole file in `dir`.
 #' @param off Where the piece starts in the large file, a multiple of its
 #'   chunk.
 #'
@@ -60,6 +62,7 @@
 #' p <- tempfile()
 #' writeBin(as.raw(rep(0:255, 4)), p)
 #' attr(nqdpiece(d, "big.bin", p, off = 1024), "ok")
+#' attr(nqdpiece(d, "big.bin"), "ok")
 #' unlink(c(d, p), recursive = TRUE)
 #' @export
 nqdparse <- function(json) {
@@ -125,15 +128,20 @@ nqdchunk <- function(dir, file, chunk = 1048576) {
 
 #' @rdname nqdparse
 #' @export
-nqdpiece <- function(dir, file, piece, off = 0) {
+nqdpiece <- function(dir, file, piece = NULL, off = 0) {
   .path1(file, "file")
-  .file1e(piece, "piece")
-  e <- .Call(Cdkey, .dir(dir), "chunks", file)
+  if (!is.null(piece)) .file1e(piece, "piece")
+  d <- .dir(dir)
+  e <- .Call(Cdkey, d, "chunks", file)
   if (is.null(e)) {
     stop(sprintf("no chunk digests of %s: record them with nqdchunk()",
                  file), call. = FALSE)
   }
-  .drep(.Call(Cdpiece, e, normalizePath(piece), .u53(off, "off")))
+  if (is.null(piece)) {
+    # the file of the capsule is opened inside it, never through a link
+    return(.drep(.Call(Cdpiece, e, file, 0, d)))
+  }
+  .drep(.Call(Cdpiece, e, normalizePath(piece), .u53(off, "off"), NULL))
 }
 
 #' Commitments, citation and the report of a capsule

@@ -172,7 +172,7 @@ test_that("the C interface refuses what R would never pass", {
   expect_error(C("Cdcal", "{}", character(), ",", FALSE), "must name files")
   expect_error(C("Cdcal", "{}", NA_character_, ",", FALSE), "must not hold NA")
   expect_error(C("Cdchunk", ".", "a", "x"), "one number")
-  expect_error(C("Cdpiece", "{}", ".", "x"), "one number")
+  expect_error(C("Cdpiece", "{}", ".", "x", NULL), "one number")
   expect_error(C("Cdcommit", "x", r1), "raw vectors")
   expect_error(C("Cdreveal", ".", "x", r1), "raw vectors")
   expect_error(C("Cdchain", character(), NULL), "name capsule folders")

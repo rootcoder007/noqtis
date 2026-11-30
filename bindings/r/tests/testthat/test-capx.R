@@ -116,6 +116,22 @@ test_that("parse, schema checks, stand-ins, calibration and chunks", {
   expect_false(attr(r, "ok"))
   expect_identical(r$check[1], "chunk")
   unlink(p)
+  # the whole file in the capsule (nqdpieceat)
+  expect_true(attr(nqdpiece(d, "big.bin"), "ok"))
+  writeBin(big[1:4000], file.path(d, "big.bin"))
+  expect_false(attr(nqdpiece(d, "big.bin"), "ok"))
+  writeBin(flip(big, 3000L), file.path(d, "big.bin"))
+  r <- nqdpiece(d, "big.bin")
+  expect_false(attr(r, "ok"))
+  expect_identical(r$check[1], "chunk")
+  if (.Platform$OS.type != "windows") {
+    p <- tempfile()
+    writeBin(big, p)
+    unlink(file.path(d, "big.bin"))
+    file.symlink(p, file.path(d, "big.bin"))
+    expect_false(attr(nqdpiece(d, "big.bin"), "ok"))
+    unlink(c(p, file.path(d, "big.bin")))
+  }
   expect_error(nqdchunk(d, "big.bin", 10))
 })
 

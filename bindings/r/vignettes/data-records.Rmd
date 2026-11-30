@@ -82,7 +82,7 @@ unlink(d, recursive = TRUE)
 
 ## More of the data record: parse, synthetic data, calibration, chunks
 
-`nqdparse()`, `nqdschk()`, `nqdsyn()`, `nqdcal()`, `nqdchunk()`, `nqdpiece()`: `nqdparse()` reads JSON text as a data record, as `noqtis data check` reads one, and returns it in canonical form (an error says what is wrong and where). `nqdschk()` checks the CSV file of one `"schemas"` element against it. `nqdsyn()` writes a synthetic stand-in for a CSV file from the schema the record pins for it (the same bytes for the same seed) and records it as a synthetic source; real data is never replaced. `nqdcal()` calibrates the drift warnings of a file's summary on files known not to have drifted from it, so `nqdrift()` then warns only beyond what they showed. `nqdchunk()` records the SHA-256 of each run of `chunk` bytes of a large file, and `nqdpiece()` checks a piece of that file (the bytes from `off` on) against them, reading only the piece.
+`nqdparse()`, `nqdschk()`, `nqdsyn()`, `nqdcal()`, `nqdchunk()`, `nqdpiece()`: `nqdparse()` reads JSON text as a data record, as `noqtis data check` reads one, and returns it in canonical form (an error says what is wrong and where). `nqdschk()` checks the CSV file of one `"schemas"` element against it. `nqdsyn()` writes a synthetic stand-in for a CSV file from the schema the record pins for it (the same bytes for the same seed) and records it as a synthetic source; real data is never replaced. `nqdcal()` calibrates the drift warnings of a file's summary on files known not to have drifted from it, so `nqdrift()` then warns only beyond what they showed. `nqdchunk()` records the SHA-256 of each run of `chunk` bytes of a large file, and `nqdpiece()` checks a piece of that file (the bytes from `off` on) against them, reading only the piece. With no `piece`, `nqdpiece()` checks the whole file in `dir` instead: it must be as long as recorded, and a link is refused.
 
 ```{r nqdparse}
 d <- file.path(tempdir(), "dx")
@@ -101,6 +101,7 @@ invisible(nqdchunk(d, "big.bin", chunk = 1024))
 p <- tempfile()
 writeBin(as.raw(rep(0:255, 4)), p)
 attr(nqdpiece(d, "big.bin", p, off = 1024), "ok")
+attr(nqdpiece(d, "big.bin"), "ok")
 unlink(c(d, p), recursive = TRUE)
 ```
 

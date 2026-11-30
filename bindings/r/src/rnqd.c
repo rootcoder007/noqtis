@@ -34,7 +34,7 @@ SEXP Cdschk(SEXP dir, SEXP schema);
 SEXP Cdsyn(SEXP dir, SEXP path, SEXP seed, SEXP rows);
 SEXP Cdcal(SEXP stats, SEXP files, SEXP delim, SEXP noh);
 SEXP Cdchunk(SEXP dir, SEXP path, SEXP chunk);
-SEXP Cdpiece(SEXP elem, SEXP piece, SEXP off);
+SEXP Cdpiece(SEXP elem, SEXP piece, SEXP off, SEXP dir);
 SEXP Cdcommit(SEXP salt, SEXP m);
 SEXP Cdreveal(SEXP dir, SEXP salt, SEXP m);
 SEXP Cdcite(SEXP dir, SEXP fmt);
@@ -545,14 +545,18 @@ SEXP Cdchunk(SEXP dir, SEXP path, SEXP chunk) {
   return Rf_mkString(b);
 }
 
-SEXP Cdpiece(SEXP elem, SEXP piece, SEXP off) {
+/* with dir, the whole file piece (its path) in dir: nqdpieceat */
+SEXP Cdpiece(SEXP elem, SEXP piece, SEXP off, SEXP dir) {
   const char *e = s1(elem, "chunks");
   nqdrep *r = NULL;
   int rc;
   if (TYPEOF(off) != REALSXP || XLENGTH(off) != 1)
     Rf_error("'off' must be one number");
-  rc = nqdpiece(e, strlen(e), pth(piece, "piece"), (uint64_t)REAL(off)[0],
-                &r);
+  if (!Rf_isNull(dir))
+    rc = nqdpieceat(e, strlen(e), pth(dir, "dir"), s1(piece, "file"), &r);
+  else
+    rc = nqdpiece(e, strlen(e), pth(piece, "piece"), (uint64_t)REAL(off)[0],
+                  &r);
   return drep(rc, r);
 }
 

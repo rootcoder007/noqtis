@@ -19,7 +19,7 @@ nqdcal(dir, file, known, delim = ",", header = TRUE)
 
 nqdchunk(dir, file, chunk = 1048576)
 
-nqdpiece(dir, file, piece, off = 0)
+nqdpiece(dir, file, piece = NULL, off = 0)
 }
 \arguments{
 \item{json}{One string of JSON text.}
@@ -40,7 +40,8 @@ nqdpiece(dir, file, piece, off = 0)
 
 \item{chunk}{The run size in bytes, 1024 to 2^30.}
 
-\item{piece}{The path of a file holding the piece.}
+\item{piece}{The path of a file holding the piece, or \code{NULL} to check
+the whole file in \code{dir}.}
 
 \item{off}{Where the piece starts in the large file, a multiple of its
 chunk.}
@@ -62,11 +63,12 @@ on files known not to have drifted from it, so \code{\link[=nqdrift]{nqdrift()}}
 only beyond what they showed. \code{nqdchunk()} records the SHA-256 of each
 run of \code{chunk} bytes of a large file, and \code{nqdpiece()} checks a piece
 of that file (the bytes from \code{off} on) against them, reading only the
-piece.
+piece. With no \code{piece}, \code{nqdpiece()} checks the whole file in \code{dir}
+instead: it must be as long as recorded, and a link is refused.
 }
 \details{
 They call libnqd's \code{nqdparse()}, \code{nqdschk()}, \code{nqdsyn()}, \code{nqddcal()},
-\code{nqdchunk()} and \code{nqdpiece()} (nqdnew(3), nqdsyn(3), nqdstats(3),
+\code{nqdchunk()}, \code{nqdpiece()} and \code{nqdpieceat()} (nqdnew(3), nqdsyn(3), nqdstats(3),
 nqdchunk(3), which give the synthetic stream and the chunk digests in
 full).
 }
@@ -93,6 +95,7 @@ invisible(nqdchunk(d, "big.bin", chunk = 1024))
 p <- tempfile()
 writeBin(as.raw(rep(0:255, 4)), p)
 attr(nqdpiece(d, "big.bin", p, off = 1024), "ok")
+attr(nqdpiece(d, "big.bin"), "ok")
 unlink(c(d, p), recursive = TRUE)
 }
 \seealso{
