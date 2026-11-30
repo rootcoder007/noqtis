@@ -57,11 +57,14 @@ class DReport:
 
     @property
     def ok(self) -> bool:
+        """True when the call succeeded, gave rows, and every check passed."""
         return self.code == 0 and bool(self.rows) and all(
             r.ok for r in self.rows)
 
     @property
     def level(self) -> str:
+        """"fail" unless ``ok``; else "warn" when a ``drift.warn`` row is
+        present, and "ok" otherwise."""
         if not self.ok:
             return "fail"
         return "warn" if any(r.check == "drift.warn" for r in self.rows) \

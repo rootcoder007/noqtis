@@ -178,6 +178,7 @@ class Report:
 
     @property
     def ok(self) -> bool:
+        """True when the call succeeded and every check passed."""
         return self.code == 0 and all(r.ok for r in self.rows)
 
     @property

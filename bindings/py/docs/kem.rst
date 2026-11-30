@@ -19,7 +19,7 @@ version 5.1) and seals messages and files to an ML-KEM public key.
    True
 
 A changed ciphertext does not raise: :func:`decap` then returns an
-unrelated pseudorandom secret (implicit rejection), so the two sides simply
+unrelated pseudorandom secret (implicit rejection), so the two sides
 disagree. Only a ciphertext or key of the wrong size raises.
 
 Sealing a message or a file
