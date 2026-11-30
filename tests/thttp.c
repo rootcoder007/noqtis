@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/int.h"
+#include "core/json.h"
 #include "nqt.h"
 #include "tls/tls.h"
 #include "web/web.h"
@@ -718,14 +720,27 @@ static void tproxy(void) {
    * next thing sent, after the CONNECT head; the proxy closes, which
    * TLS reports; the credentials sent once, in the CONNECT */
   o.proxy = "u:secret@px.test";
-  NQTCHK(run(c200, 1, 0, "https://a.test/", &o, &r, &sc) != NQOK);
-  NQTCHK(strncmp(sc.req[0], pre, sizeof pre - 1) == 0);
 #ifdef NQTLSON
   {
-    const char *e = strstr(sc.req[0], "\r\n\r\n");
+    /* anchors of its own: where the system has none (Android), TLS
+     * stops before its ClientHello */
+    char *ca = NULL;
+    size_t can = 0;
+    const char *e;
+    NQTEQI(nqreadf("vectors/tls/pki/root.pem", 1u << 20, &ca, &can), NQOK);
+    o.ca = (const uint8_t *)ca;
+    o.can = can;
+    NQTCHK(run(c200, 1, 0, "https://a.test/", &o, &r, &sc) != NQOK);
+    e = strstr(sc.req[0], "\r\n\r\n");
     NQTCHK(e != NULL && e[4] == 0x16); /* a TLS handshake record */
+    o.ca = NULL;
+    o.can = 0;
+    if (ca != NULL) nqfree(ca, can + 1);
   }
+#else
+  NQTCHK(run(c200, 1, 0, "https://a.test/", &o, &r, &sc) != NQOK);
 #endif
+  NQTCHK(strncmp(sc.req[0], pre, sizeof pre - 1) == 0);
   NQTCHK(sc.opens == 1);
   clean(&r);
   nqhfree(&r);
