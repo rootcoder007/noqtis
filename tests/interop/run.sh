@@ -21,6 +21,14 @@ Rscript -e 'if (!requireNamespace("rmoriebricklayer", quietly = TRUE))
   echo "tbl: the rmoriebricklayer package is not installed; skipped"
   exit 77
 }
+# The exported names this test calls (sha256file, fipskg, ...) are those of
+# rmoriebricklayer 1.1.1, the current CRAN release; an older install is
+# skipped, not failed.
+Rscript -e 'if (utils::packageVersion("rmoriebricklayer") < "1.1.1")
+  quit(status = 1)' > /dev/null 2>&1 || {
+  echo "tbl: rmoriebricklayer is older than 1.1.1; skipped"
+  exit 77
+}
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
 cd "$w" || exit 2
