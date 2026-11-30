@@ -54,6 +54,19 @@ pub struct Req<'a> {
     pub tls13: bool,
     /// TLS 1.2 only with the extended master secret.
     pub ems: bool,
+    /// An http:// proxy, `http://[user:password@]host[:port]` (1080 when
+    /// no port): https goes through CONNECT, the origin's certificate
+    /// checked as without it; the user name and password go to the proxy
+    /// only. `Some("")` for none; `None` for none, or with `env` the
+    /// environment's.
+    pub proxy: Option<&'a str>,
+    /// The hosts reached directly: names (each also covers its
+    /// subdomains), addresses or CIDR blocks, comma-separated, or "*".
+    pub no_proxy: Option<&'a str>,
+    /// Take a `None` proxy from https_proxy / HTTPS_PROXY (https) or
+    /// http_proxy (http), and a `None` no_proxy from no_proxy /
+    /// NO_PROXY; without it no variable is read.
+    pub env: bool,
 }
 
 /// The final reply.
@@ -128,6 +141,15 @@ fn run(url: &str, q: &Req, sink: Option<Sink>) -> Result<Resp> {
     } else {
         Some(CString::new(h).map_err(|_| Error::why(-1, "a NUL in a header"))?)
     };
+    // the proxy URL is not repeated in an error: it may hold a password
+    let px = match q.proxy {
+        None => None,
+        Some(p) => Some(CString::new(p).map_err(|_| Error::why(-1, "a NUL in the proxy"))?),
+    };
+    let npx = match q.no_proxy {
+        None => None,
+        Some(p) => Some(CString::new(p).map_err(|_| Error::why(-1, "a NUL in no_proxy"))?),
+    };
     let mut sk = sink;
     let mut o = ffi::Hopt {
         meth: meth.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
@@ -144,9 +166,12 @@ fn run(url: &str, q: &Req, sink: Option<Sink>) -> Result<Resp> {
         fl: (if q.plain { 1 } else { 0 })
             | (if q.any_host { 2 } else { 0 })
             | (if q.tls13 { 4 } else { 0 })
-            | (if q.ems { 8 } else { 0 }),
+            | (if q.ems { 8 } else { 0 })
+            | (if q.env { 16 } else { 0 }),
         sink: None,
         user: std::ptr::null_mut(),
+        proxy: px.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
+        noproxy: npx.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
     };
     if let Some(f) = sk.as_mut() {
         o.sink = Some(sinkc);

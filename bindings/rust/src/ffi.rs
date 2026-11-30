@@ -1445,6 +1445,8 @@ pub struct Hopt {
     pub fl: std::os::raw::c_uint,
     pub sink: Option<extern "C" fn(*mut std::os::raw::c_void, *const u8, usize) -> c_int>,
     pub user: *mut std::os::raw::c_void,
+    pub proxy: *const c_char,
+    pub noproxy: *const c_char,
 }
 
 /// nqhres (noqtis.h)

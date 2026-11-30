@@ -92,6 +92,74 @@ fn loopback() {
     assert!(t.elapsed().as_secs() < 5);
 }
 
+/// a proxy on the loopback that answers each connection with the next
+/// reply and sends back the request heads it got
+fn proxy(replies: Vec<&'static str>) -> (String, std::sync::mpsc::Receiver<String>) {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let a = l.local_addr().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for rep in replies {
+            let (mut s, _) = l.accept().unwrap();
+            let mut b = [0u8; 1];
+            let mut got = Vec::new();
+            while !got.ends_with(b"\r\n\r\n") {
+                if s.read(&mut b).unwrap() == 0 {
+                    break;
+                }
+                got.push(b[0]);
+            }
+            let _ = tx.send(String::from_utf8_lossy(&got).into_owned());
+            let _ = s.write_all(rep.as_bytes());
+        }
+    });
+    (format!("127.0.0.1:{}", a.port()), rx)
+}
+
+#[test]
+fn proxies() {
+    if !cfg!(feature = "tls") {
+        return;
+    }
+    let (p, rx) = proxy(vec![
+        "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\nproxied",
+        "HTTP/1.1 407 Auth\r\nContent-Length: 0\r\n\r\n",
+    ]);
+    let pu = format!("http://u:secret@{}", p);
+    // plain http in absolute form, the credentials to the proxy
+    let q = web::Req {
+        plain: true,
+        proxy: Some(&pu),
+        ..Default::default()
+    };
+    let r = web::request("http://a.example/x", &q).unwrap();
+    assert_eq!(r.body, b"proxied");
+    let h = rx.recv().unwrap();
+    assert!(h.starts_with("GET http://a.example/x HTTP/1.1\r\nHost: a.example\r\n"));
+    assert!(h.contains("\r\nProxy-Authorization: Basic dTpzZWNyZXQ=\r\n"));
+    // CONNECT refused: a clear error, no password in it
+    let q = web::Req {
+        proxy: Some(&pu),
+        ..Default::default()
+    };
+    let e = web::request("https://a.example/", &q).unwrap_err();
+    assert_eq!(e.kind(), Code::Io);
+    let m = e.to_string();
+    assert!(m.contains("407") && !m.contains("secret"), "{}", m);
+    assert!(rx
+        .recv()
+        .unwrap()
+        .starts_with("CONNECT a.example:443 HTTP/1.1\r\n"));
+    // a bad proxy URL, no password in the error
+    let q = web::Req {
+        proxy: Some("http://u:secret@h/p"),
+        ..Default::default()
+    };
+    let e = web::request("https://a.example/", &q).unwrap_err();
+    assert!(e.kind() == Code::Arg && !e.to_string().contains("secret"));
+}
+
 #[test]
 fn live() {
     if std::env::var("NQNET").as_deref() != Ok("1") || !cfg!(feature = "tls") {
