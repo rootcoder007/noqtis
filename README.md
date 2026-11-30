@@ -200,9 +200,9 @@ sh packaging/pkgtest.sh arch         # one distribution recipe (see the script)
 The recipes for Alpine, Arch, Debian, Fedora, Gentoo, Homebrew, Void and
 Wolfi are in `packaging/`, and those for other collections (Nixpkgs,
 conda-forge, Conan, vcpkg, winget and more) in `packaging/community/`.
-The AUR has the package; the other distributions and CRAN
-are in review. The [install page](https://noqtis.dev/start/install/) lists
-every channel with its status.
+The AUR has the package. The
+[install page](https://noqtis.dev/start/install/) lists every channel
+with its status.
 
 ## Build
 

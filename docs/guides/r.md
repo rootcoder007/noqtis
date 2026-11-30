@@ -11,8 +11,6 @@ install.packages("noqtis", repos = c("https://rootcoder007.r-universe.dev",
                                      "https://cloud.r-project.org"))
 ```
 
-`install.packages("noqtis")` from CRAN works once CRAN has reviewed the
-package.
 
 ## Seal the folder behind an analysis
 
