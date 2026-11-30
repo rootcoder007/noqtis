@@ -126,7 +126,24 @@ pub(crate) fn cpath(p: &Path) -> Result<CString> {
     }
 }
 
-fn copt(s: Option<&str>) -> Result<Option<CString>> {
+/// The inputs as the C side takes them, with the names they point into.
+pub(crate) fn cins(inputs: &[Input]) -> Result<(Vec<CString>, Vec<ffi::Cin>)> {
+    let names = inputs
+        .iter()
+        .map(|i| cs(i.name.as_bytes(), "input name"))
+        .collect::<Result<Vec<_>>>()?;
+    let ins = inputs
+        .iter()
+        .zip(&names)
+        .map(|(i, n)| ffi::Cin {
+            id: i.id,
+            name: n.as_ptr(),
+        })
+        .collect();
+    Ok((names, ins))
+}
+
+pub(crate) fn copt(s: Option<&str>) -> Result<Option<CString>> {
     s.map(|m| cs(m.as_bytes(), "meta")).transpose()
 }
 
@@ -191,18 +208,7 @@ pub fn seal2(
     let a = find(alg, Kind::Sign)?;
     let d = cpath(dir.as_ref())?;
     let m = copt(meta)?;
-    let names = inputs
-        .iter()
-        .map(|i| cs(i.name.as_bytes(), "input name"))
-        .collect::<Result<Vec<_>>>()?;
-    let ins: Vec<ffi::Cin> = inputs
-        .iter()
-        .zip(&names)
-        .map(|(i, n)| ffi::Cin {
-            id: i.id,
-            name: n.as_ptr(),
-        })
-        .collect();
+    let (_names, ins) = cins(inputs)?;
     // SAFETY: the strings and the array live until the call returns
     rc(unsafe {
         ffi::nqseal2(
@@ -240,18 +246,7 @@ pub fn seal3(
     let a = find(alg, Kind::Sign)?;
     let d = cpath(dir.as_ref())?;
     let m = copt(meta)?;
-    let names = inputs
-        .iter()
-        .map(|i| cs(i.name.as_bytes(), "input name"))
-        .collect::<Result<Vec<_>>>()?;
-    let ins: Vec<ffi::Cin> = inputs
-        .iter()
-        .zip(&names)
-        .map(|(i, n)| ffi::Cin {
-            id: i.id,
-            name: n.as_ptr(),
-        })
-        .collect();
+    let (_names, ins) = cins(inputs)?;
     // SAFETY: the strings, the array and the key live until the call
     // returns
     rc(unsafe {

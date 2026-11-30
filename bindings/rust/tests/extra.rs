@@ -2,7 +2,7 @@
 //! Armor, certificates, CMS and S/MIME, OpenPGP, the key store, and (with
 //! NQTOKPATH naming the software token of tests/p11) keys on a token.
 
-use noqtis::{card, kem, mail, pgp, sign, store, token::Token, Code};
+use noqtis::{cap, card, kem, mail, pgp, sign, store, token::Token, Code};
 
 const T0: i64 = 1767225600; // 2026-01-01T00:00:00Z
 const YEAR: i64 = 365 * 86400;
@@ -251,5 +251,44 @@ fn token() {
         t.generate("HQC-128", "x").unwrap_err().kind(),
         Code::Unsupported
     );
+    // a folder sealed with the key on the token, in each format
+    let d = std::env::temp_dir().join(format!("nqrstok{}", std::process::id()));
+    let src = d.join("src");
+    let z = d.join("z");
+    let c = d.join("cap");
+    for x in [&src, &z, &c] {
+        std::fs::create_dir_all(x).unwrap();
+    }
+    std::fs::write(c.join("a.txt"), "data").unwrap();
+    for f in 1..=3 {
+        t.seal(&k, &c, f, Some(r#"{"by":"token"}"#), &[]).unwrap();
+        assert!(cap::check(
+            &c,
+            &cap::Opts {
+                trust: Some(pk.clone()),
+                ..Default::default()
+            }
+        )
+        .unwrap()
+        .ok());
+        std::fs::remove_file(c.join("noqtis.json")).unwrap();
+        std::fs::remove_file(c.join("noqtis.sig")).unwrap();
+    }
+    std::fs::write(src.join("b.txt"), "in").unwrap();
+    t.seal(&k, &src, 3, None, &[]).unwrap();
+    let ins = [cap::Input {
+        id: cap::capid(&src).unwrap(),
+        name: "src".into(),
+    }];
+    t.seal(&k, &c, 3, None, &ins).unwrap();
+    assert_eq!(t.seal(&kk, &z, 3, None, &[]).unwrap_err().kind(), Code::Arg);
+    assert!(!z.join("noqtis.sig").exists());
+    assert_eq!(t.seal(&k, &z, 1, None, &ins).unwrap_err().kind(), Code::Arg);
+    assert_eq!(t.seal(&k, &z, 4, None, &[]).unwrap_err().kind(), Code::Arg);
+    // a session with no login cannot sign
+    let mut t2 = Token::open(&module).unwrap();
+    assert!(t2.seal(&k, &z, 3, None, &[]).is_err());
+    drop(t2);
+    std::fs::remove_dir_all(&d).unwrap();
     assert!(t.keys().unwrap().len() >= 2);
 }

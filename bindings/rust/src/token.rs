@@ -16,8 +16,9 @@
 //! ```
 
 use crate::mail::{algname, cs, out, text};
-use crate::{alg as findalg, ffi, find, rc, Kind, Result};
+use crate::{alg as findalg, cap, ffi, find, rc, Error, Kind, Result};
 use std::os::raw::{c_char, c_int};
+use std::path::Path;
 use std::ptr;
 
 /// A loaded PKCS #11 module. Dropping it ends the session and unloads
@@ -217,6 +218,58 @@ impl Token {
             )
         })?;
         Ok(keyof(&k))
+    }
+}
+
+impl Token {
+    /// Seals `dir` in `format` (1, 2 or 3) as [`cap::seal1`],
+    /// [`cap::seal2`] and [`cap::seal3`] with fresh salts do (`meta` and
+    /// `inputs` as there; no inputs for format 1), with the signature key
+    /// `k` of the token: the key never leaves it, and the public key in
+    /// the seal is the token's. The signature is checked before anything
+    /// is written. A KEM key is an argument error, an Ed25519 key not
+    /// supported.
+    ///
+    /// ```no_run
+    /// use noqtis::token::Token;
+    ///
+    /// let mut t = Token::open("/usr/lib/softhsm/libsofthsm2.so")?;
+    /// let slot = t.tokens()?[0].slot;
+    /// t.login(slot, Some("1234"))?;
+    /// let k = t.generate("ML-DSA-65", "release")?;
+    /// t.seal(&k, "results", 3, None, &[])?;
+    /// # Ok::<(), noqtis::Error>(())
+    /// ```
+    pub fn seal(
+        &mut self,
+        k: &Key,
+        dir: impl AsRef<Path>,
+        format: u8,
+        meta: Option<&str>,
+        inputs: &[cap::Input],
+    ) -> Result<()> {
+        if !(1..=3).contains(&format) || (format == 1 && !inputs.is_empty()) {
+            return Err(Error::why(-1, "format: 1, 2 or 3; inputs need 2 or 3"));
+        }
+        let d = cap::cpath(dir.as_ref())?;
+        let m = cap::copt(meta)?;
+        let (_names, ins) = cap::cins(inputs)?;
+        // SAFETY: the strings and the array live until the call returns
+        rc(unsafe {
+            ffi::nqp11seal(
+                self.p,
+                &k.k,
+                d.as_ptr(),
+                format as c_int,
+                m.as_ref().map_or(ptr::null(), |x| x.as_ptr()),
+                if ins.is_empty() {
+                    ptr::null()
+                } else {
+                    ins.as_ptr()
+                },
+                ins.len(),
+            )
+        })
     }
 }
 

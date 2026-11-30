@@ -1433,6 +1433,15 @@ extern "C" {
         label: *const c_char,
         k: *mut P11k,
     ) -> c_int;
+    pub fn nqp11seal(
+        p: *mut P11,
+        k: *const P11k,
+        dir: *const c_char,
+        fmt: c_int,
+        meta: *const c_char,
+        ins: *const Cin,
+        nin: usize,
+    ) -> c_int;
 }
 
 /// nqhopt (noqtis.h)
