@@ -71,7 +71,8 @@ typedef struct {
 
 static size_t stksz = NQSTKSZ, worst;
 static long pg;
-static uint8_t *mem;
+static uint8_t *mem; /* the stack of the running operation */
+static uint8_t *salloc(void);
 
 /* the bytes of the painted stack no longer holding the pattern, counted
  * by the thread itself before it returns: glibc before 2.23 gives back
@@ -438,7 +439,17 @@ static size_t one(int op, int alg, int ph, const char *name) {
   pthread_attr_t at;
   pthread_t t;
   job j;
-  uint8_t *lo = mem + pg;
+  uint8_t *lo;
+  /* a stack of its own for every operation, never written again once a
+   * thread has run on it: OpenBSD wakes pthread_join before the thread
+   * has left its stack (_thread_release posts the join semaphore, then
+   * returns through RETGUARD epilogues before __threxit), so painting a
+   * reused stack there overwrote live frames: SIGTRAP. Not unmapped
+   * either, for the same reason: 270 operations at 128 KiB, 36 MB. */
+  mem = salloc();
+  NQTCHK(mem != NULL);
+  if (mem == NULL) return 0;
+  lo = mem + pg;
   j.op = op;
   j.alg = alg;
   j.ph = ph;
@@ -510,9 +521,6 @@ int main(int argc, char **argv) {
   /* each line out at once: a test killed by a signal still names the
    * last operation it finished */
   setvbuf(stdout, NULL, _IOLBF, 0);
-  mem = salloc();
-  NQTCHK(mem != NULL);
-  if (mem == NULL) return 1;
   memset(seed, 7, sizeof seed);
   memset(rnd, 0, sizeof rnd);
   for (a = NQMLDSA44; a <= NQMDED87; a++) {
@@ -594,7 +602,6 @@ int main(int argc, char **argv) {
    * above is checked */
   NQTCHK(worst <= NQSTKMAX);
 #endif
-  munmap(mem, stksz + (size_t)pg);
   return nqtdone("tstk");
 }
 #endif
