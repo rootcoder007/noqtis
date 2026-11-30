@@ -1,3 +1,16 @@
+# sets https_proxy to v; the function returned puts the old value back
+setproxy <- function(v) {
+  old <- Sys.getenv("https_proxy", NA)
+  Sys.setenv(https_proxy = v)
+  function() {
+    if (is.na(old)) {
+      Sys.unsetenv("https_proxy")
+    } else {
+      Sys.setenv(https_proxy = old)
+    }
+  }
+}
+
 test_that("nqhreq refuses what it must, without a network", {
   expect_error(nqhreq("ftp://example.org/"), "not an https://")
   expect_error(nqhreq("http://example.org/"), "http://")
@@ -19,10 +32,8 @@ test_that("proxy options are checked, the password never shown", {
   expect_match(e, "path")
   expect_false(grepl("secret", e))
   expect_error(nqhreq("https://example.org/", proxy = 1), "proxy")
-  old <- Sys.getenv("https_proxy", NA)
-  on.exit(if (is.na(old)) Sys.unsetenv("https_proxy") else
-    Sys.setenv(https_proxy = old))
-  Sys.setenv(https_proxy = "https://u:secret@h:1")
+  undo <- setproxy("https://u:secret@h:1")
+  on.exit(undo())
   e <- tryCatch(nqhreq("https://example.org/", env = TRUE),
                 error = conditionMessage)
   expect_match(e, "https_proxy.*over TLS")
@@ -54,14 +65,13 @@ test_that("nqhreq against OpenSSL's s_server on the loopback", {
   on.exit(unlink(log))
   # -naccept 2: it ends after the two requests below
   args <- c("s_server", "-accept", p, "-www", "-naccept", 2,
-            "-cert", file.path(pki, "rsa.pem"), "-key", file.path(pki, "rsa.key"),
+            "-cert", file.path(pki, "rsa.pem"),
+            "-key", file.path(pki, "rsa.key"),
             "-cert_chain", file.path(pki, "inter.pem"))
   system2("openssl", args, stdout = log, stderr = log, wait = FALSE)
   # without env = TRUE the variables are not read
-  old <- Sys.getenv("https_proxy", NA)
-  on.exit(if (is.na(old)) Sys.unsetenv("https_proxy") else
-    Sys.setenv(https_proxy = old), add = TRUE)
-  Sys.setenv(https_proxy = "http://127.0.0.1:1")
+  undo <- setproxy("http://127.0.0.1:1")
+  on.exit(undo(), add = TRUE)
   for (i in 1:50) {
     if (any(grepl("ACCEPT", readLines(log, warn = FALSE)))) break
     Sys.sleep(0.1)
