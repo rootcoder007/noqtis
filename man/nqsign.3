@@ -11,7 +11,7 @@
 .Nm nqssize ,
 .Nm nqsname ,
 .Nm nqsfind
-.Nd ML-DSA and SLH-DSA signatures
+.Nd ML-DSA, SLH-DSA, Ed25519 and hybrid signatures
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
 .Sh SYNOPSIS
@@ -199,7 +199,9 @@ and the secret key to
 .Fa sk .
 .Fn nqskgd
 makes it from the standard's seed instead: the 32-byte xi for ML-DSA, or
-SK.seed || SK.prf || PK.seed (3n bytes: 48, 72 or 96) for SLH-DSA.
+SK.seed || SK.prf || PK.seed (3n bytes: 48, 72 or 96) for SLH-DSA, the
+32-byte private key for Ed25519, or the 64 bytes given above for a
+hybrid.
 It exists for test vectors and for keys that must be derived again; the
 seed is as secret as the key.
 The seed may overlap
