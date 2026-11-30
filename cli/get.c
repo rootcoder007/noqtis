@@ -31,7 +31,7 @@ static char *hdrs(const char **v, int n) {
 
 int nchget(int argc, char **argv) {
   const char *outp = NULL, *cap = NULL, *secs = NULL, *max = NULL,
-             *hv[NCMAXV];
+             *pxy = NULL, *nop = NULL, *hv[NCMAXV];
   int np = 0, help = 0, nh = 0, plain = 0, any = 0, v13 = 0, ems = 0,
       head = 0, info = 0, rc, ret;
   uint8_t *ca = NULL;
@@ -49,7 +49,9 @@ int nchget(int argc, char **argv) {
                 {0, "plain", 0, NULL, &plain},
                 {0, "any-host", 0, NULL, &any},
                 {0, "no-fallback", 0, NULL, &v13},
-                {0, "ems", 0, NULL, &ems}};
+                {0, "ems", 0, NULL, &ems},
+                {0, "proxy", 1, &pxy, NULL},
+                {0, "noproxy", 1, &nop, NULL}};
   if (ncargs("get", argc, argv, op, sizeof op / sizeof op[0], &np, &help) !=
       NCOK) {
     return NCUSE;
@@ -91,8 +93,12 @@ int nchget(int argc, char **argv) {
   o.hdr = h;
   o.ca = ca;
   o.can = can;
+  /* the tool, unlike the library, follows https_proxy, http_proxy and
+   * no_proxy unless --proxy and --noproxy say otherwise */
+  o.proxy = pxy;
+  o.noproxy = nop;
   o.fl = (plain ? NQHPLAIN : 0u) | (any ? NQHANY : 0u) |
-         (v13 ? NQHV13 : 0u) | (ems ? NQHEMS : 0u);
+         (v13 ? NQHV13 : 0u) | (ems ? NQHEMS : 0u) | NQHENV;
   if (outp == NULL && !head) {
     ncbin();
     o.sink = out1;

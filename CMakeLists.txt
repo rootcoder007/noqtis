@@ -449,6 +449,9 @@ if(NQTESTS)
     add_executable(hget tests/tls/hget.c)
     target_link_libraries(hget PRIVATE noqtis)
     target_compile_options(hget PRIVATE ${NQWARN})
+    # a small HTTP proxy on the loopback, for the proxy cases
+    add_executable(pxy tests/tls/pxy.c)
+    target_compile_options(pxy PRIVATE ${NQWARN})
     # the tool's HTTP client (cli/net.c, included by tlget.c)
     set(NQTLGET "")
     if(NQCLI)
@@ -474,7 +477,7 @@ if(NQTESTS)
       add_test(NAME tlsrv COMMAND sh ${PROJECT_SOURCE_DIR}/tests/tls/srv.sh
                $<TARGET_FILE:tlcli> ${NQTLGET})
       set_tests_properties(tlsrv PROPERTIES SKIP_RETURN_CODE 77
-                           ENVIRONMENT OPENSSL=${NQOSSLBIN})
+                           ENVIRONMENT "OPENSSL=${NQOSSLBIN};NQPXY=$<TARGET_FILE:pxy>;NQHGET=$<TARGET_FILE:hget>")
     endif()
   endif()
   # tcli runs the tool as a child process, which emscripten cannot do

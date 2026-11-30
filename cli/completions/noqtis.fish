@@ -292,6 +292,8 @@ complete -c noqtis -n "__fish_seen_subcommand_from get" -l plain -d 'allow http:
 complete -c noqtis -n "__fish_seen_subcommand_from get" -l any-host -d 'redirects to other hosts'
 complete -c noqtis -n "__fish_seen_subcommand_from get" -l no-fallback -d 'refuse TLS 1.2'
 complete -c noqtis -n "__fish_seen_subcommand_from get" -l ems -d 'TLS 1.2 only with the extended master secret'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l proxy -x -d 'an http:// proxy'
+complete -c noqtis -n "__fish_seen_subcommand_from get" -l noproxy -x -d 'hosts reached directly'
 
 # noqtis pack
 complete -c noqtis -n "__fish_seen_subcommand_from pack; and not __fish_seen_subcommand_from init build check unpack" -a "init build check unpack"

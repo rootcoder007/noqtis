@@ -697,7 +697,8 @@ static const nccmd cmds[] = {
   {"get", nchget, "fetch a URL over HTTPS (the library's client)",
    "usage: noqtis get [-o <file>] [-I] [-i] [-H <line>]... [--ca <pem>]\n"
    "                  [--secs <n>] [--max <bytes>] [--plain] [--any-host]\n"
-   "                  [--no-fallback] [--ems] <url>\n"
+   "                  [--no-fallback] [--ems] [--proxy <url>]\n"
+   "                  [--noproxy <list>] <url>\n"
    "  One GET (or HEAD with -I) of <url> with nqhreq: TLS 1.3, or TLS 1.2\n"
    "  with ECDHE and AES-GCM or ChaCha20-Poly1305 where the server has no\n"
    "  1.3, the certificate checked against the system's trust anchors or\n"
@@ -719,7 +720,13 @@ static const nccmd cmds[] = {
    "  --plain allow http:// (no TLS)\n"
    "  --any-host  follow redirects to other hosts\n"
    "  --no-fallback refuse TLS 1.2\n"
-   "  --ems   refuse TLS 1.2 without the extended master secret\n"},
+   "  --ems   refuse TLS 1.2 without the extended master secret\n"
+   "  --proxy an http:// proxy, http://[user:password@]host[:port]\n"
+   "          (https through CONNECT; \"\" for none); without it\n"
+   "          https_proxy, HTTPS_PROXY or http_proxy\n"
+   "  --noproxy hosts reached directly: names (and their subdomains),\n"
+   "          addresses, CIDR blocks, comma-separated, or \"*\"; without\n"
+   "          it no_proxy or NO_PROXY\n"},
   {"algs", ncalgs, "list algorithms and sizes",
    "usage: noqtis algs\n"},
   {"selftest", ncself, "run the known-answer self-test",

@@ -342,6 +342,8 @@ _noqtis_cmd() {
         '--plain[allow http://]' '--any-host[redirects to other hosts]' \
         '--no-fallback[refuse TLS 1.2]' \
         '--ems[TLS 1.2 only with the extended master secret]' \
+        '--proxy=[an http:// proxy]:url:_urls' \
+        '--noproxy=[hosts reached directly]:hosts:' \
         ':url:_urls' ;;
     src)
       _arguments \

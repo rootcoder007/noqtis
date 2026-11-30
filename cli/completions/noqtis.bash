@@ -89,7 +89,7 @@ _noqtis() {
     commit) opts="--kind --label --after -o --out -f --force" ;;
     reveal) opts="" ;;
     cite) opts="--format" ;;
-    get) opts="-o --out -I --head -i --info -H --header --ca --secs --max --plain --any-host --no-fallback --ems" ;;
+    get) opts="-o --out -I --head -i --info -H --header --ca --secs --max --plain --any-host --no-fallback --ems --proxy --noproxy" ;;
     src)
       if [ "$COMP_CWORD" -eq 2 ]; then
         COMPREPLY=($(compgen -W "add resolve fetch refresh list" -- "$cur"))

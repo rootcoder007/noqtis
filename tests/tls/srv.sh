@@ -22,6 +22,8 @@ port=$((20000 + $$ % 20000))
 fails=0
 n=0
 trap 'rm -rf "$tmp"' EXIT
+# noqtis get follows these: none from the caller's environment here
+unset https_proxy HTTPS_PROXY http_proxy no_proxy NO_PROXY
 
 # X25519MLKEM768 came in OpenSSL 3.5; ctest counts 77 as skipped
 v=$("$o" version 2>/dev/null | sed -n 's/^OpenSSL \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
@@ -252,6 +254,131 @@ if [ -n "$nq" ] && [ "$tlson" = on ]; then
   serve $c -www && check "get, system anchors only" "noqtis get: *no valid path*" get $u:$port/
   check "get, http:// without --plain" "noqtis get: *http:// URL, without TLS*" get http://localhost:1/
   check "get, no URL" "noqtis get: give one URL" get
+  # through a proxy (tests/tls/pxy.c, NQPXY): CONNECT for https
+  if [ -n "${NQPXY:-}" ]; then
+    pb="noqtis get:"
+    # getk: getc, then the server stopped
+    getk() {
+      getc "$@"
+      kill $pid 2>/dev/null
+      wait $pid 2>/dev/null
+    }
+    bad() {
+      echo "FAIL $1"
+      fails=$((fails + 1))
+    }
+    # proxy MODE: the test proxy on a free port; sets ppid and pport
+    proxy() {
+      rm -f "$tmp/pport" "$tmp/plog"
+      "$NQPXY" "$1" "$tmp/pport" "$tmp/plog" > /dev/null 2>&1 &
+      ppid=$!
+      i=0
+      while [ ! -s "$tmp/pport" ]; do
+        i=$((i + 1))
+        if [ $i -gt 50 ]; then
+          echo "pxy did not start"
+          return 1
+        fi
+        sleep 0.1
+      done
+      pport=$(cat "$tmp/pport")
+      px=http://127.0.0.1:$pport
+    }
+    pstop() {
+      kill $ppid 2>/dev/null
+      wait $ppid 2>/dev/null
+    }
+    no=http://127.0.0.1:1
+    proxy ok
+    serve $c -www && getk "get via https_proxy" "<HTML>*" \
+      env https_proxy=$px "$nq" get --ca $r $u:$port/
+    grep -q "^CONNECT localhost:$port HTTP/1.1" "$tmp/plog" ||
+      bad "get via https_proxy: no CONNECT in the proxy's log"
+    serve $c -www && getk "get via HTTPS_PROXY, no scheme" "<HTML>*" \
+      env HTTPS_PROXY=127.0.0.1:$pport "$nq" get --ca $r $u:$port/
+    serve $c -www && getk "get --proxy" "<HTML>*" \
+      env https_proxy=$no "$nq" get --proxy $px --ca $r $u:$port/
+    serve $c -www && getk "get, no_proxy" "<HTML>*" \
+      env https_proxy=$no no_proxy=example.com,localhost "$nq" get --ca $r \
+      $u:$port/
+    serve $c -www && getk "get --noproxy" "<HTML>*" \
+      env https_proxy=$no "$nq" get --noproxy '*' --ca $r $u:$port/
+    serve $c -www && getk "get --proxy \"\"" "<HTML>*" \
+      env https_proxy=$no "$nq" get --proxy "" --ca $r $u:$port/
+    if [ -n "${NQHGET:-}" ]; then
+      serve $c -www && getk "the library reads no https_proxy" "ok 200 *" \
+        env SSL_CERT_FILE=$r https_proxy=$no "$NQHGET" $u:$port/
+    fi
+    serve -cert $pki/evil.pem -key $pki/ec.key -cert_chain $pki/other.pem \
+      -www && getk "get via proxy, untrusted root" "$pb *no valid path*" \
+      "$nq" get --proxy $px --ca $r $u:$port/
+    serve $c -www && getk "get via proxy, wrong host" \
+      "$pb *not for this host name*" "$nq" get --proxy $px --ca $r \
+      https://example.com:$port/
+    getc "get --plain via proxy" "proxied" "$nq" get --plain --proxy $px \
+      http://a.example/x
+    grep -q "^GET http://a.example/x HTTP/1.1" "$tmp/plog" ||
+      bad "get --plain via proxy: no absolute form in the proxy's log"
+    getc "get --plain via http_proxy" "proxied" env http_proxy=$px "$nq" \
+      get --plain http://a.example/x
+    getc "get --plain, HTTP_PROXY not read" "$pb *cannot connect*" \
+      env HTTP_PROXY=$px "$nq" get --plain http://127.0.0.1:1/
+    pstop
+    # Basic credentials: to the proxy only, never to the origin, never
+    # printed. The origin is an s_server that prints what it is sent
+    proxy auth
+    port=$((port + 1))
+    (
+      printf 'HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok\n'
+      sleep 5
+    ) | (cd "$tmp" && exec "$o" s_server -accept "$port" $c -naccept 1) \
+      > "$tmp/olog" 2>&1 &
+    opid=$!
+    i=0
+    while ! grep -q ACCEPT "$tmp/olog" 2>/dev/null && [ $i -lt 50 ]; do
+      i=$((i + 1))
+      sleep 0.1
+    done
+    getc "get via proxy, credentials" "ok" "$nq" get \
+      --proxy http://u:secret@127.0.0.1:$pport --ca $r $u:$port/
+    kill $opid 2>/dev/null
+    wait $opid 2>/dev/null
+    grep -q "^GET / HTTP/1.1" "$tmp/olog" ||
+      bad "get via proxy, credentials: the origin saw no request"
+    if grep -qi "Proxy-Authorization" "$tmp/olog"; then
+      bad "get via proxy, credentials: they reached the origin"
+    fi
+    grep -q "^Proxy-Authorization: Basic dTpzZWNyZXQ=" "$tmp/plog" ||
+      bad "get via proxy, credentials: the proxy did not get them"
+    serve $c -www && getk "get via proxy, 407" "$pb *asks for a user name*" \
+      "$nq" get --proxy $px --ca $r $u:$port/
+    out=$("$nq" get --proxy http://u:wrongsecret@127.0.0.1:$pport $u:1/ 2>&1)
+    n=$((n + 1))
+    case $out in
+    *"refused the user name"*) echo "ok   get via proxy, wrong password" ;;
+    *) bad "get via proxy, wrong password: got '$out'" ;;
+    esac
+    case $out in
+    *wrongsecret* | *dTp3cm9uZ3NlY3JldA*) bad "the password was printed" ;;
+    esac
+    pstop
+    proxy 403
+    getc "get via proxy, 403" "$pb *refused the tunnel (HTTP 403)*" \
+      "$nq" get --proxy $px $u:1/
+    pstop
+    # a proxy that never answers: the deadline (--secs) ends it
+    proxy stall
+    t0=$(date +%s)
+    getc "get via a stalled proxy" "$pb *" "$nq" get --secs 2 --proxy $px \
+      $u:1/
+    t1=$(date +%s)
+    [ $((t1 - t0)) -le 6 ] || bad "a stalled proxy took $((t1 - t0)) s"
+    pstop
+    getc "get, SOCKS proxy" "$pb *SOCKS proxies are not supported*" \
+      "$nq" get --proxy socks5://127.0.0.1:1 $u:1/
+    getc "get, proxy over TLS" "$pb *over TLS*" "$nq" get \
+      --proxy https://127.0.0.1:1 $u:1/
+  fi
   cli=$tcli
 fi
 
