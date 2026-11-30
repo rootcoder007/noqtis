@@ -117,7 +117,7 @@ puts back the
 .Pa noqtis.json
 and
 .Pa noqtis.sig
-the folder had, or remove the new ones where it had none, before the
+the folder had, or removes the new ones where it had none, before the
 command ends by the signal.
 The two are put back together: each that changed is first written
 whole under a new name of the shape
@@ -207,7 +207,9 @@ and
 out together first.
 .Pp
 The folder must not hold a noqtis secret key (a file that starts with
-.Ql noqtis-key-1 <alg> sec ) ,
+.Ql noqtis-key-1 <alg> sec
+or
+.Ql noqtis-key-2 <alg> sec ) ,
 which would ship with the capsule: the seal is refused, with exit status 2.
 .Pp
 The folder must hold only regular files and folders with portable names.
