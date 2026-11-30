@@ -873,10 +873,17 @@ static void tproxy(void) {
   nqhfree(&r);
   env("NO_PROXY", NULL);
   /* https: an empty https_proxy falls through to HTTPS_PROXY, named
-   * (and its password not shown) when it is refused */
+   * (and its password not shown) when it is refused; Windows names
+   * ignore case, so there the two are one variable, found as
+   * https_proxy */
+#ifdef _WIN32
+  NQTEQI(run(s, 2, 0, "https://a.test/", &o, &r, &sc), NQENOSUP);
+  NQTCHK(strncmp(r.why, "https_proxy: ", 13) == 0);
+#else
   env("https_proxy", "");
   NQTEQI(run(s, 2, 0, "https://a.test/", &o, &r, &sc), NQENOSUP);
   NQTCHK(strncmp(r.why, "HTTPS_PROXY: ", 13) == 0);
+#endif
   NQTCHK(strstr(r.why, "secret") == NULL);
   clean(&r);
   nqhfree(&r);
