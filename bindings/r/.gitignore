@@ -5,3 +5,7 @@ src/*.dll
 src/Makevars
 src/Makevars.win
 cran-comments.md
+src/*.gcda
+src/*/*.gcda
+src/*.gcno
+src/*/*.gcno

@@ -90,9 +90,8 @@ nqhreq <- function(url, method = "GET", headers = NULL, body = NULL,
   if (!is.null(file)) file <- path.expand(file)
   fl <- as.integer(isTRUE(plain)) + 2L * isTRUE(anyhost) +
     4L * isTRUE(tls13) + 8L * isTRUE(ems) + 16L * isTRUE(env)
-  r <- .Call(Chreq, url, method, h, body, ca, as.double(max),
-             as.integer(timeout), as.integer(hops), as.integer(fl), file,
-             proxy, noproxy)
+  r <- .hreq(url, method, h, body, ca, as.double(max), as.integer(timeout),
+             as.integer(hops), as.integer(fl), file, proxy, noproxy)
   ln <- strsplit(r$head, "\r\n", fixed = TRUE)[[1L]][-1L]
   ln <- ln[nzchar(ln)]
   i <- regexpr(":", ln, fixed = TRUE)
@@ -101,3 +100,6 @@ nqhreq <- function(url, method = "GET", headers = NULL, body = NULL,
   r$headers <- v
   r
 }
+
+# the C call, apart so that the tests can stand in for it
+.hreq <- function(...) .Call(Chreq, ...)

@@ -2374,7 +2374,7 @@ static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
   nqhres r;
   FILE *f = NULL;
   SEXP out, nm, b, h, tl;
-  int rc;
+  int rc, wr;
   char why[300];
   if (TYPEOF(url) != STRSXP || XLENGTH(url) != 1 ||
       STRING_ELT(url, 0) == NA_STRING)
@@ -2418,13 +2418,11 @@ static SEXP Chreq(SEXP url, SEXP meth, SEXP hdr, SEXP body, SEXP ca,
     o.user = f;
   }
   rc = nqhreq(Rf_translateCharUTF8(STRING_ELT(url, 0)), &o, &r);
-  if (f != NULL && fclose(f) != 0 && rc == NQOK) {
-    nqhfree(&r);
-    remove(rpath(file));
-    Rf_error("noqtis: cannot write the file");
-  }
+  /* the last of the body is written at the close (a full disk) */
+  wr = f == NULL || fclose(f) == 0;
+  if (rc == NQOK && !wr) rc = NQEIO;
   if (rc != NQOK) {
-    snprintf(why, sizeof why, "%s", r.why);
+    snprintf(why, sizeof why, "%s", wr ? r.why : "cannot write the file");
     nqhfree(&r);
     /* no part of a body that did not come whole is left behind */
     if (f != NULL) remove(rpath(file));
