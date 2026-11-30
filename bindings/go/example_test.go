@@ -98,6 +98,20 @@ func Example_card() {
 	// refused: true
 }
 
+func ExampleKT() {
+	k, err := noqtis.NewKT(128)
+	if err != nil {
+		panic(err)
+	}
+	k.Write([]byte("ab"))
+	k.Write([]byte("c"))
+	d, _ := k.Sum(nil, 32)
+	one, _ := noqtis.KT128([]byte("abc"), nil, 32)
+	fmt.Println("same as the whole:", bytes.Equal(d, one))
+	// Output:
+	// same as the whole: true
+}
+
 func ExampleWhole() {
 	d, _ := os.MkdirTemp("", "noqtis-go-whole")
 	defer os.RemoveAll(d)

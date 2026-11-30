@@ -164,6 +164,50 @@ func (h *Hasher) Sum(n int) ([]byte, error) {
 	return out, nil
 }
 
+// KT is KangarooTwelve of data written in pieces (an io.Writer), as
+// KT128 and KT256 give it for the whole: Write any number of times, then
+// Sum once, with the customization string and the output length.
+type KT struct {
+	c *cctx
+}
+
+// NewKT starts a KT128 (bits 128) or KT256 (bits 256).
+func NewKT(bits int) (*KT, error) {
+	c := newctx(unsafe.Sizeof(C.nqktctx{}))
+	if err := rc(C.nqktini((*C.nqktctx)(c.p), C.uint(bits))); err != nil {
+		c.drop()
+		return nil, err
+	}
+	return &KT{c: c}, nil
+}
+
+// Write adds p to the message.
+func (k *KT) Write(p []byte) (int, error) {
+	if err := k.c.live(); err != nil {
+		return 0, err
+	}
+	if err := rc(C.nqktupd((*C.nqktctx)(k.c.p), u8(p), sz(p))); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+// Sum is n bytes of output (1 or more) under the customization string
+// custom (nil for none). It ends the hash: a second call gives ErrState.
+func (k *KT) Sum(custom []byte, n int) ([]byte, error) {
+	if n < 1 {
+		return nil, why(-1, "n: 1 byte or more")
+	}
+	if err := k.c.live(); err != nil {
+		return nil, err
+	}
+	out := make([]byte, n)
+	if err := rc(C.nqktfin((*C.nqktctx)(k.c.p), u8(custom), sz(custom), u8(out), sz(out))); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PWEnc is sk under the passphrase pw (noqtis-pwkey-1): Argon2id with m
 // KiB, t passes and p lanes (0 for each: 64 MiB, 3, 4) gives the key of
 // ChaCha20-Poly1305, whose associated data includes ad.

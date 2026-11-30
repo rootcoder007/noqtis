@@ -5,6 +5,7 @@ package noqtis
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"testing"
 )
 
@@ -49,6 +50,39 @@ func TestKangarooTwelve(t *testing.T) {
 	}
 	if _, err := KT128(nil, nil, 0); code(err) != -1 {
 		t.Fatal(err)
+	}
+	// in pieces, of any size, the same as the whole
+	for _, bits := range []int{128, 256} {
+		k := must(NewKT(bits))
+		for i := 0; i < len(big); i += 8191 {
+			must(k.Write(big[i:min(i+8191, len(big))]))
+		}
+		one := KT128
+		if bits == 256 {
+			one = KT256
+		}
+		if !bytes.Equal(must(k.Sum([]byte("a"), 100)), must(one(big, []byte("a"), 100))) {
+			t.Fatal("KT in pieces", bits)
+		}
+		if _, err := k.Sum(nil, 32); !errors.Is(err, ErrState) {
+			t.Fatal("a second Sum", err)
+		}
+		if _, err := k.Write([]byte("x")); !errors.Is(err, ErrState) {
+			t.Fatal("a Write after Sum", err)
+		}
+		k.c.drop()
+		if _, err := k.Write(nil); !errors.Is(err, ErrState) {
+			t.Fatal("a dropped context", err)
+		}
+		if _, err := k.Sum(nil, 1); !errors.Is(err, ErrState) {
+			t.Fatal("a dropped context", err)
+		}
+	}
+	if _, err := NewKT(192); code(err) != -1 {
+		t.Fatal("192 bits", err)
+	}
+	if _, err := must(NewKT(128)).Sum(nil, 0); code(err) != -1 {
+		t.Fatal("0 bytes", err)
 	}
 }
 
