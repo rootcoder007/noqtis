@@ -1,5 +1,6 @@
 ACM
 ACNS
+AEAD
 AES
 al
 Alagic
@@ -22,6 +23,7 @@ CFB
 cff
 ChaCha
 ci
+CIDR
 Ciphertext
 ciphertext
 ciphertexts
@@ -57,6 +59,7 @@ DSSE
 Duif
 EAX
 ECDH
+ECDHE
 ECDSA
 Ed25519
 EdDSA
@@ -95,6 +98,7 @@ Keccak
 Keer
 KEM
 KEMs
+Keychain
 keyfile
 Khovratovich
 KiB
@@ -107,6 +111,7 @@ libnoqtis
 libnqd's
 Lindell
 Liusvaara
+LLVM
 MACs
 md
 Melchor
@@ -208,6 +213,7 @@ subkey's
 summarised
 TimeStampReq
 TimeStampResp
+TLS
 toto
 TurboSHAKE
 vectorizer
