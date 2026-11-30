@@ -309,8 +309,12 @@ static void bundles(void) {
   /* no bundle: the system's anchors, or NQENOSUP where there are none;
    * a bundle named by SSL_CERT_FILE that cannot be read is NQEIO */
   {
+    const char *sf = getenv("SSL_CERT_FILE");
     int sk = nqtlnew(&t, "localhost", NULL, 0, &io);
-    NQTCHK(sk == NQOK || sk == NQENOSUP);
+    /* NQEIO only for a named file (the Nix build sets
+     * SSL_CERT_FILE=/no-cert-file.crt) */
+    NQTCHK(sk == NQOK || sk == NQENOSUP ||
+           (sk == NQEIO && sf != NULL && *sf != '\0'));
     NQTCHK(sk == NQOK ? t != NULL && t->nanc > 0 : t == NULL);
     /* nqtlsrc names the source: the macOS trust settings, a bundle's
      * path or SSL_CERT_FILE, or the Windows ROOT store */
