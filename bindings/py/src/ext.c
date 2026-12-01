@@ -2020,7 +2020,7 @@ static PyObject *pkfeini(PyObject *self, PyObject *args) {
   const char *pk, *cx;
   Py_ssize_t pl, cl;
   unsigned long ch;
-  uint8_t h[NQKFHDR + 1568];
+  uint8_t h[NQKFHDR + 21752]; /* the longest KEM ciphertext box takes */
   size_t hl = 0;
   void *p;
   PyObject *c;
