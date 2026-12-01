@@ -43,7 +43,10 @@ Description: Post-quantum signatures, key encapsulation and sealed records,
     et al. (2017) <doi:10.17487/RFC8018>. A whole directory can be sealed
     under one signature and later verified offline; a 'Merkle' tree proof
     shows chosen files to someone without revealing the others, and signed
-    statements rotate or revoke a sealing key. Tables can be pinned to a
+    statements rotate or revoke a sealing key. A snapshot of the machine
+    the results were made on (its operating system, packages and settings)
+    can be sealed with them and compared with the machine that checks
+    them. Tables can be pinned to a
     schema and to summaries that show later drift, and results wrapped in
     Dead Simple Signing Envelopes ('DSSE'). Messages can be signed and
     encrypted in the 'Cryptographic Message Syntax' ('CMS') and as

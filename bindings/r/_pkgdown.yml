@@ -37,6 +37,7 @@ reference:
   - title: Capsules
     contents:
       - has_concept("capsule functions")
+      - nqenvsnap
   - title: Data records
     contents:
       - nqdata
