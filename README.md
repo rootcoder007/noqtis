@@ -231,7 +231,8 @@ static uint8_t pk[1952], sk[4032];   /* ML-DSA-65 key sizes, see nqssize() */
 nqrep *rep = NULL;
 int rc = nqskg(NQMLDSA65, pk, sizeof pk, sk, sizeof sk);
 if (rc == NQOK)
-  rc = nqseal("results", NQMLDSA65, sk, sizeof sk, pk, sizeof pk, NULL, NULL);
+  rc = nqseal3("results", NQMLDSA65, sk, sizeof sk, pk, sizeof pk, NULL,
+               NULL, 0, NULL, 0);   /* format 3, as noqtis seal writes */
 nqwipe(sk, sizeof sk);
 if (rc == NQOK)
   rc = nqchk("results", pk, sizeof pk, &rep);   /* NQOK, or NQEVRFY + report */

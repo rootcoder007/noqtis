@@ -11,7 +11,8 @@ int main(int argc, char **argv) {
     return 2;
   rc = nqskg(NQMLDSA65, pk, sizeof pk, sk, sizeof sk);
   if (rc == NQOK)
-    rc = nqseal(argv[1], NQMLDSA65, sk, sizeof sk, pk, sizeof pk, NULL, NULL);
+    rc = nqseal3(argv[1], NQMLDSA65, sk, sizeof sk, pk, sizeof pk, NULL,
+                 NULL, 0, NULL, 0);   /* format 3, as noqtis seal writes */
   nqwipe(sk, sizeof sk);
   if (rc == NQOK)
     rc = nqchk(argv[1], pk, sizeof pk, &rep);   /* NQOK, or NQEVRFY + report */
