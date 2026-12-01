@@ -25,8 +25,7 @@ import java.util.Set;
  * them. A signature secret key is written as {@code noqtis-key-2
  * <algorithm> sec} holding its version 2 container ({@link Sign#sxmake}),
  * which {@link #decode} returns; a version 1 file still decodes, to the
- * key. {@link
- * #decode} is as strict as the CLI's reader: the exact header, {@code \n}
+ * key. {@link #decode} is as strict as the CLI's reader: the exact header, {@code \n}
  * or {@code \r\n} line ends and nothing else outside the base64 alphabet,
  * canonical padding, and the algorithm's exact key size. The base64 coder
  * has no table lookups or branches on the key bytes; the JVM promises

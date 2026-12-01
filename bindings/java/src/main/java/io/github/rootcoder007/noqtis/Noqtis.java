@@ -13,8 +13,11 @@ import java.util.Locale;
 /**
  * noqtis: post-quantum signatures, KEMs, hashes and sealed file capsules,
  * the Java binding of the noqtis C library. This class has the version,
- * the algorithm table, hashes and random bytes; {@link Sign}, {@link Kem},
- * {@link Capsule} and {@link KeyFile} the rest. Algorithms are named as
+ * the algorithm table, hashes, ciphers and random bytes; {@link Sign},
+ * {@link Signer}, {@link Verifier}, {@link Kem}, {@link Box}, {@link Capsule},
+ * {@link IdCard}, {@link Dsse}, {@link Data}, {@link KeyFile}, {@link Mail},
+ * {@link Pgp}, {@link KeyStore}, {@link Token}, {@link Web}, {@link Hasher},
+ * {@link Kt} and {@link Hooks} the rest. Algorithms are named as
  * {@code noqtis algs} lists them ("ML-DSA-65", "ML-KEM-768", ...), in any
  * case. Every failure is a {@link NoqtisException}.
  */

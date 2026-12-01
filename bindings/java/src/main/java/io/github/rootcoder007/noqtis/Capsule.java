@@ -455,9 +455,9 @@ public final class Capsule {
   }
 
   /**
-   * A proof (noqtis-proof-1, JSON) that the files paths are in the format
-   * 2 capsule in dir, which shows nothing of the other files. Check the
-   * capsule first.
+   * A proof (JSON) that the files paths are in the capsule in dir, which
+   * shows nothing of the other files: noqtis-proof-2 for a format 3
+   * capsule, noqtis-proof-1 for a format 2 one. Check the capsule first.
    *
    * @param dir the folder
    * @param paths the files to prove ('/' separated)

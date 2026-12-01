@@ -985,8 +985,8 @@ public final class Data {
   }
 
   /**
-   * The raw-bytes address of a Wayback Machine copy (any other http:// or https:// address as it
-   * is).
+   * The raw-bytes address of a Wayback Machine copy (any other http:// or https:// address as
+   * it is).
    *
    * @param url the address
    * @return the raw-bytes address
@@ -1421,7 +1421,7 @@ public final class Data {
 
   /**
    * Checks an append-only chain of capsules, oldest first (each sealed in
-   * format 2 with the one before as its only input, all by the first
+   * format 3 or 2 with the one before as its only input, all by the first
    * one's key).
    *
    * @param dirs the capsule folders

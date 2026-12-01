@@ -379,7 +379,7 @@ public final class Sign {
    * takes it in place of sk: after signing it checks the integrity value
    * (and for Ed25519 and the hybrids the public key) again, so that a
    * change to any stored byte of the key ends in a NoqtisException of code
-   * -11 (a fault) before a signature leaves.
+   * {@link NoqtisException.Code#FAULT} before a signature leaves.
    *
    * @param alg the algorithm
    * @param sk the secret key
@@ -404,7 +404,7 @@ public final class Sign {
 
   /**
    * Whether x is a sound container: false when it is damaged; a key with
-   * no container (version 1) throws a NoqtisException of code -8.
+   * no container (version 1) throws {@link NoqtisException.Code#UNSUPPORTED}.
    *
    * @param alg the algorithm
    * @param x the container

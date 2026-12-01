@@ -18,10 +18,13 @@ import java.util.Locale;
  * 1.3, or TLS 1.2 with ECDHE and AES-GCM or ChaCha20-Poly1305 for a server
  * that has no TLS 1.3, the server's certificate checked against the
  * system's trust anchors or the caller's; one HTTP/1.1 request; redirects
- * followed on the same server only, never from https to http; no proxy,
- * cookie or compression. A failure is a {@link NoqtisException} whose
- * message says why ({@code IO} for the name, the connection or a timeout,
- * {@code VERIFY} for the certificate, ...).
+ * followed on the same server only, never from https to http; an http://
+ * proxy when asked for (CONNECT for https); no cookie or compression. A
+ * failure is a {@link NoqtisException} whose message says why ({@code IO}
+ * for the name, the connection or a timeout, {@code VERIFY} for the
+ * certificate, ...). The raw TLS connection under the client ({@code
+ * nqtlnew(3)}) is not offered: it needs two I/O callbacks per connection,
+ * and {@link #request} covers HTTPS.
  */
 @SuppressWarnings("restricted") // the reply is read from C memory
 public final class Web {

@@ -22,7 +22,7 @@ public class NoqtisException extends RuntimeException {
     VERIFY,
     /** Input is not in the encoding the standard defines (NQEDEC). */
     DECODE,
-    /** The operating system's random source failed (NQERNG). */
+    /** The random source failed (NQERNG): the operating system's, or the one {@link Hooks} set. */
     RAND,
     /** An allocation failed (NQEMEM). */
     MEM,
