@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// envMachine writes a made-up Linux machine (its /proc and /etc) under a
+// envMachine writes a mocked Linux machine (its /proc and /etc) under a
 // new folder.
 func envMachine(t *testing.T) string {
 	m := t.TempDir()

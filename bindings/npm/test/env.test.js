@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-// Environment snapshots: a made-up Linux machine given as files and read
+// Environment snapshots: a mocked Linux machine given as files and read
 // exactly, configs, differences, and sealDir with a snapshot.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ const machine = () => new Map(Object.entries({
   'proc/mounts': 'none / tmpfs rw 0 0\n',
 }).map(([k, v]) => [k, enc.encode(v)]));
 
-test('a snapshot of a made-up machine', () => {
+test('a snapshot of a mocked machine', () => {
   const s = env.snapshot({ files: machine(),
     config: { config_paths: ['/etc/app.conf'], env_keys: ['NQJSENV'] },
     vars: { NQJSENV: 'x' } });

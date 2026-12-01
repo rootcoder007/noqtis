@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/** Environment snapshots: a made-up machine read exactly, configs, differences, a sealed capsule. */
+/** Environment snapshots: a mocked machine read exactly, configs, differences, a sealed capsule. */
 final class EnvT {
   private EnvT() {}
 

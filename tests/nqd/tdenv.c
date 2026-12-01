@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Environment snapshots (nqdenv, nqdenvcfg, nqdenvdiff, nqdenvlike,
- * nqdenvput): a config's refusals and warnings, a snapshot of a made-up
+ * nqdenvput): a config's refusals and warnings, a snapshot of a mocked
  * Linux machine (a folder holding its /proc and /etc) with the values
  * expected from it and none of those left out, sizing, the parts flags
  * leave out, the differences between two such machines, and a capsule

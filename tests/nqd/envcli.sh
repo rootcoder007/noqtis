@@ -3,7 +3,7 @@
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The environment snapshot in the tool: `noqtis env` without a folder, its
 # config file and options, `seal --env` and `check --env-diff`, read from a
-# made-up machine (--root) where the output must be exact. POSIX sh only.
+# mocked machine (--root) where the output must be exact. POSIX sh only.
 #   tests/nqd/envcli.sh <noqtis>
 set -u
 nq=$1

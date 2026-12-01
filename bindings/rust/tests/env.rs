@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-//! Environment snapshots: a made-up Linux machine read exactly, the
+//! Environment snapshots: a mocked Linux machine read exactly, the
 //! config's refusals, differences, and a capsule sealed with a snapshot.
 
 use noqtis::{cap, env, sign};
