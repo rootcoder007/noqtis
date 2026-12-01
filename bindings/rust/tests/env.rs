@@ -71,6 +71,10 @@ fn config() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "on Windows the snapshot walks no /proc tree, so a changed sysctl is not seen"
+)]
 fn differences() {
     let m = machine("diff");
     std::env::set_var("NQRSENV", "a");

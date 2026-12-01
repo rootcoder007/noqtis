@@ -62,11 +62,14 @@ final class EnvT {
     eq(fails(() -> Env.snapshot(null, 1 << 20)), Code.ARG, "an unknown flag");
 
     eq(Env.diff(s, s), List.of(), "no difference from itself");
-    Files.writeString(m.resolve("proc/sys/vm/swappiness"), "10\n");
-    eq(
-        Env.diff(s, Env.like(s, m)),
-        List.of(new Env.DiffRow("sysctls", "vm.swappiness", "60", "10")),
-        "a changed sysctl");
+    if (!System.getProperty("os.name").startsWith("Windows")) {
+      // on Windows the snapshot walks no /proc tree, so a changed sysctl is not seen
+      Files.writeString(m.resolve("proc/sys/vm/swappiness"), "10\n");
+      eq(
+          Env.diff(s, Env.like(s, m)),
+          List.of(new Env.DiffRow("sysctls", "vm.swappiness", "60", "10")),
+          "a changed sysctl");
+    }
 
     Path d = mk("nqjenvcap");
     Files.writeString(d.resolve("a.txt"), "1\n");

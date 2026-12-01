@@ -6,6 +6,7 @@ package noqtis
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -79,6 +80,9 @@ func TestEnvConfig(t *testing.T) {
 }
 
 func TestEnvDiff(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("on Windows the snapshot walks no /proc tree, so a changed sysctl is not seen")
+	}
 	m := envMachine(t)
 	t.Setenv("NQGOENV", "a")
 	a, err := EnvSnapshotAt(m, `{"env_keys":["NQGOENV"]}`, 0)

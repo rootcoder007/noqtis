@@ -4,6 +4,7 @@
 /proc and /etc) read exactly, the config's refusals, differences, and a
 capsule sealed with its snapshot."""
 import json
+import sys
 
 import pytest
 
@@ -67,6 +68,8 @@ def test_config():
         env.snapshot(include=["sysctls"])
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="on Windows the snapshot walks no /proc tree, so a changed sysctl is not seen")
 def test_diff_and_like(m, monkeypatch):
     monkeypatch.setenv("NQPYENV", "a")
     a = env.snapshot({"env_keys": ["NQPYENV"]}, root=m)
