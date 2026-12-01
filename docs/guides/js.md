@@ -191,6 +191,52 @@ import { init, sign } from 'npm:noqtis';   // Deno
 
 Bun imports `noqtis` as Node does.
 
+## Large files, KangarooTwelve and a fixed random source
+
+Save this as `more.mjs`:
+
+```js
+import { init, data, kt128, ktHasher, withRandom, random } from 'noqtis';
+
+await init();
+
+// chunk digests of a large file, then the whole file checked against them
+const big = new TextEncoder().encode('0123456789abcdef'.repeat(65536));
+const element = data.chunks(big, 'big.bin', 4096);
+console.log('whole file:', data.whole(element, big).ok);
+
+// KangarooTwelve of data given in pieces
+const h = ktHasher(128).update('ab').update('c');
+const same = Buffer.from(h.digest()).equals(Buffer.from(kt128('abc')));
+h.end();
+console.log('kt128 in pieces:', same);
+
+// a fixed random source, for a test vector only
+const r = withRandom((v) => v.forEach((_, i) => { v[i] = i; }), () => random(4));
+console.log('fixed source:', Array.from(r).join(','));
+```
+
+It prints:
+
+```text
+whole file: true
+kt128 in pieces: true
+fixed source: 0,1,2,3
+```
+
+- `data.chunks(bytes, path, chunk)` returns the SHA-256 of each `chunk`
+  bytes as a `"chunks"` element. `data.whole(element, bytes)` checks the
+  whole file against it, and `data.piece(element, piece, off)` a piece
+  fetched alone, from byte `off` on.
+- `ktHasher(128)` or `ktHasher(256)` takes `update` any number of times;
+  `digest()` ends the hash and `end()` wipes it.
+- `withRandom(fill, body)` runs `body` with `fill` as the random source
+  and sets the earlier one back, for tests only.
+- The package has no PKCS #11 tokens (so no token seal) and no progress,
+  stop or temporary file hooks: WebAssembly here loads no shared
+  library, and a call runs to its end on the one JavaScript thread. The
+  package README says more.
+
 ## Notes
 
 - `sign.signer`, `kem.box` and `keyfile.decode(text, { passphrase })`
