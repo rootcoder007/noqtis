@@ -15,6 +15,7 @@ Benford
 Benford's
 Bertoni
 Biryukov
+BLAKE
 BLAKE2b
 Brandner
 Canetti
@@ -70,6 +71,7 @@ et
 EUROCRYPT
 FIPS
 Gaborit
+Galois
 gcc
 GCM
 GiB
@@ -84,11 +86,12 @@ HMAC
 Hoang
 HQC
 http
+HTTPS
 https
 iD
 iD's
-IETF
 ietf
+IETF
 interoperate
 io
 Josefsson
@@ -174,6 +177,7 @@ openpgp
 OpenSSF
 ORCID
 PBKDF
+PBKDF2
 Peeters
 PEM
 ph
@@ -199,11 +203,13 @@ RSA
 Rtools
 Rundgren
 Rusch
+Saarinen
 SASC
 schema's
 schemas
 Schwabe
 SHA
+SHAKE
 Shrimpton
 SHS
 SignedData
