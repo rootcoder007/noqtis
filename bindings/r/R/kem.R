@@ -50,7 +50,7 @@
 #' *Module-Lattice-Based Key-Encapsulation Mechanism Standard*, FIPS 203.
 #' \doi{10.6028/NIST.FIPS.203}
 #'
-#' Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2025).
+#' Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2026).
 #' *Hamming Quasi-Cyclic (HQC)*, specification version 5.1 of
 #' 2026-11-09. <https://pqc-hqc.org/>
 #'

@@ -129,7 +129,7 @@
 #' Josefsson, S. and Liusvaara, I. (2017). *Edwards-Curve Digital
 #' Signature Algorithm (EdDSA)*, RFC 8032. \doi{10.17487/RFC8032}
 #'
-#' Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2025).
+#' Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2026).
 #' *Hamming Quasi-Cyclic (HQC)*, specification version 5.1 of
 #' 2026-11-09. <https://pqc-hqc.org/>
 #'

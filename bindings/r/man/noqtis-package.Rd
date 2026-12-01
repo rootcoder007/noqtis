@@ -161,7 +161,7 @@ National Institute of Standards and Technology (2024).
 Josefsson, S. and Liusvaara, I. (2017). \emph{Edwards-Curve Digital
 Signature Algorithm (EdDSA)}, RFC 8032. \doi{10.17487/RFC8032}
 
-Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2025).
+Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2026).
 \emph{Hamming Quasi-Cyclic (HQC)}, specification version 5.1 of
 2026-11-09. \url{https://pqc-hqc.org/}
 }
