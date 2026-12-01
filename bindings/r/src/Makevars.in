@@ -51,6 +51,7 @@ OBJECTS = \
   der/x509.o \
   drbg/drbg.o \
   ed/ed.o \
+  frodo/kem.o \
   hash/a2.o \
   hash/b2b.o \
   hash/hash.o \
@@ -86,8 +87,10 @@ OBJECTS = \
   web/http.o \
   web/net.o \
   web/pxy.o \
+  xdh/hk.o \
   xdh/hyb.o \
   xdh/x25519.o \
+  xdh/x448.o \
   nqd/bnd.o \
   nqd/chk.o \
   nqd/chn.o \

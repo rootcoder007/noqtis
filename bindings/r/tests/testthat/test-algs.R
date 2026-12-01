@@ -4,7 +4,7 @@ test_that("nqalgs lists every algorithm with the standards' sizes", {
   a <- nqalgs()
   expect_s3_class(a, "data.frame")
   expect_identical(sum(a$type == "sig"), 19L)
-  expect_identical(sum(a$type == "kem"), 6L)
+  expect_identical(sum(a$type == "kem"), 22L)
   r <- a[a$name == "ML-DSA-44", ]
   expect_identical(c(r$pk, r$sk, r$sig), c(1312L, 2560L, 2420L))
   r <- a[a$name == "ML-DSA-87", ]

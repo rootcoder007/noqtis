@@ -10,7 +10,11 @@
  * were computed by this library where its test suite checks the same
  * functions against the NIST ACVP and KAT vectors; tests 7 to 24 use
  * the inputs of one published vector each, so their hash is also the
- * SHA-256 of the return codes and the published outputs (kat.h).
+ * SHA-256 of the return codes and the published outputs (kat.h). Tests
+ * 25 (FrodoKEM-640-AES, eFrodoKEM-640-SHAKE) and 26 (X-Wing,
+ * X448-FrodoKEM-976-SHAKE) were computed by this library; the test suite
+ * checks the same functions against the FrodoKEM KATs and the X-Wing
+ * vectors.
  *
  * The freestanding build (NQFREE) has no AEAD, stream cipher, X25519 or
  * RSA and elliptic-curve code (src/aead, src/xdh and src/cls are not in
@@ -28,7 +32,7 @@
 #include "xdh/xdh.h"
 #endif
 
-#define NT 25
+#define NT 27
 
 /* the SHA-256 of each test's outputs */
 static const uint8_t want[NT][32] = {
@@ -65,7 +69,7 @@ static size_t unhex(const char *s, uint8_t *o) {
 
 /* buffers for the largest sets tested */
 typedef struct {
-  uint8_t pk[8000], sk[8000], ct[8000], sig[20000], ss[64], ss2[64];
+  uint8_t pk[16000], sk[20000], ct[16000], sig[20000], ss[64], ss2[64];
   uint8_t seed[128];
 } sbuf;
 
@@ -528,6 +532,14 @@ int nqselfdg(int i, uint8_t out[32]) {
   case 10: ran = targon2(&h, &b); break;
   case 17: tsha1(&h, &b); break;
   case 18: tdrbg(&h, &b); break;
+  case 25:
+    tkem(&h, &b, NQFR640A, 64, 48);
+    tkem(&h, &b, NQEFR640S, 48, 16);
+    break;
+  case 26:
+    tkem(&h, &b, NQXWING, 32, 64);
+    tkem(&h, &b, NQXFR976, 96, 128);
+    break;
 #ifndef NQFREE
   case 11: tgcm(&h, &b); break;
   case 12: tccp(&h, &b); break;
@@ -540,7 +552,7 @@ int nqselfdg(int i, uint8_t out[32]) {
   case 21: teax(&h, &b); break;
   case 22: trsa(&h, &b); break;
   case 23: tecdsa(&h, &b); break;
-  default: tecdh(&h, &b); break;
+  case 24: tecdh(&h, &b); break;
 #else
   default: ran = 0; break;
 #endif

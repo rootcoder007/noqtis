@@ -3,13 +3,15 @@
 #' Key encapsulation
 #'
 #' `nqencap()` makes a fresh shared secret and its ciphertext for a public
-#' key (ML-KEM, FIPS 203, or HQC); `nqdecap()` recovers the shared secret
-#' from the ciphertext with the secret key.
+#' key (ML-KEM, FIPS 203; HQC; FrodoKEM; X-Wing; or an X25519 or X448 and
+#' FrodoKEM hybrid); `nqdecap()` recovers the shared secret from the
+#' ciphertext with the secret key.
 #'
 #' The holder of the public key sends nothing; whoever wants to share a
 #' secret with them calls `nqencap()`, sends `ct`, and keeps `ss`. The
 #' key holder's `nqdecap()` gives the same `ss`. The shared secret (32
-#' bytes for ML-KEM and for HQC) is meant as key material for a key
+#' bytes for ML-KEM, HQC and X-Wing; 16, 24 or 32 for FrodoKEM-640, -976
+#' and -1344 and their hybrids) is meant as key material for a key
 #' derivation or a symmetric cipher, not as text.
 #'
 #' `nqencap()` calls the library's `nqenc()` (`nqencd()` with `seed`),
@@ -21,18 +23,36 @@
 #' and ciphertexts of version 5.0 (noqtis before 0.3.0) do not
 #' interoperate with these, and a 5.0 secret key is refused.
 #'
+#' FrodoKEM rests on the learning with errors problem over plain
+#' (unstructured) lattices, where ML-KEM uses module lattices. It comes in
+#' three sizes, each with the matrix A made from AES-128 or from SHAKE128:
+#' FrodoKEM-640 9616, 19888, 9752; FrodoKEM-976 15632, 31296, 15792;
+#' FrodoKEM-1344 21520, 43088, 21696. The ephemeral eFrodoKEM sets have
+#' the same keys and ciphertexts 32, 48 or 64 bytes shorter (no salt); an
+#' eFrodoKEM public key must be used for fewer than 2^8 ciphertexts, and
+#' [nqkseal()] and the sealed streams refuse it. X-Wing (1216, 32, 1120)
+#' combines X25519 and ML-KEM-768; X25519-FrodoKEM-640-SHAKE (9648, 64,
+#' 9784), X448-FrodoKEM-976-SHAKE (15688, 96, 15848) and
+#' X448-FrodoKEM-1344-SHAKE (21576, 112, 21752) combine X25519 or X448 with
+#' FrodoKEM, so that the secret stays safe while either part holds. Their
+#' secret keys are seeds.
+#'
 #' Decapsulation uses implicit rejection, as FIPS 203 and HQC require: a
 #' changed ciphertext gives an unrelated pseudorandom secret, not an error,
 #' so an attacker learns nothing from which ciphertexts are accepted.
 #' Only a key or ciphertext of the wrong length is an error. ML-KEM and
-#' HQC decapsulation are masked against power analysis.
+#' HQC decapsulation are masked against power analysis; FrodoKEM
+#' decapsulation runs in constant time but is not masked.
 #'
 #' @param pk Public key, a raw vector (as from [nqkeygen()]).
 #' @param alg Key encapsulation algorithm name, one of the `"kem"` rows of
 #'   [nqalgs()].
 #' @param seed `NULL` (the default) for fresh randomness, or the standard's
 #'   encapsulation seed as a raw vector (m, 32 bytes, for ML-KEM; m and
-#'   salt, 32, 40 or 48 bytes, for HQC-128, -192, -256), for test vectors.
+#'   salt, 32, 40 or 48 bytes, for HQC-128, -192, -256; u and salt, 48, 72
+#'   or 96 bytes, for FrodoKEM-640, -976, -1344, u alone, 16, 24 or 32, for
+#'   eFrodoKEM; 64 for X-Wing; the FrodoKEM seed then the X25519 or X448
+#'   scalar, 80, 128 or 152, for the hybrids), for test vectors.
 #'
 #' @return `nqencap()`: a list with the raw vectors `ct` (ciphertext) and
 #'   `ss` (shared secret). `nqdecap()`: the shared secret, a raw vector.
@@ -54,6 +74,15 @@
 #' *Hamming Quasi-Cyclic (HQC)*, specification version 5.1 of
 #' 2026-11-09. <https://pqc-hqc.org/>
 #'
+#' ISO/IEC 18033-2:2006/Amd 2:2026, FrodoKEM; Longa, P. et al. (2025).
+#' *FrodoKEM: Learning With Errors Key Encapsulation*, standardization
+#' proposal of 2025-09-29. <https://frodokem.org/>
+#'
+#' Connolly, D., Schwabe, P. and Westerbaan, B. E. (2026). *X-Wing:
+#' general-purpose hybrid post-quantum KEM*,
+#' draft-connolly-cfrg-xwing-kem-11.
+#' <https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/>
+#'
 #' @family key encapsulation functions
 #' @seealso [nqkeygen()] makes the key pairs; [nqhash()] can derive keys
 #'   from the shared secret.
@@ -70,6 +99,13 @@
 #' h <- nqkeygen("HQC-128")
 #' eh <- nqencap(h$pk, "HQC-128")
 #' identical(nqdecap(h$sk, eh$ct, "HQC-128"), eh$ss)
+#' # FrodoKEM, on unstructured lattices, and the X-Wing hybrid
+#' f <- nqkeygen("FrodoKEM-640-SHAKE")
+#' ef <- nqencap(f$pk, "FrodoKEM-640-SHAKE")
+#' identical(nqdecap(f$sk, ef$ct, "FrodoKEM-640-SHAKE"), ef$ss)
+#' x <- nqkeygen("X-Wing")
+#' ex <- nqencap(x$pk, "X-Wing")
+#' identical(nqdecap(x$sk, ex$ct, "X-Wing"), ex$ss)
 #' @export
 nqencap <- function(pk, alg, seed = NULL) {
   a <- .alg(alg, "kem")

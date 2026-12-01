@@ -1299,7 +1299,7 @@ static SEXP Ckopen(SEXP alg, SEXP sk, SEXP ctx, SEXP in) {
 /* list(context, header) */
 static SEXP Ckfeini(SEXP alg, SEXP pk, SEXP ctx, SEXP chunk) {
   int a = ival(alg, "alg"), ch = ival(chunk, "chunk"), rc;
-  uint8_t h[NQKFHDR + 1568];
+  uint8_t h[NQKFHDR + 21752]; /* the longest KEM ciphertext box takes */
   size_t hl = 0;
   void *c;
   SEXP p, out, hd;

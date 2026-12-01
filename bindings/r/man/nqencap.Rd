@@ -17,7 +17,10 @@ nqdecap(sk, ct, alg)
 
 \item{seed}{\code{NULL} (the default) for fresh randomness, or the standard's
 encapsulation seed as a raw vector (m, 32 bytes, for ML-KEM; m and
-salt, 32, 40 or 48 bytes, for HQC-128, -192, -256), for test vectors.}
+salt, 32, 40 or 48 bytes, for HQC-128, -192, -256; u and salt, 48, 72
+or 96 bytes, for FrodoKEM-640, -976, -1344, u alone, 16, 24 or 32, for
+eFrodoKEM; 64 for X-Wing; the FrodoKEM seed then the X25519 or X448
+scalar, 80, 128 or 152, for the hybrids), for test vectors.}
 
 \item{sk}{Secret key, a raw vector.}
 
@@ -29,14 +32,16 @@ salt, 32, 40 or 48 bytes, for HQC-128, -192, -256), for test vectors.}
 }
 \description{
 \code{nqencap()} makes a fresh shared secret and its ciphertext for a public
-key (ML-KEM, FIPS 203, or HQC); \code{nqdecap()} recovers the shared secret
-from the ciphertext with the secret key.
+key (ML-KEM, FIPS 203; HQC; FrodoKEM; X-Wing; or an X25519 or X448 and
+FrodoKEM hybrid); \code{nqdecap()} recovers the shared secret from the
+ciphertext with the secret key.
 }
 \details{
 The holder of the public key sends nothing; whoever wants to share a
 secret with them calls \code{nqencap()}, sends \code{ct}, and keeps \code{ss}. The
 key holder's \code{nqdecap()} gives the same \code{ss}. The shared secret (32
-bytes for ML-KEM and for HQC) is meant as key material for a key
+bytes for ML-KEM, HQC and X-Wing; 16, 24 or 32 for FrodoKEM-640, -976
+and -1344 and their hybrids) is meant as key material for a key
 derivation or a symmetric cipher, not as text.
 
 \code{nqencap()} calls the library's \code{nqenc()} (\code{nqencd()} with \code{seed}),
@@ -48,11 +53,26 @@ version 5.1 of 2026-11-09, whose secret key is its 32-byte seed; keys
 and ciphertexts of version 5.0 (noqtis before 0.3.0) do not
 interoperate with these, and a 5.0 secret key is refused.
 
+FrodoKEM rests on the learning with errors problem over plain
+(unstructured) lattices, where ML-KEM uses module lattices. It comes in
+three sizes, each with the matrix A made from AES-128 or from SHAKE128:
+FrodoKEM-640 9616, 19888, 9752; FrodoKEM-976 15632, 31296, 15792;
+FrodoKEM-1344 21520, 43088, 21696. The ephemeral eFrodoKEM sets have
+the same keys and ciphertexts 32, 48 or 64 bytes shorter (no salt); an
+eFrodoKEM public key must be used for fewer than 2^8 ciphertexts, and
+\code{\link[=nqkseal]{nqkseal()}} and the sealed streams refuse it. X-Wing (1216, 32, 1120)
+combines X25519 and ML-KEM-768; X25519-FrodoKEM-640-SHAKE (9648, 64,
+9784), X448-FrodoKEM-976-SHAKE (15688, 96, 15848) and
+X448-FrodoKEM-1344-SHAKE (21576, 112, 21752) combine X25519 or X448 with
+FrodoKEM, so that the secret stays safe while either part holds. Their
+secret keys are seeds.
+
 Decapsulation uses implicit rejection, as FIPS 203 and HQC require: a
 changed ciphertext gives an unrelated pseudorandom secret, not an error,
 so an attacker learns nothing from which ciphertexts are accepted.
 Only a key or ciphertext of the wrong length is an error. ML-KEM and
-HQC decapsulation are masked against power analysis.
+HQC decapsulation are masked against power analysis; FrodoKEM
+decapsulation runs in constant time but is not masked.
 }
 \section{Errors}{
 
@@ -76,6 +96,13 @@ identical(nqdecap(k$sk, bad, "ML-KEM-768"), e$ss)
 h <- nqkeygen("HQC-128")
 eh <- nqencap(h$pk, "HQC-128")
 identical(nqdecap(h$sk, eh$ct, "HQC-128"), eh$ss)
+# FrodoKEM, on unstructured lattices, and the X-Wing hybrid
+f <- nqkeygen("FrodoKEM-640-SHAKE")
+ef <- nqencap(f$pk, "FrodoKEM-640-SHAKE")
+identical(nqdecap(f$sk, ef$ct, "FrodoKEM-640-SHAKE"), ef$ss)
+x <- nqkeygen("X-Wing")
+ex <- nqencap(x$pk, "X-Wing")
+identical(nqdecap(x$sk, ex$ct, "X-Wing"), ex$ss)
 }
 \references{
 National Institute of Standards and Technology (2024).
@@ -85,6 +112,15 @@ National Institute of Standards and Technology (2024).
 Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2026).
 \emph{Hamming Quasi-Cyclic (HQC)}, specification version 5.1 of
 2026-11-09. \url{https://pqc-hqc.org/}
+
+ISO/IEC 18033-2:2006/Amd 2:2026, FrodoKEM; Longa, P. et al. (2025).
+\emph{FrodoKEM: Learning With Errors Key Encapsulation}, standardization
+proposal of 2025-09-29. \url{https://frodokem.org/}
+
+Connolly, D., Schwabe, P. and Westerbaan, B. E. (2026). \emph{X-Wing:
+general-purpose hybrid post-quantum KEM},
+draft-connolly-cfrg-xwing-kem-11.
+\url{https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/}
 }
 \seealso{
 \code{\link[=nqkeygen]{nqkeygen()}} makes the key pairs; \code{\link[=nqhash]{nqhash()}} can derive keys
