@@ -169,7 +169,7 @@ Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2026).
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://www.noqtis.dev/}
+  \item \code{www.noqtis.dev}
   \item \url{https://rootcoder007.github.io/noqtis/}
   \item \url{https://github.com/rootcoder007/noqtis}
   \item Report bugs at \url{https://github.com/rootcoder007/noqtis/issues}
