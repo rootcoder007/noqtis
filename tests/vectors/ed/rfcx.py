@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # extract RFC 8032 sections 7.1-7.3 test vectors into JSON
 import json, re, sys
 t = open(sys.argv[1]).read().split("\n")

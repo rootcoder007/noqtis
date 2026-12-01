@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Passphrase key file tests (nqpwenc, nqpwdec): known answers from a
  * fixed random source (vectors/pwk/kat.txt), a round trip with the
  * defaults, every byte of a file changed, each header field set out of

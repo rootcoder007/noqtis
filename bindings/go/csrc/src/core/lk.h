@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Leakage hooks for the simulated TVLA (ct/tv.c). Only a build with
  * -DNQTVLA has them: there every intermediate the masked code passes
  * through a hook is handed to nqlkfn (when the harness has set it), with

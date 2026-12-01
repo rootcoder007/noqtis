@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* AES encryption (FIPS 197), constant time and without tables. SubBytes
  * is bitsliced: the 32 bytes of two blocks become eight 32-bit words,
  * word i holding bit i of every byte, and the S-box is computed on all

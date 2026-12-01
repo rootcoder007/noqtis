@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """KangarooTwelve, ChaCha20, AES-SIV and AES-GCM-SIV: an answer of each
 RFC, round trips, refusals, and agreement with the cryptography package
 where it is installed."""

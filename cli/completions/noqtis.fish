@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # fish completion for noqtis(1).
 
 set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest version

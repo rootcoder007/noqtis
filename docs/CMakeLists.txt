@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The mdoc manual pages in man/, installed with the library so that
 # `man noqtis`, `man nqsign` and `man nqvrfy` work offline. A page that
 # documents several functions is also installed under each other name.

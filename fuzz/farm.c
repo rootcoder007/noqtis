@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over text armor: nqarmdec (RFC 7468) and nqpgpdearm
  * (OpenPGP, with its headers and checksum line). Any bytes are read as
  * an armor. What nqarmdec accepts is written again by nqarmenc and must

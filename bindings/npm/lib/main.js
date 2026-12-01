@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //
 // The package's main entry on Node, Deno and Bun (the "node" condition of
 // "." in package.json): index.js, with init() able to find noqtis.wasm by

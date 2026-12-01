@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* For the harnesses: whether an ML-DSA signature takes one attempt. The
  * number of attempts is public (a signature's time shows it), so the
  * harnesses compare inputs that sign in one attempt and ask whether

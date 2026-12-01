@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* A strict JSON reader (RFC 8259): UTF-8 only, no comments, no trailing
  * commas, no duplicate keys, depth and size limits, no recursion. Numbers
  * are kept as their text. Internal: used by the ACVP harnesses, the tests

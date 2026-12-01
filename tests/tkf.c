@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Sealed streams (nqkfeini ... nqkfdfin): known answers from fixed seeds
  * (vectors/kstream/kat.txt: an empty stream, part of a chunk, exactly
  * one chunk, exactly three, and two and a half, for each ML-KEM set),

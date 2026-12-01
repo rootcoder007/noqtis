@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Differential test against rmoriebricklayer, an independent implementation
 # of the same standards (CTest tdiff, built with -DNQDIFF=ON). For each
 # algorithm both implement, dv (dv.c, noqtis) writes deterministic cases

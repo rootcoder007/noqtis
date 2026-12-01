@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # ECDH known answers for tests/tecdh.c, made by OpenSSL (3.5 or later):
 # for each curve, n key pairs a and b from `openssl genpkey`, and the
 # shared secret from `openssl pkeyutl -derive` with a's key and b's

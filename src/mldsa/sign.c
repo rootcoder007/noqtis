@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-DSA (FIPS 204): key generation, the unmasked signer, verification,
  * the message representative mu (pure, pre-hash, internal, external mu)
  * and the module's entry points. The masked signer is in msk.c. */

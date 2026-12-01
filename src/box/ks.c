@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* One message sealed to a KEM public key (noqtis-kseal-1, noqtis.h):
  * the KEM's encapsulation (ML-KEM, FrodoKEM, X-Wing or a FrodoKEM
  * hybrid), HKDF-SHA-256 of the shared secret bound to the

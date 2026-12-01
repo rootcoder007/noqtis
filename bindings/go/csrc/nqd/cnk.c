@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Chunk digests of one large file ("chunks", noqtis-data(5)): the
  * SHA-256 of each run of chunk bytes, so that a piece of the file (a
  * range fetched alone, the part that survived) can be checked without

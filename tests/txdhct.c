@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Constant-time check of X25519 (ctgrind). Built with -DNQCTGRIND (the
  * library too) and run under valgrind, the scalars are marked undefined,
  * so memcheck reports any branch or index that depends on them; the

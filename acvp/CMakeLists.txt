@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The ACVP harnesses (see README.md): one program per algorithm family,
 # on the library's internal interfaces, so they link the test library.
 # Each vector set in tests/vectors/acvp/ is a test: the harness answers

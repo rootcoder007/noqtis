@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 
 # The library itself, and the argument checks of the C glue (src/rnq.c)
 # that the R functions never reach because they check first: called

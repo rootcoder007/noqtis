@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Records a command's terminal output as an asciicast (version 2).
 
     python3 docs/demo/rec.py demo.cast sh docs/demo/demo.sh [noqtis]

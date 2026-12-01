@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over the proxy code of the HTTPS client
  * (src/web/pxy.c, the CONNECT in src/web/http.c): the input, after a
  * piece-size byte, is a proxy's reply to CONNECT, read by nqhrun through

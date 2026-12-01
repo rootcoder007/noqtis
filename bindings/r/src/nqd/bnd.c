@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Single-file bundles (noqtis-bundle-1, noqtis-capsule(5) and the
  * capsule specification's section 14): a capsule's seal, manifest and
  * files in one file, to mail or attach. nqdpack writes one from a

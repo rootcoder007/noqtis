@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The TLS 1.3 client handshake (RFC 8446 section 4) and the messages
  * after it. The server's flight is read in its one allowed order
  * (ServerHello, EncryptedExtensions, CertificateRequest when sent,

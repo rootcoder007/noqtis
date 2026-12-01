@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-DSA (FIPS 204): parameter sets, the NTT over Z_q[X]/(X^256 + 1),
  * sampling, rounding and bit packing. Everything that touches a secret is
  * free of secret-dependent branches, indices and divisions. */

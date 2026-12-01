@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* A CSV reader (RFC 4180): fields separated by one delimiter byte,
  * records ended by LF or CRLF, quoted fields with "" for a quote and
  * line breaks kept inside; a UTF-8 byte order mark at the start is

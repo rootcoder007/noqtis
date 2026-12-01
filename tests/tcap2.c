@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Capsule format 2 (noqtis-capsule-2, noqtis-seal-2): the Merkle tree
  * against an independent reference (every tree size to 40, every audit
  * path, tampered paths refused), a sealed folder that checks, a changed

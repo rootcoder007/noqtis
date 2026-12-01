@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The key store (nqksadd, nqkslist, nqksget, nqkscert, nqkscput,
  * nqkstrust, nqksdel): a key with a card and one with a name; validity
  * from an ultimately trusted key through one full or three marginal

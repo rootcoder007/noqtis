@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 #
 # Installs the noqtis command, library, header and manual pages from a
 # GitHub release of rootcoder007/noqtis, on Linux and macOS.

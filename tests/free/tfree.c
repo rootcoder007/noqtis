@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The freestanding library (-DNQFREE=ON): no random source until one is
  * set, then the self-test, a hedged ML-DSA signature and an ML-KEM round
  * trip with the caller's source; the self-test again with an allocator

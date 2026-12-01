@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* HKDF (RFC 5869) on the HMAC of hmac.c, for the TLS 1.3 key schedule. */
 #include <string.h>
 

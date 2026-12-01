@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Hybrid KEMs (xdh.h): X-Wing, and X25519 or X448 with FrodoKEM.
  *
  * X-Wing is draft-connolly-cfrg-xwing-kem-11: the decapsulation key is a

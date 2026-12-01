@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /*
  * noqtis keys: the key store (nqksadd and the functions beside it): other
  * people's public keys by name, the certifications of them, and the trust

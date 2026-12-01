@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Constant-time check of FrodoKEM and the hybrid KEMs (ctgrind): with
  * the library built with -DNQCTGRIND and this run under valgrind
  * memcheck, the seeds, the encapsulation randomness and the secret key

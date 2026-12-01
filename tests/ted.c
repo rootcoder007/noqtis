@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Ed25519 (src/ed): the RFC 8032 test vectors of Ed25519, Ed25519ctx and
  * Ed25519ph (key generation, the exact signature, verification, and a
  * changed signature refused), every Wycheproof Ed25519 verification test

@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # How to cite NOQTIS. The version follows project() in CMakeLists.txt.
 cff-version: 1.2.0
 message: "If you use NOQTIS in your work, please cite it as below."
@@ -19,11 +20,7 @@ authors:
     alias: rootcoder007
 version: 0.3.0
 date-released: 2026-11-20
-# MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE): in CFF 1.2.0 a list of licences
-# means any one of them.
-license:
-  - MIT
-  - Apache-2.0
+license: GPL-2.0-or-later
 license-url: "https://github.com/rootcoder007/noqtis/blob/main/README.md#licence"
 repository-code: "https://github.com/rootcoder007/noqtis"
 url: "https://noqtis.dev/"

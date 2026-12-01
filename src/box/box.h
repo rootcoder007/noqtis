@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* What the sealed message (ks.c) and the sealed stream (kf.c) share;
  * internal, not part of noqtis.h. */
 #ifndef NQBOX_H

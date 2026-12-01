@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! HTTPS requests with noqtis's own TLS client and HTTP/1.1 code
 //! (`nqhreq`): no other library. The server is checked against the
 //! system's trust anchors (or the ones given); redirects stay on the same

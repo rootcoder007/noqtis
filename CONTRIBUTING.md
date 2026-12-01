@@ -152,8 +152,7 @@ output it shows must stay true. The R package's reference at
 2. Keep the pull request to one topic; fill in the template.
 3. CI must be green. A maintainer reviews every line; expect questions.
 
-noqtis is licensed under MIT OR Apache-2.0, at the user's option.
-Unless you explicitly state otherwise, any contribution intentionally
-submitted for inclusion in the work by you, as defined in the Apache-2.0
-license, shall be dual licensed as above, without any additional terms or
-conditions.
+noqtis is licensed under the GNU General Public License, version 2 or
+(at your option) any later version (GPL-2.0-or-later). A contribution
+is accepted under the same licence; the `Signed-off-by` line records
+that you have the right to submit it so.

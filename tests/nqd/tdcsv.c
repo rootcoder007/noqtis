@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The CSV reader (RFC 4180 and its refusals), value classes, schema
  * inference and the schema check, on vectors/nqd/cap and on bytes. */
 #include "nqd/int.h"

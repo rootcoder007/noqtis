@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Shared by the timing (dd.c) and simulated power (tv.c) harnesses:
  * Welch's t-test on running moments, a seeded generator for the inputs
  * and the class of each measurement, and a few output helpers. */

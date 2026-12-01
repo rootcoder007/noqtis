@@ -316,7 +316,8 @@ error code: `ArgError`, `BufError`, `VerifyError`, `DecodeError`,
 - Long operations release the GIL, so threads sign and verify in parallel.
 - The package is typed (`py.typed`).
 
-Licensed under MIT OR Apache-2.0, at your option.
+Licensed under the GNU General Public License, version 2 or (at your
+option) any later version (GPL-2.0-or-later).
 
 ## Citation
 

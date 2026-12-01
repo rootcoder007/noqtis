@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-DSA with an external mu, through the public API (nqsmu, nqsignmu,
  * nqvrfymu): every NIST ACVP sigGen and sigVer test of the internal
  * interface with externalMu true, for the three parameter sets

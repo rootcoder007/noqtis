@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Measures how far the KS statistic nqddrift gets from the quantile
  * sketch is from the exact two-sample statistic, for normal samples of
  * n and n/2 values, shifted by 0, 0.05 and 0.2, five runs each, with a

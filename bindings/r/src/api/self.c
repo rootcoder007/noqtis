@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqselftest: known answers for every algorithm family, the kind of
  * self-test a cryptographic module runs before it is used (FIPS 140-3,
  * section 7.10). Each test runs fixed inputs through the library's

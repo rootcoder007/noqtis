@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X25519MLKEM768 tests: the layout of the shares and the secret (the
  * ML-KEM part must equal ML-KEM-768 itself, the X25519 part X25519
  * itself), round trips, a tampered ciphertext (implicit rejection: a

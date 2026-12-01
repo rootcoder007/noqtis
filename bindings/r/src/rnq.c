@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The R interface to noqtis: .Call entry points over the public API in
  * noqtis.h. Raw vectors in and out; every output vector is allocated by R
  * and written by the library in place, so the glue keeps no buffer of its

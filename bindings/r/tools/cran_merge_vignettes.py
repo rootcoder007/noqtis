@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Combines the guides of vignettes/ into five in the CRAN copy (run by
 # tools/cran_build.sh inside the copy it builds from). R CMD check re-builds
 # every vignette, and each one costs an R process, rmarkdown and pandoc even

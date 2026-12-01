@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The checks a signer makes before it releases a signature, under
  * injected faults. Built with the library's sources and NQTEST, so the
  * fault hooks of src/core/int.h are live (they are compiled out of the

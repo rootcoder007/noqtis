@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/224 and SHA-512/256
  * (FIPS 180-4). */
 #include <string.h>

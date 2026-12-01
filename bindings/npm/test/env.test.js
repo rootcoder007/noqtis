@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 // Environment snapshots: a made-up Linux machine given as files and read
 // exactly, configs, differences, and sealDir with a snapshot.
 import { test } from 'node:test';

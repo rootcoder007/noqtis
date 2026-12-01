@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The AES inverse cipher, AES Key Wrap (RFC 3394), AES-OCB (RFC 7253)
  * and AES-EAX: the published vectors, every length through three
  * blocks there and back, in place, a changed tag, text, nonce and

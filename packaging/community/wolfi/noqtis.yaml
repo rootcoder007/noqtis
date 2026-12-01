@@ -4,7 +4,7 @@ package:
   epoch: 0
   description: Post-quantum signing, KEMs and sealed input records in C11
   copyright:
-    - license: MIT OR Apache-2.0
+    - license: GPL-2.0-or-later
 
 environment:
   contents:

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* WOTS+, XMSS, FORS and the hypertree: FIPS 205 sections 5 to 8.
  *
  * Trees are built bottom-up with an explicit stack (treehash), not the

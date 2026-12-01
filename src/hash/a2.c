@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Argon2 (RFC 9106, version 0x13) on BLAKE2b: Argon2id for noqtis.h,
  * and Argon2d and Argon2i, which differ from it only in how a block
  * chooses the block it mixes with, for the RFC's other test vectors.

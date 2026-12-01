@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Key encapsulation: ML-KEM (FIPS 203), HQC, FrodoKEM, X-Wing and the
 X25519 / X448 + FrodoKEM hybrids.
 

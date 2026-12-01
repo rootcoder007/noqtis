@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 
 # The CLI's key files (docs/guides/keys.md, docs/spec/keyfile.md): a
 # header line "noqtis-key-1 <algorithm> <pub|sec>", or "noqtis-key-2

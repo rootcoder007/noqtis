@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The public key-encapsulation functions of noqtis.h: dispatch onto
  * ML-KEM (src/mlkem, masked decapsulation), HQC (src/hqc), FrodoKEM
  * (src/frodo) and the hybrids X-Wing and X25519 / X448 + FrodoKEM

@@ -1,0 +1,49 @@
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Vansh Singh Ruhela (rootcoder007)"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["tests/vectors/acvp/**", "tests/vectors/cavp/**", "fuzz/corpus/fjson/cb28450c24afb7bf24330af8b6e6cdb3625fd589", "fuzz/corpus/fjson/5aa8e1d5d92d707dbc65a99debafa2b82fbdf59b", "fuzz/corpus/fjson/b7236aa4ab5f9d8094160402d9603eb0bbbda776"]
+precedence = "closest"
+SPDX-FileCopyrightText = "National Institute of Standards and Technology (US government work)"
+SPDX-License-Identifier = "LicenseRef-US-Government-Work"
+
+[[annotations]]
+path = "tests/vectors/wycheproof/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "The Wycheproof authors (https://github.com/C2SP/wycheproof)"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["tests/vectors/tls/rfc8448.txt", "tests/vectors/b2b/rfc7693.txt", "tests/vectors/kt/rfc9861.txt", "tests/vectors/sym/rfc.txt", "tests/vectors/argon2/rfc9106.txt", "tests/vectors/ed/rfc8032.json"]
+precedence = "closest"
+SPDX-FileCopyrightText = "IETF Trust and the persons identified as the document authors"
+SPDX-License-Identifier = "LicenseRef-IETF-Trust"
+
+[[annotations]]
+path = "tests/vectors/b2b/blake2b-kat.txt"
+precedence = "closest"
+SPDX-FileCopyrightText = "The BLAKE2 authors (https://github.com/BLAKE2/BLAKE2)"
+SPDX-License-Identifier = "CC0-1.0 OR OpenSSL OR Apache-2.0"
+
+[[annotations]]
+path = ["tests/vectors/hqc/hqc-kat-digests.txt", "tests/vectors/hqc/hqc-rs.txt"]
+precedence = "closest"
+SPDX-FileCopyrightText = "The HQC authors (https://pqc-hqc.org)"
+SPDX-License-Identifier = "LicenseRef-HQC-Public-Domain"
+
+[[annotations]]
+path = ["tests/vectors/tls/ct/**", "tests/vectors/der/public/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "Their certificate, timestamp and log operators"
+SPDX-License-Identifier = "LicenseRef-Public-Certificates"
+
+[[annotations]]
+path = "bindings/r/tests/testthat/fixtures/kat.txt"
+precedence = "closest"
+SPDX-FileCopyrightText = ["National Institute of Standards and Technology (US government work)", "IETF Trust and the persons identified as the document authors", "The BLAKE2 authors (https://github.com/BLAKE2/BLAKE2)"]
+SPDX-License-Identifier = "LicenseRef-US-Government-Work AND LicenseRef-IETF-Trust AND (CC0-1.0 OR OpenSSL OR Apache-2.0)"

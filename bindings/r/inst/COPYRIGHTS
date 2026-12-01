@@ -6,8 +6,8 @@ vignette are
 
   Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 
-and licensed under the MIT license or the Apache License, Version 2.0,
-at the user's option (SPDX: MIT OR Apache-2.0).
+and licensed under the GNU General Public License, version 2 or (at
+your option) any later version (SPDX: GPL-2.0-or-later).
 
 Bundled C library
 -----------------
@@ -19,7 +19,7 @@ unmodified copy of the noqtis C library
 that repository:
 
   Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-  License: MIT OR Apache-2.0
+  License: GPL-2.0-or-later
 
 The library is an independent implementation of public standards
 (FIPS 180-4, FIPS 202, FIPS 203, FIPS 204, FIPS 205, SP 800-90A, the
@@ -44,6 +44,6 @@ keys that were not kept.
 Licence note
 ------------
 
-The licence field reads MIT + file LICENSE | Apache License (== 2.0):
-either licence, at the user's option. The file LICENSE holds the year
-and the copyright holder for the MIT license, as R asks.
+The licence field reads GPL (>= 2): the GNU General Public License,
+version 2 or any later version. R carries the licence texts, so the
+package ships no LICENSE file.

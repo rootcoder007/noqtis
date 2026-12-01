@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* AES Key Wrap (RFC 3394), with the default initial value: a key of a
  * whole number of 8-byte blocks, two or more, wrapped under a
  * key-encryption key into 8 bytes more. CMS (the KEM recipient) and

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Packs a staged install tree into a reproducible release archive.
 
 The same tree and SOURCE_DATE_EPOCH always give the same bytes: entries

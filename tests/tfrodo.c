@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* FrodoKEM tests: the official known answers of the reference
  * implementation for all twelve sets (1,200 vectors, through the digests
  * in vectors/frodo), round trips through the public API, implicit

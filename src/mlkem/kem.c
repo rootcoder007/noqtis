@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-KEM (FIPS 203): the ring, K-PKE, key generation, encapsulation, the
  * plain constant-time decapsulation and the input checks of section 7.
  * The masked decapsulation is in mdec.c. */

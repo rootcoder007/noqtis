@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //
 // Instantiates noqtis.wasm (the C library built with wasi-sdk as a WASI
 // reactor, no JavaScript runtime of its own) against the host in wasi.js,

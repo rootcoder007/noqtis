@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Strict JSON reader (RFC 8259) without recursion: containers being filled
  * sit on an explicit stack of at most NQJDEPTH entries. */
 #include "noqtis.h"

@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //
 // The host side of noqtis.wasm: the WASI preview 1 functions the C library
 // (built with wasi-sdk) imports, over an in-memory file system that lives

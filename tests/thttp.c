@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The HTTPS client's HTTP layer (src/web/http.c) over a scripted
  * transport: each host gives a canned reply, the request sent is kept,
  * and replies can be read a byte at a time. Framing (Content-Length,

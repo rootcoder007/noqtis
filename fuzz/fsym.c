@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over KangarooTwelve, ChaCha20, AES-SIV and
  * AES-GCM-SIV. The first byte picks the function and the key size, the
  * next the split points; the rest is the keys, the associated strings

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ChaCha20, AES-SIV and AES-GCM-SIV tests: every test vector of RFC 5297
  * appendix A, RFC 8452 appendix C (the counter-wrap tests among them)
  * and RFC 8439 appendix A.2 (vectors/sym/rfc.txt), each both ways; a

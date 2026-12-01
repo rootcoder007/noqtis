@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /*
  * nqd: the data layer of noqtis. A data record (noqtis.data.json, format
  * noqtis-data-1, see noqtis-data(5)) says where each file of a capsule

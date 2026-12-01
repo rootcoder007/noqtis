@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-KEM-512/768/1024 (FIPS 203); internal API, not part of noqtis.h.
  *
  * k is the module rank: 2 (ML-KEM-512), 3 (ML-KEM-768), 4 (ML-KEM-1024).

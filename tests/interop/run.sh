@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Interop with rmoriebricklayer (CTest tbl), both ways, live: capsules
 # sealed by noqtis (and the golden capsule with its RFC 3161 token) are
 # checked by rmoriebricklayer alone (blchk.R); capsules sealed and a

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Chains: an append-only log of capsules, each sealed in format 3 or 2 with
  * the one before as its only input (`noqtis seal --input`), so the seal
  * of each link signs the id of the last. nqdchain checks a chain in

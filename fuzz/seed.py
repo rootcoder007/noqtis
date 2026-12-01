@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 #
 # Makes the seed corpora of farm, fcms, fpgp and fkst with the Python
 # package (bindings/py), each file named by its SHA-1 as libFuzzer names

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Ed25519 (RFC 8032): key generation, signing and verification of
  * Ed25519, Ed25519ctx and Ed25519ph, for the public dispatchers in
  * noqtis.h (Ed25519 alone and the hybrid ML-DSA + Ed25519 sets) and for

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /*
  * OpenPGP (RFC 9580), version 6, with the algorithms noqtis has: Ed25519
  * (27) and X25519 (25) of the RFC, and the post-quantum ones of

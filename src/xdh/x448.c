@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X448 (RFC 7748 section 5), for the X448 + FrodoKEM hybrids.
  *
  * The field GF(p), p = 2^448 - 2^224 - 1, is held in sixteen limbs of 28

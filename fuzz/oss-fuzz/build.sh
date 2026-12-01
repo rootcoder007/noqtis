@@ -1,5 +1,6 @@
 #!/bin/bash -eu
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # OSS-Fuzz build script for noqtis: builds every target with the
 # repository's own fuzz/build.sh (which honours CC, CFLAGS and
 # LIB_FUZZING_ENGINE), then puts in $OUT each target, its seed corpus

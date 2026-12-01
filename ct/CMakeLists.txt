@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The side-channel harnesses (-DNQCT=ON): nqdd, the dudect timing test,
 # and, in a build with -DNQTVLA=ON, nqtv, the simulated TVLA. They are not
 # ctest tests: they run for minutes and a timing verdict depends on the

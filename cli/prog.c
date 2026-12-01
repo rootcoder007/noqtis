@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* noqtis: a progress bar on stderr for the library's long calls (seal and
  * check hashing a folder, SLH-DSA signing), through nqsetprog. Only when
  * stderr is a terminal and NOQTIS_PROGRESS is not 0; nothing is drawn for

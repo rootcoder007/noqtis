@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* First-order masked ML-KEM decapsulation (FIPS 203 ML-KEM.Decaps).
  *
  * Every value that depends on the decapsulation key is held as two

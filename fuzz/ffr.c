@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over FrodoKEM, eFrodoKEM, X-Wing and the FrodoKEM
  * hybrids: decapsulation keys and ciphertexts of any length on nqdec,
  * encapsulation keys on nqencd. Checks: decapsulation succeeds exactly

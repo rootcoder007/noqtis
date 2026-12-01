@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Checks the shell completions (cli/completions/): each parses in its own
 # shell where that shell is installed (none of them need be), and every
 # script offers every command, the bash one every option the manual pages

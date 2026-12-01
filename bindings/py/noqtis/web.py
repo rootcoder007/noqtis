@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """HTTPS requests with the library's own client (nqhreq(3)): TLS 1.3, or
 TLS 1.2 with ECDHE and AES-GCM or ChaCha20-Poly1305 for a server that
 has no TLS 1.3, the server's certificate checked against the system's

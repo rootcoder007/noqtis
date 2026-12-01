@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 #
 # Builds dist/noqtis.wasm from the C sources in ../../src with wasi-sdk
 # (wasm32-wasip1, the toolchain and version the WASI job of ci.yml tests
@@ -69,5 +70,5 @@ srcs=$(ls "$root"/src/*/*.c "$root"/nqd/*.c)
   -Wl,-z,stack-size=8388608 -Wl,--strip-debug $exp \
   -o "$out/noqtis.wasm"
 
-cp "$root/LICENSE-APACHE" "$root/LICENSE-MIT" "$here/"
+cp "$root/LICENSE" "$here/"
 ls -l "$out"

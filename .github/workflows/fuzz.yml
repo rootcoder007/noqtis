@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 #
 # libFuzzer on every parser that reads untrusted bytes (fuzz/f*.c, built
 # by fuzz/build.sh with ASan and UBSan): each target runs for 90 seconds

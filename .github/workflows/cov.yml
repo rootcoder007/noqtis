@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 #
 # Line coverage of the library and the command line by their own tests,
 # on one Linux configuration: a build with gcov counters (NQCOV), every

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The SLH-DSA hash functions, FIPS 205 section 11.
  *
  * SHAKE (11.1): every function is SHAKE256 over its inputs, with the full

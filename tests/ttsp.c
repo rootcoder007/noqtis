@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* RFC 3161 tokens: real ones from five public TSAs, the local OpenSSL
  * TSA's (vectors/der/gen.sh) and rmoriebricklayer 1.0.3's, verified
  * against their anchors with the signature oracle of tderh.h; the

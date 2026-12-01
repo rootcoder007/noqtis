@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* CBMC harness: one DER header (nqdhdr, src/der/der.c) on every input of
  * every length n, the buffer allocated with n nondeterministic: nqdhdr
  * reads at most 9 bytes (an identifier, 3 tag septets, a length octet and

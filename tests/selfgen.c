@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Prints src/api/kat.h: the hash of each self-test. Build against the
  * static library, which has nqselfdg:
  *   cc -I include tests/selfgen.c build/libnoqtis.a -o selfgen

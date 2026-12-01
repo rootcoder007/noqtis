@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Constant-time check of ChaCha20, AES-SIV, AES-GCM-SIV and
  * KangarooTwelve (ctgrind). Built with -DNQCTGRIND (the library too) and
  * run under valgrind, the keys, the plaintexts, the hashed input and the

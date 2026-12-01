@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* noqtis box and unbox: a file sealed to an ML-KEM public key in chunks
  * (noqtis-kstream-1, nqkfeini(3)), in memory of one chunk; to several
  * keys, or signed by its sender, it is noqtis-kstream-2 (nqkmeini(3)).

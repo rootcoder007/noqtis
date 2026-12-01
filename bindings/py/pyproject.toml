@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
@@ -8,8 +9,8 @@ name = "noqtis"
 dynamic = ["version"]  # from NQVMAJ/NQVMIN/NQVPAT in noqtis.h
 description = "Post-quantum signatures, KEMs and sealed file capsules (ML-DSA, SLH-DSA, ML-KEM, HQC) in one C library"
 readme = "README.md"
-license = "MIT OR Apache-2.0"
-license-files = ["LICENSE-APACHE", "LICENSE-MIT"]
+license = "GPL-2.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 authors = [{ name = "Vansh Singh Ruhela" }]
 keywords = ["post-quantum", "pqc", "ml-dsa", "slh-dsa", "ml-kem", "hqc",

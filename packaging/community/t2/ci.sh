@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Builds the noqtis T2 package the way T2 builds packages, inside a T2
 # userland (as root, in a container made from a T2 ISO's root file system):
 # the T2 tree is the one mounted at /t2, the noqtis tree at /nq.

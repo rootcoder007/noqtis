@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* iOS simulator only: xcrun simctl spawn cannot set a program's working
  * directory, and the tests read vectors/ relative to tests/. CMake builds
  * each test with its main renamed nqmain and this main in front, which

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-KEM internals shared by kem.c and mdec.c: parameters, the ring
  * Z_q[X]/(X^256 + 1) with q = 3329, its incomplete NTT, encodings,
  * compression and sampling. Not an API. */

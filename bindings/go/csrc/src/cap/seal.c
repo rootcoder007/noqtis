@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqseal: lists the folder, writes noqtis.json (canonical JSON), signs its
  * exact bytes with the FIPS 204/205 context "noqtis-capsule-1" and writes
  * noqtis.sig. The folder must hold only regular files and folders with

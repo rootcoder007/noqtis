@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* HMAC_DRBG, NIST SP 800-90A Rev. 1 section 10.1.2, over SHA-256 and
  * SHA-512. Every branch depends only on lengths, flags and the counter,
  * never on Key, V, the entropy or the output. */

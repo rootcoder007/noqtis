@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Keys on a token (nqp11open, nqp11toks, nqp11login, nqp11keys,
  * nqp11pub, nqp11sign, nqp11dec, nqp11gen), against the software token
  * of tests/p11/tok.c: a key of every kind made on the token, its public

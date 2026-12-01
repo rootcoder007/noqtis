@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Builds one release archive from the source tree it is run in (the
 # repository root), reproducibly: the same commit gives the same bytes.
 #
@@ -15,8 +16,7 @@
 #
 # The archive noqtis-<version>-<target>.tar.gz (.zip on Windows) holds one
 # top directory with bin/noqtis, lib/ (library, noqtis.pc, the CMake
-# package), include/noqtis.h, share/man, LICENSE-APACHE and
-# LICENSE-MIT (also in share/doc/noqtis).
+# package), include/noqtis.h, share/man, LICENSE (also in share/doc/noqtis).
 #
 # Reproducible: SOURCE_DATE_EPOCH is the commit time (git log) unless set;
 # source and build paths are mapped out of the objects
@@ -122,7 +122,7 @@ cmake --build "$b" --config Release --parallel "$j" >&2
 # shellcheck disable=SC2086
 cmake --install "$b" --config Release --prefix "$st" $strip >&2
 
-for f in LICENSE-APACHE LICENSE-MIT; do
+for f in LICENSE; do
   cp "$src/$f" "$st/$f"
   mkdir -p "$st/share/doc/noqtis"
   cp "$src/$f" "$st/share/doc/noqtis/$f"

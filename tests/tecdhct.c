@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Constant-time check of the ECDH scalar multiplication (nqecsm,
  * src/cls/ec.c): the fixed-window ladder, the table select and the
  * inversion by Fermat. With -DNQCTGRIND the scalar is marked undefined

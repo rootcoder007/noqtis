@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* A stream sealed to several KEM public keys (ML-KEM, FrodoKEM, X-Wing
  * or a FrodoKEM hybrid, mixed as the recipients' keys are), and signed by its
  * sender when asked (noqtis-kstream-2, noqtis.h). The stream is that of

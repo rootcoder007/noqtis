@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! FrodoKEM, eFrodoKEM, X-Wing and the FrodoKEM hybrids: names and sizes,
 //! the first X-Wing vector of draft-connolly-cfrg-xwing-kem-11, round
 //! trips, sealing, and the refusal to seal to an eFrodoKEM key.

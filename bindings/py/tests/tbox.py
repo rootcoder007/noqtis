@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Messages and streams sealed to an ML-KEM key: the known answers of
 tests/vectors/kseal and kstream opened, round trips, the CLI's box
 format, and every failure the format names."""

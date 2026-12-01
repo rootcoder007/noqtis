@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! The HTTPS client: refusals without a network, and with NQNET=1 in
 //! the environment (and the feature `tls`) GETs of a public server.
 use noqtis::web;

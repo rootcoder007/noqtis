@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* TurboSHAKE128/256 and KangarooTwelve (KT128, KT256), RFC 9861.
  *
  * TurboSHAKE is the sponge of SHAKE over Keccak-p[1600, 12], the last 12

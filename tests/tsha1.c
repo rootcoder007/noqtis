@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* SHA-1 (verify-only, hash/h.h): every NIST CAVP SHA1ShortMsg,
  * SHA1LongMsg and SHA1Monte vector in vectors/cavp/sha1, incremental
  * use, and the nqxops.sha1 hook as src/der calls it. */

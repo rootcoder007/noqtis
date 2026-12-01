@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ACVP harness for ML-KEM (FIPS 203; ACVP algorithm ML-KEM, revision
  * FIPS203): keyGen, and encapDecap with its four functions
  * (encapsulation, decapsulation, and the encapsulation and

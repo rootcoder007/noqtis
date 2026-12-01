@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* What the ACVP harnesses share: reading a request (the "prompt" a CAVP
  * lab's ACVP server sends), writing the response through the canonical
  * JSON writer of src/cap, and the semantic comparison of a response

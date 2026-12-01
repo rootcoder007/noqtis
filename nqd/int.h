@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqd internals: memory, growing buffers, the JSON tree with its strict
  * reader and canonical (RFC 8785) writer, the CSV reader and the column
  * summaries. Not part of the public API; nqd uses only noqtis.h of the

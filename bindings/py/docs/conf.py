@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The Sphinx manual of the noqtis Python package. Build it with the package
 # installed (pip install ./bindings/py[docs]):
 #   sphinx-build -W -b html bindings/py/docs bindings/py/docs/_build/html

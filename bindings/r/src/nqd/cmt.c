@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Commitments (a randomisation list, a pre-registration sealed before
  * the data are seen) and citations of a data record. */
 #include "int.h"

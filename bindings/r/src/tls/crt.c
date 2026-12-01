@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The server's certificate for the TLS 1.3 client: trust anchors from a
  * PEM bundle, the path (src/der, nqchain: names, signatures, validity,
  * basicConstraints, keyUsage, serverAuth, name constraints), the host

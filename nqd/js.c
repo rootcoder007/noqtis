@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* JSON for nqd: a strict reader without recursion (an explicit stack of
  * at most DJDEPTH containers) and the canonical writer of RFC 8785, so a
  * record written by any binding is the same bytes. Numbers are IEEE

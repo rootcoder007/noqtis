@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqdsetal: every public function of nqd under an allocator that fails
  * the Nth allocation, for N = 0, 1, ... until a call makes no more than
  * N: each failing call returns NQEMEM, frees all it took (none in use

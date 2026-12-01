@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Certificates and CMS (nqx5self, nqx5kem, nqx5info, nqcmssign,
  * nqcmsvrfy, nqcmsenc, nqcmsdec): a certificate for each kind of key
  * and what it says; a SignedData with the content inside and detached,

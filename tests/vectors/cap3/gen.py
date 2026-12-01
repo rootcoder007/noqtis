@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Writes kat.txt: known answers of capsule format 3 (noqtis-capsule(5),
 section 16 of docs/spec/capsule.md), computed here from the specification
 alone with Python's hashlib: the salts a fixed salt key gives, each

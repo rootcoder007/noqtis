@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 
 // Package noqtis is the Go binding of the noqtis C library: post-quantum
 // signatures (ML-DSA, SLH-DSA, and Ed25519 with the ML-DSA hybrids), key

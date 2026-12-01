@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The HTTPS client (nqhreq): one HTTP/1.1 request per connection
  * (RFC 9110, RFC 9112) over the library's TLS client, redirects
  * followed within the rules of noqtis.h.

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqdsyn: a synthetic CSV file made from a schema (its recipe), the same
  * bytes for the same seed, and recorded as synthetic. */
 #include "int.h"

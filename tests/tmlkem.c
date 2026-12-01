@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-KEM tests: every NIST ACVP ML-KEM keyGen and encapDecap vector
  * (encapsulation, decapsulation, and both key checks), every Wycheproof
  * mlkem_* file, round trips with tampered ciphertexts (masked and plain

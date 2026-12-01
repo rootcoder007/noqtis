@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 // The browser entry (lib/index.js, with wasm.js and wasi.js) without Node:
 // its modules run in a fresh context that has WebAssembly, WebCrypto and
 // the text codecs and nothing else (no process, no require, no fetch, no

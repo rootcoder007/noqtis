@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 
 test_that("the version in the answer of the release page", {
   h <- c("HTTP/2 302 \r\n", "server: x\r\n",

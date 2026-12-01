@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over the TLS client's certificate inputs: the input
  * cut in two (fzpart), the first piece as a trust-anchor bundle (PEM or
  * DER) and the second as a host name; every anchor parsed is then

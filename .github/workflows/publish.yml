@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 #
 # What follows a published release (release.yml makes it a draft; a
 # maintainer publishes it): the Homebrew taps (rootcoder007/noqtis, so
@@ -398,9 +399,9 @@ jobs:
           # shellcheck disable=SC2046 # no path has a space
           javac --release 22 -Xlint:all -Werror -d c $(find src/main/java -name '*.java' | sort)
           cp -R jn/native c/
-          cp ../../LICENSE-APACHE ../../LICENSE-MIT c/
+          cp ../../LICENSE c/
           jar --create --file "$d/noqtis-$v.jar" -C c .
-          jar --create --file "$d/noqtis-$v-sources.jar" -C src/main/java . -C ../.. LICENSE-APACHE -C ../.. LICENSE-MIT
+          jar --create --file "$d/noqtis-$v-sources.jar" -C src/main/java . -C ../.. LICENSE
           # shellcheck disable=SC2046
           javadoc -quiet -Xdoclint:none -overview src/main/javadoc/overview.html \
             -doctitle "NOQTIS $v for Java" -d jd $(find src/main/java -name '*.java' | sort)

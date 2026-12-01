@@ -1,0 +1,3 @@
+The HQC reference implementation and its known-answer files
+(https://gitlab.com/pqc-hqc/hqc, tag v5.1.0) are in the public domain.
+The files here are taken or computed from those known-answer files.

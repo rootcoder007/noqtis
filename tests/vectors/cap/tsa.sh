@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Makes the timestamp fixtures of tcap with a throwaway local TSA (OpenSSL
 # 3.5): an EC P-384 root and P-256 TSA certificate (as der/gen.sh), a
 # second, unrelated root, and an RFC 3161 token over the signature bytes

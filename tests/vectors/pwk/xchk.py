@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Recomputes every record of kat.txt without noqtis: the salt is the
 # first 16 bytes of SHAKE256(seed) (hashlib), the key and nonce Argon2id
 # from OpenSSL's ARGON2ID KDF (openssl kdf), the body ChaCha20-Poly1305

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Writes the guides in vignettes/ from the help pages: every help page is
 shown once, in the guide of its subject, with what the functions are for
 and the example of the page as it runs.

@@ -326,6 +326,7 @@ npm test        # NOQTIS_CLI=/path/to/noqtis also runs the CLI cross-checks
 [CITATION.cff](https://github.com/rootcoder007/noqtis/blob/main/CITATION.cff)
 gives the same reference with the version number.
 
-## License
+## Licence
 
-MIT OR Apache-2.0, at your option. See LICENSE-MIT and LICENSE-APACHE.
+GPL-2.0-or-later: the GNU General Public License, version 2 or (at your
+option) any later version. See LICENSE.

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* FrodoKEM and eFrodoKEM (ISO/IEC 18033-2:2006/Amd 2:2026; the
  * FrodoKEM standardization proposal of 2025-09-29 and
  * draft-longa-cfrg-frodokem-03): the twelve parameter sets

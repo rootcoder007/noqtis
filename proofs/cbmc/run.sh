@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Runs the CBMC proofs of the parsers that read untrusted bytes: the DER
 # reader, the base64 decoder and the JSON reader (see README.md for what
 # each shows and its bounds). CBMC checks every array access, pointer,

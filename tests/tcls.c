@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Classical verification tests: every Wycheproof RSA PKCS#1 v1.5, RSA-PSS
  * and ECDSA P-256 / P-384 file in vectors/wycheproof, the OpenSSL
  * differential set in vectors/ossl/cls.json (when present), corrupted

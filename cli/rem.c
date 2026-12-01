@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* noqtis: `check <url>`, a capsule served over HTTP or HTTPS. The seal
  * and the manifest are fetched into a new temporary folder and checked
  * first; only when the seal, its signature and the manifest check are the

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Ed25519 constant-time check. Built with -DNQCTGRIND (library and test)
  * and run under valgrind memcheck, the private key is marked undefined,
  * so any branch or memory index that depends on it, on the expanded
