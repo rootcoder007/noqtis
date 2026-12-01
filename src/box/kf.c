@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
-/* A stream sealed to an ML-KEM public key (noqtis-kstream-1, noqtis.h):
+/* A stream sealed to a KEM public key (noqtis-kstream-1, noqtis.h):
  * the STREAM construction of Hoang, Reyhanitabar, Rogaway and Vizar
  * (CRYPTO 2015) on ChaCha20-Poly1305. The header is "NQKF", the version,
- * the KEM, the chunk size, a random 7-byte nonce prefix and the ML-KEM
+ * the KEM, the chunk size, a random 7-byte nonce prefix and the KEM
  * ciphertext; the key is the derivation of the sealed message (ks.c)
  * with its own label over the whole header, so a changed header gives
  * another key. Chunk i is sealed with the nonce prefix || i (32 bits,
@@ -61,11 +61,11 @@ int nqkfeini(nqkfctx *c, nqkalg alg, const uint8_t *pk, size_t pklen,
   hdr[5] = (uint8_t)alg;
   nqst32b(hdr + 6, chunk);
   rc = nqrand(hdr + 10, 7);
-  if (rc == NQOK) rc = nqenc(alg, pk, pklen, hdr + NQKFHDR, z.ct, ss, 32);
+  if (rc == NQOK) rc = nqenc(alg, pk, pklen, hdr + NQKFHDR, z.ct, ss, z.ss);
   if (rc == NQOK) rc = nqhash(NQS3256, pk, pklen, hek, 32);
   if (rc == NQOK) {
-    rc = nqbxkd(LAB, ss, hek, ctx, ctxlen, hdr, NQKFHDR + z.ct, NULL, 0,
-                s.key, 32);
+    rc = nqbxkd(LAB, ss, z.ss, hek, ctx, ctxlen, hdr, NQKFHDR + z.ct, NULL,
+                0, s.key, 32);
   }
   nqwipe(ss, sizeof ss);
   if (rc == NQOK) {
@@ -88,7 +88,7 @@ int nqkfdini(nqkfctx *c, nqkalg alg, const uint8_t *sk, size_t sklen,
              size_t hlen, uint32_t *chunk) {
   nqkfst s;
   nqksz z;
-  uint8_t ss[32];
+  uint8_t ss[32], hek[32];
   uint32_t ch;
   int rc;
   if (chunk != NULL) *chunk = 0;
@@ -111,11 +111,11 @@ int nqkfdini(nqkfctx *c, nqkalg alg, const uint8_t *sk, size_t sklen,
   ch = nqld32b(hdr + 6);
   if (!ckchunk(ch)) return NQELIM;
   memset(&s, 0, sizeof s);
-  rc = nqdec(alg, sk, sklen, hdr + NQKFHDR, z.ct, ss, 32);
+  rc = nqdec(alg, sk, sklen, hdr + NQKFHDR, z.ct, ss, z.ss);
+  if (rc == NQOK) rc = nqbxhek(alg, sk, sklen, hek);
   if (rc == NQOK) {
-    /* H(ek), which ML-KEM's secret key holds before z (FIPS 203) */
-    rc = nqbxkd(LAB, ss, sk + sklen - 64, ctx, ctxlen, hdr, hlen, NULL, 0,
-                s.key, 32);
+    rc = nqbxkd(LAB, ss, z.ss, hek, ctx, ctxlen, hdr, hlen, NULL, 0, s.key,
+                32);
   }
   nqwipe(ss, sizeof ss);
   if (rc == NQOK) {

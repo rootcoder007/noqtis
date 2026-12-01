@@ -497,16 +497,17 @@ NQAPI int nqencd(nqkalg alg, const uint8_t *pk, size_t pklen,
 NQAPI int nqdec(nqkalg alg, const uint8_t *sk, size_t sklen,
                 const uint8_t *ct, size_t ctlen, uint8_t *ss, size_t sslen);
 
-/* One message sealed to an ML-KEM public key (noqtis-kseal-1), for the
+/* One message sealed to a KEM public key (noqtis-kseal-1), for the
  * hidden list of a commitment: "NQKS", the version 1, the algorithm (1
- * byte, its nqkalg), the ML-KEM ciphertext, then the message under
+ * byte, its nqkalg), the KEM ciphertext, then the message under
  * ChaCha20-Poly1305 and its 16-byte tag. The AEAD's key and nonce are
  * HKDF-SHA-256 of the shared secret, with info "noqtis-kseal-1", the
  * SHA3-256 of the public key, the context's length (1 byte) and bytes,
  * the 6-byte header and the KEM ciphertext; its associated data is the
  * header, the KEM ciphertext, the context's length and bytes. ctx (at
- * most 255 bytes; NULL/0 for none) must be the same to open. alg is
- * NQMLKEM512, NQMLKEM768 or NQMLKEM1024 (NQENOSUP otherwise). The
+ * most 255 bytes; NULL/0 for none) must be the same to open. alg is an
+ * ML-KEM or FrodoKEM set, X-Wing or a FrodoKEM hybrid (NQENOSUP for HQC
+ * and for eFrodoKEM, whose key must not be reused 2^8 times). The
  * output is NQKSOVH + the KEM ciphertext size + n bytes (n at most
  * NQKSMAX, NQELIM above); *outlen gets it, also with NQEBUF. msg and
  * out must not overlap. */
@@ -525,7 +526,7 @@ NQAPI int nqkopen(nqkalg alg, const uint8_t *sk, size_t sklen,
                   const uint8_t *ctx, size_t ctxlen, const uint8_t *in,
                   size_t n, uint8_t *msg, size_t cap, size_t *outlen);
 
-/* A stream sealed to an ML-KEM public key (noqtis-kstream-1), for files
+/* A stream sealed to a KEM public key (noqtis-kstream-1), for files
  * of any size in bounded memory: the STREAM construction on
  * ChaCha20-Poly1305. The header, NQKFHDR bytes then the KEM ciphertext:
  * "NQKF", the version 1, the algorithm (its nqkalg), the chunk size (32
@@ -553,7 +554,8 @@ NQAPI int nqkopen(nqkalg alg, const uint8_t *sk, size_t sklen,
  * verifies (NQEVRFY otherwise, out zeroed). The caller decides which
  * chunk is the last: the one the input ends with. The last call, and
  * any error but NQEBUF, ends the stream: the context is wiped and then
- * gives NQESTATE. alg is an ML-KEM set (NQENOSUP for HQC); ctx (at most
+ * gives NQESTATE. alg is one nqkseal takes (NQENOSUP for HQC and
+ * eFrodoKEM); ctx (at most
  * 255 bytes) must be the same to open. */
 #define NQKFHDR 17u
 #define NQKFCHUNK 65536u
@@ -577,7 +579,8 @@ NQAPI int nqkfdupd(nqkfctx *c, const uint8_t *in, size_t n, uint8_t *out,
 NQAPI int nqkfdfin(nqkfctx *c, const uint8_t *in, size_t n, uint8_t *out,
                    size_t cap, size_t *outlen);
 
-/* A stream sealed to several ML-KEM public keys at once, and signed by
+/* A stream sealed to several KEM public keys at once (each one nqkseal
+ * takes; they may differ), and signed by
  * its sender when asked (noqtis-kstream-2). The stream is the one above
  * under a random file key; the header carries that key once for each
  * recipient, so any one of their secret keys opens it, and no byte of

@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
-/* A stream sealed to several ML-KEM public keys, and signed by its
+/* A stream sealed to several KEM public keys (ML-KEM, FrodoKEM, X-Wing
+ * or a FrodoKEM hybrid, mixed as the recipients' keys are), and signed by its
  * sender when asked (noqtis-kstream-2, noqtis.h). The stream is that of
  * kf.c, the STREAM construction on ChaCha20-Poly1305, under a random
  * 32-byte file key; the header carries that key once per recipient,
- * wrapped under a key from an ML-KEM encapsulation to the recipient.
+ * wrapped under a key from a KEM encapsulation to the recipient.
  *
  * The header: "NQKM", the version 2, the flags (bit 0: signed), the
  * chunk size, a random 7-byte nonce prefix, the signature algorithm (0
@@ -63,13 +64,14 @@ static void nonce(const kmst *s, int flag, uint8_t n[12]) {
 }
 
 /* the key that wraps the file key for one recipient */
-static int kek(const uint8_t *ss, const uint8_t hek[32], const uint8_t *ctx,
-               size_t ctxlen, const uint8_t *fix, const uint8_t *ct,
-               size_t cl, uint8_t out[32]) {
-  uint8_t info[sizeof LABW - 1 + 32 + 1 + NQBXCTX + NQKMFIX + NQBXCT];
-  uint8_t prk[32];
+static int kek(const uint8_t *ss, size_t sl, const uint8_t hek[32],
+               const uint8_t *ctx, size_t ctxlen, const uint8_t *fix,
+               const uint8_t *ct, size_t cl, uint8_t out[32]) {
+  const size_t isz = sizeof LABW - 1 + 32 + 1 + NQBXCTX + NQKMFIX + NQBXCT;
+  uint8_t *info = (uint8_t *)nqmal(isz), prk[32];
   size_t i = sizeof LABW - 1;
   int rc;
+  if (info == NULL) return NQEMEM;
   memcpy(info, LABW, i);
   memcpy(info + i, hek, 32);
   i += 32;
@@ -80,9 +82,10 @@ static int kek(const uint8_t *ss, const uint8_t hek[32], const uint8_t *ctx,
   i += NQKMFIX;
   memcpy(info + i, ct, cl);
   i += cl;
-  rc = nqhkx(NQS256, NULL, 0, ss, 32, prk);
+  rc = nqhkx(NQS256, NULL, 0, ss, sl, prk);
   if (rc == NQOK) rc = nqhke(NQS256, prk, sizeof prk, info, i, out, 32);
   nqwipe(prk, sizeof prk);
+  nqfree(info, isz);
   return rc;
 }
 
@@ -203,9 +206,9 @@ int nqkmeini(nqkmctx *c, const nqkrcp *r, size_t n, nqsalg sig,
     rc = nqhash(NQS3256, r[i].pk, r[i].pklen, hek, 32);
     memcpy(hdr + o + 1, hek, 8);
     if (rc == NQOK)
-      rc = nqenc(r[i].alg, r[i].pk, r[i].pklen, hdr + o + 9, z.ct, ss, 32);
+      rc = nqenc(r[i].alg, r[i].pk, r[i].pklen, hdr + o + 9, z.ct, ss, z.ss);
     if (rc == NQOK)
-      rc = kek(ss, hek, ctx, ctxlen, hdr, hdr + o + 9, z.ct, kk);
+      rc = kek(ss, z.ss, hek, ctx, ctxlen, hdr, hdr + o + 9, z.ct, kk);
     /* a key used once: the nonce of zeros is its only one */
     if (rc == NQOK)
       rc = nqccpe(kk, 32, zn, 12, NULL, 0, fk, 32, hdr + o + 9 + z.ct,
@@ -241,8 +244,7 @@ int nqkmdini(nqkmctx *c, nqkalg alg, const uint8_t *sk, size_t sklen,
   kmst s;
   nqksz z;
   nqsalg sg = (nqsalg)0;
-  uint8_t fk[32], ss[32], kk[32], hh[32], zn[12];
-  const uint8_t *hek;
+  uint8_t fk[32], ss[32], kk[32], hh[32], zn[12], hek[32];
   size_t hl = 0, nr = 0, i, o;
   int rc, got = 0;
   if (chunk != NULL) *chunk = 0;
@@ -261,10 +263,8 @@ int nqkmdini(nqkmctx *c, nqkalg alg, const uint8_t *sk, size_t sklen,
   if (hl != hlen) return NQEDEC;
   memset(&s, 0, sizeof s);
   memset(zn, 0, sizeof zn);
-  /* H(ek), which ML-KEM's secret key holds before z (FIPS 203) */
-  hek = sk + sklen - 64;
-  rc = NQOK;
-  for (i = 0, o = NQKMFIX; i < nr; i++) {
+  rc = nqbxhek(alg, sk, sklen, hek);
+  for (i = 0, o = NQKMFIX; i < nr && rc == NQOK; i++) {
     nqksz e;
     /* every entry is of a KEM this noqtis knows and lies within the
      * header, whether it is this key's or not */
@@ -274,9 +274,9 @@ int nqkmdini(nqkmctx *c, nqkalg alg, const uint8_t *sk, size_t sklen,
       break;
     }
     if (!got && (nqkalg)hdr[o] == alg && memcmp(hdr + o + 1, hek, 8) == 0) {
-      int r2 = nqdec(alg, sk, sklen, hdr + o + 9, e.ct, ss, 32);
+      int r2 = nqdec(alg, sk, sklen, hdr + o + 9, e.ct, ss, e.ss);
       if (r2 == NQOK)
-        r2 = kek(ss, hek, ctx, ctxlen, hdr, hdr + o + 9, e.ct, kk);
+        r2 = kek(ss, e.ss, hek, ctx, ctxlen, hdr, hdr + o + 9, e.ct, kk);
       if (r2 == NQOK &&
           nqccpd(kk, 32, zn, 12, NULL, 0, hdr + o + 9 + e.ct, 32,
                  hdr + o + 9 + e.ct + 32, NQAEADTAG, fk) == NQOK) {
