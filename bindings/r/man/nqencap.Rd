@@ -113,13 +113,13 @@ Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2026).
 \emph{Hamming Quasi-Cyclic (HQC)}, specification version 5.1 of
 2026-11-09. \url{https://pqc-hqc.org/}
 
-ISO/IEC 18033-2:2006/Amd 2:2026, FrodoKEM; Longa, P. et al. (2025).
+\code{ISO/IEC 18033-2:2006/Amd 2:2026}, FrodoKEM; Longa, P. et al. (2025).
 \emph{FrodoKEM: Learning With Errors Key Encapsulation}, standardization
 proposal of 2025-09-29. \url{https://frodokem.org/}
 
 Connolly, D., Schwabe, P. and Westerbaan, B. E. (2026). \emph{X-Wing:
 general-purpose hybrid post-quantum KEM},
-draft-connolly-cfrg-xwing-kem-11.
+\code{draft-connolly-cfrg-xwing-kem-11}.
 \url{https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/}
 }
 \seealso{

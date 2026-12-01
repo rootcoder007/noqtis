@@ -75,13 +75,13 @@
 #' *Hamming Quasi-Cyclic (HQC)*, specification version 5.1 of
 #' 2026-11-09. <https://pqc-hqc.org/>
 #'
-#' ISO/IEC 18033-2:2006/Amd 2:2026, FrodoKEM; Longa, P. et al. (2025).
+#' `ISO/IEC 18033-2:2006/Amd 2:2026`, FrodoKEM; Longa, P. et al. (2025).
 #' *FrodoKEM: Learning With Errors Key Encapsulation*, standardization
 #' proposal of 2025-09-29. <https://frodokem.org/>
 #'
 #' Connolly, D., Schwabe, P. and Westerbaan, B. E. (2026). *X-Wing:
 #' general-purpose hybrid post-quantum KEM*,
-#' draft-connolly-cfrg-xwing-kem-11.
+#' `draft-connolly-cfrg-xwing-kem-11`.
 #' <https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/>
 #'
 #' @family key encapsulation functions
