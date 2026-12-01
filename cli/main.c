@@ -982,14 +982,14 @@ static int ncalgs(int argc, char **argv) {
   int i, rc = noargs("algs", argc, argv);
   if (rc != NCOK)
     return rc < 0 ? NCOK : rc;
-  printf("%-22s %-4s %7s %7s %7s %4s\n", "algorithm", "type", "pk", "sk",
+  printf("%-26s %-4s %7s %7s %7s %4s\n", "algorithm", "type", "pk", "sk",
          "sig/ct", "ss");
   for (i = 1; i <= 64; i++) {
     nqssz s;
     const char *nm = nqsname((nqsalg)i);
     if (nm == NULL || nqssize((nqsalg)i, &s) != NQOK)
       break;
-    printf("%-22s %-4s %7lu %7lu %7lu %4s\n", nm, "sig",
+    printf("%-26s %-4s %7lu %7lu %7lu %4s\n", nm, "sig",
            (unsigned long)s.pk, (unsigned long)s.sk, (unsigned long)s.sig,
            "-");
   }
@@ -998,7 +998,7 @@ static int ncalgs(int argc, char **argv) {
     const char *nm = nqkname((nqkalg)i);
     if (nm == NULL || nqksize((nqkalg)i, &k) != NQOK)
       break;
-    printf("%-22s %-4s %7lu %7lu %7lu %4lu\n", nm, "kem",
+    printf("%-26s %-4s %7lu %7lu %7lu %4lu\n", nm, "kem",
            (unsigned long)k.pk, (unsigned long)k.sk, (unsigned long)k.ct,
            (unsigned long)k.ss);
   }

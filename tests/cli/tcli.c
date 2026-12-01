@@ -532,15 +532,16 @@ static void tkem(const char *alg) {
   s1 = rd("q.ss1", &n1);
   s2 = rd("q.ss2", &n2);
   sn(m, sizeof m, "%s: enc and dec agree", alg);
-  ok(s1 != NULL && s2 != NULL && n1 == 32 && n2 == 32 &&
-     memcmp(s1, s2, 32) == 0, m);
+  /* 32 bytes, or 16 and 24 for FrodoKEM-640 and -976 and their hybrids */
+  ok(s1 != NULL && s2 != NULL && n1 == n2 && (n1 == 16 || n1 == 24 ||
+     n1 == 32) && memcmp(s1, s2, n1) == 0, m);
 #ifndef _WIN32
   ok(priv("q.ss1") && priv("q.ss2"), "shared secret files are owner-only");
 #endif
-  if (s1 != NULL && n1 == 32) {
-    hex(s1, 32, h);
+  if (s1 != NULL && n1 >= 16 && n1 <= 32) {
+    hex(s1, n1, h);
     sn(m, sizeof m, "%s: no shared secret on stdout", alg);
-    ok(!has("q.out", h) && !infile("q.out", s1, 32) && !has("q.err", h), m);
+    ok(!has("q.out", h) && !infile("q.out", s1, n1) && !has("q.err", h), m);
     want(0, "dec -k q.e --stdout q.ct", NULL);
     ok(has("q.out", h), "dec --stdout prints the secret in hex");
   }
@@ -2864,6 +2865,34 @@ static void tbox(void) {
   flip("q.x4", 3000);
   want(2, "unbox -k q.kk -c ctx -o q.y6 q.x4", NULL);
   ok(!exists("q.y6"), "a changed chunk: the output is removed");
+  {
+    static const char *const bk[] = {"FrodoKEM-640-AES", "X-Wing",
+                                      "X448-FrodoKEM-976-SHAKE"};
+    char a[200];
+    size_t j;
+    for (j = 0; j < sizeof bk / sizeof bk[0]; j++) {
+      remove("q.kf");
+      remove("q.kf.pub");
+      remove("q.xf");
+      sn(a, sizeof a, "keygen -a %s -o q.kf", bk[j]);
+      want(0, a, NULL);
+      want(0, "box -p q.kf.pub -p q.kk.pub --chunk 1024 -o q.xf q.b4", NULL);
+      remove("q.yf");
+      want(0, "unbox -k q.kf -o q.yf q.xf", NULL);
+      sn(a, sizeof a, "%s: box to it and an ML-KEM key round trips", bk[j]);
+      ok(same("q.b4", "q.yf"), a);
+      want(0, "box -p q.kf.pub -o q.xf --force q.b1", NULL);
+      remove("q.yf");
+      want(0, "unbox -k q.kf -o q.yf q.xf", NULL);
+      ok(same("q.b1", "q.yf"), "box to one new KEM key round trips");
+    }
+    remove("q.ke");
+    remove("q.ke.pub");
+    want(0, "keygen -a eFrodoKEM-976-SHAKE -o q.ke", NULL);
+    want(2, "box -p q.ke.pub -o q.xe q.b1", NULL);
+    ok(has("q.err", "fewer than 2^8") && !exists("q.xe"),
+       "box refuses an eFrodoKEM key and says why");
+  }
   want(2, "box -p q.kk.pub --chunk 10 -o q.x7 q.b1", NULL);
   want(2, "box -p q.kk -o q.x7 q.b1", NULL);
   want(2, "unbox -k q.kk.pub -o q.y7 q.x1", NULL);
@@ -3646,7 +3675,10 @@ int main(int argc, char **argv) {
   };
   static const char *kems[] = {
     "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024", "HQC-128", "HQC-192",
-    "HQC-256"
+    "HQC-256", "FrodoKEM-640-SHAKE", "FrodoKEM-976-AES",
+    "FrodoKEM-1344-SHAKE", "eFrodoKEM-640-AES", "X-Wing",
+    "X25519-FrodoKEM-640-SHAKE", "X448-FrodoKEM-976-SHAKE",
+    "X448-FrodoKEM-1344-SHAKE"
   };
   const char *all = getenv("NQCLIALL");
   size_t i;

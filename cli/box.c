@@ -86,12 +86,27 @@ static void endout(const char *cmd, FILE *f, const char *p, int bad,
   }
 }
 
+/* the longest KEM ciphertext box takes (X448-FrodoKEM-1344-SHAKE) */
+#define BXCT 21752
+
 static int kemkey(const char *cmd, const char *path, const nckey *k) {
   int a = k->a.alg;
-  if (!k->a.kem || (a != (int)NQMLKEM512 && a != (int)NQMLKEM768 &&
-                    a != (int)NQMLKEM1024)) {
-    ncmsg(cmd, "%s is a %s key; box and unbox take an ML-KEM key", path,
-          k->a.name);
+  if (k->a.kem && a >= (int)NQEFR640A && a <= (int)NQEFR1344S) {
+    ncmsg(cmd,
+          "%s is a %s key: an eFrodoKEM key must see fewer than 2^8 "
+          "ciphertexts, and box seals to a key again and again; use the "
+          "FrodoKEM set of the same name instead",
+          path, k->a.name);
+    return NCUSE;
+  }
+  if (!k->a.kem ||
+      !((a >= (int)NQMLKEM512 && a <= (int)NQMLKEM1024) ||
+        (a >= (int)NQFR640A && a <= (int)NQFR1344S) ||
+        (a >= (int)NQXWING && a <= (int)NQXFR1344))) {
+    ncmsg(cmd,
+          "%s is a %s key; box and unbox take an ML-KEM, FrodoKEM, X-Wing "
+          "or X25519/X448-FrodoKEM key",
+          path, k->a.name);
     return NCUSE;
   }
   return NCOK;
@@ -216,7 +231,7 @@ int ncbox(int argc, char **argv) {
   nckey k = {{0, 0, NULL}, 0, NULL, 0};
   nqkfctx c;
   nqksz z = {0, 0, 0, 0};
-  uint8_t h[NQKFHDR + 1568], *a = NULL, *e = NULL, nx = 0;
+  uint8_t h[NQKFHDR + BXCT], *a = NULL, *e = NULL, nx = 0;
   size_t hl = 0, cl, got = 0, en = 0;
   unsigned long chunk = NQKFCHUNK;
   FILE *in = NULL, *of = NULL;
@@ -383,7 +398,7 @@ static int unboxm(FILE *in, const char *inp, const uint8_t *fx,
   }
   /* what nqkmpeek let through is within these; the allocations say
    * so themselves */
-  if (hl < NQKMFIX || hl > NQKMFIX + NQKMRCP * (size_t)(1 + 8 + 1568 + 48) ||
+  if (hl < NQKMFIX || hl > NQKMFIX + NQKMRCP * (size_t)(1 + 8 + BXCT + 48) ||
       rec > 65536) {
     nclib("unbox", "opening", NQELIM);
     goto done;
@@ -502,7 +517,7 @@ int ncunbox(int argc, char **argv) {
   nckey k = {{0, 0, NULL}, 0, NULL, 0};
   nqkfctx c;
   nqksz z = {0, 0, 0, 0};
-  uint8_t h[NQKFHDR + 1568], *e = NULL, *a = NULL, nx = 0;
+  uint8_t h[NQKFHDR + BXCT], *e = NULL, *a = NULL, nx = 0;
   size_t cl, got = 0, an = 0, hn = 0;
   uint32_t chunk = 0;
   FILE *in = NULL, *of = NULL;
