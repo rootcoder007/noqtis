@@ -99,6 +99,7 @@ OBJECTS = \
   nqd/csv.o \
   nqd/dft.o \
   nqd/diff.o \
+  nqd/env.o \
   nqd/fs.o \
   nqd/js.o \
   nqd/rec.o \

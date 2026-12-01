@@ -13,7 +13,10 @@ nqseal(
   meta = NULL,
   format = 3L,
   inputs = NULL,
-  salt_key = NULL
+  salt_key = NULL,
+  env = FALSE,
+  env_config = NULL,
+  env_include = character()
 )
 
 nqcheck(
@@ -60,6 +63,12 @@ folder's last component. Check the inputs first.}
 \item{salt_key}{\code{NULL} for fresh salts, or a raw vector of 32 secret
 bytes the salts of format 3 are derived from, for a reproducible capsule.
 Keep it secret: whoever has it can compute every salt.}
+
+\item{env}{\code{TRUE} to write a snapshot of this machine into \code{dir} as
+\code{noqtis.env.json} first (\code{\link[=nqenvput]{nqenvput()}}), so that the seal covers it.}
+
+\item{env_config, env_include}{the \code{config} and \code{include} of
+\code{\link[=nqenvput]{nqenvput()}}.}
 
 \item{anchors}{\code{NULL}, or a list of up to 32 raw vectors, DER encoded
 certificates of trusted timestamp authorities; the seal must then

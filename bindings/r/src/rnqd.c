@@ -34,6 +34,11 @@ SEXP Cdschk(SEXP dir, SEXP schema);
 SEXP Cdsyn(SEXP dir, SEXP path, SEXP seed, SEXP rows);
 SEXP Cdcal(SEXP stats, SEXP files, SEXP delim, SEXP noh);
 SEXP Cdchunk(SEXP dir, SEXP path, SEXP chunk);
+SEXP Cenv(SEXP root, SEXP cfg, SEXP flags);
+SEXP Cenvlike(SEXP rec, SEXP root);
+SEXP Cenvput(SEXP dir, SEXP root, SEXP cfg, SEXP flags);
+SEXP Cenvcfg(SEXP cfg);
+SEXP Cenvdiff(SEXP a, SEXP b);
 SEXP Cdpiece(SEXP elem, SEXP piece, SEXP off, SEXP dir);
 SEXP Cdcommit(SEXP salt, SEXP m);
 SEXP Cdreveal(SEXP dir, SEXP salt, SEXP m);
@@ -759,4 +764,154 @@ SEXP Calfail(SEXP n) {
   nqsetal(almal, alfree, NULL);
   nqdsetal(almal, alfree, NULL);
   return R_NilValue;
+}
+
+/* ---- environment snapshots ---- */
+
+/* a string argument that may be NULL */
+static const char *s0(SEXP x, const char *what) {
+  return Rf_isNull(x) ? NULL : s1(x, what);
+}
+
+/* op 0: nqdenv(root, cfg, flags); 1: nqdenvlike(a, root); 2:
+ * nqdenvdiff(a, b). The output is grown until it fits: a machine can
+ * change between two calls */
+static char *envgrow(int op, const char *root, const char *a, const char *b,
+                     unsigned fl, size_t *len) {
+  size_t cap = (size_t)1 << 20, n = 0, an = a != NULL ? strlen(a) : 0;
+  char why[600], *o = NULL;
+  int rc = NQEBUF, k;
+  for (k = 0; k < 4; k++) {
+    o = R_alloc(cap, 1);
+    why[0] = '\0';
+    if (op == 0)
+      rc = nqdenv(root, a, an, fl, o, cap, &n, why, sizeof why);
+    else if (op == 1)
+      rc = nqdenvlike(a, an, root, o, cap, &n, why, sizeof why);
+    else
+      rc = nqdenvdiff(a, an, b, strlen(b), o, cap, &n, why, sizeof why);
+    if (rc == NQOK) {
+      *len = n;
+      return o;
+    }
+    if (rc != NQEBUF)
+      break;
+    cap = n + n / 4 + 4096;
+  }
+  dfail(rc, "the environment", why);
+  return NULL;
+}
+
+static SEXP utf8s(const char *s, size_t n) {
+  return Rf_ScalarString(Rf_mkCharLenCE(s, (int)n, CE_UTF8));
+}
+
+SEXP Cenv(SEXP root, SEXP cfg, SEXP flags) {
+  size_t n = 0;
+  char *o;
+  if (TYPEOF(flags) != INTSXP || XLENGTH(flags) != 1)
+    Rf_error("'flags' must be one integer");
+  o = envgrow(0, Rf_isNull(root) ? NULL : pth(root, "root"),
+              s0(cfg, "config"), NULL, (unsigned)INTEGER(flags)[0], &n);
+  return utf8s(o, n);
+}
+
+SEXP Cenvlike(SEXP rec, SEXP root) {
+  size_t n = 0;
+  char *o = envgrow(1, Rf_isNull(root) ? NULL : pth(root, "root"),
+                    s1(rec, "recorded"), NULL, 0, &n);
+  return utf8s(o, n);
+}
+
+SEXP Cenvput(SEXP dir, SEXP root, SEXP cfg, SEXP flags) {
+  const char *c = s0(cfg, "config");
+  char why[600];
+  int rc;
+  if (TYPEOF(flags) != INTSXP || XLENGTH(flags) != 1)
+    Rf_error("'flags' must be one integer");
+  why[0] = '\0';
+  rc = nqdenvput(pth(dir, "dir"), Rf_isNull(root) ? NULL : pth(root, "root"),
+                 c, c != NULL ? strlen(c) : 0, (unsigned)INTEGER(flags)[0],
+                 why, sizeof why);
+  if (rc != NQOK)
+    dfail(rc, "the environment", why);
+  return R_NilValue;
+}
+
+SEXP Cenvcfg(SEXP cfg) {
+  const char *c = s1(cfg, "config");
+  char why[600];
+  int rc = nqdenvcfg(c, strlen(c), why, sizeof why);
+  if (rc != NQOK)
+    dfail(rc, "config", why);
+  return Rf_mkString(why);
+}
+
+/* a JSON string of canonical text at *p, decoded, into a new R string;
+ * null gives NA */
+static SEXP jsv(const char **p) {
+  const char *s = *p;
+  char *b;
+  size_t k = 0;
+  if (strncmp(s, "null", 4) == 0) {
+    *p = s + 4;
+    return NA_STRING;
+  }
+  if (*s++ != '"')
+    Rf_error("noqtis: the environment: a difference that does not parse");
+  b = R_alloc(strlen(s) + 1, 1);
+  for (; *s && *s != '"'; s++) {
+    if (*s != '\\') {
+      b[k++] = *s;
+      continue;
+    }
+    switch (*++s) {
+    case 'b': b[k++] = '\b'; break;
+    case 'f': b[k++] = '\f'; break;
+    case 'n': b[k++] = '\n'; break;
+    case 'r': b[k++] = '\r'; break;
+    case 't': b[k++] = '\t'; break;
+    case 'u': /* only below U+0020 in canonical text */
+      b[k++] = (char)strtol((char[]){s[1], s[2], s[3], s[4], 0}, NULL, 16);
+      s += 4;
+      break;
+    default: b[k++] = *s; break;
+    }
+  }
+  if (*s != '"')
+    Rf_error("noqtis: the environment: a difference that does not parse");
+  *p = s + 1;
+  return Rf_mkCharLenCE(b, (int)k, CE_UTF8);
+}
+
+/* nqdenvdiff(a, b) as a list of four character vectors: section, key,
+ * was, now */
+SEXP Cenvdiff(SEXP a, SEXP b) {
+  static const char *const f[] = {"{\"key\":", ",\"now\":", ",\"section\":",
+                                  ",\"was\":"};
+  static const int col[] = {1, 3, 0, 2};
+  size_t n = 0, rows = 0, i;
+  const char *p;
+  char *o = envgrow(2, NULL, s1(a, "a"), s1(b, "b"), 0, &n);
+  SEXP out;
+  int c;
+  for (p = o; (p = strstr(p, "{\"key\":")) != NULL; p++)
+    rows++;
+  out = PROTECT(Rf_allocVector(VECSXP, 4));
+  for (c = 0; c < 4; c++)
+    SET_VECTOR_ELT(out, c, Rf_allocVector(STRSXP, (R_xlen_t)rows));
+  p = o + 1;
+  for (i = 0; i < rows; i++) {
+    for (c = 0; c < 4; c++) {
+      size_t l = strlen(f[c]);
+      if (strncmp(p, f[c], l) != 0)
+        Rf_error("noqtis: the environment: a difference that does not "
+                 "parse");
+      p += l;
+      SET_STRING_ELT(VECTOR_ELT(out, col[c]), (R_xlen_t)i, jsv(&p));
+    }
+    p += 2; /* "}," or "}]" */
+  }
+  UNPROTECT(1);
+  return out;
 }

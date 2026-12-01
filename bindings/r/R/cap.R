@@ -65,6 +65,10 @@
 #' @param salt_key `NULL` for fresh salts, or a raw vector of 32 secret
 #'   bytes the salts of format 3 are derived from, for a reproducible capsule.
 #'   Keep it secret: whoever has it can compute every salt.
+#' @param env `TRUE` to write a snapshot of this machine into `dir` as
+#'   `noqtis.env.json` first ([nqenvput()]), so that the seal covers it.
+#' @param env_config,env_include the `config` and `include` of
+#'   [nqenvput()].
 #' @param only `NULL`, or the paths (as the manifest lists them, `/`
 #'   between folders) of the files to check; the others are not read, and
 #'   `partial` rows say so.
@@ -135,7 +139,8 @@
 #' unlink(d, recursive = TRUE)
 #' @export
 nqseal <- function(dir, sk, pk, alg, meta = NULL, format = 3L,
-                   inputs = NULL, salt_key = NULL) {
+                   inputs = NULL, salt_key = NULL, env = FALSE,
+                   env_config = NULL, env_include = character()) {
   a <- .alg(alg, "sig")
   .rawarg(sk, "sk")
   .rawarg(pk, "pk")
@@ -150,6 +155,9 @@ nqseal <- function(dir, sk, pk, alg, meta = NULL, format = 3L,
     }
   }
   d <- .dir(dir)
+  if (isTRUE(env)) {
+    nqenvput(d, config = env_config, include = env_include)
+  }
   if (format == 1) {
     .Call(Cseal, d, a$id, sk, pk, meta)
   } else if (format == 2) {

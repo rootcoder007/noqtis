@@ -416,6 +416,68 @@ NQDAPI int nqdrepi(const nqdrep *r, size_t i, const char **check, int *ok,
 NQDAPI const char *nqdrepj(const nqdrep *r, size_t i);
 NQDAPI void nqdrepfree(nqdrep *r);
 
+/* ---- environment snapshots (noqtis-env-1, noqtis-env(5)) ---- */
+
+/* the snapshot's format, its file name in a capsule folder, and the
+ * largest config read */
+#define NQDENVFMT "noqtis-env-1"
+#define NQDENVFILE "noqtis.env.json"
+#define NQDENVCMAX ((size_t)1 << 20)
+/* parts left out unless a flag asks for them */
+#define NQDENVHOST 1u  /* the host name */
+#define NQDENVUNITS 2u /* systemd units (systemctl list-units) */
+#define NQDENVNET 4u   /* listening sockets (/proc/net) */
+/* parts flags leave out, as a config's skip does */
+#define NQDENVNOPKG 0x100u
+#define NQDENVNOSYS 0x200u
+#define NQDENVNOCFG 0x400u
+#define NQDENVNOENV 0x800u
+#define NQDENVNOUNIT 0x1000u
+#define NQDENVNONET 0x2000u
+#define NQDENVNOMNT 0x4000u
+
+/* Checks a config of n bytes (JSON: an object with config_paths, the
+ * absolute paths of files to hash; env_keys, names of environment
+ * variables to record; skip, parts to leave out: packages, sysctls,
+ * configs, env, units, listeners, mounts). NQOK, with why holding any
+ * warnings ("" when none; an unknown key is a warning), or NQEDEC with
+ * why (a wrong type, a name or path given twice, a path that may hold a
+ * secret, a variable name that looks like one), NQELIM over NQDENVCMAX
+ * bytes. */
+NQDAPI int nqdenvcfg(const char *cfg, size_t n, char *why, size_t cap);
+/* The snapshot of this machine as canonical JSON to out (cap bytes, NUL
+ * added; *outlen gets the length, also with NQEBUF). root (NULL for the
+ * system itself) is a folder every file is read under, as a copy of a
+ * machine's /proc and /etc; programs (rpm, systemctl) run only without
+ * it. cfg (n bytes) is a config as nqdenvcfg reads it, or NULL with n 0
+ * for none; flags any of NQDENVHOST, NQDENVUNITS, NQDENVNET and the
+ * NQDENVNO* parts to leave out. What could
+ * not be read is said in the snapshot's notes. A second call may find a
+ * changed machine: give more room than *outlen said when NQEBUF comes
+ * back twice. */
+NQDAPI int nqdenv(const char *root, const char *cfg, size_t n,
+                  unsigned flags, char *out, size_t cap, size_t *outlen,
+                  char *why, size_t wcap);
+/* nqdenv written to dir/noqtis.env.json (through a temporary file and a
+ * rename), so that a seal made next covers it. */
+NQDAPI int nqdenvput(const char *dir, const char *root, const char *cfg,
+                     size_t n, unsigned flags, char *why, size_t wcap);
+/* A snapshot of this machine (under root, as nqdenv) taken as the
+ * recorded snapshot rec (n bytes) was: the same parts, files and
+ * variable names, so that nqdenvdiff compares like with like. */
+NQDAPI int nqdenvlike(const char *rec, size_t n, const char *root,
+                      char *out, size_t cap, size_t *outlen, char *why,
+                      size_t wcap);
+/* What differs between snapshots a (an bytes) and b, as a canonical
+ * JSON array of {"section", "key", "was", "now"}: was and now are the
+ * value in a and in b (a string; JSON text for anything but a string),
+ * null where there is none. A part only one of them holds is one row
+ * with key "" and "recorded" or "not recorded". Notes are not compared.
+ * [] when nothing differs. */
+NQDAPI int nqdenvdiff(const char *a, size_t an, const char *b, size_t bn,
+                      char *out, size_t cap, size_t *outlen, char *why,
+                      size_t wcap);
+
 #ifdef __cplusplus
 }
 #endif
