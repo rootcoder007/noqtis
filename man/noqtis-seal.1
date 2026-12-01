@@ -16,6 +16,7 @@
 .Op Fl -input Oo Ar name Ns = Oc Ns Ar dir ...
 .Op Fl -tsa Ar url ...
 .Op Fl -anchor Ar der-file ...
+.Op Fl -env Oo Fl -env-config Ar file Oc Oo Fl -env-with Ar part ... Oc
 .Op Fl r | Fl -recursive
 .Ar dir
 .Nm noqtis seal
@@ -324,6 +325,29 @@ Keep
 secret: whoever has it can compute every salt.
 Not taken with
 .Fl -token .
+.It Fl -env
+Before sealing, write a snapshot of this machine
+.Pq Xr noqtis-env 5
+into
+.Ar dir
+as
+.Pa noqtis.env.json ,
+replacing one that is there, so that the seal covers it.
+.Fl -env-config Ar file
+is a config as
+.Ql noqtis env -c
+takes it (the files to hash, the variables to record, the parts to
+skip), and
+.Fl -env-with Ar part
+adds
+.Cm hostname ,
+.Cm units
+or
+.Cm listeners
+(repeatable, or a list with commas).
+With
+.Fl r
+each folder sealed gets its own.
 .It Fl -input Oo Ar name Ns = Oc Ns Ar dir
 A sealed capsule this one was made from, up to 32 times (formats 3
 and 2).

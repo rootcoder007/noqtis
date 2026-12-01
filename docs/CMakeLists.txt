@@ -52,6 +52,7 @@ set(NQMANAKA
   "nqdcommit:nqdreveal,nqdcite"
   "nqdpack:nqdunpack"
   "nqdchunk:nqdpiece,nqdpieceat"
+  "nqdenv:nqdenvcfg,nqdenvput,nqdenvlike,nqdenvdiff"
   "nqdaddr:nqdvrfy,nqdfld,nqdrslv,nqdrsp,nqdwb"
   "nqsetal:nqdsetal"
   "nqsettmp:nqdsettmp"

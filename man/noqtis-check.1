@@ -14,6 +14,7 @@
 .Op Fl -lineage Ar input-dir ...
 .Op Fl -keys Ar file ...
 .Op Fl -card Ar file
+.Op Fl -env-diff
 .Ar dir | file | url
 .Nm noqtis check
 .Op Ar options
@@ -306,6 +307,20 @@ One
 .Ql keys
 row per statement; two statements about one key, or a rotation back to
 an earlier key, trust no key.
+.It Fl -env-diff
+When the folder holds
+.Pa noqtis.env.json
+.Pq Xr noqtis-env 5 ,
+take a snapshot of this machine the way that one was taken and list
+each difference after the report, as
+.Ql section key: was -> now .
+Without the option the report still ends with one line about the
+recorded machine
+.Pq Ql env:\& ,
+marked
+.Ql (not verified)
+when the check failed.
+Neither changes the exit status.
 .It Fl -card Ar file
 An identity card from
 .Xr noqtis-idcard 1 .

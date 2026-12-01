@@ -1,16 +1,145 @@
 .\" SPDX-License-Identifier: MIT OR Apache-2.0
-.Dd November 12, 2026
+.Dd December 1, 2026
 .Dt NOQTIS-ENV 1
 .Os
 .Sh NAME
 .Nm noqtis-env
-.Nd record the environment of a run in the data record
+.Nd print a snapshot of this machine, or record a run's environment in the data record
 .Sh SYNOPSIS
+.Nm noqtis env
+.Op Fl o Ar file Op Fl f
+.Op Fl c Ar config
+.Op Fl -skip Ar part Ns Op , Ns Ar part ...
+.Op Fl -with Ar part Ns Op , Ns Ar part ...
+.Op Fl -root Ar dir
 .Nm noqtis env
 .Op Fl -rng Ar kind Op Fl -seed Ar seed
 .Op Fl -lock Ar file ...
 .Ar dir
 .Sh DESCRIPTION
+Without a folder,
+.Nm noqtis env
+prints a snapshot of the machine it runs on: one line of canonical JSON
+in the format
+.Xr noqtis-env 5
+describes.
+.Ql noqtis seal --env
+puts the same snapshot into a capsule as
+.Pa noqtis.env.json ,
+and
+.Ql noqtis check --env-diff
+compares a capsule's snapshot with the machine that checks it.
+.Pp
+On Linux the snapshot holds the host (the kernel, its release, the
+machine, and from
+.Pa /etc/os-release
+the distribution's id, version and name), the installed packages (from
+the dpkg and pacman databases, and from
+.Ql rpm -qa
+where there is an rpm database), the kernel settings under
+.Pa /proc/sys ,
+the SHA-256 and size of
+.Pa /etc/os-release
+and of the files a config names, the environment variables a config
+names, and the mounts.
+Some sysctls are left out because they change by themselves (counters,
+.Cm kernel.random.* )
+or name the machine or its network interfaces
+.Pf ( Cm kernel.hostname ,
+.Cm net.*.conf.\& Ns Ar interface Ns Cm .* ) .
+On macOS, the BSDs and Windows it holds the system's name, version and
+machine, and its notes say which parts were not read there.
+The noqtis version and the compiler it was built with are always
+recorded.
+.Pp
+Three parts are off unless
+.Fl -with
+names them, because they can say more about a machine than a reader
+needs:
+.Cm hostname ,
+.Cm units
+(systemd units, from
+.Ql systemctl list-units --all )
+and
+.Cm listeners
+(TCP and UDP sockets waiting for connections, from
+.Pa /proc/net ) .
+No environment variable is recorded unless the config names it, and no
+file is read but to hash it.
+.Bl -tag -width Ds
+.It Fl o Ar file
+write the snapshot to
+.Ar file
+(a new file; with
+.Fl f
+an existing one is replaced) instead of standard output
+.It Fl c Ar config
+a config file: a regular file of UTF-8 JSON, at most 1 MiB, holding an
+object with any of
+.Bl -tag -width Ds
+.It Cm config_paths
+absolute paths of files whose SHA-256 and size to record (up to 256)
+.It Cm env_keys
+names of environment variables to record (up to 256); one that is not
+set is recorded as null
+.It Cm skip
+parts to leave out:
+.Cm packages ,
+.Cm sysctls ,
+.Cm configs ,
+.Cm env ,
+.Cm units ,
+.Cm listeners ,
+.Cm mounts
+.El
+.Pp
+A key the format does not define is a warning, printed and kept in the
+snapshot's notes.
+A value of the wrong type, a path or name given twice, a key given
+twice, or a file that is not UTF-8 JSON is an error.
+So is a path under
+.Pa /proc ,
+.Pa /sys
+or
+.Pa /dev ,
+one that may hold a secret (under
+.Pa .ssh
+or
+.Pa .gnupg ,
+a
+.Pa private
+folder, or a file named
+.Pa shadow
+or
+.Pa gshadow ) ,
+and a variable name with PASS, SECRET, TOKEN, KEY, CRED, AUTH, COOKIE,
+SESSION or PRIVATE in it, in any case.
+A SHA-256 of a short secret lets it be guessed.
+.It Fl -skip Ar part
+leave out a part, as the config's
+.Cm skip
+does (repeatable, or a list with commas)
+.It Fl -with Ar part
+add
+.Cm hostname ,
+.Cm units
+or
+.Cm listeners
+(repeatable, or a list with commas)
+.It Fl -root Ar dir
+read every file under
+.Ar dir
+instead of
+.Pa / ,
+as a copy of another machine's
+.Pa /proc ,
+.Pa /etc
+and
+.Pa /var/lib ;
+no program is run then
+.El
+.Pp
+With a folder,
 .Nm noqtis env
 sets the
 .Cm env
@@ -72,9 +201,21 @@ The language runtime and its packages
 are filled by a binding, which knows them, with
 .Cm noqtis data put .
 .Sh EXIT STATUS
-0 when the record is written, 2 on a usage or file error (a lock file
-refused as a link among them).
+0 when the snapshot or the record is written, 2 on a usage or file
+error (a config that is refused, a lock file refused as a link).
+.Sh EXAMPLES
+A snapshot with two more files hashed and one variable recorded:
+.Bd -literal -offset indent
+$ cat env.json
+{"config_paths": ["/etc/hosts", "/etc/R/Renviron"],
+ "env_keys": ["LANG"]}
+$ noqtis env -c env.json -o snapshot.json
+.Ed
 .Sh SEE ALSO
+.Xr noqtis-check 1 ,
 .Xr noqtis-data 1 ,
 .Xr noqtis-diff 1 ,
-.Xr noqtis-data 5
+.Xr noqtis-seal 1 ,
+.Xr nqdenv 3 ,
+.Xr noqtis-data 5 ,
+.Xr noqtis-env 5

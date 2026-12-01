@@ -1,0 +1,288 @@
+.\" SPDX-License-Identifier: MIT OR Apache-2.0
+.Dd December 1, 2026
+.Dt NOQTIS-ENV 5
+.Os
+.Sh NAME
+.Nm noqtis-env
+.Nd the environment snapshot, noqtis-env-1
+.Sh DESCRIPTION
+An environment snapshot says what machine a capsule's files were made
+on.
+In a capsule it is the file
+.Pa noqtis.env.json
+at the top of the folder
+.Pq Xr noqtis-capsule 5 ,
+written by
+.Ql noqtis seal --env ;
+the manifest lists it like any other file, so the seal covers it and
+.Xr noqtis-check 1
+fails when it changes.
+.Xr noqtis-env 1
+prints one, and
+.Ql noqtis check --env-diff
+compares one with the machine that checks it.
+.Pp
+A snapshot records what the machine said when it was taken.
+It is not evidence that the machine was set up as it says: whoever
+sealed the capsule could have written any snapshot.
+.Ss Encoding
+One JSON object (RFC 8259) in the canonical form of RFC 8785, as a
+data record is
+.Pq Xr noqtis-data 5 :
+UTF-8, no whitespace, members sorted, numbers in the shortest form.
+A reader rejects duplicate member names and text that is not UTF-8.
+A value the machine gave that is not UTF-8 is left out, and a note
+says how many were.
+.Ss Members
+Only
+.Cm format ,
+.Cm noqtis ,
+.Cm host
+and
+.Cm notes
+are always there; a part that was skipped, turned off or could not be
+read on that system is absent, and a note says why when it was asked
+for.
+.Bl -tag -width Ds
+.It Cm format
+the string
+.Ql noqtis-env-1 .
+.It Cm noqtis
+an object:
+.Cm version ,
+the noqtis version that took the snapshot, and
+.Cm cc ,
+the compiler it was built with.
+.It Cm host
+an object of strings:
+.Cm os
+.Pf ( Ql linux ,
+.Ql macos ,
+.Ql windows ,
+.Ql freebsd ,
+\&...),
+.Cm kernel
+(the kernel's name, as
+.Pa /proc/sys/kernel/ostype
+or
+.Xr uname 3
+give it),
+.Cm kernel_release ,
+.Cm arch
+(the machine; the one noqtis was built for when the system does not
+say, with a note),
+.Cm hostname
+(only when asked for), and from
+.Pa /etc/os-release
+.Pf ( Pa /usr/lib/os-release
+when that is missing):
+.Cm os_id
+(ID, lower case),
+.Cm os_version
+(VERSION_ID),
+.Cm os_pretty
+(PRETTY_NAME),
+.Cm os_name
+(NAME) and
+.Cm os_id_like ,
+an array of the words of ID_LIKE in lower case.
+On macOS
+.Cm os_version
+is the product version (kern.osproductversion), on Windows the version
+the system reports to itself.
+.It Cm packages
+an array of objects sorted by
+.Cm name ,
+.Cm arch
+and
+.Cm from :
+.Cm name ,
+.Cm version ,
+.Cm arch
+(when the database has it) and
+.Cm from :
+.Ql dpkg
+(packages of
+.Pa /var/lib/dpkg/status
+whose Status ends in
+.Ql installed ) ,
+.Ql pacman
+(the
+.Pa desc
+files under
+.Pa /var/lib/pacman/local )
+or
+.Ql rpm
+.Pq Ql rpm -qa .
+.It Cm sysctls
+an object: each readable file under
+.Pa /proc/sys
+of at most 4096 bytes, its path with dots for slashes as the name and
+its text, trailing newlines and spaces cut, as the value.
+Left out:
+.Cm kernel.random.* ,
+.Cm fs.binfmt_misc.* ,
+.Cm fs.quota.* ,
+the counters
+.Cm fs.dentry-state ,
+.Cm fs.file-nr ,
+.Cm fs.inode-nr ,
+.Cm fs.inode-state ,
+.Cm fs.aio-nr ,
+.Cm kernel.ns_last_pid ,
+.Cm kernel.pty.nr ,
+.Cm kernel.perf_event_max_sample_rate ,
+.Cm net.netfilter.nf_conntrack_count ,
+the names
+.Cm kernel.hostname
+and
+.Cm kernel.domainname ,
+and
+.Cm net.\& Ns Ar family Ns Cm .conf.\& Ns Ar if Ns Cm .*
+and
+.Cm net.\& Ns Ar family Ns Cm .neigh.\& Ns Ar if Ns Cm .*
+for any interface but
+.Cm all
+and
+.Cm default .
+.It Cm configs
+an array of objects sorted by
+.Cm path :
+.Cm path ,
+.Cm sha256
+(lower-case hex) and
+.Cm size
+of
+.Pa /etc/os-release
+and of each path the config lists.
+Only a regular file of at most 1 GiB is read.
+.It Cm env
+an object: each variable the config lists and its value, or null when
+it is not set.
+.It Cm units
+an array of objects sorted as
+.Ql systemctl list-units --all --plain
+prints them:
+.Cm unit ,
+.Cm load ,
+.Cm active ,
+.Cm sub .
+.It Cm listeners
+an array of objects sorted by
+.Cm proto ,
+.Cm address
+and
+.Cm port :
+.Cm proto
+.Pf ( Ql tcp ,
+.Ql tcp6 ,
+.Ql udp ,
+.Ql udp6 ) ,
+.Cm address
+(IPv4 dotted, IPv6 as RFC 5952 writes it),
+.Cm port
+(a number) and
+.Cm state :
+.Ql listen
+for a TCP socket in LISTEN,
+.Ql unconn
+for a bound UDP socket.
+Read from
+.Pa /proc/net/tcp ,
+.Pa tcp6 ,
+.Pa udp
+and
+.Pa udp6 ;
+a socket listed twice is recorded once.
+.It Cm mounts
+an array of objects sorted by
+.Cm path
+and
+.Cm device :
+.Cm device ,
+.Cm path ,
+.Cm type
+and
+.Cm options
+of each line of
+.Pa /proc/mounts ,
+with its octal escapes
+.Pf ( Ql \e040
+for a space) decoded.
+.It Cm notes
+an array of strings: what was skipped, what could not be read, and the
+config's warnings.
+.El
+.Ss Config
+A config is a regular file of at most 1 MiB holding one JSON object:
+.Bl -tag -width Ds
+.It Cm config_paths
+an array of up to 256 absolute paths, each once.
+Refused: a path under
+.Pa /proc ,
+.Pa /sys
+or
+.Pa /dev ,
+and one that may hold a secret (under
+.Pa .ssh
+or
+.Pa .gnupg ,
+a
+.Pa private
+folder, a file named
+.Pa shadow*
+or
+.Pa gshadow* ) .
+.It Cm env_keys
+an array of up to 256 variable names
+.Pq Ql [A-Za-z_][A-Za-z0-9_]* ,
+each once; a name with PASS, SECRET, TOKEN, KEY, CRED, AUTH, COOKIE,
+SESSION or PRIVATE in it, in any case, is refused.
+.It Cm skip
+an array of parts to leave out:
+.Cm packages ,
+.Cm sysctls ,
+.Cm configs ,
+.Cm env ,
+.Cm units ,
+.Cm listeners ,
+.Cm mounts .
+.El
+.Pp
+Any other member is a warning, kept in the notes.
+A wrong type, a value given twice or a member given twice is an error.
+.Ss Differences
+.Xr nqdenvdiff 3
+compares two snapshots part by part and writes a canonical JSON array
+of rows
+.Brq Cm section , Cm key , Cm was , Cm now .
+Objects are compared member by member, the member's name as the key.
+Arrays are compared element by element, matched on a key made of the
+element's key fields joined with spaces
+.Pf ( Cm packages :
+name, arch, from;
+.Cm configs :
+path;
+.Cm units :
+unit;
+.Cm listeners :
+proto, address, port;
+.Cm mounts :
+path, device).
+.Cm was
+and
+.Cm now
+hold the rest of the element: the value itself when one member is left,
+else its canonical JSON; null when the element is missing on that side.
+A part that only one snapshot holds is a row with an empty key and
+.Ql recorded
+or
+.Ql not recorded .
+Notes are not compared.
+.Sh SEE ALSO
+.Xr noqtis-check 1 ,
+.Xr noqtis-env 1 ,
+.Xr noqtis-seal 1 ,
+.Xr nqdenv 3 ,
+.Xr noqtis-capsule 5 ,
+.Xr noqtis-data 5

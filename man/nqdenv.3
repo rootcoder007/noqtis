@@ -1,0 +1,194 @@
+.\" SPDX-License-Identifier: MIT OR Apache-2.0
+.Dd December 1, 2026
+.Dt NQDENV 3
+.Os
+.Sh NAME
+.Nm nqdenv ,
+.Nm nqdenvcfg ,
+.Nm nqdenvput ,
+.Nm nqdenvlike ,
+.Nm nqdenvdiff
+.Nd a snapshot of the machine, recorded in a capsule and compared
+.Sh LIBRARY
+libnqd, \-lnqd \-lnoqtis
+.Sh SYNOPSIS
+.In nqd.h
+.Ft int
+.Fo nqdenv
+.Fa "const char *root" "const char *cfg" "size_t n" "unsigned flags"
+.Fa "char *out" "size_t cap" "size_t *outlen" "char *why" "size_t wcap"
+.Fc
+.Ft int
+.Fo nqdenvcfg
+.Fa "const char *cfg" "size_t n" "char *why" "size_t cap"
+.Fc
+.Ft int
+.Fo nqdenvput
+.Fa "const char *dir" "const char *root" "const char *cfg" "size_t n"
+.Fa "unsigned flags" "char *why" "size_t wcap"
+.Fc
+.Ft int
+.Fo nqdenvlike
+.Fa "const char *rec" "size_t n" "const char *root" "char *out"
+.Fa "size_t cap" "size_t *outlen" "char *why" "size_t wcap"
+.Fc
+.Ft int
+.Fo nqdenvdiff
+.Fa "const char *a" "size_t an" "const char *b" "size_t bn" "char *out"
+.Fa "size_t cap" "size_t *outlen" "char *why" "size_t wcap"
+.Fc
+.Sh DESCRIPTION
+.Fn nqdenv
+takes a snapshot of the machine it runs on and writes it to
+.Fa out
+as canonical JSON in the format
+.Xr noqtis-env 5
+describes: the host and its OS release, packages, sysctls, the SHA-256
+and size of
+.Pa /etc/os-release
+and of the config's files, the config's environment variables, and
+mounts.
+.Fa out
+has
+.Fa cap
+bytes and gets a NUL after the text;
+.Fa *outlen
+gets the length, also when the call returns
+.Dv NQEBUF .
+A machine can change between two calls, so a caller that sized
+.Fa out
+from a first call gives some more room, or calls again on a second
+.Dv NQEBUF .
+.Pp
+.Fa root
+is
+.Dv NULL
+for the machine itself, or a folder every file is read under, as a
+copy of a machine's
+.Pa /proc ,
+.Pa /etc
+and
+.Pa /var/lib .
+On Linux every part is read from files, except rpm packages
+.Pq Ql rpm -qa
+and systemd units
+.Pq Ql systemctl list-units ,
+whose programs run only when
+.Fa root
+is
+.Dv NULL .
+On other systems the host part holds what
+.Xr uname 3 ,
+on macOS kern.osproductversion, and on Windows RtlGetVersion give, and
+the notes say which parts were not read.
+.Pp
+.Fa cfg
+holds
+.Fa n
+bytes of a config, or is
+.Dv NULL
+with
+.Fa n
+0 for none.
+.Fa flags
+is 0 or any of:
+.Bl -tag -width NQDENVUNITS
+.It Dv NQDENVHOST
+record the host name
+.It Dv NQDENVUNITS
+record systemd units
+.It Dv NQDENVNET
+record listening sockets
+.El
+.Pp
+and of
+.Dv NQDENVNOPKG ,
+.Dv NQDENVNOSYS ,
+.Dv NQDENVNOCFG ,
+.Dv NQDENVNOENV ,
+.Dv NQDENVNOUNIT ,
+.Dv NQDENVNONET ,
+.Dv NQDENVNOMNT ,
+which leave out a part as the config's
+.Cm skip
+does.
+.Pp
+.Fn nqdenvcfg
+checks a config without taking a snapshot.
+It returns
+.Dv NQOK
+with the warnings (an unknown member) in
+.Fa why ,
+separated by
+.Ql "; " ,
+or an empty string.
+.Pp
+.Fn nqdenvput
+writes the snapshot to
+.Pa noqtis.env.json
+.Pq Dv NQDENVFILE
+in the folder
+.Fa dir ,
+through a temporary file and a rename, so that a seal made next covers
+it.
+.Pp
+.Fn nqdenvlike
+takes a snapshot the way the recorded snapshot
+.Fa rec
+.Pq Fa n No bytes
+was taken: the same parts, the files it hashed and the variables it
+recorded, and the host name, units and listening sockets when it holds
+them.
+A path or variable name a config could not name is not read, whatever
+.Fa rec
+lists.
+.Pp
+.Fn nqdenvdiff
+writes what differs between the snapshots
+.Fa a
+and
+.Fa b ,
+as a canonical JSON array of rows
+.Brq Cm section , Cm key , Cm was , Cm now
+.Pq Xr noqtis-env 5 ;
+.Ql []
+when nothing does.
+.Sh RETURN VALUES
+.Dv NQOK
+on success;
+.Dv NQEBUF
+when
+.Fa cap
+is too small;
+.Dv NQEDEC
+with a sentence in
+.Fa why
+for a config or snapshot that is refused;
+.Dv NQELIM
+for a config over
+.Dv NQDENVCMAX
+(1 MiB) bytes;
+.Dv NQEARG
+for an unknown flag, a
+.Dv NULL
+argument or a root path that is too long;
+.Dv NQEIO
+when
+.Fn nqdenvput
+cannot write;
+.Dv NQEMEM .
+What could not be read on the machine is not an error: the snapshot's
+notes say it.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+char out[1 << 20], why[300];
+size_t n;
+const char *cfg = "{\e"env_keys\e":[\e"LANG\e"]}";
+if (nqdenv(NULL, cfg, strlen(cfg), NQDENVUNITS, out, sizeof out, &n,
+           why, sizeof why) == NQOK)
+  fwrite(out, 1, n, stdout);
+.Ed
+.Sh SEE ALSO
+.Xr noqtis-env 1 ,
+.Xr nqdnew 3 ,
+.Xr noqtis-env 5
