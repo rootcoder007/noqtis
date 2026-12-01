@@ -67,7 +67,7 @@ static const char *pth(SEXP x, const char *what) {
 #endif
 }
 
-static void dfail(int rc, const char *what, const char *why) {
+NORET static void dfail(int rc, const char *what, const char *why) {
   if (why != NULL && why[0] != '\0')
     Rf_error("noqtis: %s: %s", what, why);
   Rf_error("noqtis: %s: %s", what, nqerr(rc));
@@ -800,7 +800,6 @@ static char *envgrow(int op, const char *root, const char *a, const char *b,
     cap = n + n / 4 + 4096;
   }
   dfail(rc, "the environment", why);
-  return NULL;
 }
 
 static SEXP utf8s(const char *s, size_t n) {
@@ -848,6 +847,9 @@ SEXP Cenvcfg(SEXP cfg) {
   return Rf_mkString(why);
 }
 
+static const char unparsed[] =
+    "noqtis: the environment: a difference that does not parse";
+
 /* a JSON string of canonical text at *p, decoded, into a new R string;
  * null gives NA */
 static SEXP jsv(const char **p) {
@@ -858,8 +860,7 @@ static SEXP jsv(const char **p) {
     *p = s + 4;
     return NA_STRING;
   }
-  if (*s++ != '"')
-    Rf_error("noqtis: the environment: a difference that does not parse");
+  if (*s++ != '"') Rf_error("%s", unparsed);
   b = R_alloc(strlen(s) + 1, 1);
   for (; *s && *s != '"'; s++) {
     if (*s != '\\') {
@@ -879,8 +880,7 @@ static SEXP jsv(const char **p) {
     default: b[k++] = *s; break;
     }
   }
-  if (*s != '"')
-    Rf_error("noqtis: the environment: a difference that does not parse");
+  if (*s != '"') Rf_error("%s", unparsed);
   *p = s + 1;
   return Rf_mkCharLenCE(b, (int)k, CE_UTF8);
 }
@@ -905,9 +905,7 @@ SEXP Cenvdiff(SEXP a, SEXP b) {
   for (i = 0; i < rows; i++) {
     for (c = 0; c < 4; c++) {
       size_t l = strlen(f[c]);
-      if (strncmp(p, f[c], l) != 0)
-        Rf_error("noqtis: the environment: a difference that does not "
-                 "parse");
+      if (strncmp(p, f[c], l) != 0) Rf_error("%s", unparsed);
       p += l;
       SET_STRING_ELT(VECTOR_ELT(out, col[c]), (R_xlen_t)i, jsv(&p));
     }

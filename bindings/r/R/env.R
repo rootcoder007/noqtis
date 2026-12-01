@@ -96,8 +96,7 @@ nqenvcfg <- function(config) {
   m <- vapply(names(config), function(k) {
     v <- config[[k]]
     if (!is.character(v) || anyNA(v)) {
-      stop(sprintf("'config$%s' must be a character vector", k),
-           call. = FALSE)
+      stop("'config$", k, "' must be a character vector", call. = FALSE)
     }
     paste0(.jstr(k), ":[", paste(vapply(v, .jstr, ""), collapse = ","), "]")
   }, "")
@@ -114,8 +113,8 @@ nqenvcfg <- function(config) {
     stop("'include' must name hostname, units or listeners", call. = FALSE)
   }
   if (!is.character(skip) || !all(skip %in% names(s))) {
-    stop(paste("'skip' must name packages, sysctls, configs, env, units,",
-               "listeners or mounts"), call. = FALSE)
+    stop("'skip' must name packages, sysctls, configs, env, units, ",
+         "listeners or mounts", call. = FALSE)
   }
   as.integer(sum(unique(c(w[include], s[skip]))))
 }

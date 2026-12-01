@@ -7,14 +7,15 @@ hx <- function(s) {
 
 test_that("FrodoKEM, X-Wing and the hybrids have the specified sizes", {
   a <- nqalgs()
-  sz <- function(n) unlist(a[a$name == n, c("pk", "sk", "ct", "ss")])
-  expect_equal(unname(sz("FrodoKEM-640-AES")), c(9616, 19888, 9752, 16))
-  expect_equal(unname(sz("FrodoKEM-976-SHAKE")), c(15632, 31296, 15792, 24))
-  expect_equal(unname(sz("FrodoKEM-1344-AES")), c(21520, 43088, 21696, 32))
-  expect_equal(unname(sz("eFrodoKEM-640-SHAKE")), c(9616, 19888, 9720, 16))
-  expect_equal(unname(sz("X-Wing")), c(1216, 32, 1120, 32))
-  expect_equal(unname(sz("X448-FrodoKEM-1344-SHAKE")),
-               c(21576, 112, 21752, 32))
+  sz <- function(n) {
+    as.numeric(unname(unlist(a[a$name == n, c("pk", "sk", "ct", "ss")])))
+  }
+  expect_identical(sz("FrodoKEM-640-AES"), c(9616, 19888, 9752, 16))
+  expect_identical(sz("FrodoKEM-976-SHAKE"), c(15632, 31296, 15792, 24))
+  expect_identical(sz("FrodoKEM-1344-AES"), c(21520, 43088, 21696, 32))
+  expect_identical(sz("eFrodoKEM-640-SHAKE"), c(9616, 19888, 9720, 16))
+  expect_identical(sz("X-Wing"), c(1216, 32, 1120, 32))
+  expect_identical(sz("X448-FrodoKEM-1344-SHAKE"), c(21576, 112, 21752, 32))
 })
 
 test_that("X-Wing gives the draft's first test vector", {

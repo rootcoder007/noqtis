@@ -92,3 +92,54 @@ test_that("a capsule sealed with env = TRUE holds and checks its snapshot", {
   expect_true(attr(r, "ok"))
   expect_true(any(grepl("noqtis.env.json", r$detail, fixed = TRUE)))
 })
+
+test_that("the arguments are checked", {
+  expect_error(nqenvlike(1), "recorded")
+  expect_error(nqenvdiff(1, "{}"), "one string")
+  expect_error(nqenvsnap(skip = "nothing"), "skip")
+  expect_error(nqenvsnap(config = list(env_keys = 1)), "character vector")
+  expect_error(nqenvsnap(config = list("LANG")), "named list")
+  expect_identical(nqenvcfg(list(env_keys = "LANG")), character())
+})
+
+test_that("a snapshot is written into a folder", {
+  d <- tempfile("nqenvput")
+  dir.create(d)
+  p <- nqenvput(d, skip = c("packages", "sysctls", "mounts"))
+  expect_identical(p, file.path(d, "noqtis.env.json"))
+  expect_true(file.exists(p))
+  expect_match(paste(readLines(p, warn = FALSE), collapse = ""),
+               "noqtis-env-1", fixed = TRUE)
+})
+
+C <- function(f, ...) .Call(get(f, envir = asNamespace("noqtis")), ...)
+
+test_that("the C entry points check what they are given", {
+  expect_error(C("Cenv", NULL, NULL, "x"), "one integer")
+  expect_error(C("Cenvput", tempdir(), NULL, NULL, "x"), "one integer")
+  expect_error(C("Cenvput", file.path(tempdir(), "nqnone", "x"), NULL,
+                 NULL, 0L), "environment")
+  expect_error(nqenvsnap("{not json"), "environment")
+})
+
+test_that("a snapshot larger than the first buffer is grown into", {
+  big <- strrep("x", 1.5e6)
+  Sys.setenv(NQRENVBIG = big)
+  on.exit(Sys.unsetenv("NQRENVBIG"))
+  s <- nqenvsnap(list(env_keys = "NQRENVBIG"),
+                 skip = c("packages", "sysctls", "mounts"))
+  expect_gt(nchar(s), 1.5e6)
+})
+
+test_that("escaped values come back from a difference as they were", {
+  v <- "a\bb\fc\nd\re\tf\001g\\h\"i"
+  Sys.setenv(NQRENVESC = v)
+  on.exit(Sys.unsetenv("NQRENVESC"))
+  a <- nqenvsnap(list(env_keys = "NQRENVESC"),
+                 skip = c("packages", "sysctls", "mounts"))
+  Sys.unsetenv("NQRENVESC")
+  b <- nqenvlike(a)
+  d <- nqenvdiff(a, b)
+  expect_identical(d$was[d$key == "NQRENVESC"], v)
+  expect_true(is.na(d$now[d$key == "NQRENVESC"]))
+})
