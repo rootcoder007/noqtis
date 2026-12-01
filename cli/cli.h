@@ -265,6 +265,13 @@ int nctfail(const char *at);
  * that is its last argument: those holding the file mark (seal: a
  * manifest or a data record), with -r taken out of argv */
 int ncrec(const char *cmd, int (*fn)(int, char **), int argc, char **argv);
+/* the environment snapshot (env.c): `noqtis env` (rec runs it with a
+ * folder), the snapshot seal --env writes into dir, and what check shows
+ * of a capsule's snapshot (ok: whether the check passed) */
+int ncenvcmd(int argc, char **argv, int (*rec)(int, char **));
+int ncenvseal(const char *dir, const char *cf, const char *const *wi,
+              int nw);
+int ncenvchk(const char *dir, int diff, int ok);
 /* while ncrec runs a command in a folder: the folder's path under the
  * one given, for the command to name the capsule by (it is given "."
  * on POSIX); NULL otherwise */

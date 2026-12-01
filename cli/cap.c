@@ -250,14 +250,16 @@ static int hasrec(int argc, char **argv) {
 static const char *pathval(const char *cmd, char **argv, int k) {
   static const char *const sl[] = {"--key", "--pub", "--meta", "--input",
                                    "--anchor", "--module", "--lineage",
-                                   "--proof", "--keys", "--card"};
+                                   "--proof", "--keys", "--card",
+                                   "--env-config"};
   const char *sealsh = "kpm", *chksh = "p";
   const char *a = argv[k], *pr = k > 1 ? argv[k - 1] : "";
   size_t i;
   int seal = strcmp(cmd, "seal") == 0;
   for (i = 0; i < sizeof sl / sizeof sl[0]; i++) {
     size_t l = strlen(sl[i]);
-    int ok = seal ? i < 6 : (i == 1 || i == 4 || i >= 6);
+    int ok = seal ? i < 6 || i == 10
+                  : (i == 1 || i == 4 || (i >= 6 && i < 10));
     if (!ok)
       continue;
     if (strcmp(pr, sl[i]) == 0)
@@ -507,7 +509,8 @@ int ncseal(int argc, char **argv) {
   const char *tsa[NCMAXV], *anc[NCMAXV], *inp[NCMAXV];
   const char *mod = NULL, *slot = NULL, *label = NULL, *id = NULL;
   int help = 0, np, rc, ret = NCUSE, nt = 0, na = 0, ni = 0, fmt = 3, i;
-  int tok = 0;
+  int tok = 0, envon = 0, nenvw = 0;
+  const char *envc = NULL, *envw[NCMAXV];
   ncpw pin = {NULL, NULL}, pwo = {NULL, NULL};
   nqp11 *tp = NULL;
   nqp11k tk;
@@ -528,7 +531,10 @@ int ncseal(int argc, char **argv) {
     {'\0', "salt-key", 1, &skp, NULL},
     {'\0', "input", NCMANY, inp, &ni},
     {'\0', "tsa", NCMANY, tsa, &nt},
-    {'\0', "anchor", NCMANY, anc, &na}
+    {'\0', "anchor", NCMANY, anc, &na},
+    {'\0', "env", 0, NULL, &envon},
+    {'\0', "env-config", 1, &envc, NULL},
+    {'\0', "env-with", NCMANY, envw, &nenvw}
   };
   nqcin ins[NCMAXV];
   char inm[NCMAXV][NQCNAMEMAXC + 1];
@@ -571,6 +577,11 @@ int ncseal(int argc, char **argv) {
   if (tok && (pwo.fd != NULL || pwo.env != NULL)) {
     ncmsg("seal", "--pass-fd and --pass-env give the passphrase of -k; "
           "the key on the token takes --pin-fd or --pin-env");
+    return NCUSE;
+  }
+  if (!envon && (envc != NULL || nenvw > 0)) {
+    ncmsg("seal", "--env-config and --env-with shape the snapshot --env "
+          "records: give --env too");
     return NCUSE;
   }
   if (na > 0 && nt == 0) {
@@ -706,6 +717,9 @@ int ncseal(int argc, char **argv) {
     ncmsg("seal", "%s: path too long, or out of memory", argv[0]);
     goto done;
   }
+  /* the environment, as a file of the folder the seal then covers */
+  if (envon && ncenvseal(argv[0], envc, envw, nenvw) != NCOK)
+    goto done;
   /* errno is cleared so a failure of the call itself is told apart from
    * one before it (ncnofd) */
   errno = 0;
@@ -1117,7 +1131,7 @@ int ncchk(int argc, char **argv) {
   const char *pp = NULL, *anc[NCMAXV], *only[NCMAXV], *lin[NCMAXV],
              *kf[NCMAXV], *pf = NULL, *lab, *cf = NULL;
   int json = 0, help = 0, np, rc, ret, all = 1, na = 0, no = 0, nl = 0,
-      nk = 0, k;
+      nk = 0, k, envd = 0;
   ncopt o[] = {
     {'p', "pub", 1, &pp, NULL},
     {'j', "json", 0, NULL, &json},
@@ -1126,7 +1140,8 @@ int ncchk(int argc, char **argv) {
     {'\0', "lineage", NCMANY, lin, &nl},
     {'\0', "proof", 1, &pf, NULL},
     {'\0', "keys", NCMANY, kf, &nk},
-    {'\0', "card", 1, &cf, NULL}
+    {'\0', "card", 1, &cf, NULL},
+    {'\0', "env-diff", 0, NULL, &envd}
   };
   nckey pk = {{0, 0, NULL}, 0, NULL, 0};
   nqrep *r = NULL;
@@ -1431,6 +1446,10 @@ int ncchk(int argc, char **argv) {
   } else {
     printf("%s: FAILED (%s)\n", ncesc(lab), nqerr(rc));
   }
+  /* the environment the capsule recorded, and how this one differs */
+  if (ldir != NULL && !json && pf == NULL &&
+      ncenvchk(ldir, envd, ret == NCOK) != NCOK && ret == NCOK)
+    ret = NCUSE;
   /* what to do: once per failed check and advice, after the table */
   for (i = 0; i < n && !json; i++) {
     const char *c = NULL, *d = NULL, *f;

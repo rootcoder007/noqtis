@@ -85,12 +85,12 @@ _noqtis() {
     hash) opts="-a --alg -c --check" ;;
     seal) opts="-k --key -p --pub --pass-fd --pass-env -m --meta --format --salt-key --input
       --tsa --anchor -r --recursive --token --module --slot --label --id
-      --pin-fd --pin-env" ;;
+      --pin-fd --pin-env --env --env-config --env-with" ;;
     check) opts="-p --pub -j --json --anchor --only --lineage --proof
-      --keys --card -r --recursive" ;;
+      --keys --card --env-diff -r --recursive" ;;
     diff) opts="-j --json" ;;
     report) opts="-p --pub -f --format -o --out --force -j --json --github" ;;
-    env) opts="--rng --seed --lock" ;;
+    env) opts="-o --out -f --force -c --config --skip --with --root --rng --seed --lock" ;;
     commit) opts="--kind --label --after -o --out -f --force" ;;
     reveal) opts="" ;;
     cite) opts="--format" ;;

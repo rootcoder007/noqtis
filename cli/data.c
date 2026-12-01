@@ -1308,7 +1308,7 @@ static int denv(int argc, char **argv) {
 }
 
 int ncenv(int argc, char **argv) {
-  return denv(argc, argv);
+  return ncenvcmd(argc, argv, denv);
 }
 
 int nccommit(int argc, char **argv) {

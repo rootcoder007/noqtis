@@ -58,4 +58,7 @@ if(NQCLI AND NOT WIN32 AND NOT EMSCRIPTEN)
     ENVIRONMENT
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 600)
+  # the environment snapshot in the tool (env, seal --env, check --env-diff)
+  add_test(NAME tdenvcli COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/envcli.sh
+           $<TARGET_FILE:nqcli>)
 endif()
