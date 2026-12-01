@@ -2,9 +2,11 @@
 #
 # The documentation: lints the manual pages (mandoc), runs every example
 # of the manual pages against the built library and tool, builds the R
-# package's reference with pkgdown and the JavaScript package's with
-# TypeDoc (from its type declarations, warnings as errors) and, for a push
-# to main, publishes both on GitHub Pages (the JavaScript one under js/). The documentation site itself is https://noqtis.dev/.
+# package's reference with pkgdown, the JavaScript package's with
+# TypeDoc (from its type declarations, warnings as errors) and the Python
+# package's manual with Sphinx (warnings as errors) and, for a push to
+# main, publishes them on GitHub Pages (JavaScript under js/, Python under
+# py/). The documentation site itself is https://noqtis.dev/.
 name: docs
 
 on:
@@ -14,6 +16,7 @@ on:
       - "docs/**"
       - "bindings/r/**"
       - "bindings/npm/**"
+      - "bindings/py/**"
       - "man/**"
       - "cli/**"
       - "include/**"
@@ -25,6 +28,7 @@ on:
       - "docs/**"
       - "bindings/r/**"
       - "bindings/npm/**"
+      - "bindings/py/**"
       - "man/**"
       - "cli/**"
       - "include/**"
@@ -164,6 +168,14 @@ jobs:
             --tsconfig test/tsconfig.json --readme README.md --name noqtis \
             --treatWarningsAsErrors --out ../../rsite/js
           test -f ../../rsite/js/index.html
+      - name: the Python package's manual (Sphinx, warnings fail)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q "./bindings/py[docs]"
+          "$RUNNER_TEMP/v/bin/sphinx-build" -W --keep-going -b html \
+            bindings/py/docs rsite/py
+          rm -rf rsite/py/.doctrees
+          test -f rsite/py/index.html
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: rsite

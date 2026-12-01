@@ -9,8 +9,15 @@ template:
 navbar:
   structure:
     left: [intro, reference, articles, news]
-    right: [search, site, github]
+    right: [search, langs, site, github]
   components:
+    langs:
+      text: Other languages
+      menu:
+        - text: Python
+          href: https://rootcoder007.github.io/noqtis/py/
+        - text: JavaScript
+          href: https://rootcoder007.github.io/noqtis/js/
     site:
       text: noqtis.dev
       href: https://noqtis.dev/
