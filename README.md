@@ -94,6 +94,10 @@ and the [threat model](https://noqtis.dev/security/).
   anchors (on macOS the Keychain's trust settings): no OpenSSL, no
   libcurl, one deadline over the whole request, an http:// proxy when
   asked ([what it checks](https://noqtis.dev/security/)).
+- **Ciphers and hashes for other protocols**: AES-SIV (RFC 5297) and
+  AES-GCM-SIV (RFC 8452), which stay safe when a nonce repeats, the
+  ChaCha20 stream cipher (RFC 8439, unauthenticated), and KangarooTwelve
+  (RFC 9861), each in every binding and checked against its RFC.
 - **Embedded**: `-DNQFREE=ON` builds the algorithms alone, for firmware and
   kernels: no operating system, randomness from the caller, and no
   allocator except for Argon2id, which takes one from the caller

@@ -176,4 +176,8 @@ accepts the key in the seal and says so).
 - [C API](https://noqtis.dev/reference/c-api/): every function, with its errors.
 - [nqseal(3)](https://noqtis.dev/reference/man/nqseal-3/),
   [nqchk(3)](https://noqtis.dev/reference/man/nqchk-3/),
-  [nqsign(3)](https://noqtis.dev/reference/man/nqsign-3/).
+  [nqsign(3)](https://noqtis.dev/reference/man/nqsign-3/),
+  [nqhreq(3)](https://noqtis.dev/reference/man/nqhreq-3/) (HTTPS),
+  [nqsivenc(3)](https://noqtis.dev/reference/man/nqsivenc-3/) (AES-SIV,
+  AES-GCM-SIV, ChaCha20),
+  [nqkt(3)](https://noqtis.dev/reference/man/nqkt-3/) (KangarooTwelve).
