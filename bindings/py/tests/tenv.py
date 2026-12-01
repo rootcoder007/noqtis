@@ -46,7 +46,8 @@ def test_snapshot(m):
                          "os_id": "alpine", "os_version": "3.22.0"}
     assert s["packages"] == [{"from": "dpkg", "name": "zlib",
                               "version": "1.3"}]
-    assert s["sysctls"]["vm.swappiness"] == "60"
+    if sys.platform != "win32":  # Windows walks no /proc tree
+        assert s["sysctls"]["vm.swappiness"] == "60"
     assert {"path": "/etc/app.conf", "size": 6, "sha256":
             "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"
             } in s["configs"]
