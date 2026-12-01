@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Hybrid KEMs (xdh.h): X-Wing, and X25519 or X448 with FrodoKEM.
  *
  * X-Wing is draft-connolly-cfrg-xwing-kem-11: the decapsulation key is a

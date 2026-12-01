@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
+# SPDX-License-Identifier: GPL-2.0-or-later
 """FrodoKEM, eFrodoKEM, X-Wing and the FrodoKEM hybrids: the names and
 sizes, a known X-Wing vector, seeds, and sealing."""
 import io

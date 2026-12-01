@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* The sealed formats with the KEMs added in 0.3.0: a message (kseal), a
  * stream (kstream-1) and a stream to several keys of mixed KEMs
  * (kstream-2), for each FrodoKEM set, X-Wing and the FrodoKEM hybrids:

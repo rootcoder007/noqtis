@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Constant-time check of FrodoKEM and the hybrid KEMs (ctgrind): with
  * the library built with -DNQCTGRIND and this run under valgrind
  * memcheck, the seeds, the encapsulation randomness and the secret key

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* FrodoKEM tests: the official known answers of the reference
  * implementation for all twelve sets (1,200 vectors, through the digests
  * in vectors/frodo), round trips through the public API, implicit

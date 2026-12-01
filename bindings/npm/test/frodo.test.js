@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 // FrodoKEM, eFrodoKEM, X-Wing and the FrodoKEM hybrids: sizes, the first
 // X-Wing vector of draft-connolly-cfrg-xwing-kem-11, round trips,
 // sealing, and the refusal to seal to an eFrodoKEM key.

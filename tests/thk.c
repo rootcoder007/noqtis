@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Hybrid KEM tests: the three X-Wing vectors of
  * draft-connolly-cfrg-xwing-kem-11 Appendix C (vectors/xwing), and for
  * the X25519 / X448 + FrodoKEM hybrids, which have no published vectors,
