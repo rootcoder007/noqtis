@@ -90,14 +90,15 @@ nqdecap <- function(sk, ct, alg) {
   .Call(Cdec, a$id, sk, ct)
 }
 
-#' Random bytes from the operating system
+#' Random bytes from the library's random source
 #'
-#' Bytes from the operating system's cryptographically secure generator,
-#' the same source key generation, hedged signing and encapsulation use
-#' (`getrandom()` on Linux, `arc4random_buf()` on macOS and the BSDs,
-#' `BCryptGenRandom()` on Windows), read through the library's `nqrand()`.
-#' Independent of [set.seed()] and of R's own generator; suitable for
-#' keys, nonces and salts.
+#' Bytes from the source key generation, hedged signing and encapsulation
+#' use, read through the library's `nqrand()`: the operating system's
+#' cryptographically secure generator (`getrandom()` on Linux,
+#' `arc4random_buf()` on macOS and the BSDs, `BCryptGenRandom()` on
+#' Windows), or the `rng` function a test sets with [nqhooks()]. The
+#' operating system's generator is independent of [set.seed()] and of R's
+#' own generator, and suitable for keys, nonces and salts.
 #'
 #' @param n Number of bytes.
 #'
@@ -105,7 +106,7 @@ nqdecap <- function(sk, ct, alg) {
 #'
 #' @section Errors:
 #' `n` not one non-negative whole number, or the error
-#' `"noqtis: ...: the operating system's random source failed"`.
+#' `"noqtis: ...: the random source failed"`.
 #'
 #' @family library functions
 #'

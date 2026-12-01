@@ -2,7 +2,7 @@
 % Please edit documentation in R/kem.R
 \name{nqrand}
 \alias{nqrand}
-\title{Random bytes from the operating system}
+\title{Random bytes from the library's random source}
 \usage{
 nqrand(n)
 }
@@ -13,17 +13,18 @@ nqrand(n)
 A raw vector of length \code{n}.
 }
 \description{
-Bytes from the operating system's cryptographically secure generator,
-the same source key generation, hedged signing and encapsulation use
-(\code{getrandom()} on Linux, \code{arc4random_buf()} on macOS and the BSDs,
-\code{BCryptGenRandom()} on Windows), read through the library's \code{nqrand()}.
-Independent of \code{\link[=set.seed]{set.seed()}} and of R's own generator; suitable for
-keys, nonces and salts.
+Bytes from the source key generation, hedged signing and encapsulation
+use, read through the library's \code{nqrand()}: the operating system's
+cryptographically secure generator (\code{getrandom()} on Linux,
+\code{arc4random_buf()} on macOS and the BSDs, \code{BCryptGenRandom()} on
+Windows), or the \code{rng} function a test sets with \code{\link[=nqhooks]{nqhooks()}}. The
+operating system's generator is independent of \code{\link[=set.seed]{set.seed()}} and of R's
+own generator, and suitable for keys, nonces and salts.
 }
 \section{Errors}{
 
 \code{n} not one non-negative whole number, or the error
-\code{"noqtis: ...: the operating system's random source failed"}.
+\code{"noqtis: ...: the random source failed"}.
 }
 
 \examples{

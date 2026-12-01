@@ -66,7 +66,8 @@ after `init()` is synchronous.
 - `kem.decap(alg, sk, ct)`: the shared secret; a tampered ciphertext gives an unrelated secret, not an error (implicit rejection, as FIPS 203 and HQC require)
 - `hash(alg, data, { length })`: the digest; `length` for SHAKE only
 - `hmac(alg, key, data)`: HMAC with a SHA-2 or SHA-3 hash
-- `random(n)`: `n` bytes from `crypto.getRandomValues`
+- `random(n)`: `n` bytes from `crypto.getRandomValues`, or inside
+  `withRandom()` from its `fill`
 - `capsule.seal(files, alg, sk, pk, { meta, time, format, inputs, saltKey })`: `{ 'noqtis.json', 'noqtis.sig' }`; format 3 by default, a Merkle tree over the files with a secret salt in each leaf (fresh unless `saltKey` is given), `format: 2` the same tree unsalted, `format: 1` the flat manifest; `inputs: [{ name, id }]` records the capsules it was made from
 - `capsule.check(files, { trust, anchors, only, lineage, keys, proof })`: `{ ok, code, checks: [{ check, ok, detail }], partial }`; the capsule passed as a whole only when `ok && !partial`
 - `capsule.id(files)`: the capsule's id, 32 bytes (nothing checked)
@@ -301,7 +302,8 @@ await init({ wasm: await fetch('/assets/noqtis.wasm') });
 
 The JavaScript is plain, unminified source: `lib/index.js` (the API),
 `lib/wasm.js` (instantiates the module), `lib/wasi.js` (the few host
-functions the C library calls: `crypto.getRandomValues` for randomness,
+functions the C library calls: `crypto.getRandomValues` (or the `fill`
+of `withRandom()`) for randomness,
 the clock, and an in-memory folder for capsules; nothing else, no
 network, no environment). Without `crypto.getRandomValues` `init()`
 fails; there is no fallback.

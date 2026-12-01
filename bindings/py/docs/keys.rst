@@ -16,7 +16,8 @@ Key pairs
 :func:`noqtis.sign.keygen` and :func:`noqtis.kem.keygen` return
 ``(public key, secret key)`` as bytes. Without a seed the key comes from the
 operating system's random generator (``getrandom``, ``arc4random_buf`` or
-``BCryptGenRandom``), never from Python's :mod:`random`; with a seed the pair
+``BCryptGenRandom``) or, in a test, the ``rng`` of :class:`Hooks`, never from
+Python's :mod:`random`; with a seed the pair
 is the standard's deterministic one (FIPS 203, 204 and 205, RFC 8032).
 
 .. doctest::

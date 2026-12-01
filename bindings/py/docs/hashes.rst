@@ -68,7 +68,8 @@ XOR. It is for protocols that add their own authentication.
 Randomness and the self-test
 ----------------------------
 
-:func:`rand` gives bytes from the operating system's random generator.
+:func:`rand` gives bytes from the operating system's random generator,
+or from the ``rng`` of :class:`Hooks` while one is set.
 :func:`selftest` runs the library's known answers for every algorithm
 family (SLH-DSA by its key generation only) and raises
 :class:`SelfTestError` when one differs.

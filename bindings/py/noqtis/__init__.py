@@ -577,7 +577,8 @@ def idcheck(card: Union[Bytes, str, "os.PathLike[str]"],
 # ---- utilities, BLAKE2b, Argon2id, streaming hashes ----
 
 def rand(n: int) -> bytes:
-    """``n`` bytes from the operating system's CSPRNG (nqrand)."""
+    """``n`` bytes from the library's random source (nqrand): the operating
+    system's CSPRNG, or the ``rng`` of :class:`Hooks` while one is set."""
     return _c.rand(int(n))
 
 

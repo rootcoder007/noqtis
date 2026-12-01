@@ -371,7 +371,8 @@ pub fn hmac(alg: &str, key: &[u8], data: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// `n` bytes from the operating system's CSPRNG.
+/// `n` bytes from the library's random source: the operating system's
+/// CSPRNG, or the `rng` of the hooks that [`hooks::with`] has set.
 pub fn random(n: usize) -> Result<Vec<u8>> {
     let mut out = vec![0u8; n];
     // SAFETY: out holds n bytes

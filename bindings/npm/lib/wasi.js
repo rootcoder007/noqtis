@@ -6,7 +6,8 @@
 // its environment or its processes: the module sees one folder "/" that
 // the wrapper fills with a capsule's files and empties after each call,
 // no environment variables beyond the ones the C code sets itself, and
-// randomness from crypto.getRandomValues, which it must be given. A
+// randomness from crypto.getRandomValues (or withRandom's fill), which it
+// must be given. A
 // function this host does not provide answers ENOSYS, so the library
 // fails closed (randomness included: nqrand then returns NQERNG).
 
@@ -47,7 +48,8 @@ function fail(code) {
 
 /**
  * Makes a host. `rand(view)` fills a Uint8Array with cryptographically
- * secure random bytes (crypto.getRandomValues, at most 65536 at a time)
+ * secure random bytes (crypto.getRandomValues, at most 65536 at a time, or
+ * withRandom's fill)
  * or throws. Returns { imports, bind(memory), fs }.
  */
 export function host(rand) {
@@ -175,7 +177,8 @@ export function host(rand) {
       dv().setBigUint64(p, t, true);
     }),
 
-    // getentropy() and so nqrand(): crypto.getRandomValues or an error,
+    // getentropy() and so nqrand(): crypto.getRandomValues (or withRandom's
+    // fill) or an error,
     // never anything weaker
     random_get: w((p, n) => {
       const b = u8().subarray(p, p + n);

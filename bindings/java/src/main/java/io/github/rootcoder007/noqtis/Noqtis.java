@@ -232,7 +232,8 @@ public final class Noqtis {
   }
 
   /**
-   * Bytes from the operating system's CSPRNG.
+   * Bytes from the library's random source: the operating system's
+   * CSPRNG, or the one {@link Hooks} has set.
    *
    * @param n how many
    * @return n random bytes

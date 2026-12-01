@@ -372,7 +372,8 @@ func GCMSIVDecrypt(key, nonce, ad, data []byte) ([]byte, error) {
 	return gsiv(true, key, nonce, ad, data)
 }
 
-// Random is n bytes from the operating system's CSPRNG.
+// Random is n bytes from the library's random source: the operating
+// system's CSPRNG, or the Rand of the Hooks that WithHooks has set.
 func Random(n int) ([]byte, error) {
 	if n < 0 {
 		return nil, why(-1, "n: a length in bytes")

@@ -54,7 +54,8 @@ function need() {
  * reads no file and makes no request, so in a browser pass it; on Node,
  * Deno and Bun the package's main entry (main.js) finds the package's own
  * file and also takes a path. Randomness comes from crypto.getRandomValues
- * (WebCrypto) and from nothing else: without it init() fails. Safe to call
+ * (WebCrypto), or inside withRandom from its fill, and from nothing else:
+ * without getRandomValues init() fails. Safe to call
  * more than once.
  */
 export function init(opts = {}) {
@@ -240,7 +241,7 @@ export function selftest() {
   check(M._nqselftest(), 'self-test');
 }
 
-/** n bytes from crypto.getRandomValues, through the library's nqrand. */
+/** n bytes from crypto.getRandomValues, or inside withRandom from its fill, through the library's nqrand. */
 export function random(n) {
   if (!Number.isInteger(n) || n < 0) throw new RangeError('noqtis: bad length');
   return run((h) => {
