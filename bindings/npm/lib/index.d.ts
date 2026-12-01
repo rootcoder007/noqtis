@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+/** Bytes the library returns. */
 export type Bytes = Uint8Array;
 /** Messages, contexts and hash input may also be strings (UTF-8). */
 export type Data = Uint8Array | ArrayBuffer | ArrayBufferView | string;
 
+/** A signature algorithm name, as algs() lists it. */
 export type SignAlg =
   | 'ML-DSA-44' | 'ML-DSA-65' | 'ML-DSA-87'
   | 'SLH-DSA-SHA2-128s' | 'SLH-DSA-SHA2-128f'
@@ -16,16 +18,19 @@ export type SignAlg =
   | 'Ed25519'
   | (string & {});
 
+/** A key encapsulation algorithm name, as algs() lists it. */
 export type KemAlg =
   | 'ML-KEM-512' | 'ML-KEM-768' | 'ML-KEM-1024'
   | 'HQC-128' | 'HQC-192' | 'HQC-256'
   | (string & {});
 
+/** A hash name for hash(), hmac(), hasher() and prehash. */
 export type HashAlg =
   | 'sha224' | 'sha256' | 'sha384' | 'sha512' | 'sha512-224' | 'sha512-256'
   | 'sha3-224' | 'sha3-256' | 'sha3-384' | 'sha3-512'
   | 'shake128' | 'shake256';
 
+/** The options of init(). */
 export interface InitOptions {
   /**
    * noqtis.wasm as bytes, a compiled module or a Response; on Node, Deno and
@@ -44,6 +49,7 @@ export function selftest(): void;
 /** n bytes from crypto.getRandomValues, or inside withRandom from its fill, through the library's nqrand. */
 export function random(n: number): Bytes;
 
+/** An algorithm and its sizes in bytes, as algs() gives it. */
 export type AlgInfo =
   | { name: string; kind: 'sign'; publicKey: number; secretKey: number;
       signature: number }
@@ -67,6 +73,7 @@ export interface KeyPair {
   secretKey: Bytes;
 }
 
+/** The options of sign.sign and sign.signer. */
 export interface SignOptions {
   /** Context string, at most 255 bytes. */
   ctx?: Data;
@@ -78,6 +85,7 @@ export interface SignOptions {
   prehash?: HashAlg;
 }
 
+/** The options of sign.verify and sign.verifier. */
 export interface VerifyOptions {
   /** The context string the signature was made with. */
   ctx?: Data;
@@ -125,6 +133,7 @@ export interface Hasher {
   end(): void;
 }
 
+/** The options of kem.sealer and kem.box. */
 export interface StreamOptions {
   /** The context, at most 255 bytes; needed again to open. */
   ctx?: Data;
@@ -158,6 +167,7 @@ export interface Opener {
   end(): void;
 }
 
+/** A message in pieces, in order, from an iterable or an async iterable. */
 export type Pieces = Iterable<Data> | AsyncIterable<Data>;
 
 /** One package of a data record's runtime (data.env). */
@@ -203,6 +213,7 @@ export function withRandom<T>(fill: (view: Uint8Array) => void, body: () => T): 
 /** KangarooTwelve (bits 128 or 256, default 128) of data given in pieces. */
 export function ktHasher(bits?: 128 | 256): KtHasher;
 
+/** Signatures: ML-DSA, SLH-DSA, Ed25519 and the hybrids. */
 export const sign: {
   /**
    * seed: xi (32 bytes) for ML-DSA, SK.seed||SK.prf||PK.seed for SLH-DSA,
@@ -242,6 +253,7 @@ export const sign: {
     opts?: VerifyOptions): boolean;
 };
 
+/** Key encapsulation (ML-KEM, HQC), and files sealed to a KEM key in chunks. */
 export const kem: {
   /** A key pair; `opts.seed` (d || z for ML-KEM) for deterministic keys. */
   keygen(alg: KemAlg, opts?: { seed?: Bytes }): KeyPair;
@@ -288,6 +300,7 @@ export interface CheckRow {
   detail: string;
 }
 
+/** What capsule.check found. */
 export interface CheckResult {
   /** true only when every check passed. */
   ok: boolean;
@@ -299,6 +312,7 @@ export interface CheckResult {
   partial: boolean;
 }
 
+/** The options of capsule.check. */
 export interface CheckOptions {
   /** The public key the seal must carry; without it the seal's own. */
   trust?: Bytes;
@@ -314,6 +328,7 @@ export interface CheckOptions {
   proof?: Data;
 }
 
+/** The options of capsule.seal. */
 export interface SealOptions {
   /** A JSON value, or JSON text, kept in the manifest. */
   meta?: unknown;
@@ -346,6 +361,7 @@ export interface FileEntry {
   sha256: string;
 }
 
+/** Capsules: seal files, check them, prove some of them, timestamps, key statements. */
 export const capsule: {
   /** files may be null when opts.proof is given. */
   check(files: Files | null, opts?: CheckOptions): CheckResult;
@@ -406,6 +422,7 @@ export const capsule: {
     DReport & { head: Bytes | null };
 };
 
+/** DSSE envelopes, signed and verified. */
 export const dsse: {
   /** A DSSE envelope (canonical JSON bytes) signed by the key pair. */
   sign(alg: SignAlg, secretKey: Bytes, publicKey: Bytes, type: string,
@@ -442,6 +459,7 @@ export interface Card {
   keySha256: string;
 }
 
+/** Identity cards for signing keys. */
 export const idcard: {
   /** An identity card (JSON bytes) for the key pair, signed by it. */
   make(alg: SignAlg, secretKey: Bytes, publicKey: Bytes, fields: CardFields,
@@ -450,6 +468,7 @@ export const idcard: {
   verify(card: Data, opts?: { trust?: Bytes | null }): Card | null;
 };
 
+/** Key files as the command-line tool writes them, with or without a passphrase. */
 export const keyfile: {
   /**
    * The CLI's key file text for a key: kind is 'pub' or 'sec'; a secret
@@ -491,6 +510,7 @@ export interface Cert {
   publicKey: Bytes;
 }
 
+/** ASCII armor (RFC 7468). */
 export const armor: {
   /** data as text (RFC 7468) under the label. */
   encode(label: string, data: Data): string;
@@ -498,6 +518,7 @@ export const armor: {
   decode(text: Data): { label: string; data: Bytes };
 };
 
+/** X.509 certificates and S/MIME (CMS) signed and encrypted mail. */
 export const mail: {
   /** A self-signed X.509 certificate (DER) for a signature key. */
   selfCert(alg: SignAlg, secretKey: Bytes, publicKey: Bytes, name: string,
@@ -542,9 +563,12 @@ export const mail: {
     opts?: { certificate?: Bytes | null }): string | null;
 };
 
+/** An OpenPGP signature algorithm (pgp.generate). */
 export type PgpAlg = 'mldsa65-ed25519' | 'ed25519' | 'slh-shake-128s'
   | 'slh-shake-128f' | 'slh-shake-256s';
+/** An OpenPGP encryption algorithm (pgp.generate). */
 export type PgpEncAlg = 'mlkem768-x25519' | 'x25519';
+/** The kind of an OpenPGP armor block. */
 export type PgpArmor = 'message' | 'public key' | 'private key' | 'signature';
 
 /** What an OpenPGP key or certificate says of itself. */
@@ -555,6 +579,7 @@ export interface PgpKey {
   created: number; expires: number | null; userId: string;
 }
 
+/** OpenPGP (RFC 9580) version 6 keys, signatures and encrypted messages. */
 export const pgp: {
   /** A new version 6 OpenPGP key (RFC 9580). */
   generate(userId: string, opts?: { alg?: PgpAlg; encAlg?: PgpEncAlg | null;
@@ -597,6 +622,7 @@ export const pgp: {
   dearmor(text: Data): { kind: PgpArmor; data: Bytes };
 };
 
+/** How far a key store trusts a key's holder to certify other keys. */
 export type Trust = 'unknown' | 'never' | 'marginal' | 'full' | 'ultimate';
 /** The files of a key store: path to bytes. */
 export type StoreFiles = Map<string, Data> | Record<string, Data> | null;
@@ -608,6 +634,7 @@ export interface StoreKey {
   certs: number;
 }
 
+/** A key store of other people's public keys, kept as files in memory. */
 export const keystore: {
   /**
    * A store of other people's public keys, as files in memory (a Map or
@@ -688,6 +715,7 @@ export interface DriftOptions extends CsvOptions {
   psiwarn?: number; psifail?: number; alpha?: number; minn?: number;
   benford?: boolean;
 }
+/** A JSON value given as JSON text or as an object. */
 export type Element = string | Record<string, unknown>;
 
 /** The data layer (noqtis-data(5)): records are their JSON text. */
