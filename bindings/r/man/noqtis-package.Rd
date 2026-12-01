@@ -25,31 +25,42 @@ is ignored.
 \section{Functions}{
 
 \describe{
-\item{Library}{\code{\link[=nqver]{nqver()}}, \code{\link[=nqselftest]{nqselftest()}}, \code{\link[=nqalgs]{nqalgs()}}, \code{\link[=nqrand]{nqrand()}}.}
+\item{Library}{\code{\link[=nqver]{nqver()}}, \code{\link[=nqselftest]{nqselftest()}}, \code{\link[=nqalgs]{nqalgs()}}, \code{\link[=nqrand]{nqrand()}},
+\code{\link[=nqhooks]{nqhooks()}}.}
 \item{Keys}{\code{\link[=nqkeygen]{nqkeygen()}}; the command-line tool's key files with
-\code{\link[=nqreadkey]{nqreadkey()}} and \code{\link[=nqwritekey]{nqwritekey()}}.}
+\code{\link[=nqreadkey]{nqreadkey()}} and \code{\link[=nqwritekey]{nqwritekey()}}; version 2 key containers with
+\code{\link[=nqsxmk]{nqsxmk()}}, \code{\link[=nqsxchk]{nqsxchk()}} and \code{\link[=nqsxsz]{nqsxsz()}}.}
 \item{Signatures}{\code{\link[=nqsign]{nqsign()}}, \code{\link[=nqverify]{nqverify()}}; DSSE envelopes with
 \code{\link[=nqdsse]{nqdsse()}} and \code{\link[=nqdsseverify]{nqdsseverify()}}.}
 \item{Key encapsulation}{\code{\link[=nqencap]{nqencap()}}, \code{\link[=nqdecap]{nqdecap()}}.}
-\item{Hashes}{\code{\link[=nqhash]{nqhash()}}, \code{\link[=nqhmac]{nqhmac()}}.}
+\item{Hashes}{\code{\link[=nqhash]{nqhash()}}, \code{\link[=nqhmac]{nqhmac()}}, \code{\link[=nqkt]{nqkt()}}.}
 \item{Capsules}{\code{\link[=nqseal]{nqseal()}}, \code{\link[=nqcheck]{nqcheck()}}, \code{\link[=nqcapid]{nqcapid()}}, \code{\link[=nqfiles]{nqfiles()}},
 \code{\link[=nqprove]{nqprove()}}, \code{\link[=nqinspect]{nqinspect()}}, \code{\link[=nqsealwhy]{nqsealwhy()}}; timestamps and evidence
 records with \code{\link[=nqtsreq]{nqtsreq()}}, \code{\link[=nqtsput]{nqtsput()}}, \code{\link[=nqersreq]{nqersreq()}} and
 \code{\link[=nqersput]{nqersput()}}; bundles and chains with \code{\link[=nqpack]{nqpack()}}, \code{\link[=nqunpack]{nqunpack()}},
-\code{\link[=nqcheckpack]{nqcheckpack()}} and \code{\link[=nqchain]{nqchain()}}; key statements with \code{\link[=nqrotate]{nqrotate()}}
-and \code{\link[=nqrevoke]{nqrevoke()}}; identity cards with \code{\link[=nqidcard]{nqidcard()}} and
+\code{\link[=nqcheckpack]{nqcheckpack()}} and \code{\link[=nqchain]{nqchain()}}; key statements with \code{\link[=nqrotate]{nqrotate()}},
+\code{\link[=nqrevoke]{nqrevoke()}} and \code{\link[=nqexpire]{nqexpire()}}; identity cards with \code{\link[=nqidcard]{nqidcard()}} and
 \code{\link[=nqidcheck]{nqidcheck()}}.}
 \item{Streams and sealed files}{\code{\link[=nqsigner]{nqsigner()}}, \code{\link[=nqverifier]{nqverifier()}},
 \code{\link[=nqupdate]{nqupdate()}}, \code{\link[=nqfinish]{nqfinish()}}, \code{\link[=nqsignfile]{nqsignfile()}}, \code{\link[=nqverifyfile]{nqverifyfile()}};
-\code{\link[=nqkseal]{nqkseal()}}, \code{\link[=nqkopen]{nqkopen()}}, \code{\link[=nqbox]{nqbox()}}, \code{\link[=nqunbox]{nqunbox()}}; \code{\link[=nqmu]{nqmu()}},
-\code{\link[=nqsignmu]{nqsignmu()}}, \code{\link[=nqverifymu]{nqverifymu()}}; \code{\link[=nqblake2b]{nqblake2b()}}, \code{\link[=nqargon2id]{nqargon2id()}},
-\code{\link[=nqpbkdf2]{nqpbkdf2()}}, \code{\link[=nqcteq]{nqcteq()}}, \code{\link[=nqpwenc]{nqpwenc()}}, \code{\link[=nqpwenc2]{nqpwenc2()}}, \code{\link[=nqpwdec]{nqpwdec()}}.}
+\code{\link[=nqkseal]{nqkseal()}}, \code{\link[=nqkopen]{nqkopen()}}, \code{\link[=nqbox]{nqbox()}}, \code{\link[=nqunbox]{nqunbox()}}, \code{\link[=nqboxto]{nqboxto()}},
+\code{\link[=nqunboxfrom]{nqunboxfrom()}}; \code{\link[=nqmu]{nqmu()}}, \code{\link[=nqsignmu]{nqsignmu()}}, \code{\link[=nqverifymu]{nqverifymu()}};
+\code{\link[=nqblake2b]{nqblake2b()}}, \code{\link[=nqargon2id]{nqargon2id()}}, \code{\link[=nqpbkdf2]{nqpbkdf2()}}, \code{\link[=nqcteq]{nqcteq()}},
+\code{\link[=nqpwenc]{nqpwenc()}}, \code{\link[=nqpwenc2]{nqpwenc2()}}, \code{\link[=nqpwdec]{nqpwdec()}}; \code{\link[=nqsivenc]{nqsivenc()}}, \code{\link[=nqsivdec]{nqsivdec()}},
+\code{\link[=nqgsivenc]{nqgsivenc()}}, \code{\link[=nqgsivdec]{nqgsivdec()}}, \code{\link[=nqchacha20]{nqchacha20()}}.}
 \item{Data records}{\code{\link[=nqdata]{nqdata()}}, \code{\link[=nqdadd]{nqdadd()}}, \code{\link[=nqdput]{nqdput()}},
 \code{\link[=nqdcheck]{nqdcheck()}}, \code{\link[=nqschema]{nqschema()}}, \code{\link[=nqschk]{nqschk()}}, \code{\link[=nqdpin]{nqdpin()}}, \code{\link[=nqdrift]{nqdrift()}},
 \code{\link[=nqdiff]{nqdiff()}}, \code{\link[=nqdaddr]{nqdaddr()}} and the rest of its page, \code{\link[=nqdparse]{nqdparse()}},
 \code{\link[=nqdschk]{nqdschk()}}, \code{\link[=nqdsyn]{nqdsyn()}}, \code{\link[=nqdcal]{nqdcal()}}, \code{\link[=nqdchunk]{nqdchunk()}}, \code{\link[=nqdpiece]{nqdpiece()}},
 \code{\link[=nqdcommit]{nqdcommit()}}, \code{\link[=nqdreveal]{nqdreveal()}}, \code{\link[=nqdcite]{nqdcite()}}, \code{\link[=nqdreport]{nqdreport()}},
 \code{\link[=nqdenv]{nqdenv()}}, \code{\link[=nqdpkgs]{nqdpkgs()}}.}
+\item{Mail, OpenPGP, key store and tokens}{\code{\link[=nqarmor]{nqarmor()}},
+\code{\link[=nqdearmor]{nqdearmor()}}, \code{\link[=nqcert]{nqcert()}}, \code{\link[=nqkemcert]{nqkemcert()}}, \code{\link[=nqcertinfo]{nqcertinfo()}},
+\code{\link[=nqcmssign]{nqcmssign()}} and the other CMS and S/MIME functions of its page;
+\code{\link[=nqpgpkeygen]{nqpgpkeygen()}} and the other OpenPGP functions of its page;
+\code{\link[=nqksadd]{nqksadd()}} and the other key store functions of its page;
+\code{\link[=nqtoken]{nqtoken()}} and the other token functions of its page.}
+\item{HTTPS}{\code{\link[=nqhreq]{nqhreq()}}.}
 }
 }
 
@@ -86,21 +97,19 @@ explicit \code{seed} (key generation, encapsulation) or \code{det = TRUE}
 
 \section{Protections inside the library}{
 
-No branch and no memory index depends on a secret, but in Argon2id,
-whose later passes read memory where the password leads, as it is
-designed to, and in HQC, where a secret-derived bit becomes public in
-the one place its specification allows (whether a key-generation
-draw is kept). ML-DSA and Ed25519
-signing, the secret-keyed hash of SLH-DSA, and ML-KEM and HQC
-decapsulation are also masked: the secret is split into random shares
-that change on every call, against power analysis. Every signature is
-checked before it is returned: it must verify, twice, under a public
-key checked against the secret key. With a key file of version 2, one
-fault in any stored byte of the key, or one skipped check while it
-signs, does not release it (a fault can give the key away);
-\code{\link[=nqsign]{nqsign()}} signals an error instead. Two coordinated faults, keys on
-a token and version 1 keys (whose randomness-only fields can still
-give a valid signature) are outside this check.
+No branch and no memory index depends on a secret, except in Argon2id, whose
+later passes read memory where the password leads, as it is designed to, and
+in HQC, where a secret-derived bit becomes public in the one place its
+specification allows (whether a key-generation draw is kept). ML-DSA and
+Ed25519 signing, the secret-keyed hash of SLH-DSA, and ML-KEM and HQC
+decapsulation are also masked: the secret is split into random shares that
+change on every call, against power analysis. Every signature is checked
+before it is returned: it must verify, twice, under a public key checked
+against the secret key. With a key file of version 2, one fault in any stored
+byte of the key, or one skipped check while it signs, does not release it (a
+fault can give the key away); \code{\link[=nqsign]{nqsign()}} signals an error instead. Two
+coordinated faults, keys on a token and version 1 keys (whose randomness-only
+fields can still give a valid signature) are outside this check.
 \code{\link[=nqselftest]{nqselftest()}} runs the library's known-answer tests.
 }
 
@@ -160,6 +169,7 @@ Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2025).
 Useful links:
 \itemize{
   \item \url{https://noqtis.dev}
+  \item \url{https://rootcoder007.github.io/noqtis/}
   \item \url{https://github.com/rootcoder007/noqtis}
   \item Report bugs at \url{https://github.com/rootcoder007/noqtis/issues}
 }

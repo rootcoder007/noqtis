@@ -96,6 +96,8 @@ another host. No cookies. An \verb{http://} proxy when \code{proxy} names one
 (or \code{env = TRUE} and the environment does): https goes through a
 CONNECT tunnel, the origin's certificate checked as without it; plain
 http in absolute form. SOCKS and TLS to the proxy are not supported.
+The raw TLS connection under it (\code{nqtlnew(3)}) is not offered: it
+needs two I/O callbacks per connection, and \code{nqhreq()} covers HTTPS.
 }
 \details{
 The trust anchors of the system are the PEM bundle the environment

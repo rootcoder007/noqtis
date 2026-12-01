@@ -60,16 +60,15 @@ The record is canonical JSON, the same bytes the \code{noqtis} tool and
 every other binding write.
 }
 \details{
-\code{nqdata()} returns the record as one string of JSON. \code{nqdadd()}
-records each file's SHA-256 and size as a source, keeping what the
-record already says of it, with where it came from. \code{nqdput()} adds
-an element (JSON text) to a member: \code{"sources"}, \code{"schemas"},
-\code{"stats"} (replacing the one with the same path), \code{"checks"} (the same
-name), \code{"steps"}, \code{"commits"} (appended), or sets \code{"env"} or
-\code{"cite"}; \code{nqdput()} with \code{json = NULL} removes the element with path
-or name \code{key}, or the whole member. \code{nqdcheck()} checks the record
-and every file it lists: SHA-256 and size of each source, each
-schema, and the checks recorded as failed.
+\code{nqdata()} returns the record as one string of JSON. \code{nqdadd()} records each
+file's SHA-256 and size as a source, keeping what the record already says of
+it, with where it came from. \code{nqdput()} adds an element (JSON text) to a
+member: \code{"sources"}, \code{"schemas"}, \code{"stats"}, \code{"chunks"} (replacing the one
+with the same path), \code{"checks"} (the same name), \code{"steps"}, \code{"commits"}
+(appended), or sets \code{"env"} or \code{"cite"}; \code{nqdput()} with \code{json = NULL}
+removes the element with path or name \code{key}, or the whole member.
+\code{nqdcheck()} checks the record and every file it lists: SHA-256 and size of
+each source, each schema, and the checks recorded as failed.
 
 They call libnqd's \code{nqdnew()}, \code{nqdload()}, \code{nqdput()}, \code{nqdset()},
 \code{nqddel()}, \code{nqdsrc()}, \code{nqdsave()} and \code{nqdchk()} (nqdnew(3),

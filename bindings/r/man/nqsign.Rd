@@ -30,9 +30,8 @@ randomness; \code{TRUE} for the deterministic variant.}
 for HashML-DSA / HashSLH-DSA, which hash \code{msg} with it first.}
 
 \item{rnd}{\code{NULL}, or the standard's per-signature randomness as a raw
-vector (32 bytes for ML-DSA and the hybrids, n bytes for SLH-DSA,
-none for Ed25519), for test vectors;
-it overrides \code{det}.}
+vector (32 bytes for ML-DSA and the hybrids, n bytes for SLH-DSA, none for
+Ed25519), for test vectors; it overrides \code{det}.}
 
 \item{pk}{Public key, a raw vector.}
 
@@ -88,12 +87,9 @@ given or \code{det = TRUE}), \code{nqverify()} its \code{nqvrfy()}.
 }
 \section{Errors}{
 
-\code{nqsign()}: an unknown algorithm, a secret key of the wrong length, a
-context over 255 bytes (241 for a hybrid), an unknown pre-hash, \code{rnd}
-of the wrong length,
-or \verb{"noqtis: ...: the signature} \verb{failed the check after}
-\verb{signing (a fault)"}. \code{nqverify()} returns \code{FALSE} rather than an error for
-any
+\code{nqsign()}: an unknown algorithm, a secret key of the wrong length, a context
+over 255 bytes (241 for a hybrid), an unknown pre-hash, \code{rnd} of the wrong
+length, or the error \code{"noqtis: ...: the signature failed the check after signing (a fault)"}. \code{nqverify()} returns \code{FALSE}, not an error, for any
 signature that does not verify.
 }
 

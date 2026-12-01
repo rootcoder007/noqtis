@@ -17,8 +17,7 @@ with (\code{nqdsseverify()}).}
 UTF-8 bytes.}
 
 \item{type}{The payload type, 1 to 255 printable ASCII characters with
-no space, quote or backslash, such as
-\code{"application/vnd.in-toto+json"}.}
+no space, quote or backslash, such as \code{"application/vnd.in-toto+json"}.}
 
 \item{alg}{Signature algorithm name.}
 

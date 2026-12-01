@@ -18,7 +18,8 @@
 #' The key types are those of PKCS #11 version 3.2 (ML-DSA, SLH-DSA and
 #' ML-KEM) and Ed25519. A signature made on a token is the one
 #' [nqsign()] makes, and [nqverify()] checks it; decapsulation needs a
-#' module of version 3.2.
+#' module of version 3.2. `nqtokenseal()` refuses a KEM key and an
+#' Ed25519 key.
 #'
 #' They call the library's `nqp11open()`, `nqp11close()`, `nqp11toks()`,
 #' `nqp11login()`, `nqp11keys()`, `nqp11pub()`, `nqp11sign()`,

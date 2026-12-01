@@ -84,16 +84,15 @@ of the raw fingerprints. \code{nqksget()}: a list with \code{alg} and \code{pk}.
 \code{keys} (how many came in). The others: \code{NULL}, invisibly.
 }
 \description{
-A folder of other people's public keys under their names and
-addresses, with certifications of them and how far each owner is
-trusted. \code{nqksadd()} puts a key in; \code{nqkslist()} lists and finds;
-\code{nqksget()} gives a key back; \code{nqkscertify()} signs that a key
-belongs to its name; \code{nqksaddcert()} takes a certification someone
-else made; \code{nqkstrust()} sets the trust in an owner; \code{nqksdel()}
-removes a key; \code{nqksexport()} and \code{nqksimport()} carry a signature key
-with its identity card, and the keys it certified as its own, from one
-store to another; \code{nqksurl()} is where the
-keys of an address are looked for.
+A folder of other people's public keys under their names and addresses, with
+certifications of them and how far each owner is trusted. \code{nqksadd()} puts a
+key in; \code{nqkslist()} lists and finds; \code{nqksget()} gives a key back;
+\code{nqkscertify()} signs that a key belongs to its name; \code{nqksaddcert()} takes a
+certification someone else made; \code{nqkstrust()} sets the trust in an owner;
+\code{nqksdel()} removes a key; \code{nqksexport()} and \code{nqksimport()} carry a
+signature key with its identity card, and the keys it certified as its own,
+from one store to another; \code{nqksurl()} is where the keys of an address are
+looked for.
 }
 \details{
 A key is valid when its owner is trusted \code{"ultimate"} (the store

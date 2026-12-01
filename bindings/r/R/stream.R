@@ -32,8 +32,7 @@
 #' @param a,b Raw vectors to compare.
 #'
 #' @return `nqblake2b()`, `nqargon2id()` and `nqpbkdf2()`: a raw vector
-#'   of `n` bytes.
-#'   `nqcteq()`: `TRUE` or `FALSE`.
+#'   of `n` bytes. `nqcteq()`: `TRUE` or `FALSE`.
 #'
 #' @section Errors:
 #' A length or cost out of the ranges above, or an argument of the wrong

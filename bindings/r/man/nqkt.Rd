@@ -81,11 +81,11 @@ changed message with no error, and a key and nonce used for two
 messages give away their XOR. It is for protocols that add their own
 authentication; to encrypt, use \code{nqsivenc()} or \code{nqgsivenc()}.
 
-The ciphers run in time that does not depend on the key or the
-message. They call the library's \code{nqkt()}, \code{nqktini()}, \code{nqktupd()},
-\code{nqktfin()}, \code{nqsivenc()} and
-\code{nqsivdec()}, \code{nqgsivenc()} and \code{nqgsivdec()}, and \code{nqcha20()}; the
-constructions in full are in the manual pages nqkt(3) and nqsivenc(3).
+The ciphers run in time that does not depend on the key or the message. They
+call the library's \code{nqkt()}, \code{nqktini()}, \code{nqktupd()}, \code{nqktfin()},
+\code{nqsivenc()} and \code{nqsivdec()}, \code{nqgsivenc()} and \code{nqgsivdec()}, and
+\code{nqcha20()}; the constructions in full are in the manual pages nqkt(3) and
+nqsivenc(3).
 }
 \examples{
 nqkt("abc")

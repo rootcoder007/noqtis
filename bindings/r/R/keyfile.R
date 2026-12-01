@@ -8,27 +8,24 @@
 #' Read and write the command-line tool's key files
 #'
 #' `nqreadkey()` reads a key file written by `noqtis keygen` (or by
-#' `nqwritekey()`), as strictly as the command-line tool reads it: the
-#' exact header line `noqtis-key-1 <algorithm> <pub|sec>`, then the key as
-#' padded base64 (RFC 4648) with LF or CRLF line ends and no other
-#' character, canonical padding, and exactly the algorithm's key size.
-#' `nqwritekey()` writes one. A signature secret key is written as
-#' `noqtis-key-2 <algorithm> sec` holding its version 2 container
-#' ([nqsxmk()]: the key with an integrity value that every signature
-#' checks), and `nqreadkey()` returns that container, which checks when
-#' it is read and signs as the key does; a key file of version 1 (before
-#' noqtis 0.3.0) still reads, as the key alone. With `pass`, a secret
-#' key file is kept under a passphrase (noqtis-pwkey-1, as
-#' `noqtis keygen --pass-fd` writes it: Argon2id of the passphrase, 64
-#' MiB, 3 passes and 4 lanes, then ChaCha20-Poly1305); `nqreadkey()`
-#' needs the same `pass` to read it. `nqpwenc()` and `nqpwdec()` are
-#' that protection on its own, for a key of up to 65536 bytes kept
-#' elsewhere; `nqpwenc2()` is `nqpwenc()`
-#' with PBKDF2 (HMAC-SHA-256) in place of Argon2id when `kdf` is
-#' `"pbkdf2"`, as `noqtis keygen --kdf pbkdf2` writes it, and `nqpwdec()`
-#' and `nqreadkey()` read both. They call the library's `nqpwenc()`,
-#' `nqpwenc2()` and `nqpwdec()`, whose manual page nqpwenc(3) gives the
-#' construction in full.
+#' `nqwritekey()`), as strictly as the command-line tool reads it: the exact
+#' header line `noqtis-key-1 <algorithm> <pub|sec>`, then the key as padded
+#' base64 (RFC 4648) with LF or CRLF line ends and no other character, canonical
+#' padding, and exactly the algorithm's key size. `nqwritekey()` writes one. A
+#' signature secret key is written as `noqtis-key-2 <algorithm> sec` holding its
+#' version 2 container ([nqsxmk()]: the key with an integrity value that every
+#' signature checks), and `nqreadkey()` returns that container, which checks
+#' when it is read and signs as the key does; a key file of version 1 (before
+#' noqtis 0.3.0) still reads, as the key alone. With `pass`, a secret key file
+#' is kept under a passphrase (noqtis-pwkey-1, as `noqtis keygen --pass-fd`
+#' writes it: Argon2id of the passphrase, 64 MiB, 3 passes and 4 lanes, then
+#' ChaCha20-Poly1305); `nqreadkey()` needs the same `pass` to read it.
+#' `nqpwenc()` and `nqpwdec()` are that protection on its own, for a key of up
+#' to 65536 bytes kept elsewhere; `nqpwenc2()` is `nqpwenc()` with PBKDF2
+#' (HMAC-SHA-256) in place of Argon2id when `kdf` is `"pbkdf2"`, as `noqtis
+#' keygen --kdf pbkdf2` writes it, and `nqpwdec()` and `nqreadkey()` read both.
+#' They call the library's `nqpwenc()`, `nqpwenc2()` and `nqpwdec()`, whose
+#' manual page nqpwenc(3) gives the construction in full.
 #'
 #' @param path The key file.
 #' @param key The key, a raw vector (`$pk` or `$sk` of [nqkeygen()], or a

@@ -61,15 +61,17 @@ integrity value that every signature checks again. `nqreadkey()`
 returns that container, and the signing functions take it in place of
 the key. A version 1 file still reads, as the key.
 
-`nqpwenc2(sk, pass, kdf = "pbkdf2")` gives the protected key (noqtis-pwkey-1, the body of such a key file) under
-PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id; `nqpwdec()`
-reads both.
+`nqpwenc2(sk, pass, kdf = "pbkdf2")` gives the protected key
+(noqtis-pwkey-1, the body of such a key file) under PBKDF2-HMAC-SHA-256
+(600000 iterations) instead of Argon2id; `nqpwdec()` reads both.
 
 `nqsigner()`, `nqverifier()`, `nqupdate()` and `nqfinish()` stream a
 message given in pieces; `nqkseal()` and `nqkopen()` seal a message to
-an ML-KEM key, `nqunbox()` opens a file; `nqmu()`, `nqsignmu()` and
-`nqverifymu()` are ML-DSA with an external mu; `nqblake2b()`,
-`nqargon2id()`, `nqcteq()`, `nqpwenc()` and `nqpwdec()` the primitives.
+an ML-KEM key, `nqunbox()` opens a file; `nqboxto()` and
+`nqunboxfrom()` seal a file to several keys, signed by its sender;
+`nqmu()`, `nqsignmu()` and `nqverifymu()` are ML-DSA with an external
+mu; `nqblake2b()`, `nqargon2id()`, `nqpbkdf2()`, `nqcteq()`, `nqpwenc()`
+and `nqpwdec()` the primitives.
 `nqinspect()`, `nqsealwhy()`, `nqtsreq()`, `nqtsput()`, `nqersreq()`,
 `nqersput()`, `nqpack()`, `nqunpack()`, `nqcheckpack()` and `nqchain()`
 reach the rest of the capsule functions; `nqdparse()`, `nqdschk()`,
@@ -91,9 +93,8 @@ keys, and CMS and S/MIME messages, signed or encrypted. The `nqpgp`
 functions make version 6 OpenPGP keys (RFC 9580) and sign, verify,
 encrypt and decrypt with them. The `nqks` functions keep other people's
 public keys in a folder, certify them and carry them from one store to
-another. `nqtoken()` and the `nqtoken` functions sign, decapsulate
-and seal a folder (`nqtokenseal()`) with keys that stay on a PKCS #11
-token.
+another. The `nqtoken` functions sign, decapsulate and seal a folder
+(`nqtokenseal()`) with keys that stay on a PKCS #11 token.
 
 ```r
 k <- nqpgpkeygen("Ada Example <ada@example.org>")
@@ -103,16 +104,20 @@ nqpgpverify(k$pub, sig, charToRaw("a message"))
 
 ## HTTPS
 
-`nqhreq()` fetches with the library's own client, over
-TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
-1.3. The server's certificate is checked against the system's trust
-anchors or a given bundle; on macOS the Keychain's trust settings
-give the system's roots. Redirects stay on the same server and never
+`nqhreq()` fetches with the library's own client, over TLS 1.3, or
+TLS 1.2 (ECDHE with an AEAD only) for a server without 1.3. The
+server's certificate is checked against the system's trust anchors or
+a given bundle; on macOS the Keychain's trust settings give the
+system's roots. Redirects stay on the same server and never
 go from https to http, and one deadline bounds the whole request.
-`proxy`, `noproxy` and `env = TRUE` set an http:// proxy: CONNECT for https, with the
-server's certificate checked as without a proxy, and the environment
-read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
-`docs/security.md` of the repository.
+`proxy`, `noproxy` and `env = TRUE` set an http:// proxy: CONNECT for
+https, with the server's certificate checked as without a proxy, and
+the environment read only when asked. There are no cookies and no
+compression. See the guide `docs/guides/web.md` and `docs/security.md`
+of the repository.
+
+The raw TLS connection under `nqhreq()` (`nqtlnew(3)`) is not offered:
+it needs two I/O callbacks per connection, and `nqhreq()` covers HTTPS.
 
 ```r
 r <- nqhreq("https://data.police.uk/api/forces")

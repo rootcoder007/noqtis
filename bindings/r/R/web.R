@@ -12,6 +12,8 @@
 #' (or `env = TRUE` and the environment does): https goes through a
 #' CONNECT tunnel, the origin's certificate checked as without it; plain
 #' http in absolute form. SOCKS and TLS to the proxy are not supported.
+#' The raw TLS connection under it (`nqtlnew(3)`) is not offered: it
+#' needs two I/O callbacks per connection, and `nqhreq()` covers HTTPS.
 #'
 #' The trust anchors of the system are the PEM bundle the environment
 #' variable `SSL_CERT_FILE` names, else the first of the bundles Linux

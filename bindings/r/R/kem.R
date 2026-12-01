@@ -104,8 +104,8 @@ nqdecap <- function(sk, ct, alg) {
 #' @return A raw vector of length `n`.
 #'
 #' @section Errors:
-#' `n` not one non-negative whole number, or
-#' `"noqtis: ...: the operating` `system's random source` `failed"`.
+#' `n` not one non-negative whole number, or the error
+#' `"noqtis: ...: the operating system's random source failed"`.
 #'
 #' @family library functions
 #'

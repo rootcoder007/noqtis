@@ -67,27 +67,23 @@ key.
 }
 \description{
 \code{nqreadkey()} reads a key file written by \verb{noqtis keygen} (or by
-\code{nqwritekey()}), as strictly as the command-line tool reads it: the
-exact header line \verb{noqtis-key-1 <algorithm> <pub|sec>}, then the key as
-padded base64 (RFC 4648) with LF or CRLF line ends and no other
-character, canonical padding, and exactly the algorithm's key size.
-\code{nqwritekey()} writes one. A signature secret key is written as
-\verb{noqtis-key-2 <algorithm> sec} holding its version 2 container
-(\code{\link[=nqsxmk]{nqsxmk()}}: the key with an integrity value that every signature
-checks), and \code{nqreadkey()} returns that container, which checks when
-it is read and signs as the key does; a key file of version 1 (before
-noqtis 0.3.0) still reads, as the key alone. With \code{pass}, a secret
-key file is kept under a passphrase (noqtis-pwkey-1, as
-\verb{noqtis keygen --pass-fd} writes it: Argon2id of the passphrase, 64
-MiB, 3 passes and 4 lanes, then ChaCha20-Poly1305); \code{nqreadkey()}
-needs the same \code{pass} to read it. \code{nqpwenc()} and \code{nqpwdec()} are
-that protection on its own, for a key of up to 65536 bytes kept
-elsewhere; \code{nqpwenc2()} is \code{nqpwenc()}
-with PBKDF2 (HMAC-SHA-256) in place of Argon2id when \code{kdf} is
-\code{"pbkdf2"}, as \verb{noqtis keygen --kdf pbkdf2} writes it, and \code{nqpwdec()}
-and \code{nqreadkey()} read both. They call the library's \code{nqpwenc()},
-\code{nqpwenc2()} and \code{nqpwdec()}, whose manual page nqpwenc(3) gives the
-construction in full.
+\code{nqwritekey()}), as strictly as the command-line tool reads it: the exact
+header line \verb{noqtis-key-1 <algorithm> <pub|sec>}, then the key as padded
+base64 (RFC 4648) with LF or CRLF line ends and no other character, canonical
+padding, and exactly the algorithm's key size. \code{nqwritekey()} writes one. A
+signature secret key is written as \verb{noqtis-key-2 <algorithm> sec} holding its
+version 2 container (\code{\link[=nqsxmk]{nqsxmk()}}: the key with an integrity value that every
+signature checks), and \code{nqreadkey()} returns that container, which checks
+when it is read and signs as the key does; a key file of version 1 (before
+noqtis 0.3.0) still reads, as the key alone. With \code{pass}, a secret key file
+is kept under a passphrase (noqtis-pwkey-1, as \verb{noqtis keygen --pass-fd}
+writes it: Argon2id of the passphrase, 64 MiB, 3 passes and 4 lanes, then
+ChaCha20-Poly1305); \code{nqreadkey()} needs the same \code{pass} to read it.
+\code{nqpwenc()} and \code{nqpwdec()} are that protection on its own, for a key of up
+to 65536 bytes kept elsewhere; \code{nqpwenc2()} is \code{nqpwenc()} with PBKDF2
+(HMAC-SHA-256) in place of Argon2id when \code{kdf} is \code{"pbkdf2"}, as \verb{noqtis keygen --kdf pbkdf2} writes it, and \code{nqpwdec()} and \code{nqreadkey()} read both.
+They call the library's \code{nqpwenc()}, \code{nqpwenc2()} and \code{nqpwdec()}, whose
+manual page nqpwenc(3) gives the construction in full.
 }
 \details{
 A secret key file is created readable by its owner only (on

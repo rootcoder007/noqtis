@@ -30,12 +30,11 @@
 #' (`noqtis timestamp`, `noqtis ers`), and `nqcheck()` verifies them when
 #' `anchors` is given.
 #'
-#' `nqseal()` calls the library's `nqseal()`, or `nqseal3()` and
-#' `nqseal2()` for formats 3 and 2,
-#' and `nqsealwhy()` to name what in a folder cannot be sealed;
-#' `nqcheck()` calls `nqchkx()`, or `nqchkp()` for a proof. The manifest
-#' and seal are spelled out in nqseal(3), the checks and their rows in
-#' nqchk(3) and nqrep(3).
+#' `nqseal()` calls the library's `nqseal()`, or `nqseal3()` and `nqseal2()` for
+#' formats 3 and 2, and `nqsealwhy()` to name what in a folder cannot be sealed;
+#' `nqcheck()` calls `nqchkx()`, or `nqchkp()` for a proof. The manifest and
+#' seal are spelled out in nqseal(3), the checks and their rows in nqchk(3) and
+#' nqrep(3).
 #'
 #' @param dir Path of the folder.
 #' @inheritParams nqsign
@@ -64,14 +63,13 @@
 #'   ([nqcapid()]) under its name: `names(inputs)` where given, else the
 #'   folder's last component. Check the inputs first.
 #' @param salt_key `NULL` for fresh salts, or a raw vector of 32 secret
-#'   bytes the salts of format 3 are derived from, for a reproducible
-#'   capsule. Keep it secret: whoever has it
-#'   can compute every salt.
+#'   bytes the salts of format 3 are derived from, for a reproducible capsule.
+#'   Keep it secret: whoever has it can compute every salt.
 #' @param only `NULL`, or the paths (as the manifest lists them, `/`
 #'   between folders) of the files to check; the others are not read, and
 #'   `partial` rows say so.
 #' @param lineage `NULL`, or capsule folders among which the inputs of a
-#'   format 2 capsule are found by id and checked, with no key pinned, to
+#'   format 3 or 2 capsule are found by id and checked, with no key pinned, to
 #'   64 levels; one `lineage` row per input.
 #' @param keys `NULL`, or key statements from [nqrotate()] or
 #'   [nqrevoke()] (a list of raw vectors, or a character vector of
@@ -105,11 +103,11 @@
 #' Scheme (JCS)*, RFC 8785. \doi{10.17487/RFC8785}
 #'
 #' Laurie, B., Messeri, E. and Stradling, R. (2021). *Certificate
-#' Transparency Version 2.0*, RFC 9162 (the Merkle tree of format 2).
+#' Transparency Version 2.0*, RFC 9162 (the Merkle tree of formats 3 and 2).
 #' \doi{10.17487/RFC9162}
 #'
 #' @family capsule functions
-#' @seealso [nqprove()] and [nqfiles()] for format 2 capsules;
+#' @seealso [nqprove()] and [nqfiles()] for format 3 and 2 capsules;
 #'   [nqrotate()] for key changes; [nqidcard()] to say who sealed it.
 #'
 #' @examples
@@ -271,13 +269,11 @@ nqprove <- function(dir, paths) {
 
 #' Rotate, revoke or expire a seal key
 #'
-#' A key statement (`noqtis-keys-1`, canonical JSON) says that a signing
-#' key is replaced by a new one from a given time (`nqrotate()`, signed by
-#' both keys), revoked from then (`nqrevoke()`, signed by the key), or
-#' seals until a given time and not after (`nqexpire()`, signed by the
-#' key).
-#' [nqcheck()] follows statements from a trusted key with its `keys`
-#' argument.
+#' A key statement (`noqtis-keys-1`, canonical JSON) says that a signing key is
+#' replaced by a new one from a given time (`nqrotate()`, signed by both keys),
+#' revoked from then (`nqrevoke()`, signed by the key), or seals until a given
+#' time and not after (`nqexpire()`, signed by the key). [nqcheck()] follows
+#' statements from a trusted key with its `keys` argument.
 #'
 #' A rotation moves trust from the old key to the new one: a checker who
 #' trusts the old key then accepts seals by the new one. A seal made with
@@ -403,7 +399,7 @@ nqexpire <- function(sk, pk, alg, at, reason = NULL) {
   format
 }
 
-#' The identities and names of the input capsules of a format 2 seal; a
+#' The identities and names of the input capsules of a format 3 or 2 seal; a
 #' name not given is the folder's base name.
 #' @noRd
 .inputs <- function(inputs) {

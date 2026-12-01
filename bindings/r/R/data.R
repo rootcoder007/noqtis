@@ -10,16 +10,15 @@
 #' The record is canonical JSON, the same bytes the `noqtis` tool and
 #' every other binding write.
 #'
-#' `nqdata()` returns the record as one string of JSON. `nqdadd()`
-#' records each file's SHA-256 and size as a source, keeping what the
-#' record already says of it, with where it came from. `nqdput()` adds
-#' an element (JSON text) to a member: `"sources"`, `"schemas"`,
-#' `"stats"` (replacing the one with the same path), `"checks"` (the same
-#' name), `"steps"`, `"commits"` (appended), or sets `"env"` or
-#' `"cite"`; `nqdput()` with `json = NULL` removes the element with path
-#' or name `key`, or the whole member. `nqdcheck()` checks the record
-#' and every file it lists: SHA-256 and size of each source, each
-#' schema, and the checks recorded as failed.
+#' `nqdata()` returns the record as one string of JSON. `nqdadd()` records each
+#' file's SHA-256 and size as a source, keeping what the record already says of
+#' it, with where it came from. `nqdput()` adds an element (JSON text) to a
+#' member: `"sources"`, `"schemas"`, `"stats"`, `"chunks"` (replacing the one
+#' with the same path), `"checks"` (the same name), `"steps"`, `"commits"`
+#' (appended), or sets `"env"` or `"cite"`; `nqdput()` with `json = NULL`
+#' removes the element with path or name `key`, or the whole member.
+#' `nqdcheck()` checks the record and every file it lists: SHA-256 and size of
+#' each source, each schema, and the checks recorded as failed.
 #'
 #' They call libnqd's `nqdnew()`, `nqdload()`, `nqdput()`, `nqdset()`,
 #' `nqddel()`, `nqdsrc()`, `nqdsave()` and `nqdchk()` (nqdnew(3),

@@ -150,9 +150,8 @@ nqkeygen <- function(alg, seed = NULL) {
 #' @param ph `NULL` for the pure algorithm, or a hash name (see [nqhash()])
 #'   for HashML-DSA / HashSLH-DSA, which hash `msg` with it first.
 #' @param rnd `NULL`, or the standard's per-signature randomness as a raw
-#'   vector (32 bytes for ML-DSA and the hybrids, n bytes for SLH-DSA,
-#'   none for Ed25519), for test vectors;
-#'   it overrides `det`.
+#'   vector (32 bytes for ML-DSA and the hybrids, n bytes for SLH-DSA, none for
+#'   Ed25519), for test vectors; it overrides `det`.
 #'
 #' @return `nqsign()`: the signature, a raw vector of the algorithm's
 #'   signature size (see [nqalgs()]). `nqverify()`: `TRUE` when the
@@ -160,12 +159,10 @@ nqkeygen <- function(alg, seed = NULL) {
 #'   context of the wrong length or encoding).
 #'
 #' @section Errors:
-#' `nqsign()`: an unknown algorithm, a secret key of the wrong length, a
-#' context over 255 bytes (241 for a hybrid), an unknown pre-hash, `rnd`
-#' of the wrong length,
-#' or `"noqtis: ...: the signature` `failed the check after`
-#' `signing (a fault)"`. `nqverify()` returns `FALSE` rather than an error for
-#' any
+#' `nqsign()`: an unknown algorithm, a secret key of the wrong length, a context
+#' over 255 bytes (241 for a hybrid), an unknown pre-hash, `rnd` of the wrong
+#' length, or the error `"noqtis: ...: the signature failed the check after
+#' signing (a fault)"`. `nqverify()` returns `FALSE`, not an error, for any
 #' signature that does not verify.
 #'
 #' @references

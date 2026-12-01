@@ -30,13 +30,11 @@ since 1970 (UTC); default now. \code{nqexpire()} has no default.}
 The statement, a raw vector (write it with \code{\link[=writeBin]{writeBin()}}).
 }
 \description{
-A key statement (\code{noqtis-keys-1}, canonical JSON) says that a signing
-key is replaced by a new one from a given time (\code{nqrotate()}, signed by
-both keys), revoked from then (\code{nqrevoke()}, signed by the key), or
-seals until a given time and not after (\code{nqexpire()}, signed by the
-key).
-\code{\link[=nqcheck]{nqcheck()}} follows statements from a trusted key with its \code{keys}
-argument.
+A key statement (\code{noqtis-keys-1}, canonical JSON) says that a signing key is
+replaced by a new one from a given time (\code{nqrotate()}, signed by both keys),
+revoked from then (\code{nqrevoke()}, signed by the key), or seals until a given
+time and not after (\code{nqexpire()}, signed by the key). \code{\link[=nqcheck]{nqcheck()}} follows
+statements from a trusted key with its \code{keys} argument.
 }
 \details{
 A rotation moves trust from the old key to the new one: a checker who

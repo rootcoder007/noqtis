@@ -89,7 +89,8 @@ and unloads the module.
 The key types are those of PKCS #11 version 3.2 (ML-DSA, SLH-DSA and
 ML-KEM) and Ed25519. A signature made on a token is the one
 \code{\link[=nqsign]{nqsign()}} makes, and \code{\link[=nqverify]{nqverify()}} checks it; decapsulation needs a
-module of version 3.2.
+module of version 3.2. \code{nqtokenseal()} refuses a KEM key and an
+Ed25519 key.
 
 They call the library's \code{nqp11open()}, \code{nqp11close()}, \code{nqp11toks()},
 \code{nqp11login()}, \code{nqp11keys()}, \code{nqp11pub()}, \code{nqp11sign()},

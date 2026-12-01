@@ -2,16 +2,15 @@
 
 #' A store of public keys
 #'
-#' A folder of other people's public keys under their names and
-#' addresses, with certifications of them and how far each owner is
-#' trusted. `nqksadd()` puts a key in; `nqkslist()` lists and finds;
-#' `nqksget()` gives a key back; `nqkscertify()` signs that a key
-#' belongs to its name; `nqksaddcert()` takes a certification someone
-#' else made; `nqkstrust()` sets the trust in an owner; `nqksdel()`
-#' removes a key; `nqksexport()` and `nqksimport()` carry a signature key
-#' with its identity card, and the keys it certified as its own, from one
-#' store to another; `nqksurl()` is where the
-#' keys of an address are looked for.
+#' A folder of other people's public keys under their names and addresses, with
+#' certifications of them and how far each owner is trusted. `nqksadd()` puts a
+#' key in; `nqkslist()` lists and finds; `nqksget()` gives a key back;
+#' `nqkscertify()` signs that a key belongs to its name; `nqksaddcert()` takes a
+#' certification someone else made; `nqkstrust()` sets the trust in an owner;
+#' `nqksdel()` removes a key; `nqksexport()` and `nqksimport()` carry a
+#' signature key with its identity card, and the keys it certified as its own,
+#' from one store to another; `nqksurl()` is where the keys of an address are
+#' looked for.
 #'
 #' A key is valid when its owner is trusted `"ultimate"` (the store
 #' owner's own keys), or when one valid key trusted `"full"` certified

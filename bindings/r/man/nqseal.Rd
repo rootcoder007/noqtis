@@ -58,9 +58,8 @@ from (formats 3 and 2). Each is recorded by its id
 folder's last component. Check the inputs first.}
 
 \item{salt_key}{\code{NULL} for fresh salts, or a raw vector of 32 secret
-bytes the salts of format 3 are derived from, for a reproducible
-capsule. Keep it secret: whoever has it
-can compute every salt.}
+bytes the salts of format 3 are derived from, for a reproducible capsule.
+Keep it secret: whoever has it can compute every salt.}
 
 \item{anchors}{\code{NULL}, or a list of up to 32 raw vectors, DER encoded
 certificates of trusted timestamp authorities; the seal must then
@@ -72,7 +71,7 @@ between folders) of the files to check; the others are not read, and
 \code{partial} rows say so.}
 
 \item{lineage}{\code{NULL}, or capsule folders among which the inputs of a
-format 2 capsule are found by id and checked, with no key pinned, to
+format 3 or 2 capsule are found by id and checked, with no key pinned, to
 64 levels; one \code{lineage} row per input.}
 
 \item{keys}{\code{NULL}, or key statements from \code{\link[=nqrotate]{nqrotate()}} or
@@ -125,12 +124,11 @@ RFC 4998 evidence record, is added to a seal by the command-line tool
 (\verb{noqtis timestamp}, \verb{noqtis ers}), and \code{nqcheck()} verifies them when
 \code{anchors} is given.
 
-\code{nqseal()} calls the library's \code{nqseal()}, or \code{nqseal3()} and
-\code{nqseal2()} for formats 3 and 2,
-and \code{nqsealwhy()} to name what in a folder cannot be sealed;
-\code{nqcheck()} calls \code{nqchkx()}, or \code{nqchkp()} for a proof. The manifest
-and seal are spelled out in nqseal(3), the checks and their rows in
-nqchk(3) and nqrep(3).
+\code{nqseal()} calls the library's \code{nqseal()}, or \code{nqseal3()} and \code{nqseal2()} for
+formats 3 and 2, and \code{nqsealwhy()} to name what in a folder cannot be sealed;
+\code{nqcheck()} calls \code{nqchkx()}, or \code{nqchkp()} for a proof. The manifest and
+seal are spelled out in nqseal(3), the checks and their rows in nqchk(3) and
+nqrep(3).
 }
 \section{Errors}{
 
@@ -172,11 +170,11 @@ Rundgren, A., Jordan, B. and Erdtman, S. (2020). \emph{JSON Canonicalization
 Scheme (JCS)}, RFC 8785. \doi{10.17487/RFC8785}
 
 Laurie, B., Messeri, E. and Stradling, R. (2021). \emph{Certificate
-Transparency Version 2.0}, RFC 9162 (the Merkle tree of format 2).
+Transparency Version 2.0}, RFC 9162 (the Merkle tree of formats 3 and 2).
 \doi{10.17487/RFC9162}
 }
 \seealso{
-\code{\link[=nqprove]{nqprove()}} and \code{\link[=nqfiles]{nqfiles()}} for format 2 capsules;
+\code{\link[=nqprove]{nqprove()}} and \code{\link[=nqfiles]{nqfiles()}} for format 3 and 2 capsules;
 \code{\link[=nqrotate]{nqrotate()}} for key changes; \code{\link[=nqidcard]{nqidcard()}} to say who sealed it.
 
 Other capsule functions:

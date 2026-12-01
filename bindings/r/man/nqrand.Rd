@@ -22,8 +22,8 @@ keys, nonces and salts.
 }
 \section{Errors}{
 
-\code{n} not one non-negative whole number, or
-\verb{"noqtis: ...: the operating} \verb{system's random source} \verb{failed"}.
+\code{n} not one non-negative whole number, or the error
+\code{"noqtis: ...: the operating system's random source failed"}.
 }
 
 \examples{

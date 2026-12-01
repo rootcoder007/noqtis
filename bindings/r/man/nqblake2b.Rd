@@ -45,8 +45,7 @@ for \code{\link[=nqhmac]{nqhmac()}}.}
 }
 \value{
 \code{nqblake2b()}, \code{nqargon2id()} and \code{nqpbkdf2()}: a raw vector
-of \code{n} bytes.
-\code{nqcteq()}: \code{TRUE} or \code{FALSE}.
+of \code{n} bytes. \code{nqcteq()}: \code{TRUE} or \code{FALSE}.
 }
 \description{
 \code{nqblake2b()} is BLAKE2b (RFC 7693): an \code{n}-byte digest of \code{x}, keyed

@@ -21,8 +21,7 @@
 #' @param payload The payload: a raw vector, or one string, taken as its
 #'   UTF-8 bytes.
 #' @param type The payload type, 1 to 255 printable ASCII characters with
-#'   no space, quote or backslash, such as
-#'   `"application/vnd.in-toto+json"`.
+#'   no space, quote or backslash, such as `"application/vnd.in-toto+json"`.
 #' @param alg Signature algorithm name.
 #' @param env The envelope: a raw vector, or one string.
 #'
