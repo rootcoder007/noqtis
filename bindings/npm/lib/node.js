@@ -8,9 +8,11 @@
 // that fit in memory; the CLI streams larger ones.
 
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import { env as procenv } from 'node:process';
 import { join } from 'node:path';
 
-import { capsule, codes, NoqtisError } from './index.js';
+import { capsule, codes, env, NoqtisError } from './index.js';
 
 /** Every regular file under dir as a Map of '/'-separated path -> bytes. */
 export function readCapsule(dir) {
@@ -48,10 +50,19 @@ export function checkDir(dir, opts = {}) {
   return capsule.check(dir === null ? null : readCapsule(dir), o);
 }
 
-/** capsule.seal on a folder: writes noqtis.json and noqtis.sig into it. */
+/**
+ * capsule.seal on a folder: writes noqtis.json and noqtis.sig into it.
+ * `opts.env` true (or envSnapshot's options) first writes a snapshot of
+ * this machine into it as noqtis.env.json, so the seal covers it.
+ */
 export function sealDir(dir, alg, secretKey, publicKey, opts = {}) {
+  if (opts.env) {
+    const s = envSnapshot(opts.env === true ? {} : opts.env);
+    writeFileSync(join(dir, env.FILE), s);
+  }
+  const { env: _e, ...so } = opts;
   const files = readCapsule(dir);
-  const out = capsule.seal(files, alg, secretKey, publicKey, opts);
+  const out = capsule.seal(files, alg, secretKey, publicKey, so);
   writeFileSync(join(dir, 'noqtis.json'), out['noqtis.json']);
   writeFileSync(join(dir, 'noqtis.sig'), out['noqtis.sig']);
   return out;
@@ -80,4 +91,123 @@ export function packages(dir = '.') {
     }
   }
   return [...out.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+// ---- environment snapshots ----
+
+// a file's bytes, or nothing when it cannot be read
+function rd(p) {
+  try {
+    return readFileSync(p);
+  } catch {
+    return null;
+  }
+}
+
+// every readable file under the folder abs, as rel/... keys of out
+function tree(out, abs, rel, depth = 0) {
+  let names;
+  try {
+    names = readdirSync(abs);
+  } catch {
+    return;
+  }
+  for (const n of names) {
+    const a = join(abs, n);
+    const r = `${rel}/${n}`;
+    let st;
+    try {
+      st = lstatSync(a);
+    } catch {
+      continue;
+    }
+    if (st.isDirectory() && depth < 12 && r !== 'proc/sys/fs/binfmt_misc') {
+      tree(out, a, r, depth + 1);
+    } else if (st.isFile()) {
+      const b = rd(a);
+      if (b !== null && b.length <= 4096) out.set(r, b);
+    }
+  }
+}
+
+function envconfig(opts) {
+  const c = opts.config;
+  if (c === undefined || c === null) return {};
+  return typeof c === 'string' ? JSON.parse(c) : c;
+}
+
+/**
+ * The files of this machine a snapshot reads, as env.snapshot takes them
+ * in `files`: on Linux /proc/sys, os-release, /proc/mounts, the dpkg and
+ * pacman databases and, with include listeners, /proc/net; elsewhere the
+ * system's name, release and machine from node:os. And the files the
+ * config's config_paths name.
+ */
+export function envFiles(opts = {}) {
+  const files = new Map();
+  const inc = opts.include || [];
+  if (os.platform() === 'linux') {
+    tree(files, '/proc/sys', 'proc/sys');
+    for (const p of ['/etc/os-release', '/usr/lib/os-release', '/proc/mounts',
+      '/var/lib/dpkg/status']) {
+      const b = rd(p);
+      if (b !== null) files.set(p.slice(1), b);
+    }
+    let pk = [];
+    try {
+      pk = readdirSync('/var/lib/pacman/local');
+    } catch {
+      pk = [];
+    }
+    for (const n of pk) {
+      const b = rd(join('/var/lib/pacman/local', n, 'desc'));
+      if (b !== null) files.set(`var/lib/pacman/local/${n}/desc`, b);
+    }
+    if (inc.includes('listeners')) {
+      for (const n of ['tcp', 'tcp6', 'udp', 'udp6']) {
+        const b = rd(`/proc/net/${n}`);
+        if (b !== null) files.set(`proc/net/${n}`, b);
+      }
+    }
+  } else {
+    const k = (n, v) => files.set(`proc/sys/kernel/${n}`, Buffer.from(`${v}\n`));
+    k('ostype', os.type());
+    k('osrelease', os.release());
+    k('arch', typeof os.machine === 'function' ? os.machine() : os.arch());
+    if (inc.includes('hostname')) k('hostname', os.hostname());
+  }
+  for (const p of envconfig(opts).config_paths || []) {
+    if (typeof p !== 'string' || !p.startsWith('/')) continue;
+    const b = rd(p);
+    if (b !== null && !files.has(p.slice(1))) files.set(p.slice(1), b);
+  }
+  return files;
+}
+
+// only the variables a config names are read (a snapshot records no
+// other)
+function envvars(keys) {
+  const v = {};
+  for (const k of keys) v[k] = procenv[k];
+  return v;
+}
+
+/**
+ * env.snapshot of this machine: the files envFiles gathers and the
+ * variables the config names. Options as env.snapshot's.
+ */
+export function envSnapshot(opts = {}) {
+  return env.snapshot({ ...opts, files: envFiles(opts),
+    vars: envvars(envconfig(opts).env_keys || []) });
+}
+
+/** env.like on this machine, for the recorded snapshot (JSON text). */
+export function envLike(recorded) {
+  const r = JSON.parse(recorded);
+  const include = [];
+  if (r.host && r.host.hostname !== undefined) include.push('hostname');
+  if (r.listeners !== undefined) include.push('listeners');
+  const config = { config_paths: (r.configs || []).map((c) => c.path) };
+  return env.like(recorded, { files: envFiles({ config, include }),
+    vars: envvars(Object.keys(r.env || {})) });
 }

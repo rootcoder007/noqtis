@@ -2982,6 +2982,142 @@ function optstr(h, s, what) {
   return h.str(s);
 }
 
+// ---- environment snapshots (noqtis-env-1, noqtis-env(5)) ----
+
+const ENVWITH = Object.freeze({ hostname: 1, units: 2, listeners: 4 });
+const ENVSKIP = Object.freeze({
+  packages: 0x100, sysctls: 0x200, configs: 0x400, env: 0x800,
+  units: 0x1000, listeners: 0x2000, mounts: 0x4000,
+});
+
+function envflags(include = [], skip = []) {
+  let f = 0;
+  for (const [l, t, what] of [[include, ENVWITH, 'include'],
+    [skip, ENVSKIP, 'skip']]) {
+    for (const n of typeof l === 'string' ? [l] : l) {
+      if (!Object.hasOwn(t, n)) {
+        throw new NoqtisError(CODES.EARG,
+          `${what}: ${n} is not one of ${Object.keys(t).join(', ')}`);
+      }
+      f |= t[n];
+    }
+  }
+  return f;
+}
+
+function envcfg(config) {
+  if (config === undefined || config === null) return null;
+  return typeof config === 'string' ? config : JSON.stringify(config);
+}
+
+// text from fn(po, cap, pn, why), in a buffer grown until it fits: a
+// machine can change between two calls
+function envgrow(h, fn) {
+  const why = h.alloc(600);
+  M.HEAPU8[why] = 0;
+  const pn = h.alloc(4);
+  let cap = 1 << 20;
+  let rc = CODES.EBUF;
+  for (let k = 0; k < 4; k++) {
+    const po = h.alloc(cap);
+    rc = fn(po, cap, pn, why);
+    if (rc === 0) return dec8.decode(h.get(po, h.u32(pn)));
+    if (rc !== CODES.EBUF) break;
+    cap = h.u32(pn) + (h.u32(pn) >>> 2) + 4096;
+  }
+  check(rc, M.UTF8ToString(why));
+  return '';
+}
+
+// runs fn with the variables of vars (name -> value) set in the
+// module's environment, and none of them afterwards
+function withvars(h, vars, fn) {
+  const names = Object.keys(vars || {});
+  for (const k of names) {
+    if (typeof vars[k] === 'string') M._setenv(h.str(k), h.str(vars[k]), 1);
+    else M._unsetenv(h.str(k));
+  }
+  try {
+    return fn();
+  } finally {
+    for (const k of names) M._unsetenv(h.str(k));
+  }
+}
+
+/**
+ * Environment snapshots (noqtis-env-1, noqtis-env(5)): the machine results
+ * were made on. WebAssembly reads no file of the machine itself: give the
+ * files the snapshot reads in `files`, a Map of a machine's paths
+ * ('proc/sys/kernel/ostype', 'etc/os-release', ...) to their bytes, and
+ * the variables a config names in `vars`; `noqtis/node`'s envSnapshot
+ * gathers both on Node.
+ */
+export const env = Object.freeze({
+  /** The snapshot's file name in a capsule folder. */
+  FILE: 'noqtis.env.json',
+
+  /**
+   * The snapshot as canonical JSON text. Options: `config` (an object, or
+   * its JSON text, with config_paths, env_keys and skip), `include`
+   * (hostname, units, listeners), `skip` (packages, sysctls, configs, env,
+   * units, listeners, mounts), `files` and `vars` as above.
+   */
+  snapshot(opts = {}) {
+    const fl = envflags(opts.include, opts.skip);
+    const cfg = envcfg(opts.config);
+    return withdir(opts.files || new Map(), (dir) => run((h) => withvars(h,
+      opts.vars, () => {
+        const pc = cfg === null ? 0 : h.str(cfg);
+        const cn = cfg === null ? 0 : enc.encode(cfg).length;
+        return envgrow(h, (po, cap, pn, why) => M._nqdenv(h.str(dir), pc, cn,
+          fl, po, cap, pn, why, 600));
+      })));
+  },
+
+  /**
+   * A snapshot taken as `recorded` (JSON text) was: the same parts, files
+   * and variables. Options: `files` and `vars` as for snapshot.
+   */
+  like(recorded, opts = {}) {
+    if (typeof recorded !== 'string') {
+      throw new TypeError('noqtis: recorded must be JSON text');
+    }
+    return withdir(opts.files || new Map(), (dir) => run((h) => withvars(h,
+      opts.vars, () => envgrow(h, (po, cap, pn, why) => M._nqdenvlike(
+        h.str(recorded), enc.encode(recorded).length, h.str(dir), po, cap,
+        pn, why, 600)))));
+  },
+
+  /**
+   * What differs between snapshots a and b (JSON text): an array of
+   * { section, key, was, now }, was and now null where one has none.
+   */
+  diff(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string') {
+      throw new TypeError('noqtis: a and b must be JSON text');
+    }
+    need();
+    return JSON.parse(run((h) => envgrow(h, (po, cap, pn, why) =>
+      M._nqdenvdiff(h.str(a), enc.encode(a).length, h.str(b),
+        enc.encode(b).length, po, cap, pn, why, 600))));
+  },
+
+  /** Checks a config as snapshot reads it; returns its warnings. */
+  checkConfig(config) {
+    const c = envcfg(config);
+    if (c === null) throw new TypeError('noqtis: a config is needed');
+    need();
+    return run((h) => {
+      const why = h.alloc(600);
+      M.HEAPU8[why] = 0;
+      check(M._nqdenvcfg(h.str(c), enc.encode(c).length, why, 600),
+        M.UTF8ToString(why));
+      const w = M.UTF8ToString(why);
+      return w === '' ? [] : w.split('; ');
+    });
+  },
+});
+
 export const armor = Object.freeze({
   /**
    * `data` as text (RFC 7468): a -----BEGIN label----- line, base64 in
@@ -3631,7 +3767,7 @@ export const keystore = Object.freeze({
 
 export default {
   init, version, selftest, algs, random, hash, hmac, sign, kem, capsule, dsse,
-  idcard, keyfile, data, armor, mail, pgp, keystore, NoqtisError, codes, errmsg, cteq, blake2b, argon2id,
+  idcard, keyfile, data, env, armor, mail, pgp, keystore, NoqtisError, codes, errmsg, cteq, blake2b, argon2id,
   pbkdf2, hasher, kt128, kt256, ktHasher, withRandom, chacha20, sivenc,
   sivdec, gsivenc, gsivdec,
 };

@@ -157,6 +157,13 @@ module.exports = {
     'field', 'request', 'reply', 'wayback', 'key', 'del', 'synth',
     'calibrate', 'chunks', 'piece', 'commitment', 'commit', 'reveal', 'cite',
     'report', 'env'].map((n) => [n, fwd('data', n)]))),
+  env: Object.freeze({
+    FILE: 'noqtis.env.json',
+    snapshot: fwd('env', 'snapshot'),
+    like: fwd('env', 'like'),
+    diff: fwd('env', 'diff'),
+    checkConfig: fwd('env', 'checkConfig'),
+  }),
   codes: Object.freeze({
     OK: 0, EARG: -1, EBUF: -2, EVRFY: -3, EDEC: -4, ERNG: -5, EMEM: -6,
     EIO: -7, ENOSUP: -8, ELIM: -9, ESTATE: -10,

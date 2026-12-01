@@ -727,6 +727,48 @@ export interface DriftOptions extends CsvOptions {
 export type Element = string | Record<string, unknown>;
 
 /** The data layer (noqtis-data(5)): records are their JSON text. */
+/** Options of env.snapshot. */
+export interface EnvOptions {
+  /** config_paths, env_keys and skip, as an object or its JSON text. */
+  config?: string | {
+    config_paths?: string[]; env_keys?: string[]; skip?: string[];
+  };
+  /** Parts that are off by default: hostname, units, listeners. */
+  include?: string[];
+  /** Parts to leave out: packages, sysctls, configs, env, units, ... */
+  skip?: string[];
+  /** A machine's files, its paths (no leading /) to their bytes. */
+  files?: Files;
+  /** The variables the config names, name to value. */
+  vars?: Record<string, string | undefined>;
+}
+
+/** One difference between two snapshots. */
+export interface EnvDiffRow {
+  /** The part: host, packages, sysctls, ... */
+  section: string;
+  /** The member or element's key ("" for a whole part). */
+  key: string;
+  /** The value in the first snapshot, or null. */
+  was: string | null;
+  /** The value in the second snapshot, or null. */
+  now: string | null;
+}
+
+/** Environment snapshots (noqtis-env-1, noqtis-env(5)). */
+export const env: {
+  /** The snapshot's file name in a capsule folder. */
+  readonly FILE: 'noqtis.env.json';
+  /** The snapshot of the machine whose files are given, as JSON text. */
+  snapshot(opts?: EnvOptions): string;
+  /** A snapshot taken as recorded (JSON text) was. */
+  like(recorded: string, opts?: Pick<EnvOptions, 'files' | 'vars'>): string;
+  /** What differs between snapshots a and b. */
+  diff(a: string, b: string): EnvDiffRow[];
+  /** A config's warnings; throws when it is refused. */
+  checkConfig(config: NonNullable<EnvOptions['config']>): string[];
+};
+
 export const data: {
   /** The record (JSON text) in canonical form; throws when it is not one. */
   canon(record: string): string;
@@ -867,7 +909,7 @@ declare const _default: {
   hmac: typeof hmac;
   sign: typeof sign; kem: typeof kem; capsule: typeof capsule;
   dsse: typeof dsse; idcard: typeof idcard; keyfile: typeof keyfile;
-  data: typeof data; armor: typeof armor; mail: typeof mail;
+  data: typeof data; env: typeof env; armor: typeof armor; mail: typeof mail;
   pgp: typeof pgp; keystore: typeof keystore;
   NoqtisError: typeof NoqtisError;
   codes: typeof codes; errmsg: typeof errmsg;

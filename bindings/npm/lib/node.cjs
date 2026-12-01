@@ -16,4 +16,7 @@ module.exports = {
   checkDir: async (...a) => (await load()).checkDir(...a),
   sealDir: async (...a) => (await load()).sealDir(...a),
   packages: async (...a) => (await load()).packages(...a),
+  envFiles: async (...a) => (await load()).envFiles(...a),
+  envSnapshot: async (...a) => (await load()).envSnapshot(...a),
+  envLike: async (...a) => (await load()).envLike(...a),
 };

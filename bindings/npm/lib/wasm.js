@@ -34,6 +34,7 @@ const FNS = [
   'nqddcal', 'nqdchunk', 'nqdpiece', 'nqdpieceat', 'nqdsha', 'nqdcommit',
   'nqdreveal', 'nqdcite',
   'nqdrpt', 'nqdpack', 'nqdunpack', 'nqdchain',
+  'nqdenv', 'nqdenvcfg', 'nqdenvlike', 'nqdenvdiff',
   'nqarmlen', 'nqarmenc', 'nqarmdec', 'nqx5self', 'nqx5kem',
   'nqx5info', 'nqcmssign', 'nqcmsvrfy', 'nqcmsenc', 'nqcmsdec',
   'nqsmsign', 'nqsmvrfy', 'nqsmenc', 'nqsmdec', 'nqpgpgen',
