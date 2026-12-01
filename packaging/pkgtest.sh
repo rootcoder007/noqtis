@@ -145,8 +145,10 @@ brew)
   f=$(brew --repository nqlocal/noqtis)/Formula/noqtis.rb
   sed -e "s|^  url .*|  url \"file://$tar\"|" \
       -e "s|^  sha256 .*|  sha256 \"$sum\"|" packaging/brew/noqtis.rb > "$f"
-  brew install --build-from-source --include-test --verbose \
-    nqlocal/noqtis/noqtis
+  # the formula has no bottle, so brew builds it from source as it does
+  # for users; --build-from-source would only add brew's warning that
+  # building from source is not supported
+  brew install --include-test --verbose nqlocal/noqtis/noqtis
   brew test nqlocal/noqtis/noqtis
   brew audit --formula nqlocal/noqtis/noqtis || true
   consumer "$(brew --prefix noqtis)"
