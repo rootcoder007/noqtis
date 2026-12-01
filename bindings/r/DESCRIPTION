@@ -24,10 +24,17 @@ Description: Post-quantum signatures, key encapsulation and sealed records,
     file to an ML-KEM key; hash with the Secure Hash Algorithms SHA-2 and
     SHA-3, the extendable-output functions SHAKE, or the cryptographic hash
     function BLAKE2b of Saarinen and Aumasson (2015)
-    <doi:10.17487/RFC7693>; authenticate with a keyed-hash message
-    authentication code (HMAC), and keep secret keys under a passphrase with
-    the memory-hard password hashing function Argon2id of Biryukov, Dinu,
-    Khovratovich and Josefsson (2021) <doi:10.17487/RFC9106>. A whole
+    <doi:10.17487/RFC7693>, or the tree hash KangarooTwelve of Viguier et
+    al. (2025) <doi:10.17487/RFC9861>; authenticate with a keyed-hash
+    message authentication code (HMAC); encrypt with authentication in the
+    Synthetic Initialization Vector (SIV) mode of the Advanced Encryption
+    Standard (AES) of Harkins (2008) <doi:10.17487/RFC5297> or in AES-GCM-SIV
+    of Gueron, Langley and Lindell (2019) <doi:10.17487/RFC8452>, which
+    tolerates a nonce used twice, and keep secret keys under a passphrase
+    with the memory-hard password hashing function Argon2id of Biryukov,
+    Dinu, Khovratovich and Josefsson (2021) <doi:10.17487/RFC9106> or with
+    the password-based key derivation function PBKDF2 of Moriarty, Kaliski
+    and Rusch (2017) <doi:10.17487/RFC8018>. A whole
     directory can be sealed under one signature and later verified offline;
     a Merkle proof shows chosen files to someone without revealing the
     others, and signed statements rotate or revoke a sealing key. Tables can

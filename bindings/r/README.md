@@ -43,6 +43,11 @@ nqseal(d, k$sk, k$pk, "ML-DSA-65")
 attr(nqcheck(d, k$pk), "ok")
 ```
 
+`nqseal()` writes capsule format 3: a Merkle tree over the files with a
+secret salt in each leaf, so that `nqprove()` can show some files and a
+proof confirms no guess of the others. `format = 1` and `format = 2`
+write the older formats for readers before 0.3.0.
+
 The guide, with signatures, KEMs and partial checks:
 https://noqtis.dev/guides/r/
 
