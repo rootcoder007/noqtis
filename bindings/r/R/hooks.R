@@ -59,13 +59,14 @@
 #' dir.create(d)
 #' writeLines("a result", file.path(d, "a.txt"))
 #' k <- nqkeygen("ML-DSA-65")
-#' seen <- character()
+#' seen <- new.env()
+#' seen$x <- character()
 #' nqhooks(
 #'   nqseal(d, k$sk, k$pk, "ML-DSA-65"),
-#'   progress = function(stage, done, total) seen <<- c(seen, stage),
-#'   tmp = function(event, path) seen <<- c(seen, event)
+#'   progress = function(stage, done, total) seen$x <- c(seen$x, stage),
+#'   tmp = function(event, path) seen$x <- c(seen$x, event)
 #' )
-#' unique(seen)
+#' unique(seen$x)
 #' # a stop request: the seal writes nothing
 #' unlink(file.path(d, c("noqtis.json", "noqtis.sig")))
 #' try(nqhooks(nqseal(d, k$sk, k$pk, "ML-DSA-65"), stop = function() TRUE))
@@ -82,7 +83,7 @@ nqhooks <- function(expr, progress = NULL, stop = NULL, tmp = NULL,
     base::stop("each hook must be a function or NULL", call. = FALSE)
   }
   old <- .Call(Chooks, fns)
-  on.exit(.Call(Chooks, old))
+  on.exit(.Call(Chooks, old), add = TRUE)
   r <- tryCatch(expr, error = function(e) {
     w <- .Call(Chkwhy)
     if (!is.null(w)) {

@@ -68,9 +68,9 @@ instead: it must be as long as recorded, and a link is refused.
 }
 \details{
 They call libnqd's \code{nqdparse()}, \code{nqdschk()}, \code{nqdsyn()}, \code{nqddcal()},
-\code{nqdchunk()}, \code{nqdpiece()} and \code{nqdpieceat()} (nqdnew(3), nqdsyn(3), nqdstats(3),
-nqdchunk(3), which give the synthetic stream and the chunk digests in
-full).
+\code{nqdchunk()}, \code{nqdpiece()} and \code{nqdpieceat()} (nqdnew(3), nqdsyn(3),
+nqdstats(3), nqdchunk(3), which give the synthetic stream and the chunk
+digests in full).
 }
 \section{Errors}{
 

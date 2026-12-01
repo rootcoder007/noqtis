@@ -71,13 +71,14 @@ d <- file.path(tempdir(), "hooked")
 dir.create(d)
 writeLines("a result", file.path(d, "a.txt"))
 k <- nqkeygen("ML-DSA-65")
-seen <- character()
+seen <- new.env()
+seen$x <- character()
 nqhooks(
   nqseal(d, k$sk, k$pk, "ML-DSA-65"),
-  progress = function(stage, done, total) seen <<- c(seen, stage),
-  tmp = function(event, path) seen <<- c(seen, event)
+  progress = function(stage, done, total) seen$x <- c(seen$x, stage),
+  tmp = function(event, path) seen$x <- c(seen$x, event)
 )
-unique(seen)
+unique(seen$x)
 # a stop request: the seal writes nothing
 unlink(file.path(d, c("noqtis.json", "noqtis.sig")))
 try(nqhooks(nqseal(d, k$sk, k$pk, "ML-DSA-65"), stop = function() TRUE))

@@ -17,9 +17,9 @@
 #' instead: it must be as long as recorded, and a link is refused.
 #'
 #' They call libnqd's `nqdparse()`, `nqdschk()`, `nqdsyn()`, `nqddcal()`,
-#' `nqdchunk()`, `nqdpiece()` and `nqdpieceat()` (nqdnew(3), nqdsyn(3), nqdstats(3),
-#' nqdchunk(3), which give the synthetic stream and the chunk digests in
-#' full).
+#' `nqdchunk()`, `nqdpiece()` and `nqdpieceat()` (nqdnew(3), nqdsyn(3),
+#' nqdstats(3), nqdchunk(3), which give the synthetic stream and the chunk
+#' digests in full).
 #'
 #' @inheritParams nqdata
 #' @param json One string of JSON text.

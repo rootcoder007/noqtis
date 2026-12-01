@@ -159,6 +159,8 @@ nqprove
 nqpwenc
 nqrep
 nqseal
+nqsetprog
+nqsetrng
 nqsini
 nqsivenc
 nqsmsign

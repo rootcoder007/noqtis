@@ -12,28 +12,30 @@ test_that("progress, temporary files and a stop request", {
   d <- capsule()
   on.exit(unlink(d, recursive = TRUE))
   k <- nqkeygen("ML-DSA-65")
-  st <- character()
-  ev <- character()
-  last <- NULL
+  e <- new.env()
+  e$st <- character()
+  e$ev <- character()
+  e$last <- NULL
   nqhooks(
     nqseal(d, k$sk, k$pk, "ML-DSA-65"),
     progress = function(stage, done, total) {
-      st <<- c(st, stage)
-      last <<- c(done, total)
+      e$st <- c(e$st, stage)
+      e$last <- c(done, total)
     },
     tmp = function(event, path) {
-      expect_true(is.character(path) && nzchar(path))
-      ev <<- c(ev, event)
+      expect_type(path, "character")
+      expect_true(nzchar(path))
+      e$ev <- c(e$ev, event)
     }
   )
-  expect_true("hash" %in% st)
-  expect_identical(last[1], last[2])
-  expect_true(all(c("pre", "new", "end") %in% ev))
+  expect_true("hash" %in% e$st)
+  expect_identical(e$last[1], e$last[2])
+  expect_true(all(c("pre", "new", "end") %in% e$ev))
   expect_true(attr(nqcheck(d, k$pk), "ok"))
   # the hooks are set back when nqhooks() ends
-  st <- character()
+  e$st <- character()
   nqcheck(d, k$pk)
-  expect_length(st, 0L)
+  expect_length(e$st, 0L)
   # a stop that says no changes nothing
   expect_true(attr(nqhooks(nqcheck(d, k$pk), stop = function() FALSE), "ok"))
   # a stop request ends the call; a seal then writes nothing
@@ -44,10 +46,10 @@ test_that("progress, temporary files and a stop request", {
   expect_false(file.exists(file.path(d, "noqtis.sig")))
   # the stages of an SLH-DSA signature
   s <- nqkeygen("SLH-DSA-SHA2-128f")
-  st <- character()
+  e$st <- character()
   nqhooks(nqsign(s$sk, charToRaw("m"), "SLH-DSA-SHA2-128f"),
-          progress = function(stage, done, total) st <<- c(st, stage))
-  expect_true("sign" %in% st)
+          progress = function(stage, done, total) e$st <- c(e$st, stage))
+  expect_true("sign" %in% e$st)
 })
 
 test_that("a hook that fails stops the call and is raised after it", {
