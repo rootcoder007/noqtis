@@ -94,6 +94,8 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         // BCryptGenRandom, the CSPRNG nqrand uses on Windows
         println!("cargo:rustc-link-lib=bcrypt");
+        // the registry: the environment snapshot's installed programs
+        println!("cargo:rustc-link-lib=advapi32");
         if tls {
             // the HTTPS client's sockets and the ROOT certificate store
             println!("cargo:rustc-link-lib=ws2_32");

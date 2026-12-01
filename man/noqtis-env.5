@@ -112,9 +112,13 @@ whose Status ends in
 .Pa desc
 files under
 .Pa /var/lib/pacman/local )
-or
 .Ql rpm
-.Pq Ql rpm -qa .
+.Pq Ql rpm -qa
+or
+.Ql winreg
+(on Windows, the programs Windows lists as installed: the Uninstall
+keys of the registry, the machine's and the user's, without system
+components and updates; read only when no root folder is given).
 .It Cm sysctls
 an object: each readable file under
 .Pa /proc/sys

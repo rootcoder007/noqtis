@@ -3,7 +3,7 @@
 # the floating-point flags the compiler takes.
 PKG_CPPFLAGS = -I. -Iinclude -DNQTLSON
 PKG_CFLAGS = @NQCF@
-PKG_LIBS = -lbcrypt -lws2_32 -lcrypt32
+PKG_LIBS = -lbcrypt -lws2_32 -lcrypt32 -ladvapi32
 OBJECTS = \
   rnq.o \
   rnqd.o \

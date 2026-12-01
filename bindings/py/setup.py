@@ -109,7 +109,7 @@ setup(
         define_macros=[("Py_LIMITED_API", "0x03090000")],
         extra_compile_args=[] if WIN else ["-g0"],
         extra_link_args=ldx,
-        libraries=["bcrypt", "ws2_32", "crypt32"] if WIN else [],
+        libraries=["bcrypt", "ws2_32", "crypt32", "advapi32"] if WIN else [],
         py_limited_api=True,
     )],
     options={"bdist_wheel": {"py_limited_api": "cp39"}},

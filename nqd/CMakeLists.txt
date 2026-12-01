@@ -28,6 +28,9 @@ set_target_properties(nqd PROPERTIES C_VISIBILITY_PRESET hidden
   POSITION_INDEPENDENT_CODE ${NQSHARED})
 if(NOT WIN32)
   target_link_libraries(nqd PRIVATE m)
+else()
+  # the registry: the environment snapshot's list of installed programs
+  target_link_libraries(nqd PRIVATE advapi32)
 endif()
 install(TARGETS nqd EXPORT noqtisTargets
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}

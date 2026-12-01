@@ -74,7 +74,7 @@ write() {
 write "$dst/Makevars.in" "-pthread @NQLIB@"
 # BCryptGenRandom (the CSPRNG nqrand uses on Windows) is in bcrypt; the
 # HTTPS client needs Winsock and the certificate store
-write "$dst/Makevars.win.in" "-lbcrypt -lws2_32 -lcrypt32"
+write "$dst/Makevars.win.in" "-lbcrypt -lws2_32 -lcrypt32 -ladvapi32"
 
 n=$(printf '%s\n' $objs | wc -l | tr -d ' ')
 echo "vendor.sh: copied$mods, include/noqtis.h and nqd.h; $n objects"

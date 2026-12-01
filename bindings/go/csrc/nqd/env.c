@@ -7,8 +7,9 @@
  * databases, sysctls from /proc/sys, listening sockets from /proc/net and
  * mounts from /proc/mounts; only rpm packages and systemd units come from
  * a program (rpm, systemctl), and only when no root folder is given.
- * Elsewhere it records what is portable (the system, its version, the
- * machine) and says in notes what it left out.
+ * On Windows the installed programs come from the registry's Uninstall
+ * keys. Elsewhere it records what is portable (the system, its version,
+ * the machine) and says in notes what it left out.
  * Nothing private unless asked: environment variables by name only, the
  * host name, units and listening sockets only with their flag, files as
  * their SHA-256 and size, never their bytes. With nqd/fs.c, the only
@@ -508,10 +509,91 @@ static int pkcmp(const void *x, const void *y) {
   return c != 0 ? c : strcmp(qdjget(a, "from")->s, qdjget(b, "from")->s);
 }
 
+#ifdef _WIN32
+/* a REG_SZ or REG_EXPAND_SZ value of k as UTF-8 into out; 0 when absent */
+static int regstr(HKEY k, const wchar_t *name, char *out, int cap) {
+  wchar_t w[512];
+  DWORD n = (DWORD)sizeof w;
+  if (RegGetValueW(k, NULL, name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ |
+                   RRF_NOEXPAND, NULL, w, &n) != ERROR_SUCCESS)
+    return 0;
+  if (WideCharToMultiByte(CP_UTF8, 0, w, -1, out, cap, NULL, NULL) <= 0)
+    return 0;
+  return out[0] != '\0';
+}
+
+/* the installed programs as Windows lists them: the Uninstall keys of the
+ * machine, its 64-bit and 32-bit views, and of the user; system
+ * components and updates are left out, as Windows leaves them out of its
+ * list. Each is name and version, from "winreg". */
+static int winprogs(ectx *e, djs *a) {
+  static const wchar_t un[] =
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+  const struct {
+    HKEY h;
+    REGSAM v;
+  } src[] = {{HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY},
+             {HKEY_LOCAL_MACHINE, KEY_WOW64_32KEY},
+             {HKEY_CURRENT_USER, 0}};
+  int got = 0;
+  size_t i;
+  for (i = 0; i < sizeof src / sizeof src[0] && e->err == NQOK; i++) {
+    HKEY k;
+    DWORD j;
+    if (RegOpenKeyExW(src[i].h, un, 0, KEY_READ | src[i].v, &k) !=
+        ERROR_SUCCESS)
+      continue;
+    got = 1;
+    for (j = 0; e->err == NQOK; j++) {
+      wchar_t sub[256];
+      DWORD sn = (DWORD)(sizeof sub / sizeof sub[0]), sc = 0;
+      DWORD sz = (DWORD)sizeof sc;
+      HKEY s;
+      char nm[512], ver[256];
+      LONG r = RegEnumKeyExW(k, j, sub, &sn, NULL, NULL, NULL, NULL);
+      if (r == ERROR_NO_MORE_ITEMS)
+        break;
+      if (r != ERROR_SUCCESS ||
+          RegOpenKeyExW(k, sub, 0, KEY_READ | src[i].v, &s) != ERROR_SUCCESS)
+        continue;
+      if (RegGetValueW(s, NULL, L"SystemComponent", RRF_RT_REG_DWORD, NULL,
+                       &sc, &sz) != ERROR_SUCCESS)
+        sc = 0;
+      if (sc == 0 && !regstr(s, L"ParentKeyName", nm, (int)sizeof nm) &&
+          regstr(s, L"DisplayName", nm, (int)sizeof nm) &&
+          regstr(s, L"DisplayVersion", ver, (int)sizeof ver))
+        pkadd(e, a, nm, ver, "", "winreg");
+      RegCloseKey(s);
+    }
+    RegCloseKey(k);
+  }
+  return got;
+}
+#endif
+
+/* one entry of each name, version, arch and from: the machine's two views
+ * of the registry list a program twice on a 32-bit Windows */
+static void pkuniq(djs *a) {
+  size_t i, w = 0;
+  for (i = 0; i < a->n; i++) {
+    if (w > 0 && pkcmp(&a->k[w - 1], &a->k[i]) == 0 &&
+        strcmp(qdjget(a->k[w - 1], "version")->s,
+               qdjget(a->k[i], "version")->s) == 0) {
+      qdjfree(a->k[i]);
+      continue;
+    }
+    a->k[w++] = a->k[i];
+  }
+  a->n = w;
+}
+
 static void packages(ectx *e, djs *a, int lx) {
   int got = dpkg(e, a);
 #ifndef _WIN32
   got |= pacman(e, a);
+#else
+  if (e->root[0] == '\0')
+    got |= winprogs(e, a);
 #endif
   {
     char path[4200];
@@ -543,8 +625,10 @@ static void packages(ectx *e, djs *a, int lx) {
   if (!got)
     note(e, lx ? "packages: no dpkg, pacman or rpm database found"
                : "packages: not read on this system");
-  if (a->n > 1)
+  if (a->n > 1) {
     qsort(a->k, a->n, sizeof *a->k, pkcmp);
+    pkuniq(a);
+  }
 }
 
 /* ---- sysctls ---- */

@@ -369,6 +369,10 @@ static void self(void) {
   size_t n = 0, m = 0;
   NQTEQI(nqdenv(NULL, NULL, 0, 0, o, sizeof o, &n, why, sizeof why), NQOK);
   NQTCHK(has(o, "\"format\":\"noqtis-env-1\"") && has(o, "\"host\":{"));
+#ifdef _WIN32
+  /* the installed programs, from the registry (a Windows runner has many) */
+  NQTCHK(has(o, "\"from\":\"winreg\""));
+#endif
   NQTEQI(nqdenvdiff(o, n, o, n, d, sizeof d, &m, why, sizeof why), NQOK);
   NQTCHK(strcmp(d, "[]") == 0);
 }

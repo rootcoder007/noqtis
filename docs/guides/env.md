@@ -20,9 +20,10 @@ noqtis env -o env.json     # write it to a file
 On Linux it holds the host (kernel, release, machine, and the
 distribution from `/etc/os-release`), the installed packages (dpkg,
 pacman, rpm), the kernel settings under `/proc/sys`, the SHA-256 of
-`/etc/os-release`, and the mounts. On macOS, the BSDs and Windows it
-holds the system's name, version and machine, and its `notes` say what
-was not read. The format is
+`/etc/os-release`, and the mounts. On Windows it holds the system's
+name, version and machine and the installed programs, as Windows lists
+them in its registry. On macOS and the BSDs it holds the system's name,
+version and machine. Its `notes` say what was not read. The format is
 [`noqtis-env-1`](https://noqtis.dev/reference/man/noqtis-env-5/).
 
 Some things stay out unless you ask for them, because a reader of your
