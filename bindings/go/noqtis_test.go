@@ -63,7 +63,7 @@ func TestVersionAndTable(t *testing.T) {
 			nk++
 		}
 	}
-	if ns != 19 || nk != 6 {
+	if ns != 19 || nk != 22 {
 		t.Fatalf("%d signature and %d KEM algorithms", ns, nk)
 	}
 	a := must(Find("ml-dsa-44"))

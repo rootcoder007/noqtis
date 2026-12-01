@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
-/* X25519 (RFC 7748 section 5), for the TLS 1.3 key exchange; internal
- * API, not part of noqtis.h.
+/* X25519 (RFC 7748 section 5), for the TLS 1.3 key exchange and the
+ * hybrid KEMs, and X448 for the X448 + FrodoKEM hybrids; internal API,
+ * not part of noqtis.h.
  *
  * The field GF(2^255 - 19) is held in ten unsigned limbs of 26 and 25
  * bits alternately (radix 2^25.5), multiplied with 32 x 32 -> 64-bit
@@ -35,6 +36,33 @@
 int nqx25519(uint8_t *out, const uint8_t *k, const uint8_t *u);
 /* pk = X25519(sk, 9), the public key of sk. */
 int nqx25519b(uint8_t *pk, const uint8_t *sk);
+
+/* ---- X448 (x448.c), RFC 7748 section 5 ---- */
+
+#define NQX448 56 /* scalar, point and shared secret bytes */
+
+/* out = X448(k, u), k clamped as RFC 7748 says; NQEVRFY when out is all
+ * zero (u of small order), NQEARG for a NULL pointer. out may be k or
+ * u. */
+int nqx448(uint8_t *out, const uint8_t *k, const uint8_t *u);
+/* pk = X448(sk, 5), the public key of sk. */
+int nqx448b(uint8_t *pk, const uint8_t *sk);
+
+/* ---- hybrid KEMs of the public API (hk.c): X-Wing (NQXWING) and the
+ * X25519 / X448 + FrodoKEM hybrids (NQXFR640, NQXFR976, NQXFR1344).
+ * The decapsulation key is a seed of nqhkks(alg) bytes; the
+ * encapsulation seed is nqhkes(alg) bytes (0 for another alg). Errors
+ * as nqkkgd / nqencd / nqdec give them. */
+int nqhksz(nqkalg alg, nqksz *sz);
+size_t nqhkks(nqkalg alg);
+size_t nqhkes(nqkalg alg);
+int nqhkkgd(nqkalg alg, const uint8_t *seed, size_t seedlen, uint8_t *pk,
+            size_t pklen, uint8_t *sk, size_t sklen);
+int nqhkencd(nqkalg alg, const uint8_t *pk, size_t pklen,
+             const uint8_t *seed, size_t seedlen, uint8_t *ct, size_t ctlen,
+             uint8_t *ss, size_t sslen);
+int nqhkdec(nqkalg alg, const uint8_t *sk, size_t sklen, const uint8_t *ct,
+            size_t ctlen, uint8_t *ss, size_t sslen);
 
 /* ---- X25519MLKEM768 (hyb.c) ---- */
 

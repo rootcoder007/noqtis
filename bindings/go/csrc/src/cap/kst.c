@@ -38,7 +38,7 @@
 #define PUBMAX ((size_t)64 << 10)  /* F.pub */
 #define METAMAX ((size_t)4 << 10)  /* F.meta */
 #define CERTMAX ((size_t)64 << 10) /* one certification */
-#define PKMAX 8192                 /* the largest public key (HQC-256) */
+#define PKMAX 21576 /* the largest public key (X448-FrodoKEM-1344-SHAKE) */
 #define DEPTH 5
 
 /* ---- names of the files ---- */
