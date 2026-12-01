@@ -19,12 +19,13 @@ machine <- function() {
   for (k in names(files)) {
     p <- file.path(m, k)
     dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
-    writeLines(files[[k]], p)
+    writeBin(charToRaw(paste0(files[[k]], "\n")), p)
   }
   m
 }
 
-test_that("a snapshot of a made-up machine holds what it says", {
+test_that("a snapshot of a mocked machine holds what it says", {
+  skip_on_os("windows") # Windows records the host only: no /proc, no packages
   m <- machine()
   s <- nqenvsnap(list(config_paths = "/etc/app.conf"), root = m)
   expect_match(s, paste0(
@@ -56,6 +57,7 @@ test_that("a config is read strictly", {
 })
 
 test_that("differences are listed, and a like snapshot has none", {
+  skip_on_os("windows") # Windows records the host only: no /proc, no packages
   m <- machine()
   Sys.setenv(NQRENVT = "a")
   on.exit(Sys.unsetenv("NQRENVT"))
@@ -63,7 +65,7 @@ test_that("differences are listed, and a like snapshot has none", {
   expect_identical(nrow(nqenvdiff(a, a)), 0L)
   expect_identical(nrow(nqenvdiff(a, nqenvlike(a, root = m))), 0L)
   Sys.setenv(NQRENVT = "b")
-  writeLines("10", file.path(m, "proc/sys/vm/swappiness"))
+  writeBin(charToRaw("10\n"), file.path(m, "proc/sys/vm/swappiness"))
   d <- nqenvdiff(a, nqenvlike(a, root = m))
   expect_identical(d, data.frame(
     section = c("sysctls", "env"), key = c("vm.swappiness", "NQRENVT"),
