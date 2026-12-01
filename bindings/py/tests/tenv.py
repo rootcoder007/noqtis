@@ -29,7 +29,7 @@ def machine(root):
     for k, v in files.items():
         p = root / k
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(v)
+        p.write_bytes(v.encode())
     return root
 
 
