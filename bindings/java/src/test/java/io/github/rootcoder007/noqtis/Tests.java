@@ -84,7 +84,7 @@ public final class Tests {
     ok(true, "the self-test passes");
     long s = Noqtis.algs().stream().filter(a -> a.kind().equals("sign")).count();
     long k = Noqtis.algs().stream().filter(a -> a.kind().equals("kem")).count();
-    ok(s == 19 && k == 6, s + " and " + k + " algorithms");
+    ok(s == 19 && k == 22, s + " and " + k + " algorithms");
     Noqtis.Alg a = Noqtis.alg("ml-dsa-44");
     eq(a, new Noqtis.Alg("ML-DSA-44", "sign", a.id(), 1312, 2560, 2420, 0, 0), "ML-DSA-44");
     a = Noqtis.alg("ML-KEM-768");
@@ -754,6 +754,7 @@ public final class Tests {
     ts.put("signSlow", Tests::signSlow);
     ts.put("prehashAndErrors", Tests::prehashAndErrors);
     ts.put("kem", Tests::kem);
+    ts.put("frodo", Frodo::frodo);
     ts.put("golden", Tests::golden);
     ts.put("sealAndCheck", Tests::sealAndCheck);
     ts.put("seal2", Tests::seal2);

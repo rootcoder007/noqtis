@@ -78,7 +78,7 @@ fn version_and_table() {
     let a = noqtis::algs();
     let s: Vec<_> = a.iter().filter(|x| x.kind == noqtis::Kind::Sign).collect();
     let k: Vec<_> = a.iter().filter(|x| x.kind == noqtis::Kind::Kem).collect();
-    assert_eq!((s.len(), k.len()), (19, 6));
+    assert_eq!((s.len(), k.len()), (19, 22));
     let m = noqtis::alg("ml-dsa-44").unwrap();
     assert_eq!(
         (m.name.as_str(), m.pk, m.sk, m.sig),
