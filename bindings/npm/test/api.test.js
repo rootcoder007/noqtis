@@ -32,7 +32,7 @@ test('algs and version', () => {
   assert.equal(selftest(), undefined);
   assert.equal(nq.selftest, selftest);
   assert.equal(SIGS.length, 19);
-  assert.equal(KEMS.length, 6);
+  assert.equal(KEMS.length, 22);
   assert.equal(algs().filter((a) => a.kind === 'hash').length, 12);
   const md = SIGS.find((a) => a.name === 'ML-DSA-65');
   assert.deepEqual([md.publicKey, md.secretKey, md.signature],

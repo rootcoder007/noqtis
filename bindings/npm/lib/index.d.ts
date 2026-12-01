@@ -22,6 +22,14 @@ export type SignAlg =
 export type KemAlg =
   | 'ML-KEM-512' | 'ML-KEM-768' | 'ML-KEM-1024'
   | 'HQC-128' | 'HQC-192' | 'HQC-256'
+  | 'FrodoKEM-640-AES' | 'FrodoKEM-640-SHAKE'
+  | 'FrodoKEM-976-AES' | 'FrodoKEM-976-SHAKE'
+  | 'FrodoKEM-1344-AES' | 'FrodoKEM-1344-SHAKE'
+  | 'eFrodoKEM-640-AES' | 'eFrodoKEM-640-SHAKE'
+  | 'eFrodoKEM-976-AES' | 'eFrodoKEM-976-SHAKE'
+  | 'eFrodoKEM-1344-AES' | 'eFrodoKEM-1344-SHAKE'
+  | 'X-Wing' | 'X25519-FrodoKEM-640-SHAKE'
+  | 'X448-FrodoKEM-976-SHAKE' | 'X448-FrodoKEM-1344-SHAKE'
   | (string & {});
 
 /** A hash name for hash(), hmac(), hasher() and prehash. */
