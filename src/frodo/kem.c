@@ -26,6 +26,16 @@
 #include "frodo/frodo.h"
 #include "hash/h.h"
 
+/* ctgrind (tests/tfrodoct.c): seedA is SHAKE of the secret z, and the
+ * public key carries it, so it is declassified once made; so is the
+ * public key that the secret key holds. A no-op otherwise. */
+#ifdef NQCTGRIND
+#include <valgrind/memcheck.h>
+#define NQFRPUB(p, n) ((void)VALGRIND_MAKE_MEM_DEFINED((p), (n)))
+#else
+#define NQFRPUB(p, n) ((void)0)
+#endif
+
 static const uint16_t cdf640[13] = {4643,  13363, 20579, 25843, 29227,
                                     31145, 32103, 32525, 32689, 32745,
                                     32762, 32766, 32767};
@@ -298,6 +308,7 @@ static int keygen(const nqfrp *p, frwk *w, const uint8_t *seed,
   size_t i;
   int rc;
   nqshk(p->shk, z, 16, pk, 16);
+  NQFRPUB(pk, 16);
   rc = setup(p, w, pk, &ak);
   if (rc != NQOK) return rc;
   draw(p, 0x5F, se, p->se, w->r, 2 * nn);
@@ -387,6 +398,8 @@ static int decaps(const nqfrp *p, frwk *w, const uint8_t *sk,
   uint32_t diff = 0;
   size_t i, j, k;
   int rc;
+  /* the public key inside the secret key is public */
+  NQFRPUB(pk, p->pk);
   for (i = 0; i < nn; i++) {
     w->st[i] = (uint16_t)(pk[p->pk + 2 * i] |
                           (unsigned)pk[p->pk + 2 * i + 1] << 8);

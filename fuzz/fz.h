@@ -123,17 +123,44 @@ static inline int fzsha1(void *user, const uint8_t *in, size_t len,
 /* the stub: every signature verifies */
 static const nqxops fzops = {fzyes, fzsha1, NULL};
 
-/* The seed nqencd takes for alg: m (ML-KEM), m || salt (HQC). */
+/* The seed nqencd takes for alg: m (ML-KEM), m || salt (HQC), u || salt
+ * (FrodoKEM; u for eFrodoKEM), the post-quantum part's then the scalar
+ * (the hybrids). */
 static inline size_t fzeseed(int alg) {
   switch (alg) {
-  case NQHQC128:
-    return 32;
-  case NQHQC192:
-    return 40;
-  case NQHQC256:
-    return 48;
-  default:
-    return 32;
+  case NQHQC128: return 32;
+  case NQHQC192: return 40;
+  case NQHQC256: return 48;
+  case NQFR640A: case NQFR640S: return 48;
+  case NQFR976A: case NQFR976S: return 72;
+  case NQFR1344A: case NQFR1344S: return 96;
+  case NQEFR640A: case NQEFR640S: return 16;
+  case NQEFR976A: case NQEFR976S: return 24;
+  case NQEFR1344A: case NQEFR1344S: return 32;
+  case NQXWING: return 64;
+  case NQXFR640: return 48 + 32;
+  case NQXFR976: return 72 + 56;
+  case NQXFR1344: return 96 + 56;
+  default: return 32;
+  }
+}
+
+/* The seed nqkkgd takes for alg: d || z (ML-KEM), seed_kem (HQC),
+ * s || seedSE || z (FrodoKEM), the seed (the hybrids). */
+static inline size_t fzkseed(int alg) {
+  switch (alg) {
+  case NQHQC128: case NQHQC192: case NQHQC256: return 32;
+  case NQFR640A: case NQFR640S: return 64;
+  case NQFR976A: case NQFR976S: return 88;
+  case NQFR1344A: case NQFR1344S: return 112;
+  case NQEFR640A: case NQEFR640S: return 48;
+  case NQEFR976A: case NQEFR976S: return 64;
+  case NQEFR1344A: case NQEFR1344S: return 80;
+  case NQXWING: return 32;
+  case NQXFR640: return 64;
+  case NQXFR976: return 96;
+  case NQXFR1344: return 112;
+  default: return 64;
   }
 }
 
