@@ -197,6 +197,10 @@ noqtis chunk check --at 8388608 results data/big.parquet part
 is read once and never split. `chunk check` reads only the piece it is
 given and checks each whole chunk in it, so a range fetched alone, or the
 part of a file that survived, can be checked without the rest.
+`noqtis data check` checks each file whole against its chunks, and so
+do R `nqdpiece(dir, file)`, Python `data.piece(dir, file)`, Rust
+`data::whole`, Go `Whole`, Java `Data.whole` and JavaScript
+`data.whole`.
 
 ## Ship a reproducibility bundle
 
@@ -280,6 +284,7 @@ Every binding also has the rest of this page: the environment with its
 own runtime and packages (Python `data.env`, R `nqdenv()`, Rust
 `data::env`, Go `Env`, Java `Data.env`, JavaScript `data.env`),
 commitments and their reveal, the citation, the report, synthetic
-stand-ins, drift calibration, chunk digests and pieces, bundles (packed,
+stand-ins, drift calibration, chunk digests with a check of a piece or
+of the whole file, bundles (packed,
 unpacked and checked in place) and chains. Each binding's README names
 its functions.

@@ -96,6 +96,11 @@ $ noqtis check -p release.pub results
 `--pin-fd` or `--pin-env`, never from the command line. HQC keys cannot
 be made on a token: PKCS #11 3.2 defines no HQC key type.
 
+The bindings seal with a token key as well: R `nqtokenseal()`, Python
+`Token.seal`, Rust `Token::seal`, Go `(*Token).Seal` and Java
+`Token.seal`. The npm package has no token support: WebAssembly there
+loads no shared library.
+
 ## Checking
 
 ```sh
