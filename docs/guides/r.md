@@ -128,6 +128,52 @@ an ML-KEM key in the format of `noqtis box`; `nqdenv()` records R and
 its loaded packages in the data record. The package README lists the
 rest.
 
+## Large files, KangarooTwelve, hooks and tokens
+
+```r
+library(noqtis)
+d <- file.path(tempdir(), "big")
+dir.create(d)
+f <- file.path(d, "big.bin")
+writeBin(rep(as.raw(0:255), 4096), f)
+
+invisible(nqdchunk(d, "big.bin", 4096))
+attr(nqdpiece(d, "big.bin"), "ok")
+
+identical(nqkt(f, file = TRUE), nqkt(readBin(f, "raw", file.size(f))))
+
+k <- nqkeygen("ML-DSA-65")
+seen <- new.env()
+seen$x <- character()
+invisible(nqhooks(nqseal(d, k$sk, k$pk, "ML-DSA-65"),
+  progress = function(stage, done, total) seen$x <- c(seen$x, stage)))
+"hash" %in% seen$x
+```
+
+```text
+> attr(nqdpiece(d, "big.bin"), "ok")
+[1] TRUE
+> identical(nqkt(f, file = TRUE), nqkt(readBin(f, "raw", file.size(f))))
+[1] TRUE
+> "hash" %in% seen$x
+[1] TRUE
+```
+
+- `nqdchunk(dir, file, chunk)` records the SHA-256 of each `chunk` bytes
+  of the file. `nqdpiece(dir, file)` checks the whole file in the
+  capsule against them; with `piece` and `off` it checks a piece fetched
+  alone, from byte `off` on.
+- `nqkt(path, file = TRUE)` reads the file in pieces, so a file larger
+  than memory can be hashed with KangarooTwelve.
+- `nqhooks(expr, progress, stop, tmp, rng)` evaluates `expr` with the
+  hooks set and sets the earlier ones back afterwards. `stop` returning
+  `TRUE` ends a seal or check with the error "stopped", and a seal then
+  writes nothing. `rng` replaces the random source, for tests only.
+- `nqtokenseal(token, key, dir)` seals a folder with a signature key
+  kept on a PKCS #11 token (`nqtoken()`), as `noqtis seal --token` does.
+  The key never leaves the token, and the signature is checked before
+  anything is written.
+
 ## In a reproducible workflow
 
 Seal the output folder as the last step of the analysis script, and
