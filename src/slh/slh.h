@@ -12,7 +12,7 @@
  * of the wrong length, or a key buffer larger than the key; NQEBUF for an
  * output buffer that is too small; NQEDEC for a key or signature of the
  * wrong length; NQEVRFY for a signature that does not verify; NQERNG when
- * the operating system's random source fails. */
+ * the random source fails. */
 #ifndef NQSLH_H
 #define NQSLH_H
 

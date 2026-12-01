@@ -103,7 +103,8 @@ finds the algorithm whose name is exactly
 .Fa name .
 .Pp
 .Fn nqkkg
-makes a key pair from the operating system's random source.
+makes a key pair from the random source
+.Pq Xr nqrand 3 .
 .Fn nqkkgd
 makes it from the standard's seed: 64 bytes (d || z) for ML-KEM, 32 bytes
 for HQC.
@@ -153,7 +154,7 @@ specification 5.0 (2321, 4602 or 7333 bytes), gives
 It fails only on malformed sizes, on a secret key that fails that check
 .Pq Dv NQEDEC ,
 and, as both decapsulations are masked with fresh randomness, when the
-operating system's random source fails
+random source fails
 .Pq Dv NQERNG .
 Protocols must therefore confirm the secret, for example by using it in an
 authenticated cipher.
@@ -241,7 +242,7 @@ An output buffer is smaller than the algorithm's size.
 An input key or ciphertext does not have the algorithm's length, or a
 key fails the standard's input check.
 .It Bq Er NQERNG
-The operating system's random source failed
+The random source failed
 .Po
 .Fn nqkkg ,
 .Fn nqenc ,

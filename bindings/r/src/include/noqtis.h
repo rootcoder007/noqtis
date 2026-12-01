@@ -46,7 +46,7 @@ extern "C" {
 #define NQEBUF    -2  /* an output buffer is too small */
 #define NQEVRFY   -3  /* a signature, MAC or digest does not verify */
 #define NQEDEC    -4  /* input is not in the encoding the standard defines */
-#define NQERNG    -5  /* the operating system's random source failed */
+#define NQERNG    -5  /* the random source failed (nqrand, nqsetrng) */
 #define NQEMEM    -6  /* the allocation hook returned NULL */
 #define NQEIO     -7  /* a file could not be read or written */
 #define NQENOSUP  -8  /* an algorithm or option noqtis does not provide */

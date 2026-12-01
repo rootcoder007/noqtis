@@ -34,7 +34,7 @@ const char *nqerr(int err) {
   case NQEBUF: return "output buffer too small";
   case NQEVRFY: return "verification failed";
   case NQEDEC: return "input is not in the encoding the standard defines";
-  case NQERNG: return "the operating system's random source failed";
+  case NQERNG: return "the random source failed";
   case NQEMEM: return "out of memory";
   case NQEIO: return "file could not be read or written";
   case NQENOSUP: return "algorithm or option not supported";

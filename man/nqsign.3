@@ -191,7 +191,7 @@ the algorithm whose name is exactly
 (case matters).
 .Ss Keys
 .Fn nqskg
-makes a key pair from the operating system's random source
+makes a key pair from the random source
 .Pq Xr nqrand 3 ,
 writing the public key to
 .Fa pk
@@ -332,7 +332,7 @@ unless the signature is valid.
 .Fn nqskg
 or
 .Fn nqsign :
-the operating system's random source failed.
+the random source failed.
 .It Bq Er NQEMEM
 The allocation hook
 .Pq Xr nqsetal 3

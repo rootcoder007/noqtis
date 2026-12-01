@@ -9,7 +9,7 @@
  * of the wrong length, a signature whose hint encoding is not canonical,
  * or a secret key whose s1 / s2 leave [-eta, eta]; NQEVRFY for a
  * signature that decodes but does not verify (||z|| too large, wrong
- * challenge); NQERNG when the operating system's random source fails.
+ * challenge); NQERNG when the random source fails.
  *
  * Signing is first-order masked (two shares) unless a caller of nqmdsmu
  * asks otherwise; both paths are constant time in the secret key, rnd and

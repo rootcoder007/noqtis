@@ -13,7 +13,7 @@
  *           modulus check, decapsulation key hash check)
  *   NQEBUF  an output buffer is too small (larger ones are fine; only
  *           the defined number of bytes is written)
- *   NQERNG  the operating system's random source failed
+ *   NQERNG  the random source failed
  * On any failure the outputs are zeroed.
  *
  * Decapsulation is constant time; nqmkdec is first-order masked as well
