@@ -14,6 +14,7 @@ the data layer, is imported on its own (``from noqtis import data``), as
 
    noqtis
    noqtis.data
+   noqtis.env
 
 The package's version:
 

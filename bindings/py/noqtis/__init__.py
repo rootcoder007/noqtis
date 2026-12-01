@@ -321,7 +321,8 @@ def seal(dir: PathLike, sk: Bytes, pk: Bytes,
          meta: Union[None, str, Mapping[str, Any]] = None,
          alg: Optional[AlgLike] = None, format: Optional[int] = None,
          inputs: Optional[Iterable[Any]] = None,
-         salt_key: Optional[Bytes] = None) -> None:
+         salt_key: Optional[Bytes] = None, env: bool = False,
+         env_config: Any = None, env_include: Iterable[str] = ()) -> None:
     """Writes noqtis.json and noqtis.sig into ``dir``, covering every
     regular file in it. ``meta`` is a JSON object (a dict, or its text).
     ``alg`` defaults to the algorithm of the key pair. The creation time
@@ -339,7 +340,12 @@ def seal(dir: PathLike, sk: Bytes, pk: Bytes,
     from: each a capsule folder (named by its last component) or a
     ``(name, folder)`` pair, or ``(name, id)`` with the 32-byte id from
     ``capid``. Check the inputs before you name them;
-    ``check(lineage=...)`` follows them back."""
+    ``check(lineage=...)`` follows them back.
+
+    ``env=True`` first writes a snapshot of this machine into ``dir`` as
+    noqtis.env.json (``noqtis.env.put``), so the seal covers it;
+    ``env_config`` and ``env_include`` are ``env.put``'s ``config`` and
+    ``include``."""
     s, p = buf(sk, "sk"), buf(pk, "pk")
     a = _salg(s, p) if alg is None else find(alg, "sign")
     m = _meta(meta)
@@ -350,6 +356,9 @@ def seal(dir: PathLike, sk: Bytes, pk: Bytes,
     if k is not None and len(k) != 32:
         raise ArgError(-1, "salt_key: 32 bytes")
     ins = None if inputs is None else _inputs(inputs)
+    if env:
+        from . import env as _env
+        _env.put(dir, config=env_config, include=env_include)
     if f == 1:
         _c.seal(path(dir), a.id, s, p, m)
     elif f == 2:

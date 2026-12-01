@@ -2494,6 +2494,111 @@ static PyObject *pdpieceat(PyObject *self, PyObject *args) {
   return ddone(rc, r);
 }
 
+/* environment snapshots: env(root, cfg, flags), envlike(rec, root) and
+ * envdiff(a, b) as text, envput(dir, root, cfg, flags). The output is
+ * grown until it fits: a machine can change between two calls */
+typedef struct {
+  int op;
+  const char *root, *a, *b;
+  size_t an, bn;
+  unsigned fl;
+} denvu;
+
+static PyObject *envgrow(const denvu *e) {
+  size_t cap = (size_t)1 << 20, n = 0;
+  char why[600];
+  int rc = NQEBUF, k;
+  for (k = 0; k < 4; k++) {
+    char *b = (char *)PyMem_Malloc(cap);
+    if (b == NULL) return PyErr_NoMemory();
+    why[0] = '\0';
+    Py_BEGIN_ALLOW_THREADS
+    if (e->op == 0)
+      rc = nqdenv(e->root, e->a, e->an, e->fl, b, cap, &n, why, sizeof why);
+    else if (e->op == 1)
+      rc = nqdenvlike(e->a, e->an, e->root, b, cap, &n, why, sizeof why);
+    else
+      rc = nqdenvdiff(e->a, e->an, e->b, e->bn, b, cap, &n, why,
+                      sizeof why);
+    Py_END_ALLOW_THREADS
+    if (rc == NQOK) {
+      PyObject *s = PyUnicode_FromStringAndSize(b, (Py_ssize_t)n);
+      PyMem_Free(b);
+      return s;
+    }
+    PyMem_Free(b);
+    if (rc != NQEBUF) return dfail(rc, why);
+    cap = n + n / 4 + 4096;
+  }
+  return dfail(rc, why);
+}
+
+static PyObject *penv(PyObject *self, PyObject *args) {
+  denvu e;
+  Py_ssize_t rl = 0, cn = 0;
+  unsigned int fl;
+  (void)self;
+  memset(&e, 0, sizeof e);
+  if (!PyArg_ParseTuple(args, "z#z#I", &e.root, &rl, &e.a, &cn, &fl))
+    return NULL;
+  e.an = SZ(cn);
+  e.fl = fl;
+  return envgrow(&e);
+}
+
+static PyObject *penvlike(PyObject *self, PyObject *args) {
+  denvu e;
+  Py_ssize_t rl = 0, an = 0;
+  (void)self;
+  memset(&e, 0, sizeof e);
+  e.op = 1;
+  if (!PyArg_ParseTuple(args, "s#z#", &e.a, &an, &e.root, &rl)) return NULL;
+  e.an = SZ(an);
+  return envgrow(&e);
+}
+
+static PyObject *penvdiff(PyObject *self, PyObject *args) {
+  denvu e;
+  Py_ssize_t an = 0, bn = 0;
+  (void)self;
+  memset(&e, 0, sizeof e);
+  e.op = 2;
+  if (!PyArg_ParseTuple(args, "s#s#", &e.a, &an, &e.b, &bn)) return NULL;
+  e.an = SZ(an);
+  e.bn = SZ(bn);
+  return envgrow(&e);
+}
+
+static PyObject *penvput(PyObject *self, PyObject *args) {
+  const char *d, *root, *cfg;
+  Py_ssize_t rl = 0, cn = 0;
+  unsigned int fl;
+  char why[600];
+  int rc;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "yz#z#I", &d, &root, &rl, &cfg, &cn, &fl))
+    return NULL;
+  why[0] = '\0';
+  Py_BEGIN_ALLOW_THREADS
+  rc = nqdenvput(d, root, cfg, SZ(cn), fl, why, sizeof why);
+  Py_END_ALLOW_THREADS
+  if (rc != NQOK) return dfail(rc, why);
+  Py_RETURN_NONE;
+}
+
+/* envcfg(cfg) -> warnings */
+static PyObject *penvcfg(PyObject *self, PyObject *args) {
+  const char *cfg;
+  Py_ssize_t cn = 0;
+  char why[600];
+  int rc;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "y#", &cfg, &cn)) return NULL;
+  rc = nqdenvcfg(cfg, SZ(cn), why, sizeof why);
+  if (rc != NQOK) return dfail(rc, why);
+  return PyUnicode_FromString(why);
+}
+
 /* dcommit(salt, m) -> 64 hex digits */
 static PyObject *pdcommit(PyObject *self, PyObject *args) {
   const char *s, *m;
@@ -3799,6 +3904,11 @@ static PyMethodDef meths[] = {
   {"dchunk", pdchunk, METH_VARARGS, "nqdchunk"},
   {"dpiece", pdpiece, METH_VARARGS, "nqdpiece"},
   {"dpieceat", pdpieceat, METH_VARARGS, "nqdpieceat"},
+  {"env", penv, METH_VARARGS, "nqdenv"},
+  {"envlike", penvlike, METH_VARARGS, "nqdenvlike"},
+  {"envdiff", penvdiff, METH_VARARGS, "nqdenvdiff"},
+  {"envput", penvput, METH_VARARGS, "nqdenvput"},
+  {"envcfg", penvcfg, METH_VARARGS, "nqdenvcfg"},
   {"dcommit", pdcommit, METH_VARARGS, "nqdcommit"},
   {"dreveal", pdreveal, METH_VARARGS, "nqdreveal"},
   {"dcite", pdcite, METH_VARARGS, "nqdcite"},

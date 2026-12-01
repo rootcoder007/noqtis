@@ -32,6 +32,7 @@ constants.
    store
    tokens
    data
+   env
    web
 
 .. toctree::
