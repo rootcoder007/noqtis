@@ -19,7 +19,7 @@ sh bindings/java/build.sh test examples
 
 This builds the shared library with CMake and `bindings/java/build/noqtis.jar`
 with `javac` and `jar` alone (no Maven or Gradle, nothing downloaded),
-then runs the tests and the three examples on this page. Run a program
+then runs the tests and the four examples on this page. Run a program
 with the jar on the class path, the library where Java finds it, and
 native access enabled:
 
@@ -172,6 +172,81 @@ SHA-256 (`keySha256()`) where people already know you, or let readers
 pin your public key. `IdCard.verify` returns `null` for a card that
 does not verify or is for another key, and throws `DECODE` for input
 that is not a card.
+
+## Large files, KangarooTwelve, hooks and tokens
+
+`examples/MoreExample.java`, less the lines at its end that remove the
+folder:
+
+```java
+import io.github.rootcoder007.noqtis.Capsule;
+import io.github.rootcoder007.noqtis.Data;
+import io.github.rootcoder007.noqtis.Hooks;
+import io.github.rootcoder007.noqtis.Kt;
+import io.github.rootcoder007.noqtis.Noqtis;
+import io.github.rootcoder007.noqtis.Sign;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public class MoreExample {
+  public static void main(String[] args) throws Exception {
+    // chunk digests of a large file, then the whole file checked against them
+    Path d = Files.createTempDirectory("noqtis-java-big");
+    Files.write(d.resolve("big.bin"),
+        "0123456789abcdef".repeat(65536).getBytes(StandardCharsets.US_ASCII));
+    Data.chunks(d, "big.bin", 4096);
+    System.out.println("whole file: " + Data.whole(d, "big.bin").ok());
+
+    // KangarooTwelve of data given in pieces
+    byte[] h;
+    try (Kt k = new Kt(128)) {
+      k.update("ab".getBytes(StandardCharsets.UTF_8));
+      k.update("c".getBytes(StandardCharsets.UTF_8));
+      h = k.digest(null, 32);
+    }
+    byte[] abc = "abc".getBytes(StandardCharsets.UTF_8);
+    System.out.println("kt128 in pieces: " + Arrays.equals(h, Noqtis.kt128(abc, null, 32)));
+
+    // the progress of a seal, through the hooks
+    Sign.KeyPair kp = Sign.keygen("ML-DSA-65");
+    AtomicBoolean seen = new AtomicBoolean();
+    Hooks hk = Hooks.set((stage, done, total) -> {
+      if (stage.equals("hash")) {
+        seen.set(true);
+      }
+    }, null, null, null);
+    try {
+      Capsule.seal(d, "ML-DSA-65", kp.sk(), kp.pk(), null);
+    } finally {
+      hk.close();
+    }
+    System.out.println("progress: " + seen.get());
+  }
+}
+```
+
+```text
+whole file: true
+kt128 in pieces: true
+progress: true
+```
+
+- `Data.chunks(dir, file, chunk)` records the SHA-256 of each `chunk`
+  bytes of the file. `Data.whole(dir, file)` checks the whole file in
+  the capsule against them, and `Data.piece(dir, file, piece, off)` a
+  piece fetched alone, from byte `off` on.
+- `new Kt(128)` or `new Kt(256)` takes `update` any number of times;
+  `digest(custom, len)` ends the hash.
+- `Hooks.set(progress, stop, tmp, rng)` sets the hooks until `close()`,
+  which sets the earlier ones back. `stop` returning true ends a seal or
+  check with `STOPPED`, and a seal then writes nothing. `rng` replaces
+  the random source, for tests only.
+- `Token.seal` seals a folder with a signature key kept on a PKCS #11
+  token, as `noqtis seal --token` does. The key never leaves the token,
+  and the signature is checked before anything is written.
 
 ## Notes
 
