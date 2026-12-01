@@ -446,7 +446,13 @@ NQAPI int nqvfin(nqsctx *c, const uint8_t *pk, size_t pklen,
 
 typedef enum {
   NQMLKEM512 = 1, NQMLKEM768, NQMLKEM1024,
-  NQHQC128, NQHQC192, NQHQC256
+  NQHQC128, NQHQC192, NQHQC256,
+  /* FrodoKEM (ISO/IEC 18033-2 Amd 2), A from AES-128 or SHAKE128 */
+  NQFR640A, NQFR640S, NQFR976A, NQFR976S, NQFR1344A, NQFR1344S,
+  /* eFrodoKEM: fewer than 2^8 ciphertexts per public key */
+  NQEFR640A, NQEFR640S, NQEFR976A, NQEFR976S, NQEFR1344A, NQEFR1344S,
+  /* X-Wing (X25519 + ML-KEM-768); X25519 or X448 + FrodoKEM-SHAKE */
+  NQXWING, NQXFR640, NQXFR976, NQXFR1344
 } nqkalg;
 
 typedef struct {
@@ -477,7 +483,13 @@ NQAPI int nqencd(nqkalg alg, const uint8_t *pk, size_t pklen,
  * whose secret key is the 32-byte seed), on an ML-KEM secret key whose
  * embedded hash does not match (NQEDEC), and, since ML-KEM and HQC
  * decapsulation are masked with fresh randomness, when the random source
- * (nqsetrng) fails (NQERNG). */
+ * (nqsetrng) fails (NQERNG). FrodoKEM decapsulation is constant time
+ * but not masked.
+ *
+ * FrodoKEM's seeds are s || seedSE || z for nqkkgd and u || salt (u for
+ * eFrodoKEM) for nqencd, as its specification draws them; its shared
+ * secret is 16, 24 or 32 bytes. An eFrodoKEM public key must see fewer
+ * than 2^8 ciphertexts. */
 NQAPI int nqdec(nqkalg alg, const uint8_t *sk, size_t sklen,
                 const uint8_t *ct, size_t ctlen, uint8_t *ss, size_t sslen);
 

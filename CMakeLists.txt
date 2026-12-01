@@ -165,7 +165,7 @@ if(NQFREE)
   # the algorithm modules and the API over them; not cap/ (files and
   # capsules), der/ or cls/ (certificates), the JSON reader or tls/
   set(NQSRC "")
-  foreach(m core hash drbg mldsa slh mlkem hqc ed msk api)
+  foreach(m core hash drbg mldsa slh mlkem hqc frodo ed msk api)
     file(GLOB s CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/${m}/*.c)
     list(APPEND NQSRC ${s})
   endforeach()

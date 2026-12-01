@@ -421,10 +421,10 @@ static void knames(void) {
     NQTEQI(a, kalgs[i]);
   }
   NQTEQI(nqksize((nqkalg)0, &sz), NQEARG);
-  NQTEQI(nqksize((nqkalg)7, &sz), NQEARG);
+  NQTEQI(nqksize((nqkalg)23, &sz), NQEARG);
   NQTEQI(nqksize(NQHQC128, NULL), NQEARG);
   NQTCHK(nqkname((nqkalg)0) == NULL);
-  NQTCHK(nqkname((nqkalg)7) == NULL);
+  NQTCHK(nqkname((nqkalg)23) == NULL);
   NQTEQI(nqkfind("HQC-512", &a), NQENOSUP);
   NQTEQI(nqkfind("ML-KEM-768 ", &a), NQENOSUP);
   NQTEQI(nqkfind(NULL, &a), NQEARG);
@@ -561,7 +561,7 @@ static void kems(void) {
     kone(i);
   }
   NQTEQI(nqkkg((nqkalg)0, kpk, KPKX, ksk, KSKX), NQEARG);
-  NQTEQI(nqkkgd((nqkalg)7, b, 64, kpk, KPKX, ksk, KSKX), NQEARG);
+  NQTEQI(nqkkgd((nqkalg)23, b, 64, kpk, KPKX, ksk, KSKX), NQEARG);
   NQTEQI(nqenc((nqkalg)0, kpk, 800, kct, KCTX, b, 32), NQEARG);
   NQTEQI(nqencd((nqkalg)0, kpk, 800, b, 32, kct, KCTX, b + 32, 32),
          NQEARG);
