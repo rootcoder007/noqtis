@@ -323,6 +323,7 @@ def piece(dir: PathLike, file: str, piece: Optional[PathLike] = None,
     must be as long as recorded, and a link is refused (nqdpieceat(3)).
 
     >>> import os, tempfile
+    >>> from noqtis.data import chunks, piece
     >>> d = tempfile.mkdtemp()
     >>> with open(os.path.join(d, "big.bin"), "wb") as f:
     ...     _ = f.write(bytes(range(256)) * 8)

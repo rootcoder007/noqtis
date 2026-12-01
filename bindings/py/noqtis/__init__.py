@@ -714,6 +714,7 @@ class KT:
     of times, then ``digest`` once, with the customization string and
     the output length.
 
+    >>> from noqtis import KT, kt128
     >>> h = KT(128)
     >>> h.update(b"ab")
     >>> h.update(b"c")
@@ -776,6 +777,7 @@ class Hooks:
     allocation hooks (nqsetal) are not offered: Python manages its own
     memory, and the library's allocator is the one it wipes.
 
+    >>> from noqtis import Hooks, rand
     >>> with Hooks(rng=lambda n: bytes(range(n))):
     ...     list(rand(4))
     [0, 1, 2, 3]
