@@ -394,9 +394,9 @@ func Files(dir string) (*Report, error) {
 	return report(c, r)
 }
 
-// Prove is a proof (noqtis-proof-1, JSON) that the files paths are in
-// the format 2 or 3 capsule in dir, which shows nothing of the other
-// files.
+// Prove is a proof (JSON) that the files paths are in the capsule in
+// dir, which shows nothing of the other files: noqtis-proof-2 for a
+// format 3 capsule, noqtis-proof-1 for a format 2 one.
 // Check the capsule first.
 func Prove(dir string, paths []string) ([]byte, error) {
 	var m cmem
