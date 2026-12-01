@@ -78,7 +78,10 @@ test_that("a capsule sealed with env = TRUE holds and checks its snapshot", {
   dir.create(d)
   writeLines("1", file.path(d, "a.txt"))
   k <- nqkeygen("ML-DSA-44")
-  nqseal(d, k$sk, k$pk, env = TRUE, env_config = list(skip = "packages"))
+  nqseal(d, k$sk, k$pk, "ML-DSA-44",
+    env = TRUE,
+    env_config = list(skip = "packages")
+  )
   rec <- readLines(file.path(d, "noqtis.env.json"), warn = FALSE)
   expect_match(rec, "\"format\":\"noqtis-env-1\"", fixed = TRUE)
   expect_false(grepl("\"packages\"", rec, fixed = TRUE))
