@@ -244,6 +244,14 @@ same "$(noqtis version)" "$(noqtis --version)"
 code 2 noqtis
 code 2 noqtis frobnicate
 code 0 noqtis help seal
+# noqtis-env(1): a snapshot with two more files hashed (one may be
+# missing: the notes say so) and one variable recorded
+printf '{"config_paths": ["/etc/hosts", "/etc/R/Renviron"],\n "env_keys": ["LANG"]}\n' > env.json
+code 0 noqtis env -c env.json -o snapshot.json
+same "noqtis-env-1" "$(grep -o '"format":"[^"]*"' snapshot.json | cut -d'"' -f4)"
+mkdir -p envcap && echo 1 > envcap/a.txt
+code 0 noqtis seal -k me --env --env-config env.json envcap
+same "env: " "$(noqtis check -p me.pub envcap | grep -o '^env: ')"
 
 echo "cli examples: $n checked, $fails failed"
 [ "$fails" -eq 0 ]

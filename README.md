@@ -148,6 +148,12 @@ The data layer (`nqd.h`, `-lnqd`) is a separate library on the public
 API, outside the core; see `noqtis-data(1)` and
 `noqtis-data(5)`.
 
+`noqtis seal --env` also records the machine the results were made on
+(OS release, packages, kernel settings, hashes of chosen files) as
+`noqtis.env.json`, and `noqtis check --env-diff` lists how the checking
+machine differs; see `noqtis-env(1)` and
+[docs/guides/env.md](docs/guides/env.md).
+
 ## GitHub Action
 
 The repository is also a GitHub Action (`action.yml`): it builds `noqtis`
