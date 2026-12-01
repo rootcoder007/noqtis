@@ -48,6 +48,22 @@ int nqx448(uint8_t *out, const uint8_t *k, const uint8_t *u);
 /* pk = X448(sk, 5), the public key of sk. */
 int nqx448b(uint8_t *pk, const uint8_t *sk);
 
+/* ---- hybrid KEMs of the public API (hk.c): X-Wing (NQXWING) and the
+ * X25519 / X448 + FrodoKEM hybrids (NQXFR640, NQXFR976, NQXFR1344).
+ * The decapsulation key is a seed of nqhkks(alg) bytes; the
+ * encapsulation seed is nqhkes(alg) bytes (0 for another alg). Errors
+ * as nqkkgd / nqencd / nqdec give them. */
+int nqhksz(nqkalg alg, nqksz *sz);
+size_t nqhkks(nqkalg alg);
+size_t nqhkes(nqkalg alg);
+int nqhkkgd(nqkalg alg, const uint8_t *seed, size_t seedlen, uint8_t *pk,
+            size_t pklen, uint8_t *sk, size_t sklen);
+int nqhkencd(nqkalg alg, const uint8_t *pk, size_t pklen,
+             const uint8_t *seed, size_t seedlen, uint8_t *ct, size_t ctlen,
+             uint8_t *ss, size_t sslen);
+int nqhkdec(nqkalg alg, const uint8_t *sk, size_t sklen, const uint8_t *ct,
+            size_t ctlen, uint8_t *ss, size_t sslen);
+
 /* ---- X25519MLKEM768 (hyb.c) ---- */
 
 #define NQHYBEK (1184 + 32)  /* the client's share: ML-KEM-768 ek, X25519 */

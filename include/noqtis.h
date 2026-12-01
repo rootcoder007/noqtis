@@ -489,7 +489,11 @@ NQAPI int nqencd(nqkalg alg, const uint8_t *pk, size_t pklen,
  * FrodoKEM's seeds are s || seedSE || z for nqkkgd and u || salt (u for
  * eFrodoKEM) for nqencd, as its specification draws them; its shared
  * secret is 16, 24 or 32 bytes. An eFrodoKEM public key must see fewer
- * than 2^8 ciphertexts. */
+ * than 2^8 ciphertexts. The hybrids' secret key is a seed (X-Wing: 32
+ * bytes; X25519-FrodoKEM-640-SHAKE, X448-FrodoKEM-976-SHAKE and
+ * X448-FrodoKEM-1344-SHAKE: 64, 96, 112), which nqkkgd takes; their
+ * encapsulation seed is the post-quantum part's, then the ephemeral
+ * X25519 or X448 scalar. docs/guides/kem-choice.md says which to pick. */
 NQAPI int nqdec(nqkalg alg, const uint8_t *sk, size_t sklen,
                 const uint8_t *ct, size_t ctlen, uint8_t *ss, size_t sslen);
 
