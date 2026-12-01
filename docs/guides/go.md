@@ -146,6 +146,60 @@ your public key. `VerifyCard` returns `nil, nil` for a card that does
 not verify or is for another key, and `ErrDecode` for input that is not
 a card.
 
+## Large files, KangarooTwelve, hooks and tokens
+
+```go
+// chunk digests of a large file, then the whole file checked against them
+d, _ := os.MkdirTemp("", "noqtis-go-big")
+defer os.RemoveAll(d)
+big := bytes.Repeat([]byte("0123456789abcdef"), 65536)
+os.WriteFile(filepath.Join(d, "big.bin"), big, 0o644)
+if _, err := noqtis.Chunks(d, "big.bin", 4096); err != nil {
+	panic(err)
+}
+w, _ := noqtis.Whole(d, "big.bin")
+fmt.Println("whole file:", w.OK())
+
+// KangarooTwelve of data given in pieces
+k, _ := noqtis.NewKT(128)
+k.Write([]byte("ab"))
+k.Write([]byte("c"))
+h1, _ := k.Sum(nil, 32)
+h2, _ := noqtis.KT128([]byte("abc"), nil, 32)
+fmt.Println("kt128 in pieces:", bytes.Equal(h1, h2))
+
+// the progress of a seal, through the hooks
+pk, sk, _ := noqtis.SignKeyGen("ML-DSA-65", nil)
+seen := map[string]bool{}
+h := noqtis.Hooks{Progress: func(stage string, done, total uint64) {
+	seen[stage] = true
+}}
+err := noqtis.WithHooks(h, func() error {
+	return noqtis.Seal(d, "ML-DSA-65", sk, pk, "")
+})
+fmt.Println("progress:", err == nil && seen["hash"])
+```
+
+```text
+whole file: true
+kt128 in pieces: true
+progress: true
+```
+
+- `Chunks(dir, file, chunk)` records the SHA-256 of each `chunk` bytes
+  of the file. `Whole(dir, file)` checks the whole file in the capsule
+  against them, and `Piece(dir, file, piece, off)` a piece fetched
+  alone, from byte `off` on.
+- `NewKT(128)` or `NewKT(256)` is an `io.Writer`; `Sum(custom, n)` ends
+  the hash.
+- `WithHooks(h, f)` runs `f` with the hooks of `h` set and sets the
+  earlier ones back. `Stop` returning true ends a seal or check with
+  `ErrStopped`, and a seal then writes nothing. `Rand` replaces the
+  random source, for tests only.
+- `(*Token).Seal` seals a folder with a signature key kept on a PKCS #11
+  token, as `noqtis seal --token` does. The key never leaves the token,
+  and the signature is checked before anything is written.
+
 ## Notes
 
 - `NewSigner`, `Box` and `ReadKeyPW` stream signatures, seal files to an
