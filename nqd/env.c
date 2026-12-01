@@ -796,13 +796,17 @@ static int addr(const char *hx, char *out, size_t cap) {
     }
     out[0] = '\0';
     for (i = 0; i < 8; i++) {
+      int r;
       if (i == bs) {
-        k += (size_t)snprintf(out + k, cap - k, "::");
+        r = snprintf(out + k, cap - k, "::");
         i += bl - 1;
-        continue;
+      } else {
+        r = snprintf(out + k, cap - k, "%s%x",
+                     k > 0 && out[k - 1] != ':' ? ":" : "", g[i]);
       }
-      k += (size_t)snprintf(out + k, cap - k, "%s%x",
-                            k > 0 && out[k - 1] != ':' ? ":" : "", g[i]);
+      if (r < 0 || (size_t)r >= cap - k)
+        return 0;
+      k += (size_t)r;
     }
   }
   return 1;
@@ -1200,9 +1204,12 @@ static void warns(const djs *w, char *why, size_t cap) {
   if (why == NULL || cap == 0)
     return;
   why[0] = '\0';
-  for (i = 0; i < w->n && k < cap; i++)
-    k += (size_t)snprintf(why + k, cap - k, "%s%s", i ? "; " : "",
-                          w->k[i]->s);
+  for (i = 0; i < w->n; i++) {
+    int r = snprintf(why + k, cap - k, "%s%s", i ? "; " : "", w->k[i]->s);
+    if (r < 0 || (size_t)r >= cap - k)
+      break; /* cut; what fits is kept */
+    k += (size_t)r;
+  }
 }
 
 int nqdenvcfg(const char *cfg, size_t n, char *why, size_t cap) {
@@ -1388,8 +1395,16 @@ static char *show(const djs *v) {
 
 static void row(dctx *d, const char *sec, const char *key, const djs *was,
                 const djs *now) {
-  djs *o = qdjnew(DJOBJ);
-  char *a = show(was), *b = show(now);
+  djs *o;
+  char *a, *b;
+  /* a variable that is not set (null) shows as none */
+  if (was != NULL && was->t == DJNULL)
+    was = NULL;
+  if (now != NULL && now->t == DJNULL)
+    now = NULL;
+  o = qdjnew(DJOBJ);
+  a = show(was);
+  b = show(now);
   if (o == NULL || (was != NULL && a == NULL) || (now != NULL && b == NULL) ||
       qdjset(o, "section", qdjstr(sec)) != NQOK ||
       qdjset(o, "key", qdjstr(key)) != NQOK ||
