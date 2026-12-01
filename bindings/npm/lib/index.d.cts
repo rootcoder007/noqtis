@@ -37,6 +37,7 @@ export interface InitOptions {
 
 /** Loads the WebAssembly module; call (and await) once before anything else. */
 export function init(opts?: InitOptions): Promise<void>;
+/** The library version (nqver). */
 export function version(): string;
 /** The known-answer self-test; throws (code EKAT) when an answer differs. */
 export function selftest(): void;
@@ -56,9 +57,11 @@ export function algs(): AlgInfo[];
 /** SHAKE takes opts.length (default 32 for shake128, 64 for shake256). */
 export function hash(alg: HashAlg, data: Data, opts?: { length?: number }):
   Bytes;
+/** HMAC of data under key, with a SHA-2 or SHA-3 hash. */
 export function hmac(alg: Exclude<HashAlg, 'shake128' | 'shake256'>,
   key: Data, data: Data): Bytes;
 
+/** A key pair, in the encodings the standards define. */
 export interface KeyPair {
   publicKey: Bytes;
   secretKey: Bytes;
@@ -76,19 +79,30 @@ export interface SignOptions {
 }
 
 export interface VerifyOptions {
+  /** The context string the signature was made with. */
   ctx?: Data;
+  /** The hash the signature was made with (HashML-DSA / HashSLH-DSA). */
   prehash?: HashAlg;
 }
 
+/** A signature over a message given in pieces (sign.signer). */
 export interface Signer {
+  /** Adds the next piece of the message. */
   update(data: Data): Signer;
+  /** The bytes sign.sign gives for the whole message; opts.rnd or
+   * deterministic. A signer is used once. */
   sign(opts?: SignOptions): Bytes;
+  /** Wipes and frees the context. */
   end(): void;
 }
 
+/** A signature check over a message given in pieces (sign.verifier). */
 export interface Verifier {
+  /** Adds the next piece of the message. */
   update(data: Data): Verifier;
+  /** true when sig is a valid signature of the whole message. */
   verify(sig: Bytes): boolean;
+  /** Wipes and frees the context. */
   end(): void;
 }
 
@@ -101,39 +115,56 @@ export interface KtHasher {
   end(): void;
 }
 
+/** A digest of data given in pieces (hasher). */
 export interface Hasher {
+  /** Adds the next piece. */
   update(data: Data): Hasher;
-  /** For SHAKE, len bytes more each call. */
+  /** The digest; for SHAKE, len bytes more each call. */
   digest(len?: number): Bytes;
+  /** Wipes and frees the context. */
   end(): void;
 }
 
 export interface StreamOptions {
+  /** The context, at most 255 bytes; needed again to open. */
   ctx?: Data;
-  /** 1024 to 16777216 bytes; 65536. */
+  /** The chunk size, 1024 to 16777216 bytes; default 65536. */
   chunk?: number;
 }
 
+/** A stream sealed to an ML-KEM key (kem.sealer). */
 export interface Sealer {
+  /** The stream's header, to write first. */
   readonly header: Bytes;
+  /** The chunk size in bytes. */
   readonly chunk: number;
+  /** One full chunk, sealed. */
   update(chunk: Data): Bytes;
+  /** The last chunk (0 to chunk bytes), sealed; the stream ends. */
   last(chunk: Data): Bytes;
+  /** Wipes and frees the context. */
   end(): void;
 }
 
+/** Opens what a Sealer wrote (kem.opener). */
 export interface Opener {
+  /** The chunk size the header gives. */
   readonly chunk: number;
+  /** One sealed chunk (chunk + 16 bytes), opened once its tag verifies. */
   update(chunk: Data): Bytes;
+  /** The last sealed chunk, opened; the stream ends. */
   last(chunk: Data): Bytes;
+  /** Wipes and frees the context. */
   end(): void;
 }
 
 export type Pieces = Iterable<Data> | AsyncIterable<Data>;
 
+/** One package of a data record's runtime (data.env). */
 export interface Package {
   name: string;
   version: string;
+  /** Where it came from, such as "npm". */
   source: string;
 }
 
@@ -250,6 +281,7 @@ export type Files =
   | Record<string, Data>
   | Iterable<readonly [string, Data]>;
 
+/** One check of a capsule: its name, whether it passed, what was found. */
 export interface CheckRow {
   check: string;
   ok: boolean;
@@ -274,9 +306,9 @@ export interface CheckOptions {
   anchors?: Bytes[];
   /** Check just these paths; "partial" rows say what was left out. */
   only?: string[];
-  /** Capsules among which a format 2 capsule's inputs are found by id. */
+  /** Capsules among which a format 3 or 2 capsule's inputs are found by id. */
   lineage?: Files[];
-  /** Key statements from capsule.rotate / capsule.revoke; need trust. */
+  /** Key statements from capsule.rotate, revoke or expire; need trust. */
   keys?: Data[];
   /** A proof from capsule.prove, checked instead of (or with) the files. */
   proof?: Data;
@@ -297,6 +329,7 @@ export interface SealOptions {
   saltKey?: Bytes;
 }
 
+/** The options of a key statement (capsule.rotate, revoke, expire). */
 export interface KeyOptions {
   /** When it takes effect: seconds since 1970 or a Date; default now. */
   at?: number | Date;
@@ -304,8 +337,10 @@ export interface KeyOptions {
   reason?: string;
 }
 
+/** One file a manifest lists. */
 export interface FileEntry {
   path: string;
+  /** Its size in bytes. */
   size: number;
   /** 64 hex digits. */
   sha256: string;
@@ -380,6 +415,7 @@ export const dsse: {
     { payload: Bytes; payloadType: string } | null;
 };
 
+/** What an identity card says (idcard.make). */
 export interface CardFields {
   /** 1 to 255 bytes of text, no control character, no edge spaces. */
   name: string;
@@ -391,6 +427,7 @@ export interface CardFields {
   affil?: string | null;
 }
 
+/** An identity card that verified (idcard.verify). */
 export interface Card {
   name: string;
   orcid: string | null;
@@ -638,8 +675,15 @@ export interface DRow {
   check: string; ok: boolean; detail: string;
   stats: Record<string, unknown> | null;
 }
+/** What a data check found: ok only when every row passed. */
 export interface DReport { ok: boolean; code: number; rows: DRow[] }
+/** How a CSV file is read: delim one ASCII character (','), header (true),
+ * ranges: schema() pins number and date ranges too. */
 export interface CsvOptions { delim?: string; header?: boolean; ranges?: boolean }
+/** When drift() calls a column drifted (noqtis-drift(1)): PSI psiwarn
+ * (0.1) warns and psifail (0.25) fails when both samples have minn
+ * (1000) values; a KS or chi-square p-value below alpha (0.001) warns;
+ * benford tests first digits too. */
 export interface DriftOptions extends CsvOptions {
   psiwarn?: number; psifail?: number; alpha?: number; minn?: number;
   benford?: boolean;
@@ -766,6 +810,7 @@ export const data: {
     locks?: Record<string, Data>; packages?: Package[] }): string;
 };
 
+/** The library's NQE* codes, by name. */
 export const codes: Readonly<{
   OK: 0; EARG: -1; EBUF: -2; EVRFY: -3; EDEC: -4; ERNG: -5; EMEM: -6;
   EIO: -7; ENOSUP: -8; ELIM: -9; ESTATE: -10; EFLT: -11; EKAT: -12; ESTOP: -13;
@@ -774,6 +819,7 @@ export const codes: Readonly<{
 /** The library's message (nqerr) for an NQE* code. */
 export function errmsg(code: number): string;
 
+/** A failed call: code is the library's NQE* code, the message says why. */
 export class NoqtisError extends Error {
   /** The NQE* code, negative. */
   readonly code: number;

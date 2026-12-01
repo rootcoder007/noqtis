@@ -351,8 +351,10 @@ function ctxof(opts) {
 
 export const sign = Object.freeze({
   /**
-   * A key pair. `opts.seed` is the standard's seed (32 bytes, xi, for
-   * ML-DSA; 3n bytes for SLH-DSA) for deterministic keys.
+   * A key pair. `opts.seed` is the standard's seed for deterministic keys:
+   * xi (32 bytes) for ML-DSA, SK.seed||SK.prf||PK.seed (3n bytes) for
+   * SLH-DSA, the 32-byte private key for Ed25519, xi||the Ed25519 key (64
+   * bytes) for a hybrid.
    */
   keygen(alg, opts = {}) {
     const a = salg(alg);
@@ -1684,9 +1686,11 @@ export const capsule = Object.freeze({
   },
 
   /**
-   * A proof (noqtis-proof-1, JSON bytes) that the paths are files of the
-   * format 2 capsule: its seal, the manifest's head and each file's entry
-   * and Merkle audit path, and nothing of the other files. Check the
+   * A proof (JSON bytes) that the paths are files of the capsule
+   * (noqtis-proof-2 for format 3, noqtis-proof-1 for format 2): its seal,
+   * the manifest's head and each file's entry and Merkle audit path, and
+   * nothing of the other files' names, sizes or digests. Of a format 2
+   * capsule its hashes let a guess of another file be confirmed. Check the
    * capsule first; capsule.check(null, { proof }) checks the proof.
    */
   prove(files, paths) {

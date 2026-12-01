@@ -68,7 +68,7 @@ after `init()` is synchronous.
 - `hmac(alg, key, data)`: HMAC with a SHA-2 or SHA-3 hash
 - `random(n)`: `n` bytes from `crypto.getRandomValues`
 - `capsule.seal(files, alg, sk, pk, { meta, time, format, inputs, saltKey })`: `{ 'noqtis.json', 'noqtis.sig' }`; format 3 by default, a Merkle tree over the files with a secret salt in each leaf (fresh unless `saltKey` is given), `format: 2` the same tree unsalted, `format: 1` the flat manifest; `inputs: [{ name, id }]` records the capsules it was made from
-- `capsule.check(files, { trust, anchors, only, lineage, keys, proof })`: `{ ok, code, checks: [{ check, ok, detail }] }`
+- `capsule.check(files, { trust, anchors, only, lineage, keys, proof })`: `{ ok, code, checks: [{ check, ok, detail }], partial }`; the capsule passed as a whole only when `ok && !partial`
 - `capsule.id(files)`: the capsule's id, 32 bytes (nothing checked)
 - `capsule.prove(files, paths)`: a proof (JSON bytes) that `paths` are in the format 3 or 2 capsule
 - `capsule.files(files)`: `[{ path, size, sha256 }]` as the manifest lists them (nothing checked)
@@ -86,8 +86,8 @@ after `init()` is synchronous.
 Algorithm names are the standards' (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`,
 `SLH-DSA-SHA2-128s` ... `SLH-DSA-SHAKE-256f`, the hybrids
 `ML-DSA-44+Ed25519` ... `ML-DSA-87+Ed25519`, `Ed25519` (classical, not for
-seals), `ML-KEM-512`, `ML-KEM-768`,
-`ML-KEM-1024`, `HQC-128`, `HQC-192`, `HQC-256`); case does not matter.
+seals), `ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`, `HQC-128`, `HQC-192`,
+`HQC-256`); case does not matter.
 Hashes: `sha224 sha256 sha384 sha512 sha512-224 sha512-256 sha3-224
 sha3-256 sha3-384 sha3-512 shake128 shake256`.
 
@@ -147,8 +147,7 @@ so in `partial` rows and in `partial: true` on the result.
 statements; pass them to `check` as `keys` with `trust`. A seal by a
 key the trusted key was rotated to then checks, and a seal by a key
 rotated away, revoked or expired needs a verified timestamp from before
-that time. Ed25519 alone cannot
-make statements, or seals.
+that time. Ed25519 alone cannot make statements, or seals.
 
 ## Identity cards
 
@@ -163,7 +162,7 @@ given, ORCID iD, e-mail address, https:// page and affiliation, signed
 by the key under its own context, so it is never a seal or a key
 statement. It is self-signed: compare `keySha256` with the one its
 holder published, or pass `trust`. A field out of its limits throws
-`NQEARG`; input that is not a card, `NQEDEC`.
+`EARG`; input that is not a card, `EDEC`.
 
 ## DSSE envelopes
 
@@ -211,7 +210,8 @@ for await (const p of kem.box('ML-KEM-768', kemPk, createReadStream('big.csv')))
 }
 ```
 
-`keyfile.pwenc2(keyfile.KDF_PBKDF2, passphrase, sk)` gives the protected key (noqtis-pwkey-1, the body of such a key file) under
+`keyfile.pwenc2(keyfile.KDF_PBKDF2, passphrase, sk)` gives the protected
+key (noqtis-pwkey-1, the body of such a key file) under
 PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id;
 `keyfile.pwdec` reads both.
 
@@ -221,8 +221,8 @@ streams; `kem.seal` and `kem.open` a message; `sign.mu`, `signmu` and
 and `cteq` the primitives. `capsule.inspect`, `sealWhy`, `tsreq`, `tsput`,
 `ersreq`, `ersput`, `pack`, `unpack` and `chain` reach the rest of the
 capsule functions (on files in memory, returning what changed);
-`data.key`, `del`, `synth`, `calibrate`, `chunks`, `piece`, `whole`, `commit`,
-`reveal`, `commitment`, `cite`, `report` and `env` the rest of the data
+`data.key`, `del`, `synth`, `calibrate`, `chunks`, `piece`, `whole`,
+`commit`, `reveal`, `commitment`, `cite`, `report` and `env` the rest of the data
 layer (`noqtis/node`'s `packages()` reads a `package-lock.json` for
 `env`).
 
@@ -238,8 +238,8 @@ noqtis keys, and CMS and S/MIME messages, signed or encrypted. The `pgp`
 functions make version 6 OpenPGP keys (RFC 9580) and sign, verify,
 encrypt and decrypt with them. The `keystore` functions keep other
 people's public keys, certify them and carry them from one store to
-another. The store's files are held by the caller, and tokens
-are not reached from WebAssembly.
+another. The store's files are held by the caller, and tokens are not
+reached from WebAssembly.
 
 ```js
 import { init, pgp } from 'noqtis';
