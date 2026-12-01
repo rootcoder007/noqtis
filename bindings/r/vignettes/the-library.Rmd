@@ -56,12 +56,15 @@ system.time(nqselftest())
 
 ## HTTPS requests with noqtis's own TLS and HTTP code
 
-`nqhreq()`: `nqhreq()` makes one HTTP/1.1 request with the TLS client and HTTP code of the noqtis C library (`nqhreq(3)`), with no other library: the name is looked up, the server's certificate is checked against the system's trust anchors (or `ca`), its host name and validity, and the reply is read whole (Content-Length, chunked, or to the end; never decompressed). Redirects are followed only on the same host and port (or from http on 80 to https on 443 of that host) unless `anyhost` is `TRUE`, and never from https to http; `headers` are not sent to another host. No cookies. An `http://` proxy when `proxy` names one (or `env = TRUE` and the environment does): https goes through a CONNECT tunnel, the origin's certificate checked as without it; plain http in absolute form. SOCKS and TLS to the proxy are not supported. The raw TLS connection under it (`nqtlnew(3)`) is not offered: it needs two I/O callbacks per connection, and `nqhreq()` covers HTTPS. The example needs the network, so it is shown and not run.
+`nqhreq()`: `nqhreq()` makes one HTTP/1.1 request with the TLS client and HTTP code of the noqtis C library (`nqhreq(3)`), with no other library: the name is looked up, the server's certificate is checked against the system's trust anchors (or `ca`), its host name and validity, and the reply is read whole (Content-Length, chunked, or to the end; never decompressed). Redirects are followed only on the same host and port (or from http on 80 to https on 443 of that host) unless `anyhost` is `TRUE`, and never from https to http; `headers` are not sent to another host. No cookies. An `http://` proxy when `proxy` names one (or `env = TRUE` and the environment does): https goes through a CONNECT tunnel, the origin's certificate checked as without it; plain http in absolute form. SOCKS and TLS to the proxy are not supported. The raw TLS connection under it (`nqtlnew(3)`) is not offered: it needs two I/O callbacks per connection, and `nqhreq()` covers HTTPS. The example needs the network, so it is shown and not run here.
 
 ```{r nqhreq, eval = FALSE}
-r <- nqhreq("https://www.example.com/")
-r$code
-rawToChar(r$body)
+# needs the internet; offline it reports the error
+tryCatch({
+  r <- nqhreq("https://www.example.com/", timeout = c(5, 5, 10))
+  print(r$code)
+  cat(rawToChar(r$body))
+}, error = function(e) message(conditionMessage(e)))
 ```
 
 ## Progress, stopping, temporary files and the random source

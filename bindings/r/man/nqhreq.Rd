@@ -109,9 +109,12 @@ Keychain's trust settings make trusted for TLS servers (a root marked
 on Windows the ROOT certificate store.
 }
 \examples{
-\dontrun{
-r <- nqhreq("https://www.example.com/")
-r$code
-rawToChar(r$body)
+\donttest{
+# needs the internet; offline it reports the error
+tryCatch({
+  r <- nqhreq("https://www.example.com/", timeout = c(5, 5, 10))
+  print(r$code)
+  cat(rawToChar(r$body))
+}, error = function(e) message(conditionMessage(e)))
 }
 }

@@ -67,10 +67,13 @@
 #'   the connection, the certificate, a malformed or ambiguous reply).
 #' @export
 #' @examples
-#' \dontrun{
-#' r <- nqhreq("https://www.example.com/")
-#' r$code
-#' rawToChar(r$body)
+#' \donttest{
+#' # needs the internet; offline it reports the error
+#' tryCatch({
+#'   r <- nqhreq("https://www.example.com/", timeout = c(5, 5, 10))
+#'   print(r$code)
+#'   cat(rawToChar(r$body))
+#' }, error = function(e) message(conditionMessage(e)))
 #' }
 nqhreq <- function(url, method = "GET", headers = NULL, body = NULL,
                    ca = NULL, file = NULL, max = 0, timeout = c(0, 0, 0),

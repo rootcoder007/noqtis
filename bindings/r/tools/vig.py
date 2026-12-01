@@ -50,10 +50,11 @@ GROUPS = [
      ["nqalgs", "nqver", "nqselftest", "nqhreq", "nqhooks"]),
 ]
 
-# pages whose example R CMD check does not run (\dontrun): shown, not run
+# pages whose example needs a token (\dontrun) or the network (\donttest):
+# shown, not run when the guide is built
 NOTRUN = {
     "nqtoken": "The example needs a token, so it is shown and not run.",
-    "nqhreq": "The example needs the network, so it is shown and not run.",
+    "nqhreq": "The example needs the network, so it is shown and not run here.",
 }
 
 HEAD = '''---

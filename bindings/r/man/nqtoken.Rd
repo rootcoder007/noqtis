@@ -98,6 +98,8 @@ They call the library's \code{nqp11open()}, \code{nqp11close()}, \code{nqp11toks
 }
 \examples{
 \dontrun{
+# needs a PKCS #11 module (here SoftHSM 2) and a token in its first slot
+# set up with the user PIN 1234
 t <- nqtoken("/usr/lib/softhsm/libsofthsm2.so")
 nqtokenlogin(t, nqtokens(t)$slot[1], "1234")
 k <- nqtokenkeygen(t, "ML-DSA-65", "release")
