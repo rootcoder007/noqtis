@@ -227,8 +227,8 @@ impl Token {
     /// `inputs` as there; no inputs for format 1), with the signature key
     /// `k` of the token: the key never leaves it, and the public key in
     /// the seal is the token's. The signature is checked before anything
-    /// is written. A KEM key is an argument error, an Ed25519 key not
-    /// supported.
+    /// is written. A KEM key is [`crate::Code::Arg`], an Ed25519 key
+    /// [`crate::Code::Unsupported`].
     ///
     /// ```no_run
     /// use noqtis::token::Token;

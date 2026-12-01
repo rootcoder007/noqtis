@@ -149,11 +149,12 @@ after edit: false
 FAIL file report.txt: size differs
 ```
 
-- `check` returns a `Report` (`code`, `rows` of `check`, `ok`, `detail`)
-  also when the capsule fails; `Report::ok()` is true only when every
-  check passed. Without `trust`, the key in the seal is accepted and the
-  `key` row says so. `cap::Opts` also takes TSA `anchors` (DER), `only`
-  (a partial check: `partial()` then says only some files were checked), `lineage` (folders to find a format 3 or 2
+- `check` returns a `Report` (`code`, and `rows` of `Row { check, ok,
+  detail }`) also when the capsule fails; `Report::ok()` is true only
+  when every check passed. Without `trust`, the key in the seal is
+  accepted and the `key` row says so. `cap::Opts` also takes TSA
+  `anchors` (DER), `only` (a partial check: `partial()` then says only
+  some files were checked), `lineage` (folders to find a format 3 or 2
   capsule's inputs in) and key statements (`stmts`).
 - `seal` seals in format 3 with fresh salts and no inputs; `seal1`
   writes format 1, as `seal` did before 0.3.0, for older readers.
@@ -195,12 +196,13 @@ never a seal or a key statement. It is self-signed: compare
 
 `noqtis::keyfile` reads and writes the text key files `noqtis keygen`
 makes (`noqtis-key-1 <alg> <pub|sec>`, then base64), as strictly as the
-command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`: the
-version 2 container of `sign::sxmake`, which holds the key with an
-integrity value. Reading the file gives that container back. Every
-signing function takes it in place of the key and checks it again
-after signing, so a change to any stored byte of the key is refused
-rather than signed with. A version 1 file still reads, as the key.
+command-line tool reads them. A signature secret key is written as
+`noqtis-key-2 <alg> sec`: the version 2 container of `sign::sxmake`,
+which holds the key with an integrity value. Reading the file gives
+that container back. Every signing function takes it in place of the
+key and checks it again after signing, so a key with any stored byte
+changed gives `Code::Fault` and no signature. A version 1 file still
+reads, as the key.
 
 ```rust
 use noqtis::keyfile;
@@ -258,19 +260,20 @@ kem::enbox("ML-KEM-768", &kp, &mut File::open("big.csv").unwrap(),
            &mut File::create("big.csv.nqk").unwrap(), b"", 0)?;
 ```
 
-`keyfile::pwenc2(keyfile::KDF_PBKDF2, pw, &sk, b"", 0, 0, 0)` gives the protected key (noqtis-pwkey-1, the body of such a key file)
-under PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id;
+`keyfile::pwenc2(keyfile::KDF_PBKDF2, pw, &sk, b"", 0, 0, 0)` gives the
+protected key (noqtis-pwkey-1, the body of such a key file) under
+PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id;
 `keyfile::pwdec` reads both.
 
 `sign::Verifier`, `Hasher`, `kem::Boxer` and `kem::Unboxer` are the
 other streams (`io::Write` where they take bytes); `kem::seal` and
 `kem::open` a message; `sign::mu`, `signmu` and `verifymu` ML-DSA with
 an external mu; `blake2b`, `argon2id`, `pbkdf2`, `cteq` and `wipe` the
-primitives. `cap::sealwhy`, `tsreq`, `tsput`, `ersreq`, `ersput`, `rotate`,
-`revoke`, `expire` and the `dsse` module reach the rest of the capsule
-functions; `data::checkschema`, `synth`, `calibrate`, `chunks`,
-`piece`, `whole`, `commit`, `reveal`, `commitment`, `cite`, `report`, `pack`,
-`unpack`, `checkpack`, `chain` and `env` the rest of the data layer
+primitives. `cap::sealwhy`, `tsreq`, `tsput`, `ersreq`, `ersput`,
+`rotate`, `revoke`, `expire` and the `dsse` module reach the rest of the
+capsule functions; `data::checkschema`, `synth`, `calibrate`, `chunks`,
+`piece`, `whole`, `commit`, `reveal`, `commitment`, `cite`, `report`,
+`pack`, `unpack`, `checkpack`, `chain` and `env` the rest of the data layer
 (`env` reads the packages from the folder's `Cargo.lock`).
 
 `kt128` and `kt256` are KangarooTwelve (RFC 9861), `Kt` the same in
@@ -300,16 +303,21 @@ pgp::verify(&cert, &sig, Some(msg))?;   // Err when it does not verify
 
 ## HTTPS
 
-The module `web` (default feature `tls`) fetches with the library's own client (`nqhreq`), over
-TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
+The module `web` (default feature `tls`) fetches with the library's own
+client (`nqhreq`), over TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
 1.3. The server's certificate is checked against the system's trust
 anchors or a given bundle; on macOS the Keychain's trust settings
 give the system's roots. Redirects stay on the same server and never
 go from https to http, and one deadline bounds the whole request.
-`Req::proxy`, `no_proxy` and `env` set an http:// proxy: CONNECT for https, with the
-server's certificate checked as without a proxy, and the environment
-read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
-`docs/security.md` of the repository.
+`Req::proxy`, `no_proxy` and `env` set an http:// proxy: CONNECT for
+https, with the server's certificate checked as without a proxy, and
+the environment read only when asked. There are no cookies and no
+compression. See the guide `docs/guides/web.md` and `docs/security.md`
+of the repository.
+
+The raw TLS connection under `web` (`nqtlnew(3)`) is not offered: it
+needs two I/O callbacks per connection, and `web` already covers
+HTTPS.
 
 ```rust
 let r = noqtis::web::get("https://data.police.uk/api/forces")?;
@@ -333,13 +341,13 @@ hook is not offered: Rust owns its memory.
 Every failure is a `noqtis::Error`: `code()` is the library's `NQE*`
 value (-1 for NQEARG, ...), `kind()` the same as a `noqtis::Code`
 (`Arg`, `Buf`, `Verify`, `Decode`, `Rand`, `Mem`, `Io`, `Unsupported`,
-`Limit`, `State`, `Fault`, `SelfTest`, `Stopped`), `message()` the library's message (`nqerr`), and its
-`Display` adds what was wrong.
+`Limit`, `State`, `Fault`, `SelfTest`, `Stopped`), `message()` the
+library's message (`nqerr`), and its `Display` adds what was wrong.
 
 ## Notes
 
-- Secret keys and shared secrets are plain `Vec<u8>`: wipe them yourself
-  (with the `zeroize` crate, say) when that matters.
+- Secret keys and shared secrets are plain `Vec<u8>`: clear them with
+  `noqtis::wipe` when that matters.
 - Algorithms are named as `noqtis algs` lists them, in any case;
   `noqtis::algs()` has every name and size.
 - `cargo package` needs the library inside the crate: run

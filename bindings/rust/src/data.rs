@@ -869,7 +869,8 @@ fn wgrow(
 
 /// Calibrates the drift warnings of `file`'s summary on `files`, CSV
 /// files known not to have drifted from it, and records the result:
-/// [`drift`] then warns only beyond what they showed. The element.
+/// [`drift`] then warns only beyond what they showed. Returns the
+/// element.
 pub fn calibrate(dir: impl AsRef<Path>, file: &str, files: &[&Path], o: &Csv) -> Result<String> {
     let d = cpath(dir.as_ref())?;
     let mut rec = Rec::load(&d, false)?;
@@ -901,8 +902,8 @@ pub fn calibrate(dir: impl AsRef<Path>, file: &str, files: &[&Path], o: &Csv) ->
 }
 
 /// Records the SHA-256 of each `chunk` bytes (1,024 to 2^30) of the large
-/// `file`, so that a piece of it can be checked alone ([`piece`]). The
-/// element.
+/// `file`, so that a piece of it can be checked alone ([`piece`]).
+/// Returns the element.
 pub fn chunks(dir: impl AsRef<Path>, file: &str, chunk: u64) -> Result<String> {
     let d = cpath(dir.as_ref())?;
     let f = cs(file)?;
@@ -1147,7 +1148,7 @@ pub fn checkpack(file: impl AsRef<Path>, o: &crate::cap::Opts) -> Result<crate::
 }
 
 /// Checks an append-only chain of capsules, oldest first (each sealed in
-/// format 2 with the one before as its only input, all by the first
+/// format 3 or 2 with the one before as its only input, all by the first
 /// one's key, `pk` when given): the report ("link", "key" and "head"
 /// rows) and the last capsule's id when every row passed.
 pub fn chain(
@@ -1281,8 +1282,8 @@ fn osname() -> &'static str {
 /// Records the environment in the record's "env", as `noqtis env` does
 /// (os, arch, noqtis, locale, tz, the lock files at the top of `dir` with
 /// their SHA-256, the rng and its seed), with the Rust runtime: the
-/// compiler version this crate was built with and the packages. The
-/// element.
+/// compiler version this crate was built with and the packages. Returns
+/// the element.
 pub fn env(dir: impl AsRef<Path>, o: &Env) -> Result<String> {
     let dp = dir.as_ref();
     let var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
