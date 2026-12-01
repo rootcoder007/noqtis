@@ -28,6 +28,7 @@ pub mod cap;
 pub mod card;
 pub mod data;
 pub mod dsse;
+pub mod env;
 pub mod hooks;
 pub mod kem;
 pub mod keyfile;

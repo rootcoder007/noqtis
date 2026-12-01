@@ -988,6 +988,48 @@ extern "C" {
         why: *mut c_char,
         wcap: usize,
     ) -> c_int;
+    pub fn nqdenv(
+        root: *const c_char,
+        cfg: *const c_char,
+        n: usize,
+        flags: u32,
+        out: *mut c_char,
+        cap: usize,
+        outlen: *mut usize,
+        why: *mut c_char,
+        wcap: usize,
+    ) -> c_int;
+    pub fn nqdenvcfg(cfg: *const c_char, n: usize, why: *mut c_char, cap: usize) -> c_int;
+    pub fn nqdenvput(
+        dir: *const c_char,
+        root: *const c_char,
+        cfg: *const c_char,
+        n: usize,
+        flags: u32,
+        why: *mut c_char,
+        wcap: usize,
+    ) -> c_int;
+    pub fn nqdenvlike(
+        rec: *const c_char,
+        n: usize,
+        root: *const c_char,
+        out: *mut c_char,
+        cap: usize,
+        outlen: *mut usize,
+        why: *mut c_char,
+        wcap: usize,
+    ) -> c_int;
+    pub fn nqdenvdiff(
+        a: *const c_char,
+        an: usize,
+        b: *const c_char,
+        bn: usize,
+        out: *mut c_char,
+        cap: usize,
+        outlen: *mut usize,
+        why: *mut c_char,
+        wcap: usize,
+    ) -> c_int;
     pub fn nqdpiece(
         elem: *const c_char,
         n: usize,
