@@ -120,6 +120,61 @@ holder of the key wrote it, not that the name is true, so give the key's
 SHA-256 (`c.key_sha256`) where people already know you, or let readers
 pin your public key.
 
+## Large files, KangarooTwelve, hooks and tokens
+
+Save this as `more.py`:
+
+```python
+import os
+import tempfile
+
+import noqtis
+from noqtis import data, sign
+
+# chunk digests of a large file, then the whole file checked against them
+d = tempfile.mkdtemp()
+with open(os.path.join(d, "big.bin"), "wb") as f:
+    f.write(bytes(range(256)) * 4096)
+data.chunks(d, "big.bin", 4096)
+print("whole file:", data.piece(d, "big.bin").ok)
+
+# KangarooTwelve of data given in pieces
+h = noqtis.KT(128)
+h.update(b"ab")
+h.update(b"c")
+print("kt128 in pieces:", h.digest() == noqtis.kt128(b"abc"))
+
+# the progress of a seal, through the hooks
+pk, sk = sign.keygen("ML-DSA-65")
+seen = []
+with noqtis.Hooks(progress=lambda stage, done, total: seen.append(stage)):
+    noqtis.seal(d, sk, pk)
+print("progress:", "hash" in seen)
+```
+
+It prints:
+
+```text
+whole file: True
+kt128 in pieces: True
+progress: True
+```
+
+- `data.chunks(dir, file, chunk)` records the SHA-256 of each `chunk`
+  bytes of the file. `data.piece(dir, file)` checks the whole file in
+  the capsule against them; with `piece=` and `off=` it checks a piece
+  fetched alone, from byte `off` on.
+- `noqtis.KT(128)` or `KT(256)` takes `update` any number of times and
+  `digest` once, with the customization string and the output length.
+- `noqtis.Hooks(progress=, stop=, tmp=, rng=)` sets the hooks for the
+  `with` block and sets the earlier ones back when it ends. `stop()`
+  returning true ends a seal or check with `StopError`, and a seal then
+  writes nothing. `rng` replaces the random source, for tests only.
+- `Token(module).seal(key, dir)` (`noqtis.token`) seals a folder with a
+  signature key kept on a PKCS #11 token, as `noqtis seal --token` does.
+  The key never leaves the token, and the signature is checked before
+  anything is written.
+
 ## Notes
 
 - `sign.Signer`, `kem.box` and `keyfile.read(..., passphrase=...)` stream
