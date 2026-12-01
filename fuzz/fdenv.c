@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Environment snapshots: the config reader (nqdenvcfg) and the snapshot
  * reader of nqdenvdiff and nqdenvlike, on any bytes. The first byte picks
  * which: 0 a config, which once accepted must also be taken by nqdenv;

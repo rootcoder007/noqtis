@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* The environment snapshot in the tool: `noqtis env` without a folder
  * prints one, `noqtis seal --env` writes one into the folder it seals,
  * and `noqtis check` shows the one a capsule holds and, with --env-diff,

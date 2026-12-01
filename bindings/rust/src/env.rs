@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Environment snapshots (noqtis-env-1, noqtis-env(5)): the machine
 //! results were made on. [`snapshot`] takes one, [`put`] writes one into
 //! a capsule folder as `noqtis.env.json` for a seal to cover ([`seal`]

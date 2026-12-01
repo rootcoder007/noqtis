@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* The environment snapshot, noqtis-env-1 (noqtis-env(5)): what machine a
  * capsule's files were made on, so that a reader can see it and compare
  * it with their own. On Linux it reads files: the host from
