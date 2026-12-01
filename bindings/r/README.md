@@ -1,6 +1,6 @@
 # noqtis <img src="man/figures/logo.png" align="right" height="139" alt="NOQTIS hex logo" />
 
-[![Website](https://img.shields.io/badge/website-noqtis.dev-12706b)](https://noqtis.dev/)
+[![Website](https://img.shields.io/badge/website-noqtis.dev-12706b)](https://www.noqtis.dev/)
 [![ci](https://github.com/rootcoder007/noqtis/actions/workflows/ci.yml/badge.svg)](https://github.com/rootcoder007/noqtis/actions/workflows/ci.yml)
 [![coverage](https://github.com/rootcoder007/noqtis/actions/workflows/cov.yml/badge.svg)](https://github.com/rootcoder007/noqtis/actions/workflows/cov.yml)
 [![R-CMD-check](https://github.com/rootcoder007/noqtis/actions/workflows/r.yml/badge.svg)](https://github.com/rootcoder007/noqtis/actions/workflows/r.yml)
@@ -49,7 +49,7 @@ proof confirms no guess of the others. `format = 1` and `format = 2`
 write the older formats for readers before 0.3.0.
 
 The guide, with signatures, KEMs and partial checks:
-https://noqtis.dev/guides/r/
+https://www.noqtis.dev/guides/r/
 
 ## Passphrase keys, streams and sealed files
 

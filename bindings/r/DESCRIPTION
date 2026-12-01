@@ -55,7 +55,7 @@ Description: Post-quantum signatures, key encapsulation and sealed records,
     values come from the operating system's random generator.
 License: MIT + file LICENSE | Apache License (== 2.0)
 Copyright: see file inst/COPYRIGHTS
-URL: https://noqtis.dev, https://rootcoder007.github.io/noqtis/,
+URL: https://www.noqtis.dev/, https://rootcoder007.github.io/noqtis/,
     https://github.com/rootcoder007/noqtis
 BugReports: https://github.com/rootcoder007/noqtis/issues
 Depends: R (>= 4.1)
