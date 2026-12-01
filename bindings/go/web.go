@@ -76,9 +76,9 @@ func (r *Response) Header(name string) string {
 // the certificate checked against the system's trust anchors or o.CA;
 // redirects on the same server only, never from https to http; an
 // http:// proxy when o.Proxy or o.Env asks for one; no cookie or
-// compression. The error is an *Error whose Why is the
-// client's reason (ErrIO for the name, connection or a timeout,
-// ErrVerify for the certificate, ...).
+// compression. The error is an *Error whose Why is the client's reason
+// (ErrIO for the name, connection or a timeout, ErrVerify for the
+// certificate, ...).
 func Request(url string, o *RequestOpts) (*Response, error) {
 	if o == nil {
 		o = &RequestOpts{}

@@ -138,12 +138,13 @@ for _, row := range r.Failed() {
 // FAIL file report.txt: size differs
 ```
 
-- `Check` returns a `*Report` (`Code`, `Rows` of `Check`, `OK`,
-  `Detail`) also when the capsule fails; `Report.OK()` is true only when
+- `Check` returns a `*Report` (`Code`, and `Rows` of `Row{Check, OK,
+  Detail}`) also when the capsule fails; `Report.OK()` is true only when
   every check passed. A nil `*CheckOpts` (or a nil `Trust`) accepts the
   key in the seal, and the `key` row says so. `CheckOpts` also takes TSA
-  `Anchors` (DER), `Only` (a partial check: `Partial()` then says only some files were checked), `Lineage` (folders to find
-  a format 3 or 2 capsule's inputs in) and key statements (`Stmts`).
+  `Anchors` (DER), `Only` (a partial check: `Partial()` then says only
+  some files were checked), `Lineage` (folders to find a format 3 or 2
+  capsule's inputs in) and key statements (`Stmts`).
 - `Seal` seals in format 3 with fresh salts and no inputs; `Seal1`
   writes format 1, as `Seal` did before 0.3.0, for older readers.
 - `Seal3(dir, alg, sk, pk, meta, inputs, saltKey)` seals in format 3 (a
@@ -179,12 +180,13 @@ with the one its holder published, or pass the key.
 
 `ReadKey`, `WriteKey`, `EncodeKey` and `DecodeKey` read and write the
 text key files `noqtis keygen` makes (`noqtis-key-1 <alg> <pub|sec>`,
-then base64), as strictly as the command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`: the
-version 2 container of `SxMake`, which holds the key with an
-integrity value. Reading the file gives that container back. Every
-signing function takes it in place of the key and checks it again
-after signing, so a change to any stored byte of the key is refused
-rather than signed with. A version 1 file still reads, as the key.
+then base64), as strictly as the command-line tool reads them. A
+signature secret key is written as `noqtis-key-2 <alg> sec`: the
+version 2 container of `SxMake`, which holds the key with an integrity
+value. Reading the file gives that container back. Every signing
+function takes it in place of the key and checks it again after
+signing, so a key with any stored byte changed gives `ErrFault` and no
+signature. A version 1 file still reads, as the key.
 
 ```go
 k, err := noqtis.ReadKey("me", "sec")        // *Key{Alg, Kind, Key}
@@ -232,15 +234,16 @@ out, _ := os.Create("big.csv.nqk")
 err = noqtis.Box("ML-KEM-768", kemPK, in, out, nil, 0)
 ```
 
-`PWEnc2(KDFPBKDF2, pw, sk, ad, 0, 0, 0)` gives the protected key (noqtis-pwkey-1, the body of such a key file) under PBKDF2-HMAC-SHA-256
+`PWEnc2(KDFPBKDF2, pw, sk, ad, 0, 0, 0)` gives the protected key
+(noqtis-pwkey-1, the body of such a key file) under PBKDF2-HMAC-SHA-256
 (600000 iterations) instead of Argon2id; `PWDec` reads both.
 
 `NewVerifier`, `NewHasher`, `NewBoxer` and `NewUnboxer` are the other
 streams (`io.Writer`s where they take bytes); `KSeal` and `KOpen` a
 message; `Mu`, `SignMu` and `VerifyMu` ML-DSA with an external mu;
-`Blake2b`, `Argon2id`, `PBKDF2`, `CTEq` and `Wipe` the primitives. `SealWhy`,
-`TSReq`, `TSPut`, `ERSReq`, `ERSPut`, `Rotate`, `Revoke`, `Expire`, `DSSE` and
-`DSSEVerify` reach the rest of the capsule functions; `SchemaCheckElem`,
+`Blake2b`, `Argon2id`, `PBKDF2`, `CTEq` and `Wipe` the primitives.
+`SealWhy`, `TSReq`, `TSPut`, `ERSReq`, `ERSPut`, `Rotate`, `Revoke`,
+`Expire`, `DSSE` and `DSSEVerify` reach the rest of the capsule functions; `SchemaCheckElem`,
 `Synth`, `Calibrate`, `Chunks`, `Piece`, `Whole`, `Commit`, `Reveal`,
 `Commitment`, `Cite`, `DataReport`, `Pack`, `Unpack`, `CheckPack`,
 `Chain` and `Env` the rest of the data layer (`Env` takes the modules
@@ -279,10 +282,15 @@ TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
 anchors or a given bundle; on macOS the Keychain's trust settings
 give the system's roots. Redirects stay on the same server and never
 go from https to http, and one deadline bounds the whole request.
-`RequestOpts.Proxy`, `NoProxy` and `Env` set an http:// proxy: CONNECT for https, with the
-server's certificate checked as without a proxy, and the environment
-read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
-`docs/security.md` of the repository.
+`RequestOpts.Proxy`, `NoProxy` and `Env` set an http:// proxy: CONNECT
+for https, with the server's certificate checked as without a proxy,
+and the environment read only when asked. There are no cookies and no
+compression. See the guide `docs/guides/web.md` and `docs/security.md`
+of the repository.
+
+The raw TLS connection under `Request` (`nqtlnew(3)`) is not offered:
+it needs two I/O callbacks per connection, and `Request` already
+covers HTTPS.
 
 ```go
 r, err := noqtis.Request("https://data.police.uk/api/forces",
@@ -318,8 +326,8 @@ by code.
   `nq_*.c` files include it, one per source file; `sh tools/vendor.sh`
   makes them again after a change to the library, and CI fails when they
   are out of date.
-- Secret keys and shared secrets are plain `[]byte`: overwrite them
-  yourself when that matters.
+- Secret keys and shared secrets are plain `[]byte`: clear them with
+  `Wipe` when that matters.
 
 Licensed under MIT OR Apache-2.0, at your option.
 

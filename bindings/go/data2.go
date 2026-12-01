@@ -88,7 +88,7 @@ func wtext(f func(o *C.char, cp C.size_t, n *C.size_t, w *C.char) C.int) (string
 
 // Calibrate calibrates the drift warnings of file's summary on files,
 // CSV files known not to have drifted from it, and records the result:
-// Drift then warns only beyond what they showed. The element.
+// Drift then warns only beyond what they showed. It returns the element.
 func Calibrate(dir, file string, files []string, o *CSVOpts) (string, error) {
 	var e string
 	err := withrec(dir, false, func(m *cmem, d *C.char, r *C.nqdrec) error {
@@ -123,8 +123,8 @@ func Calibrate(dir, file string, files []string, o *CSVOpts) (string, error) {
 }
 
 // Chunks records the SHA-256 of each chunk bytes (1,024 to 2^30) of the
-// large file, so that a piece of it can be checked alone (Piece). The
-// element.
+// large file, so that a piece of it can be checked alone (Piece). It
+// returns the element.
 func Chunks(dir, file string, chunk uint64) (string, error) {
 	var e string
 	err := withrec(dir, true, func(m *cmem, d *C.char, r *C.nqdrec) error {
@@ -545,7 +545,7 @@ func dsha(dir, f string) ([]byte, C.int, error) {
 // Env records the environment in the record's "env", as noqtis env does
 // (os, arch, noqtis, locale, tz, the lock files at the top of dir with
 // their SHA-256, the rng and its seed), with the Go runtime: its version
-// and the packages. The element.
+// and the packages. It returns the element.
 func Env(dir string, o *EnvOpts) (string, error) {
 	if o == nil {
 		o = &EnvOpts{}
