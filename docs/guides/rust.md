@@ -153,6 +153,71 @@ your public key. `card::verify` returns `Ok(None)` for a card that does
 not verify or is for another key, and an error of kind `Decode` for
 input that is not a card.
 
+## Large files, KangarooTwelve, hooks and tokens
+
+```rust
+use noqtis::hooks::{self, Hooks, Stage};
+use noqtis::{cap, data, sign, Kt};
+use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // chunk digests of a large file, then the whole file checked against them
+    let d = std::env::temp_dir().join("noqtis-rust-big");
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d)?;
+    fs::write(d.join("big.bin"), b"0123456789abcdef".repeat(65536))?;
+    data::chunks(&d, "big.bin", 4096)?;
+    println!("whole file: {}", data::whole(&d, "big.bin")?.ok());
+
+    // KangarooTwelve of data given in pieces
+    let mut k = Kt::new(128)?;
+    k.update(b"ab")?;
+    k.update(b"c")?;
+    let same = k.finish(b"", 32)? == noqtis::kt128(b"abc", b"", 32)?;
+    println!("kt128 in pieces: {same}");
+
+    // the progress of a seal, through the hooks
+    let (pk, sk) = sign::keygen("ML-DSA-65", None)?;
+    let seen = Arc::new(AtomicBool::new(false));
+    let s = seen.clone();
+    let h = Hooks {
+        progress: Some(Box::new(move |stage, _, _| {
+            if matches!(stage, Stage::Hash) {
+                s.store(true, Ordering::Relaxed);
+            }
+        })),
+        ..Hooks::default()
+    };
+    hooks::with(h, || cap::seal(&d, "ML-DSA-65", &sk, &pk, None))?;
+    println!("progress: {}", seen.load(Ordering::Relaxed));
+    fs::remove_dir_all(&d)?;
+    Ok(())
+}
+```
+
+```text
+whole file: true
+kt128 in pieces: true
+progress: true
+```
+
+- `data::chunks(dir, file, chunk)` records the SHA-256 of each `chunk`
+  bytes of the file. `data::whole(dir, file)` checks the whole file in
+  the capsule against them, and `data::piece` a piece fetched alone,
+  from byte `off` on.
+- `Kt::new(128)` or `Kt::new(256)` takes `update` any number of times;
+  `finish(custom, n)` ends the hash.
+- `hooks::with(h, f)` runs `f` with the hooks of `h` set and sets the
+  earlier ones back. `stop` returning `true` ends a seal or check with
+  the code `Stopped`, and a seal then writes nothing. `rng` replaces the
+  random source, for tests only.
+- `Token::seal` (`noqtis::token`) seals a folder with a signature key
+  kept on a PKCS #11 token, as `noqtis seal --token` does. The key never
+  leaves the token, and the signature is checked before anything is
+  written.
+
 ## Notes
 
 - `sign::Signer`, `kem::enbox` and `keyfile::readp` stream signatures, seal
