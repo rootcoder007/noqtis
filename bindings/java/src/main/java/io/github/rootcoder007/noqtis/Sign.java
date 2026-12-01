@@ -38,8 +38,7 @@ public final class Sign {
    * @param prehash a hash name ("SHA-512", "SHAKE256", ...) for HashML-DSA
    *     / HashSLH-DSA (Ed25519ph for Ed25519), or null; the message is
    *     still the message, hashed inside
-   * @param rnd the per-signature randomness, explicitly (sign only), or
-   *     null
+   * @param rnd the per-signature randomness, explicitly (sign only), or null
    */
   public record Opts(byte[] ctx, boolean deterministic, String prehash, byte[] rnd) {
     /**

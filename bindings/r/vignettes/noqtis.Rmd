@@ -97,8 +97,8 @@ attr(nqcheck(d2, k$pk, lineage = g), "ok")
 ```
 
 `nqrotate()`, `nqrevoke()` and `nqexpire()` write key statements that
-`nqcheck(keys = )` follows, and `nqdsse()` signs a DSSE envelope, the wrapper in-toto and
-SLSA use.
+`nqcheck(keys = )` follows, and `nqdsse()` signs a DSSE envelope, the
+wrapper in-toto and SLSA use.
 
 ## Randomness
 
