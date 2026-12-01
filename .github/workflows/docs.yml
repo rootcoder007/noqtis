@@ -152,6 +152,18 @@ jobs:
           needs: website
       - name: build
         run: |
+          # the site's home is the README with its noqtis.dev links made
+          # live: the README itself links GitHub Pages, as CRAN's URL check
+          # cannot reach noqtis.dev, and on this site that badge would point
+          # at the page it is on
+          sed -e 's|(https://rootcoder007.github.io/noqtis/)$|(https://noqtis.dev/)|' \
+            -e 's|^`www.noqtis.dev/guides/r/`$|[noqtis.dev/guides/r](https://noqtis.dev/guides/r/).|' \
+            bindings/r/README.md > bindings/r/pkgdown/index.md
+          grep -q '](https://noqtis.dev/)' bindings/r/pkgdown/index.md
+          grep -q '](https://noqtis.dev/guides/r/)' bindings/r/pkgdown/index.md
+          if grep -q 'rootcoder007.github.io/noqtis/)' bindings/r/pkgdown/index.md; then
+            echo "pkgdown/index.md still links this site" >&2; exit 1
+          fi
           Rscript -e 'pkgdown::build_site_github_pages("bindings/r", dest_dir = "../../rsite", new_process = FALSE, install = FALSE)'
           cp bindings/r/pkgdown/404.html rsite/404.html
           test -f rsite/index.html
