@@ -37,6 +37,7 @@ from ._err import (
     VerifyError,
 )
 
+#: the version of the bundled library, which is the package's version
 __version__: str = _c.version()
 
 # a newer release, said in an interactive session when asked for (see _upd)
@@ -334,10 +335,10 @@ def seal(dir: PathLike, sk: Bytes, pk: Bytes,
     ``format=2`` writes the same tree without salts (a proof lets a guess
     of another file be confirmed), and ``format=1`` a flat manifest with
     no tree, both for readers older than 0.3.0.
-    ``inputs`` (formats 3 and 2) records the capsules this
-    one was made from: each a capsule folder (named by its last
-    component) or a ``(name, folder)`` pair, or ``(name, id)`` with the
-    32-byte id from ``capid``. Check the inputs before you name them;
+    ``inputs`` (formats 3 and 2) records the capsules this one was made
+    from: each a capsule folder (named by its last component) or a
+    ``(name, folder)`` pair, or ``(name, id)`` with the 32-byte id from
+    ``capid``. Check the inputs before you name them;
     ``check(lineage=...)`` follows them back."""
     s, p = buf(sk, "sk"), buf(pk, "pk")
     a = _salg(s, p) if alg is None else find(alg, "sign")
@@ -634,7 +635,7 @@ def sivenc(key: Bytes, data: Bytes, ad: Iterable[Bytes] = ()) -> bytes:
 
 
 def sivdec(key: Bytes, data: Bytes, ad: Iterable[Bytes] = ()) -> bytes:
-    """The plaintext of ``sivenc``; ``NoqtisError`` (VRFY) when the key,
+    """The plaintext of ``sivenc``; VerifyError when the key,
     the associated strings or the data are not the ones encrypted."""
     return _c.siv(True, buf(key, "key"), _ads(ad), buf(data, "data"))
 
@@ -648,7 +649,7 @@ def gsivenc(key: Bytes, nonce: Bytes, data: Bytes, ad: Bytes = b"") -> bytes:
 
 
 def gsivdec(key: Bytes, nonce: Bytes, data: Bytes, ad: Bytes = b"") -> bytes:
-    """The plaintext of ``gsivenc``; ``NoqtisError`` (VRFY) when the key,
+    """The plaintext of ``gsivenc``; VerifyError when the key,
     the nonce, the associated data or the data are not the ones
     encrypted."""
     return _c.gsiv(True, buf(key, "key"), buf(nonce, "nonce"), buf(ad, "ad"),
@@ -907,8 +908,8 @@ def chain(dirs: Iterable[PathLike], pk: Optional[Bytes] = None,
           ) -> Tuple[Report, Optional[bytes]]:
     """Checks an append-only chain of capsules, oldest first (each sealed
     in format 3 or 2 with the one before as its only input, all by the
-    first one's key): the report ("link", "key" and "head" rows) and the last
-    capsule's id when every row passed, else None."""
+    first one's key): the report ("link", "key" and "head" rows) and the
+    last capsule's id when every row passed, else None."""
     anc = tuple(buf(x, "anchor") for x in (anchors or ()))
     (code, rows), head = _c.dchain(_dirs(list(dirs), "dirs"),
                                    None if pk is None else buf(pk, "pk"),

@@ -123,8 +123,9 @@ noqtis.check("results/", pk, proof=proof).ok           # and the files
 this one was made from, by id (`noqtis.capid(dir)`, 32 bytes);
 `check(dir, pk, lineage=["raw/", "clean/"])` finds each input among those
 folders and checks it, to 64 levels. `check(dir, pk, only=["a.csv"])`
-checks just those files: a "partial" row and `Report.partial` say so, and `ok` is then about those files only. `noqtis.files(dir)`
-lists what the manifest holds, `File(path, size, sha256)`, with nothing
+checks just those files: a "partial" row and `Report.partial` say so,
+and `ok` is then about those files only. `noqtis.files(dir)` lists what
+the manifest holds, `File(path, size, sha256)`, with nothing
 checked.
 
 ### Key statements
@@ -177,12 +178,13 @@ raises `DecodeError` for text that is not an envelope.
 
 `noqtis.keyfile` reads and writes the text key files `noqtis keygen`
 makes (`noqtis-key-1 <alg> <pub|sec>`, then base64), as strictly as the
-command-line tool reads them. A signature secret key is written as `noqtis-key-2 <alg> sec`: the
-version 2 container of `noqtis.sign.sxmake`, which holds the key with an
-integrity value. Reading the file gives that container back. Every
-signing function takes it in place of the key and checks it again
-after signing, so a change to any stored byte of the key is refused
-rather than signed with. A version 1 file still reads, as the key.
+command-line tool reads them. A signature secret key is written as
+`noqtis-key-2 <alg> sec`: the version 2 container of
+`noqtis.sign.sxmake`, which holds the key with an integrity value.
+Reading the file gives that container back. Every signing function takes
+it in place of the key and checks it again after signing, so a key with
+any stored byte changed raises `FaultError` and gives no signature. A
+version 1 file still reads, as the key.
 
 ```python
 from noqtis import keyfile
@@ -220,7 +222,8 @@ with open("big.csv", "rb") as src, open("big.csv.nqk", "wb") as dst:
 sealed = kem.seal("ML-KEM-768", pk, b"a hidden list")
 ```
 
-`keyfile.pwenc2(keyfile.KDF_PBKDF2, passphrase, sk)` gives the protected key (noqtis-pwkey-1, the body of such a key file) under
+`keyfile.pwenc2(keyfile.KDF_PBKDF2, passphrase, sk)` gives the protected
+key (noqtis-pwkey-1, the body of such a key file) under
 PBKDF2-HMAC-SHA-256 (600000 iterations) instead of Argon2id;
 `keyfile.pwdec` reads both.
 
@@ -268,10 +271,14 @@ TLS 1.3, or TLS 1.2 (ECDHE with an AEAD only) for a server without
 anchors or a given bundle; on macOS the Keychain's trust settings
 give the system's roots. Redirects stay on the same server and never
 go from https to http, and one deadline bounds the whole request.
-`proxy=`, `no_proxy=` and `env=True` set an http:// proxy: CONNECT for https, with the
-server's certificate checked as without a proxy, and the environment
-read only when asked. There are no cookies and no compression. See the guide `docs/guides/web.md` and
-`docs/security.md` of the repository.
+`proxy=`, `no_proxy=` and `env=True` set an http:// proxy: CONNECT for
+https, with the server's certificate checked as without a proxy, and
+the environment read only when asked. There are no cookies and no
+compression. See the guide `docs/guides/web.md` and `docs/security.md`
+of the repository.
+
+The raw TLS connection under `noqtis.web` (`nqtlnew(3)`) is not offered:
+it needs two I/O callbacks per connection, and `noqtis.web` covers HTTPS.
 
 ```python
 from noqtis import web
@@ -298,7 +305,8 @@ own memory.
 Every failure raises a subclass of `noqtis.NoqtisError`, one per library
 error code: `ArgError`, `BufError`, `VerifyError`, `DecodeError`,
 `RandError`, `MemError`, `FileError`, `UnsupportedError`, `LimitError`,
-`StateError`, `FaultError`, `SelfTestError`, `StopError`. Each has `.code`, the library's `NQE*` value.
+`StateError`, `FaultError`, `SelfTestError`, `StopError`. Each has
+`.code`, the library's `NQE*` value.
 
 ## Notes
 

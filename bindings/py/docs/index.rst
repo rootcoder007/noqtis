@@ -15,8 +15,9 @@ other dependency.
    pip install noqtis
 
 The topic pages follow the C manual pages and the R package's articles;
-every public function, class and constant has a page of its own under
-:doc:`api`, generated from the installed module.
+every public function and class has a page of its own under :doc:`api`,
+generated from the installed module, and each module's page lists its
+constants.
 
 .. toctree::
    :maxdepth: 1

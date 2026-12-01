@@ -6,7 +6,9 @@ trust anchors or the caller's, one HTTP/1.1 request, redirects followed
 on the same server and never from https to http; an http:// proxy when
 asked for (CONNECT for https). No cookie or compression. Nothing here
 touches the network until it is called, and nothing reads the
-environment unless ``env=True``.
+environment unless ``env=True``. The raw TLS connection under it
+(nqtlnew(3)) is not offered: it needs two I/O callbacks per connection,
+and ``request`` covers HTTPS.
 
 >>> from noqtis import web
 >>> r = web.get("https://data.ontario.ca/")      # doctest: +SKIP
@@ -82,7 +84,7 @@ def request(method: str, url: str, *, headers: Headers = None,
     (0: 64 MiB); ``redirects`` how many to follow (None: 5, 0: none).
     ``plain`` allows http://, ``any_host`` redirects to other hosts (the
     header lines then stay behind), ``tls13`` refuses TLS 1.2, ``ems``
-    TLS 1.2 without the extended master secret. ``proxy`` is an http://
+    refuses TLS 1.2 without the extended master secret. ``proxy`` is an http://
     proxy, ``http://[user:password@]host[:port]`` (port 1080 when none;
     "" for none): https goes through CONNECT, the origin's certificate
     checked as without it; the user name and password go to the proxy

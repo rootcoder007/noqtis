@@ -44,7 +44,9 @@ What it checks, on every connection, with no switch to turn a check off:
 
 Not done: SOCKS or TLS to a proxy, cookies, compression, HTTP/2,
 connection reuse, client certificates, names outside ASCII (give the
-``xn--`` form).
+``xn--`` form). The raw TLS connection under the client (``nqtlnew(3)``)
+is not offered: it needs two I/O callbacks per connection, and
+:func:`request` covers HTTPS.
 
 .. code-block:: python
 

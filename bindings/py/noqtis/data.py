@@ -131,8 +131,8 @@ def add(dir: PathLike, files: Iterable[str], url: Optional[str] = None,
 
 
 def put(dir: PathLike, member: str, element: Element) -> None:
-    """Adds an element to a member: "sources", "schemas", "stats" (the
-    one with the same path is replaced), "checks" (the same name),
+    """Adds an element to a member: "sources", "schemas", "stats",
+    "chunks" (the one with the same path is replaced), "checks" (the same name),
     "steps", "commits" (appended), or sets "env" or "cite"."""
     _c.dput(path(dir), member, _js(element))
 

@@ -14,3 +14,8 @@ the data layer, is imported on its own (``from noqtis import data``), as
 
    noqtis
    noqtis.data
+
+The package's version:
+
+.. autodata:: noqtis.__version__
+   :no-value:

@@ -34,9 +34,8 @@ def _data(x: Union[Bytes, str], what: str) -> bytes:
 def sign(alg: AlgLike, sk: Bytes, pk: Bytes, type: str,
          payload: Union[Bytes, str]) -> bytes:
     """A DSSE envelope (canonical JSON) of ``payload`` (bytes, or a str as
-    its UTF-8) with payloadType
-    ``type`` (1 to 255 printable ASCII bytes, no space, quote or
-    backslash), signed by the key pair (sk, pk) over the envelope's
+    its UTF-8) with payloadType ``type`` (1 to 255 printable ASCII bytes,
+    no space, quote or backslash), signed by the key pair (sk, pk) over the envelope's
     pre-authentication encoding; its keyid is the hex SHA-256 of pk. The
     signature is checked before the envelope is returned."""
     a = find(alg, "sign")

@@ -86,8 +86,7 @@ class Token:
 
     def login(self, slot: int, pin: Optional[str] = None) -> None:
         """Opens a session with the token in ``slot`` and, with a PIN,
-        logs the user in. Raises VerifyError for a wrong or locked
-        PIN."""
+        logs the user in. Raises VerifyError for a wrong or locked PIN."""
         _c.p11login(self._h, int(slot),
                     None if pin is None else pin.encode())
 
@@ -103,8 +102,7 @@ class Token:
                          data, ctx)
 
     def publickey(self, key: Key) -> bytes:
-        """The public key of ``key``, as sign.verify and kem.encap take
-        it."""
+        """The public key of ``key``, as sign.verify and kem.encap take it."""
         return self._use(0, key, b"", None)
 
     def sign(self, key: Key, msg: Bytes, ctx: Optional[Bytes] = None

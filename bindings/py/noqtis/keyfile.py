@@ -32,7 +32,10 @@ from . import _noqtis as _c
 from ._alg import KEMS, SIGS, Alg, Bytes, buf, path
 from ._err import ArgError, DecodeError, FileError, UnsupportedError
 
+#: the first word of a key file of version 1: a public key, a KEM secret
+#: key, or a signature secret key written before 0.3.0
 MAGIC = "noqtis-key-1"
+#: the first word of a signature secret key in the version 2 container
 MAGIC2 = "noqtis-key-2"
 """The first word of a signature secret key in the version 2 container."""
 _B64 = re.compile(rb"[A-Za-z0-9+/]*={0,2}")

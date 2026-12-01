@@ -41,9 +41,9 @@ some files belong to the capsule, and ``check(proof=...)`` verifies it,
 without the other files' names, sizes or digests and without letting a
 guess of them be confirmed. For :math:`n` files the audit path of one file
 (RFC 9162, section 2.1.3.1) holds at most :math:`\lceil \log_2 n \rceil`
-hashes. The salts are fresh at each
-seal; ``salt_key=`` (32 secret bytes) derives them instead, so that the
-same files and ``SOURCE_DATE_EPOCH`` give the same capsule. ``format=2``
+hashes. The salts are fresh at each seal; ``salt_key=`` (32 secret bytes)
+derives them instead, so that the same files and ``SOURCE_DATE_EPOCH``
+give the same capsule. ``format=2``
 writes the tree without salts and ``format=1`` a flat manifest, both for
 readers older than 0.3.0.
 
