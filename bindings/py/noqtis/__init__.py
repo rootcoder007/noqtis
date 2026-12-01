@@ -41,7 +41,7 @@ from ._err import (
 #: the version of the bundled library, which is the package's version
 __version__: str = _c.version()
 
-# a newer release, said in an interactive session when asked for (see _upd)
+# a newer release, said in an interactive session (see _upd)
 _upd.notify(__version__)
 
 __all__ = [

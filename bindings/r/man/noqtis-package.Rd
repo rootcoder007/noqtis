@@ -135,15 +135,15 @@ reports failed rows.
 
 \section{Notice of a newer release}{
 
-The package asks nothing of the network on its own. With
-\code{options(noqtis.update = TRUE)} before the package is attached, or the
-environment variable \code{NOQTIS_UPDATE_CHECK} set to anything, attaching
-it in an interactive session says in one line when a newer release
-exists. The page of the latest release is then asked for at most once
-a day, with a limit of two seconds, and the answer is kept in
-\code{tools::R_user_dir("noqtis", "cache")}; nothing is sent but that
-request, and a failure is silent. A session that is not interactive
-(a script, a check, a test) never asks.
+Attaching the package in an interactive session says in one line when a
+newer release exists, with the address to get it from. The page of the
+latest release is asked for at most once a day, with a limit of two
+seconds, and the answer is kept in \code{tools::R_user_dir("noqtis", "cache")}; nothing is sent but that request, nothing about the user or
+the session is collected, and a failure is silent. A session that is not
+interactive (a script, a check, a test) never asks.
+\code{options(noqtis.update = FALSE)} (in \code{.Rprofile}, say), or the
+environment variable \code{NOQTIS_NO_UPDATE_CHECK} set to anything, turns the
+notice off.
 }
 
 \references{
@@ -169,7 +169,6 @@ Gaborit, P., Aguilar-Melchor, C., Aragon, N. et al. (2026).
 \seealso{
 Useful links:
 \itemize{
-  \item \code{www.noqtis.dev}
   \item \url{https://rootcoder007.github.io/noqtis/}
   \item \url{https://github.com/rootcoder007/noqtis}
   \item Report bugs at \url{https://github.com/rootcoder007/noqtis/issues}

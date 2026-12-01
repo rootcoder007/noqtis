@@ -26,15 +26,15 @@ updget <- function(url = updurl) {
   )
 }
 
-# Is the notice off. It is, unless asked for by options(noqtis.update =
-# TRUE) or the variable NOQTIS_UPDATE_CHECK; and always in a session that
-# is not interactive, under the variable NOQTIS_NO_UPDATE_CHECK, or under
-# options(noqtis.update = FALSE).
+# Is the notice off. It is on in an interactive session; a session that is
+# not interactive never asks. options(noqtis.update = FALSE), the variable
+# NOQTIS_NO_UPDATE_CHECK set to anything, or NOQTIS_UPDATE_CHECK set to 0,
+# false, no or off turn it off.
 updoff <- function(live = interactive()) {
-  on <- isTRUE(getOption("noqtis.update")) ||
-    nzchar(Sys.getenv("NOQTIS_UPDATE_CHECK"))
-  !live || !on || nzchar(Sys.getenv("NOQTIS_NO_UPDATE_CHECK")) ||
-    isFALSE(getOption("noqtis.update"))
+  !live || isFALSE(getOption("noqtis.update")) ||
+    nzchar(Sys.getenv("NOQTIS_NO_UPDATE_CHECK")) ||
+    tolower(Sys.getenv("NOQTIS_UPDATE_CHECK")) %in%
+      c("0", "false", "no", "off")
 }
 
 # The text of the notice, or NULL. The answer and its time are kept in

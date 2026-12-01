@@ -23,15 +23,18 @@ test_that("when the notice is off", {
   op <- options(noqtis.update = NULL)
   Sys.unsetenv("NOQTIS_NO_UPDATE_CHECK")
   Sys.unsetenv("NOQTIS_UPDATE_CHECK")
-  # nothing is asked unless it is asked for
+  # on at the prompt, never in a script
   expect_true(updoff(FALSE))
-  expect_true(updoff(TRUE))
+  expect_false(updoff(TRUE))
   options(noqtis.update = TRUE)
   expect_false(updoff(TRUE))
   expect_true(updoff(FALSE))
+  # turned off by the option or by either variable
   options(noqtis.update = FALSE)
   expect_true(updoff(TRUE))
   options(noqtis.update = NULL)
+  Sys.setenv(NOQTIS_UPDATE_CHECK = "0")
+  expect_true(updoff(TRUE))
   Sys.setenv(NOQTIS_UPDATE_CHECK = "1")
   expect_false(updoff(TRUE))
   Sys.setenv(NOQTIS_NO_UPDATE_CHECK = "1")

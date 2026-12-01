@@ -39,8 +39,8 @@ in ``docs/security.md``. What follows is what matters for Python.
   :func:`gsivenc` to encrypt.
 - HQC follows a specification NIST selected but has not yet published as a
   standard; prefer ML-KEM where a standard is required.
-- The package makes no network request on its own. Only with the
-  environment variable ``NOQTIS_UPDATE_CHECK`` set does it ask, in an
-  interactive session, whether a newer release exists; and
-  :mod:`noqtis.web` connects only to the URL it is given
-  (:doc:`web`).
+- In an interactive session the package asks the release page, at most
+  once a day, whether a newer release exists, and says so in one line;
+  nothing is sent but that request. A script never asks, and
+  ``NOQTIS_NO_UPDATE_CHECK=1`` turns it off. :mod:`noqtis.web` connects
+  only to the URL it is given (:doc:`web`).
