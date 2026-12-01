@@ -84,17 +84,25 @@ ecdsa_secp256r1_sha256): the key read, the signature verified, and a
 changed signature, which must fail;
 .It
 ECDH over P-256 (RFC 8448, section 5): the client's public key and its
-shared secret with the server's share.
+shared secret with the server's share;
+.It
+FrodoKEM-640-AES and eFrodoKEM-640-SHAKE: a key pair and an
+encapsulation from fixed seeds, and the decapsulation;
+.It
+X-Wing and X448-FrodoKEM-976-SHAKE: a key pair and an encapsulation from
+fixed seeds, and the decapsulation.
 .El
 .Pp
-That is 25 tests; tests 7 to 24, from BLAKE2b on, each run the inputs
+That is 27 tests; tests 7 to 24, from BLAKE2b on, each run the inputs
 of the published vector named, so their stored answers are also the
 SHA-256 of the return codes and the published outputs.
 The answers of tests 0 to 4 and 6 were computed by this library when
 its test suite had checked the same functions against the NIST ACVP and
 KAT vectors, and that of test 5 (HQC-128) with the HQC reference
-implementation v5.1.0: they catch a build that differs from those, not
-an error the library always made.
+implementation v5.1.0; those of tests 25 and 26 by this library when its
+test suite had checked the same functions against the FrodoKEM known
+answers and the X-Wing vectors: they catch a build that differs from
+those, not an error the library always made.
 .Pp
 Not covered: SLH-DSA signing (only its key generation: one SLH-DSA-128f
 signature, which is masked, takes longer than the whole self-test),

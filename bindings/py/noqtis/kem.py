@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Key encapsulation: ML-KEM (FIPS 203) and HQC.
+"""Key encapsulation: ML-KEM (FIPS 203), HQC, FrodoKEM, X-Wing and the
+X25519 / X448 + FrodoKEM hybrids.
 
 >>> from noqtis import kem
 >>> pk, sk = kem.keygen("ML-KEM-768")
@@ -17,8 +18,9 @@ __all__ = ["CHUNK", "Boxer", "Unboxer", "box", "box_to", "decap", "encap",
 
 
 def keygen(alg: AlgLike, seed: Optional[Bytes] = None) -> Tuple[bytes, bytes]:
-    """A new key pair (pk, sk); with ``seed`` (d || z for ML-KEM) the
-    standard's deterministic one."""
+    """A new key pair (pk, sk); with ``seed`` (d || z for ML-KEM,
+    s || seedSE || z for FrodoKEM, the secret key itself for the hybrids)
+    the standard's deterministic one."""
     a = find(alg, "kem")
     return _c.kkg(a.id, opt(seed, "seed"))
 
@@ -39,10 +41,11 @@ def decap(alg: AlgLike, sk: Bytes, ct: Bytes) -> bytes:
     return _c.dec(a.id, buf(sk, "sk"), buf(ct, "ct"))
 
 
-# ---- a message or a stream sealed to an ML-KEM key ----
+# ---- a message or a stream sealed to a KEM key (not HQC or eFrodoKEM) ----
 
 def seal(alg: AlgLike, pk: Bytes, msg: Bytes, ctx: Bytes = b"") -> bytes:
-    """``msg`` sealed to the ML-KEM public key ``pk`` (noqtis-kseal-1):
+    """``msg`` sealed to the public key ``pk`` (noqtis-kseal-1) of an
+    ML-KEM, FrodoKEM, X-Wing or hybrid set:
     only the holder of the secret key opens it, with the same ``ctx``
     (at most 255 bytes)."""
     a = find(alg, "kem")

@@ -30,8 +30,12 @@ removed, and shows which key sealed it. NOQTIS is one C11 library with no
 dependencies, and a command-line tool. It implements ML-DSA (FIPS 204),
 SLH-DSA (FIPS 205), ML-KEM (FIPS 203), SHA-2 and SHA-3, byte-identical to
 the NIST test vectors, and HQC (experimental, matching its reference
-known-answer files). It has bindings for Python, JavaScript, R, Rust, Go
-and Java.
+known-answer files). For key encapsulation on plain, unstructured lattices
+it has FrodoKEM (ISO/IEC 18033-2 Amd 2, all twelve parameter sets, every
+reference known answer), and the hybrids X-Wing (X25519 with ML-KEM-768)
+and X25519 or X448 with FrodoKEM. The
+[KEM guide](docs/guides/kem-choice.md) says which to pick. It has bindings
+for Python, JavaScript, R, Rust, Go and Java.
 
 > An independent audit through OSTIF has been applied for, and is open for
 > [funding](https://app.lfx.dev/crowdfunding/initiatives/noqtis-security-audit-of-a-post-quantum-signing-and-provenance-library-in-c11).
@@ -74,7 +78,7 @@ and the [threat model](https://noqtis.dev/security/).
   authority's certificate expires or a hash weakens, so when a folder was
   sealed stays provable for decades.
 - **First-order masking**: ML-DSA signing, ML-KEM and HQC
-  decapsulation, SLH-DSA's secret-keyed hash and Ed25519 signing work on
+  decapsulation (FrodoKEM's is constant time, not masked), SLH-DSA's secret-keyed hash and Ed25519 signing work on
   two random shares of the key, checked by a simulated first-order power
   analysis (TVLA) in CI; no measurement on hardware has been made.
 - **Signatures checked before release**: with a key file of version 2
@@ -262,6 +266,9 @@ nqrepfree(rep);
 - The capsule format specification:
   [docs/spec/capsule.md](docs/spec/capsule.md); the data record format:
   [docs/spec/data.md](docs/spec/data.md).
+- Which key encapsulation to choose (structured or unstructured lattices,
+  codes, hybrids), and how to change it later:
+  [docs/guides/kem-choice.md](docs/guides/kem-choice.md).
 - Runnable examples: [docs/examples/](docs/examples/), compiled and run in CI.
 
 ## Contributing, security, citing
@@ -280,7 +287,9 @@ people's work.
 - The algorithms are those of NIST's FIPS 203 (ML-KEM), FIPS 204 (ML-DSA)
   and FIPS 205 (SLH-DSA), which standardise the designs of the
   CRYSTALS-Kyber, CRYSTALS-Dilithium and SPHINCS+ teams; HQC, by its
-  submitters to the NIST process; SHA-2 and SHA-3 (FIPS 180-4, FIPS 202);
+  submitters to the NIST process; FrodoKEM, by the FrodoKEM team, whose
+  reference implementation's known answers noqtis matches; X-Wing, by
+  Connolly, Schwabe and Westerbaan; SHA-2 and SHA-3 (FIPS 180-4, FIPS 202);
   and Ed25519 (RFC 8032; Bernstein, Duif, Lange, Schwabe and Yang).
 - The test vectors are NIST's, from the Automated Cryptographic Validation
   Protocol, and those of Project Wycheproof.

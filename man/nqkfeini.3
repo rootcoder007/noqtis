@@ -9,7 +9,7 @@
 .Nm nqkfdini ,
 .Nm nqkfdupd ,
 .Nm nqkfdfin
-.Nd seal a stream to an ML-KEM public key, chunk by chunk
+.Nd seal a stream to a KEM public key, chunk by chunk
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
 .Sh SYNOPSIS
@@ -94,8 +94,9 @@ AEAD is ChaCha20-Poly1305 (RFC 8439 section 2.8), its output the
 ciphertext then the 16-byte tag; HKDF is that of RFC 5869 with
 HMAC-SHA-256, no salt meaning 32 zero bytes; BE32 is 4 bytes, most
 significant first.
-The reader takes SHA3-256(ek) from its secret key, where ML-KEM keeps
-H(ek) (FIPS 203 Algorithm 16).
+The reader takes SHA3-256(ek) from its secret key, as
+.Xr nqkseal 3
+says.
 .Pp
 ML-KEM decapsulation with a key that is not the recipient's does not
 fail: it gives another shared secret (the implicit rejection of
@@ -174,7 +175,7 @@ is zeroed.
 The context is not open in this direction.
 .It Bq Er NQENOSUP
 .Fa alg
-is HQC.
+is HQC or eFrodoKEM.
 .El
 .Sh EXAMPLES
 Sealing a file to an ML-KEM-768 public key

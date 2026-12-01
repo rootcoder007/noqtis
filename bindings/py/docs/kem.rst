@@ -5,9 +5,14 @@ Key encapsulation
 
 .. currentmodule:: noqtis.kem
 
-:mod:`noqtis.kem` establishes a 32-byte shared secret with ML-KEM
-(FIPS 203) or HQC (the specification NIST selected for standardization,
-version 5.1) and seals messages and files to an ML-KEM public key.
+:mod:`noqtis.kem` establishes a shared secret with ML-KEM (FIPS 203),
+HQC (the specification NIST selected for standardization, version 5.1),
+FrodoKEM (ISO/IEC 18033-2 Amd 2, on plain lattices), X-Wing, or X25519
+or X448 with FrodoKEM, and seals messages and files to an ML-KEM,
+FrodoKEM, X-Wing or hybrid public key. ``noqtis.algs("kem")`` lists the
+names and sizes; the shared secret is 32 bytes, or 16 and 24 for
+FrodoKEM-640 and -976 and their hybrids. The repository's
+``docs/guides/kem-choice.md`` says which to pick.
 
 .. doctest::
 

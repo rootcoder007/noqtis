@@ -11,7 +11,7 @@
 .Nm nqkmdini ,
 .Nm nqkmdupd ,
 .Nm nqkmdfin
-.Nd a stream sealed to several ML-KEM public keys, signed or not
+.Nd a stream sealed to several KEM public keys, signed or not
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
 .Sh SYNOPSIS
@@ -157,8 +157,9 @@ FIPS 205 for ML-DSA and SLH-DSA, Ed25519ctx of RFC 8032 for Ed25519, and
 for the hybrids the context of each part described in
 .Xr nqsign 3 .
 A reader finds its entry by a_j and the 8 bytes of h_j, which it takes
-from its secret key (ML-KEM's decapsulation key holds H(ek), FIPS 203
-Algorithm 16), and tries only the first entry that matches.
+from its secret key as
+.Xr nqkseal 3
+says, and tries only the first entry that matches.
 .Ss Sealing
 .Fn nqkmhlen
 gives in
@@ -308,8 +309,10 @@ From
 a number of recipients, a header length or a chunk size out of range.
 The 2^32nd chunk of a stream.
 .It Dv NQENOSUP
-A KEM that is not ML-KEM, or a signature algorithm this library does
-not know.
+A KEM that
+.Xr nqkseal 3
+does not take (HQC, eFrodoKEM), or a signature algorithm this library
+does not know.
 .It Dv NQESTATE
 A context used out of order, or after its stream ended.
 .It Dv NQEMEM

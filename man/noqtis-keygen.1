@@ -50,9 +50,11 @@ When a file of that name exists, its raw bytes (1 to 256) are the seed;
 otherwise the argument must be an even number of hex digits.
 The seed must have the standard's length: 32 bytes (xi) for ML-DSA;
 3n bytes (SK.seed || SK.prf || PK.seed) for SLH-DSA, that is 48, 72 or 96;
-64 bytes (d || z) for ML-KEM; 32 bytes for HQC; 32 bytes (the private
-key) for Ed25519; 64 bytes (the ML-DSA xi, then the Ed25519 private key)
-for a hybrid.
+64 bytes (d || z) for ML-KEM; 32 bytes for HQC; s || seedSE || z for
+FrodoKEM (64, 88 or 112 bytes; 48, 64 or 80 for eFrodoKEM); the secret
+key itself for X-Wing (32 bytes) and the FrodoKEM hybrids (64, 96 or 112);
+32 bytes (the private key) for Ed25519; 64 bytes (the ML-DSA xi, then the
+Ed25519 private key) for a signature hybrid.
 For HQC the seed is also the secret key, and the same seed gives
 another key pair than it did before noqtis 0.3.0 (HQC specification 5.1
 in place of 5.0).

@@ -253,8 +253,17 @@ prints them, without regard to case:
 (post-quantum signatures, the last three hybrid),
 .Cm Ed25519
 (classical, not for seals) and
-.Cm ML-KEM-512 , ML-KEM-768 , ML-KEM-1024 , HQC-128 , HQC-192 , HQC-256
-(key encapsulation).
+.Cm ML-KEM-512 , ML-KEM-768 , ML-KEM-1024 , HQC-128 , HQC-192 , HQC-256 ,
+.Cm FrodoKEM-640-AES , FrodoKEM-640-SHAKE , FrodoKEM-976-AES ,
+.Cm FrodoKEM-976-SHAKE , FrodoKEM-1344-AES , FrodoKEM-1344-SHAKE ,
+the same six as
+.Cm eFrodoKEM ,
+.Cm X-Wing , X25519-FrodoKEM-640-SHAKE , X448-FrodoKEM-976-SHAKE
+and
+.Cm X448-FrodoKEM-1344-SHAKE
+(key encapsulation; the last four hybrid).
+.Nm box
+takes every KEM key but HQC and eFrodoKEM keys.
 .Ss Key files
 A key file is text: one header line, then the key bytes in the standard's
 own encoding (FIPS 203, 204, 205; HQC version 5.1) as base64 (RFC 4648, with

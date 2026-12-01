@@ -11,7 +11,7 @@
 .Nm nqksize ,
 .Nm nqkname ,
 .Nm nqkfind
-.Nd ML-KEM and HQC key encapsulation
+.Nd ML-KEM, HQC, FrodoKEM and hybrid key encapsulation
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
 .Sh SYNOPSIS
@@ -59,10 +59,13 @@ libnoqtis, \-lnoqtis
 .Fn nqkfind "const char *name" "nqkalg *alg"
 .Sh DESCRIPTION
 A key encapsulation mechanism lets anyone with a public key make a
-ciphertext and a 32-byte shared secret, which only the holder of the
-secret key can recover from the ciphertext.
-noqtis provides ML-KEM (FIPS 203) and HQC (the HQC specification,
-version 5.1 of 2026-11-09).
+ciphertext and a shared secret (16 to 32 bytes), which only the holder of
+the secret key can recover from the ciphertext.
+noqtis provides ML-KEM (FIPS 203), HQC (the HQC specification,
+version 5.1 of 2026-11-09), FrodoKEM and eFrodoKEM (ISO/IEC
+18033-2:2006/Amd 2:2026, the FrodoKEM standardization proposal of
+2025-09-29), X-Wing (draft-connolly-cfrg-xwing-kem-11) and three hybrids
+of X25519 or X448 with FrodoKEM.
 HQC is experimental: NIST selected it in March 2025 but its standard is
 not final, and the final one may differ in its encoding; keys,
 ciphertexts and secrets made now may then not interoperate.
@@ -81,7 +84,41 @@ names the parameter set:
 .It Dv NQHQC128 Ta HQC-128 Ta 2241 Ta 32 Ta 4433 Ta 32
 .It Dv NQHQC192 Ta HQC-192 Ta 4514 Ta 32 Ta 8978 Ta 32
 .It Dv NQHQC256 Ta HQC-256 Ta 7237 Ta 32 Ta 14421 Ta 32
+.It Dv NQFR640A Ta FrodoKEM-640-AES Ta 9616 Ta 19888 Ta 9752 Ta 16
+.It Dv NQFR640S Ta FrodoKEM-640-SHAKE Ta 9616 Ta 19888 Ta 9752 Ta 16
+.It Dv NQFR976A Ta FrodoKEM-976-AES Ta 15632 Ta 31296 Ta 15792 Ta 24
+.It Dv NQFR976S Ta FrodoKEM-976-SHAKE Ta 15632 Ta 31296 Ta 15792 Ta 24
+.It Dv NQFR1344A Ta FrodoKEM-1344-AES Ta 21520 Ta 43088 Ta 21696 Ta 32
+.It Dv NQFR1344S Ta FrodoKEM-1344-SHAKE Ta 21520 Ta 43088 Ta 21696 Ta 32
+.It Dv NQEFR640A Ta eFrodoKEM-640-AES Ta 9616 Ta 19888 Ta 9720 Ta 16
+.It Dv NQEFR640S Ta eFrodoKEM-640-SHAKE Ta 9616 Ta 19888 Ta 9720 Ta 16
+.It Dv NQEFR976A Ta eFrodoKEM-976-AES Ta 15632 Ta 31296 Ta 15744 Ta 24
+.It Dv NQEFR976S Ta eFrodoKEM-976-SHAKE Ta 15632 Ta 31296 Ta 15744 Ta 24
+.It Dv NQEFR1344A Ta eFrodoKEM-1344-AES Ta 21520 Ta 43088 Ta 21632 Ta 32
+.It Dv NQEFR1344S Ta eFrodoKEM-1344-SHAKE Ta 21520 Ta 43088 Ta 21632 Ta 32
+.It Dv NQXWING Ta X-Wing Ta 1216 Ta 32 Ta 1120 Ta 32
+.It Dv NQXFR640 Ta X25519-FrodoKEM-640-SHAKE Ta 9648 Ta 64 Ta 9784 Ta 16
+.It Dv NQXFR976 Ta X448-FrodoKEM-976-SHAKE Ta 15688 Ta 96 Ta 15848 Ta 24
+.It Dv NQXFR1344 Ta X448-FrodoKEM-1344-SHAKE Ta 21576 Ta 112 Ta 21752 Ta 32
 .El
+.Pp
+FrodoKEM rests on learning with errors over plain (unstructured)
+lattices; ML-KEM on module lattices; HQC on codes.
+The AES and SHAKE sets of FrodoKEM differ only in how the public matrix
+A is made from its seed.
+An eFrodoKEM public key must see fewer than 2^8 ciphertexts, as its
+specification requires; the sealed formats
+.Pq Xr nqkseal 3
+refuse it.
+X-Wing combines X25519 and ML-KEM-768 as its draft defines.
+The FrodoKEM hybrids are noqtis's instances of the UG framework of
+draft-irtf-cfrg-hybrid-kems-12 (no document defines a FrodoKEM hybrid):
+the secret key is a seed of 64, 96 or 112 bytes that SHAKE256 expands to
+the FrodoKEM seed and the X25519 or X448 scalar, and the shared secret is
+SHAKE256 of both secrets, both ciphertexts, both public keys and the
+label "noqtis-UG-" followed by the name, to the length of FrodoKEM's.
+A peer's point of small order is not refused, as in X-Wing: that part's
+secret is then zero.
 .Pp
 .Fn nqksize
 stores the sizes in
@@ -107,7 +144,9 @@ makes a key pair from the random source
 .Pq Xr nqrand 3 .
 .Fn nqkkgd
 makes it from the standard's seed: 64 bytes (d || z) for ML-KEM, 32 bytes
-for HQC.
+for HQC, s || seedSE || z for FrodoKEM (64, 88 or 112 bytes; 48, 64 or
+80 for eFrodoKEM), and the secret key itself for the hybrids (32 bytes for
+X-Wing).
 An ML-KEM secret key holds the public key:
 .Bd -literal -offset indent
 sk = dk_PKE || pk || H(pk) || z            (FIPS 203, Algorithm 16)
@@ -129,8 +168,11 @@ and the shared secret to
 .Fn nqencd
 takes the encapsulation randomness from
 .Fa seed
-instead, for test vectors: the 32-byte m for ML-KEM, and m || salt for
-HQC (32, 40 or 48 bytes for HQC-128, -192, -256).
+instead, for test vectors: the 32-byte m for ML-KEM, m || salt for
+HQC (32, 40 or 48 bytes for HQC-128, -192, -256), u || salt for FrodoKEM
+(48, 72 or 96 bytes; u alone, 16, 24 or 32 bytes, for eFrodoKEM), and for
+the hybrids the post-quantum part's seed followed by the ephemeral scalar
+(64 bytes for X-Wing; 80, 128 or 152 for the FrodoKEM hybrids).
 For ML-KEM the public key is checked as FIPS 203 section 7.2 requires
 (every coefficient below q = 3329); for HQC, the bits of its last byte
 past the length n of the vector must be zero.
@@ -316,6 +358,33 @@ that the C computes those models is checked by tests, not proved.
 .%T Hamming Quasi-Cyclic (HQC), specification, version 5.1
 .%U https://pqc-hqc.org/doc/hqc_specifications_v5.1.pdf
 .%D November 9, 2026
+.Re
+.Rs
+.%T FrodoKEM: Learning With Errors Key Encapsulation, preliminary standardization proposal
+.%Q FrodoKEM team
+.%U https://frodokem.org/files/FrodoKEM_standard_proposal_20250929.pdf
+.%D September 29, 2025
+.Re
+.Rs
+.%T ISO/IEC 18033-2:2006/Amd 2:2026, Information technology \(em Security techniques \(em Encryption algorithms \(em Part 2: Asymmetric ciphers, Amendment 2 (FrodoKEM)
+.%Q ISO/IEC
+.%D 2026
+.Re
+.Rs
+.%A D. Connolly
+.%A P. Schwabe
+.%A B. E. Westerbaan
+.%T X-Wing: general-purpose hybrid post-quantum KEM
+.%R draft-connolly-cfrg-xwing-kem-11
+.%D September 23, 2026
+.Re
+.Rs
+.%A D. Connolly
+.%A R. Barnes
+.%A P. Grubbs
+.%T Hybrid PQ/T Key Encapsulation Mechanisms
+.%R draft-irtf-cfrg-hybrid-kems-12
+.%D July 6, 2026
 .Re
 .Sh CAVEATS
 noqtis 0.3.0 follows HQC specification 5.1; earlier releases followed

@@ -5,7 +5,7 @@
 .Sh NAME
 .Nm nqkseal ,
 .Nm nqkopen
-.Nd seal one message to an ML-KEM public key
+.Nd seal one message to a KEM public key
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
 .Sh SYNOPSIS
@@ -40,26 +40,27 @@ reads them back.
 It exists for one use, the hidden list of a commitment, and does
 nothing more: one recipient, one message, no padding.
 .Fa alg
-is
-.Dv NQMLKEM512 ,
-.Dv NQMLKEM768
-or
-.Dv NQMLKEM1024 .
+is an ML-KEM set, a FrodoKEM set
+.Pq Dv NQFR640A No to Dv NQFR1344S ,
+X-Wing or a FrodoKEM hybrid
+.Pq Xr nqenc 3 .
 .Pp
 The format, noqtis-kseal-1, is fixed:
-.Bl -column "ML-KEM ciphertext" "the KEM's size" -offset indent
+.Bl -column "KEM ciphertext" "the KEM's size" -offset indent
 .It Sy field Ta Sy bytes
 .It Li NQKS Ta 4
 .It version, 1 Ta 1
 .It Fa alg Ta 1
-.It ML-KEM ciphertext Ta 768, 1088 or 1568
+.It KEM ciphertext Ta 768 to 21752
 .It ciphertext of Fa msg Ta Fa n
 .It tag Ta 16
 .El
 .Pp
-A fresh ML-KEM encapsulation to
+A fresh encapsulation to
 .Fa pk
-gives a 32-byte shared secret.
+gives a shared secret s (32 bytes for ML-KEM and X-Wing; 16, 24 or 32
+for FrodoKEM-640, -976 and -1344 and their hybrids), which HKDF takes
+whole.
 HKDF-SHA-256 of it (no salt), with info the string
 .Li noqtis-kseal-1 ,
 the SHA3-256 of
@@ -127,8 +128,9 @@ OKM = first L bytes of T_1 || T_2 || ...
 .Pp
 The key and nonce are new for each call, as the encapsulation is.
 .Fn nqkopen
-takes SHA3-256(ek) from the secret key, where ML-KEM keeps H(ek)
-(FIPS 203 Algorithm 16).
+takes SHA3-256(ek) from the secret key: ML-KEM keeps H(ek) there
+(FIPS 203 Algorithm 16), FrodoKEM keeps ek, and a hybrid's seed makes
+ek again.
 .Sh RETURN VALUES
 .Dv NQOK ,
 or
@@ -155,7 +157,8 @@ is over
 .Dv NQKSMAX .
 .It Bq Er NQENOSUP
 .Fa alg
-is HQC.
+is HQC or eFrodoKEM (an eFrodoKEM public key must see fewer than 2^8
+ciphertexts, and a recipient's key is long-lived).
 .It Bq Er NQERNG
 The random source failed.
 .El
