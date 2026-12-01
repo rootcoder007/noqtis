@@ -21,7 +21,12 @@ Description: Post-quantum signatures, key encapsulation and sealed records,
     encapsulation, which the fourth round report of Alagic et al. (2025)
     <doi:10.6028/NIST.IR.8545> selected for standardization and which
     follows version 5.1 of its submission specification until a standard is
-    published, and seal a message or a file to an 'ML-KEM' key; hash with
+    published, or with 'FrodoKEM', key encapsulation from learning with
+    errors on unstructured lattices of Glabush et al. (2025)
+    <doi:10.62056/ayivom2hd>, or with hybrids that combine a post-quantum
+    key encapsulation with 'X25519' or 'X448' key exchange ('X-Wing' among
+    them), and seal a message or a file to an 'ML-KEM', 'FrodoKEM' or
+    hybrid key; hash with
     the Secure Hash Algorithms 'SHA-2' and 'SHA-3', the extendable-output
     functions 'SHAKE', or the hash function 'BLAKE2b' of Saarinen and
     Aumasson (2015) <doi:10.17487/RFC7693>, or the tree hash
