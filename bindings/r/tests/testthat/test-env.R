@@ -123,6 +123,7 @@ test_that("the C entry points check what they are given", {
 })
 
 test_that("a snapshot larger than the first buffer is grown into", {
+  skip_on_os("windows") # a Windows variable holds at most 32767 characters
   big <- strrep("x", 1.5e6)
   Sys.setenv(NQRENVBIG = big)
   on.exit(Sys.unsetenv("NQRENVBIG"))
