@@ -45,11 +45,25 @@ rm -f nqconf.c nqconf.o
 fl=${fl# }
 
 # the trust settings of the Keychain (src/tls/sys.c) on macOS
+# WebAssembly (webR) links without -pthread: with it the linker asks for
+# shared memory, which objects built without atomics cannot give
+pt=-pthread
+cat >nqconf.c <<'X'
+#if defined(__EMSCRIPTEN__) || defined(__wasi__)
+#error WebAssembly
+#endif
+int nqconf;
+X
+if ! try; then
+  pt=
+fi
+rm -f nqconf.c nqconf.o
+
 lib=
 if test "$(uname -s)" = Darwin; then
   lib="-framework Security -framework CoreFoundation"
 fi
-sed -e "s/@NQCF@/$fl/" -e "s/@NQLIB@/$lib/" "$mk.in" >"$mk"
+sed -e "s/@NQCF@/$fl/" -e "s/-pthread/$pt/" -e "s/@NQLIB@/$lib/" "$mk.in" >"$mk"
 # what is being built, in a few lines before the compiler's
 ver=$(sed -n 's/^Version: *//p' DESCRIPTION)
 # shellcheck disable=SC2086
