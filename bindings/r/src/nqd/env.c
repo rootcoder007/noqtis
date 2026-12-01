@@ -169,7 +169,7 @@ static const char *ccname(char *b, size_t cap) {
 /* ---- host ---- */
 
 /* os-release (os-release(5)): KEY=value lines, value maybe quoted */
-static void osrel(ectx *e, djs *h, int linux) {
+static void osrel(ectx *e, djs *h, int onlx) {
   static const char *const want[][2] = {{"ID", "os_id"},
                                         {"VERSION_ID", "os_version"},
                                         {"PRETTY_NAME", "os_pretty"},
@@ -181,7 +181,7 @@ static void osrel(ectx *e, djs *h, int linux) {
       qdread(path, 65536, &b, &n) != NQOK) {
     if (!at(e, "/usr/lib/os-release", path, sizeof path) ||
         qdread(path, 65536, &b, &n) != NQOK) {
-      if (linux)
+      if (onlx)
         note(e, "host: no os-release file");
       return;
     }
