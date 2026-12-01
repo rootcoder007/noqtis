@@ -260,8 +260,11 @@ test_that("format 3 seals, proofs and salt keys", {
   expect_true(attr(nqcheck(d, k$pk, proof = p), "ok"))
   old <- Sys.getenv("SOURCE_DATE_EPOCH", NA)
   Sys.setenv(SOURCE_DATE_EPOCH = "1767225600")
-  on.exit(if (is.na(old)) Sys.unsetenv("SOURCE_DATE_EPOCH") else
-    Sys.setenv(SOURCE_DATE_EPOCH = old), add = TRUE)
+  on.exit(if (is.na(old)) {
+    Sys.unsetenv("SOURCE_DATE_EPOCH")
+  } else {
+    Sys.setenv(SOURCE_DATE_EPOCH = old)
+  }, add = TRUE)
   nqseal(d, k$sk, k$pk, "ML-DSA-44", salt_key = as.raw(0:31))
   m1 <- readLines(file.path(d, "noqtis.json"), warn = FALSE)
   nqseal(d, k$sk, k$pk, "ML-DSA-44", salt_key = as.raw(0:31))

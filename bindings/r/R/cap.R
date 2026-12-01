@@ -389,8 +389,7 @@ nqexpire <- function(sk, pk, alg, at, reason = NULL) {
 #' The format, 1, 2 or 3; inputs need 3 or 2.
 #' @noRd
 .fmt <- function(format, inputs) {
-  if (!is.numeric(format) || length(format) != 1L ||
-      !format %in% c(1, 2, 3)) {
+  if (!is.numeric(format) || length(format) != 1L || !format %in% 1:3) {
     stop("'format' must be 1, 2 or 3", call. = FALSE)
   }
   if (format == 1 && !is.null(inputs)) {
