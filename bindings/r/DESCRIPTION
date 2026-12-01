@@ -15,45 +15,44 @@ Description: Post-quantum signatures, key encapsulation and sealed records,
     <doi:10.6028/NIST.FIPS.205>, the 'Ed25519' signatures of Bernstein et
     al. (2012) <doi:10.1007/s13389-012-0027-1>, or hybrid signatures of
     'ML-DSA' with 'Ed25519' that need both halves to verify; establish
-    shared secrets with the Module-Lattice-Based Key-Encapsulation
-    Mechanism ('ML-KEM'; National Institute of Standards and Technology,
-    2024) <doi:10.6028/NIST.FIPS.203> or with Hamming Quasi-Cyclic ('HQC')
-    key encapsulation, which the fourth round report of Alagic et al.
-    (2025) <doi:10.6028/NIST.IR.8545> selected for standardization and
-    which follows version 5.1 of its submission specification until a
-    standard is published, and seal a message or a file to an 'ML-KEM'
-    key; hash with the Secure Hash Algorithms 'SHA-2' and 'SHA-3', the
-    extendable-output functions 'SHAKE', or the cryptographic hash function
-    'BLAKE2b' of Saarinen and Aumasson (2015) <doi:10.17487/RFC7693>, or
-    the tree hash 'KangarooTwelve' of Viguier et al. (2025)
-    <doi:10.17487/RFC9861>; authenticate with a keyed-hash message
-    authentication code ('HMAC'); encrypt with authentication in the
-    Synthetic Initialization Vector ('SIV') mode of the Advanced Encryption
-    Standard ('AES') of Harkins (2008) <doi:10.17487/RFC5297> or in the
-    Galois/Counter Mode with a Synthetic Initialization Vector
-    ('AES-GCM-SIV') of Gueron et al. (2019) <doi:10.17487/RFC8452>, which
-    tolerates a nonce used twice, and keep secret keys under a passphrase
-    with the memory-hard password hashing function 'Argon2id' of Biryukov
-    et al. (2021) <doi:10.17487/RFC9106> or with the password-based key
-    derivation function 2 ('PBKDF2') of Moriarty et al. (2017)
-    <doi:10.17487/RFC8018>. A whole directory can be sealed under one
-    signature and later verified offline; a 'Merkle' tree proof shows
-    chosen files to someone without revealing the others, and signed
+    shared secrets with the Module-Lattice-Based Key-Encapsulation Mechanism
+    ('ML-KEM'; National Institute of Standards and Technology, 2024)
+    <doi:10.6028/NIST.FIPS.203> or with Hamming Quasi-Cyclic ('HQC') key
+    encapsulation, which the fourth round report of Alagic et al. (2025)
+    <doi:10.6028/NIST.IR.8545> selected for standardization and which
+    follows version 5.1 of its submission specification until a standard is
+    published, and seal a message or a file to an 'ML-KEM' key; hash with
+    the Secure Hash Algorithms 'SHA-2' and 'SHA-3', the extendable-output
+    functions 'SHAKE', or the hash function 'BLAKE2b' of Saarinen and
+    Aumasson (2015) <doi:10.17487/RFC7693>, or the tree hash
+    'KangarooTwelve' of Viguier et al. (2025) <doi:10.17487/RFC9861>;
+    authenticate with a keyed-hash message authentication code ('HMAC');
+    encrypt with authentication in the Synthetic Initialization Vector
+    ('SIV') mode of the Advanced Encryption Standard ('AES') of Harkins
+    (2008) <doi:10.17487/RFC5297> or in the Galois/Counter Mode with a
+    Synthetic Initialization Vector ('AES-GCM-SIV') of Gueron et al. (2019)
+    <doi:10.17487/RFC8452>, which tolerates a nonce used twice, and keep
+    secret keys under a passphrase with the memory-hard password hashing
+    function 'Argon2id' of Biryukov et al. (2021) <doi:10.17487/RFC9106> or
+    with the password-based key derivation function 2 ('PBKDF2') of Moriarty
+    et al. (2017) <doi:10.17487/RFC8018>. A whole directory can be sealed
+    under one signature and later verified offline; a 'Merkle' tree proof
+    shows chosen files to someone without revealing the others, and signed
     statements rotate or revoke a sealing key. Tables can be pinned to a
     schema and to summaries that show later drift, and results wrapped in
     Dead Simple Signing Envelopes ('DSSE'). Messages can be signed and
-    encrypted in the Cryptographic Message Syntax ('CMS') and as
+    encrypted in the 'Cryptographic Message Syntax' ('CMS') and as
     Secure/Multipurpose Internet Mail Extensions ('S/MIME') mail with
     'X.509' public-key certificates, the format of Cooper et al. (2008)
     <doi:10.17487/RFC5280>, or as 'OpenPGP' version 6 messages; a key store
     keeps and certifies other people's public keys, and keys held on a
-    'PKCS #11' token sign and decapsulate without leaving it. Data can be
-    fetched over Hypertext Transfer Protocol Secure ('HTTPS') with the
-    library's own client for Transport Layer Security ('TLS'), version 1.3
-    of Rescorla (2018) <doi:10.17487/RFC8446>, or version 1.2 of Dierks
-    and Rescorla (2008) <doi:10.17487/RFC5246> for a server without 1.3,
-    checked against the system's trust anchors. Keys and nonces come from
-    the operating system's random generator.
+    'PKCS #11' token sign and open key encapsulations without leaving it.
+    Data can be fetched over Hypertext Transfer Protocol Secure ('HTTPS')
+    with the library's own client for Transport Layer Security ('TLS'),
+    version 1.3 of Rescorla (2018) <doi:10.17487/RFC8446>, or version 1.2 of
+    Dierks and Rescorla (2008) <doi:10.17487/RFC5246> for a server without
+    1.3, checked against the system's trust anchors. Keys and one-time
+    values come from the operating system's random generator.
 License: MIT + file LICENSE | Apache License (== 2.0)
 Copyright: see file inst/COPYRIGHTS
 URL: https://noqtis.dev, https://rootcoder007.github.io/noqtis/,
