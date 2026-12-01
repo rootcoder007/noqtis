@@ -196,8 +196,9 @@ Bun imports `noqtis` as Node does.
 - `sign.signer`, `kem.box` and `keyfile.decode(text, { passphrase })`
   stream signatures, seal files to an ML-KEM key and read protected keys;
   the package README lists the rest.
-- Randomness comes only from `crypto.getRandomValues`; if it is missing
-  the call throws, with no fallback.
+- Randomness comes from `crypto.getRandomValues`, or inside
+  `withRandom()` (for tests) from its `fill`; if the source is missing or
+  fails the call throws, with no fallback.
 - Buffers the package places in WebAssembly memory are wiped before they
   are freed, but the `Uint8Array` results are ordinary JavaScript
   memory: wipe secret keys yourself (`secretKey.fill(0)`). Strings cannot

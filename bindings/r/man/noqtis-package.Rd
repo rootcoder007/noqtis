@@ -88,7 +88,8 @@ their own names and stay readable by later versions.
 Key generation, hedged signing and encapsulation draw their randomness
 from the operating system's cryptographically secure generator through
 the library's own \code{nqrand()} (\code{getrandom()} on Linux, \code{arc4random_buf()}
-on macOS and the BSDs, \code{BCryptGenRandom()} on Windows). R's random
+on macOS and the BSDs, \code{BCryptGenRandom()} on Windows), or in a test
+from the source set with \code{\link[=nqhooks]{nqhooks()}}. R's random
 number generator is never used, so \code{\link[=set.seed]{set.seed()}} has no effect on them
 and they do not change \code{.Random.seed}. Deterministic results need an
 explicit \code{seed} (key generation, encapsulation) or \code{det = TRUE}

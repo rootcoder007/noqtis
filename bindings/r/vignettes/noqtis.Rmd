@@ -104,6 +104,7 @@ wrapper in-toto and SLSA use.
 
 Key generation, signing and encapsulation take their randomness from the
 operating system (`getrandom()`, `arc4random_buf()` or
-`BCryptGenRandom()`), never from R's generator: `set.seed()` does not
+`BCryptGenRandom()`), or in a test from the source set with `nqhooks()`,
+never from R's generator: `set.seed()` does not
 make them repeat. For test vectors, `nqkeygen()` and `nqencap()` take an
 explicit `seed`, and `nqsign()` has `det = TRUE`.

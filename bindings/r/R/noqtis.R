@@ -76,7 +76,8 @@
 #' Key generation, hedged signing and encapsulation draw their randomness
 #' from the operating system's cryptographically secure generator through
 #' the library's own `nqrand()` (`getrandom()` on Linux, `arc4random_buf()`
-#' on macOS and the BSDs, `BCryptGenRandom()` on Windows). R's random
+#' on macOS and the BSDs, `BCryptGenRandom()` on Windows), or in a test
+#' from the source set with [nqhooks()]. R's random
 #' number generator is never used, so [set.seed()] has no effect on them
 #' and they do not change `.Random.seed`. Deterministic results need an
 #' explicit `seed` (key generation, encapsulation) or `det = TRUE`

@@ -271,8 +271,9 @@ library are not in this package:
 The C library's HTTPS client (`nqhreq`) is not in this package:
 WebAssembly has no sockets. Use `fetch()`.
 
-- Randomness comes only from `crypto.getRandomValues`; if it is missing
-  or fails, the call throws `ERNG`. There is no fallback.
+- Randomness comes from `crypto.getRandomValues`, or inside
+  `withRandom()` (for tests) from its `fill`; if the source is missing or
+  fails, the call throws `ERNG`. There is no fallback.
 - Every buffer the wrapper places in WebAssembly memory (keys, seeds,
   messages, shared secrets) is wiped before it is freed. The `Uint8Array`
   results you receive are ordinary JavaScript memory: wipe them yourself

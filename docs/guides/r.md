@@ -1,8 +1,9 @@
 # Use from R
 
 The `noqtis` R package bundles the C library: nothing else to install,
-and randomness comes from the operating system, never from R's random
-number generator (`set.seed()` does not make keys repeat).
+and randomness comes from the operating system, or in a test from the
+source set with `nqhooks(rng = )`; R's random number generator is not
+used (`set.seed()` does not make keys repeat).
 
 From r-universe, with binaries for Windows, macOS and Linux:
 

@@ -13,8 +13,9 @@ constant-time measurements and the limits of what it protects against, are
 in ``docs/security.md``. What follows is what matters for Python.
 
 - Randomness comes from the operating system (``getrandom``,
-  ``arc4random_buf`` or ``BCryptGenRandom``), never from Python's
-  :mod:`random`; :func:`random.seed` changes no key.
+  ``arc4random_buf`` or ``BCryptGenRandom``), or in a test from the
+  ``rng`` of :class:`noqtis.Hooks`, never from Python's :mod:`random`;
+  :func:`random.seed` changes no key.
 - Python cannot wipe a secret. A secret key returned as :class:`bytes` is
   immutable and may be copied by the interpreter; the C library wipes its
   own copies, but those Python holds stay in memory until it reuses it. Keep
