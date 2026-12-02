@@ -42,16 +42,19 @@ typedef struct {
   uint8_t ks;    /* KEM_PQ's key-generation seed bytes */
   uint8_t es;    /* KEM_PQ's encapsulation seed bytes */
   const char *label;
+  uint8_t nl; /* its length: the library calls no strlen (NQFREE) */
 } hkp;
 
+#define LBL(s) s, (uint8_t)(sizeof(s) - 1)
+
 static const hkp pars[4] = {
-    {NQXWING, NQMLKEM768, 32, 32, 32, 64, 32, "\\.//^\\"},
+    {NQXWING, NQMLKEM768, 32, 32, 32, 64, 32, LBL("\\.//^\\")},
     {NQXFR640, NQFR640S, 32, 16, 64, 64, 48,
-     "noqtis-UG-X25519-FrodoKEM-640-SHAKE"},
+     LBL("noqtis-UG-X25519-FrodoKEM-640-SHAKE")},
     {NQXFR976, NQFR976S, 56, 24, 96, 88, 72,
-     "noqtis-UG-X448-FrodoKEM-976-SHAKE"},
+     LBL("noqtis-UG-X448-FrodoKEM-976-SHAKE")},
     {NQXFR1344, NQFR1344S, 56, 32, 112, 112, 96,
-     "noqtis-UG-X448-FrodoKEM-1344-SHAKE"},
+     LBL("noqtis-UG-X448-FrodoKEM-1344-SHAKE")},
 };
 
 static const hkp *par(nqkalg alg) {
@@ -121,7 +124,7 @@ static void comb(const hkp *p, const nqksz *q, const uint8_t *ss_pq,
     nqkabs(&k, ss_t, p->nx);
     nqkabs(&k, ct + q->ct, p->nx);
     nqkabs(&k, ek + q->pk, p->nx);
-    nqkabs(&k, (const uint8_t *)p->label, strlen(p->label));
+    nqkabs(&k, (const uint8_t *)p->label, p->nl);
     nqksqz(&k, ss, 32);
   } else {
     nqshkini(&k, 256);
@@ -129,7 +132,7 @@ static void comb(const hkp *p, const nqksz *q, const uint8_t *ss_pq,
     nqkabs(&k, ss_t, p->nx);
     nqkabs(&k, ct, q->ct + p->nx);
     nqkabs(&k, ek, q->pk + p->nx);
-    nqkabs(&k, (const uint8_t *)p->label, strlen(p->label));
+    nqkabs(&k, (const uint8_t *)p->label, p->nl);
     nqksqz(&k, ss, p->nss);
   }
   nqwipe(&k, sizeof k);
