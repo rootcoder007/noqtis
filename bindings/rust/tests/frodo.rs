@@ -48,7 +48,11 @@ fn xwing_vector() {
 #[test]
 fn round_trips_and_seal() {
     let msg = b"lattice ".repeat(300);
-    for n in ["FrodoKEM-640-SHAKE", "eFrodoKEM-640-AES", "X25519-FrodoKEM-640-SHAKE"] {
+    for n in [
+        "FrodoKEM-640-SHAKE",
+        "eFrodoKEM-640-AES",
+        "X25519-FrodoKEM-640-SHAKE",
+    ] {
         let (pk, sk) = kem::keygen(n, None).unwrap();
         let (ct, ss) = kem::encap(n, &pk, None).unwrap();
         assert_eq!(kem::decap(n, &sk, &ct).unwrap(), ss, "{n}");
