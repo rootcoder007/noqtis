@@ -192,6 +192,13 @@ static void fixture(void) {
   NQTCHK(has(s, "\"mounts\":[{\"device\":\"/dev/sda1\",\"options\":"
                 "\"rw,relatime\",\"path\":\"/mnt/my disk\",\"type\":"
                 "\"ext4\"},{\"device\":\"proc\""));
+#ifdef _WIN32
+  /* Windows reads no pacman folder and walks no /proc/sys tree */
+  NQTCHK(has(s, "\"packages\":[{\"arch\":\"amd64\",\"from\":\"dpkg\","
+                "\"name\":\"bash\",\"version\":\"5.2-1\"},{\"arch\":"
+                "\"amd64\",\"from\":\"dpkg\",\"name\":\"libc6\",\"version\":"
+                "\"2.36-9\"}]"));
+#else
   NQTCHK(has(s, "\"packages\":[{\"arch\":\"amd64\",\"from\":\"dpkg\","
                 "\"name\":\"bash\",\"version\":\"5.2-1\"},{\"arch\":"
                 "\"amd64\",\"from\":\"dpkg\",\"name\":\"libc6\",\"version\":"
@@ -201,6 +208,7 @@ static void fixture(void) {
                 "\":\"6.1.0-test\",\"kernel.ostype\":\"Linux\",\"net.ipv4."
                 "conf.all.forwarding\":\"1\",\"net.ipv4.ip_forward\":\"1\","
                 "\"vm.swappiness\":\"60\"}"));
+#endif
   NQTCHK(has(s, "configs: /etc/none could not be read"));
   NQTCHK(has(s, "config: unknown key \\\"colour\\\" left out"));
   NQTCHK(!has(s, "gone") && !has(s, "eth0") && !has(s, "uuid") &&
@@ -259,18 +267,21 @@ static void diff(void) {
     NQTEQI(nqdenvdiff(a, strlen(a), b, strlen(b), d, n + 1, &n, why,
                       sizeof why),
            NQOK);
-    NQTCHK(strcmp(d,
+    static const char want[] =
                   "[{\"key\":\"bash amd64 dpkg\",\"now\":\"5.2-2\","
                   "\"section\":\"packages\",\"was\":\"5.2-1\"},"
                   "{\"key\":\"curl dpkg\",\"now\":\"8.0\",\"section\":"
                   "\"packages\",\"was\":null},"
                   "{\"key\":\"libc6 amd64 dpkg\",\"now\":null,\"section\":"
                   "\"packages\",\"was\":\"2.36-9\"},"
+#ifndef _WIN32
                   "{\"key\":\"vm.swappiness\",\"now\":\"10\",\"section\":"
                   "\"sysctls\",\"was\":\"60\"},"
+#endif
                   "{\"key\":\"/mnt/my disk /dev/sda1\",\"now\":null,"
                   "\"section\":\"mounts\",\"was\":\"{\\\"options\\\":"
-                  "\\\"rw,relatime\\\",\\\"type\\\":\\\"ext4\\\"}\"}]") == 0);
+                  "\\\"rw,relatime\\\",\\\"type\\\":\\\"ext4\\\"}\"}]";
+    NQTCHK(strcmp(d, want) == 0);
     free(d);
   }
   /* a part one of them lacks */
