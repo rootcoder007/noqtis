@@ -85,15 +85,29 @@ static void machine(void) {
       "%NAME%\nzsh\n\n%VERSION%\n5.9-1\n\n%ARCH%\nx86_64\n");
   put("m/proc/mounts", "/dev/sda1 /mnt/my\\040disk ext4 rw,relatime 0 0\n"
                        "proc /proc proc rw 0 0\n");
-  put("m/proc/net/tcp",
-      "  sl  local_address rem_address   st\n"
-      "   0: 0100007F:0035 00000000:0000 0A 00000000:00000000\n"
-      "   1: 0100007F:9C40 0100007F:0035 01 00000000:00000000\n"
-      "   2: 0100007F:0035 00000000:0000 0A 00000000:00000000\n");
-  put("m/proc/net/tcp6",
-      "  sl  local_address rem_address   st\n"
-      "   0: 00000000000000000000000001000000:0016 "
-      "00000000000000000000000000000000:0000 0A 0\n");
+  {
+    /* the kernel writes each 32-bit word of an address as the host holds
+     * it: 127.0.0.1 and ::1 are written as this machine would */
+    const uint16_t one = 1;
+    const int le = *(const uint8_t *)&one;
+    const char *l4 = le ? "0100007F" : "7F000001";
+    const char *l6 = le ? "00000000000000000000000001000000"
+                        : "00000000000000000000000000000001";
+    char t4[400], t6[200];
+    snprintf(t4, sizeof t4,
+             "  sl  local_address rem_address   st\n"
+             "   0: %s:0035 00000000:0000 0A 00000000:00000000\n"
+             "   1: %s:9C40 %s:0035 01 00000000:00000000\n"
+             "   2: %s:0035 00000000:0000 0A 00000000:00000000\n",
+             l4, l4, l4, l4);
+    snprintf(t6, sizeof t6,
+             "  sl  local_address rem_address   st\n"
+             "   0: %s:0016 "
+             "00000000000000000000000000000000:0000 0A 0\n",
+             l6);
+    put("m/proc/net/tcp", t4);
+    put("m/proc/net/tcp6", t6);
+  }
   put("m/proc/net/udp",
       "  sl  local_address rem_address   st\n"
       "   0: 00000000:0044 00000000:0000 07 00000000:00000000\n");
