@@ -20,13 +20,14 @@
  * The freestanding build (NQFREE) has no AEAD, stream cipher, X25519 or
  * RSA and elliptic-curve code (src/aead, src/xdh and src/cls are not in
  * it): tests 11 to 16 and 19 to 24 are not there, and Argon2id (test
- * 10) runs only with an allocator from nqsetal. */
+ * 10) and the hybrids (test 26) run only with an allocator from nqsetal. */
 #include <string.h>
 
 #include "noqtis.h"
 #include "hash/h.h"
 #include "drbg/drbg.h"
 #include "core/lock.h"
+#include "core/int.h"
 #ifndef NQFREE
 #include "aead/aead.h"
 #include "cls/cls.h"
@@ -538,6 +539,18 @@ int nqselfdg(int i, uint8_t out[32]) {
     tkem(&h, &b, NQEFR640S, 48, 16);
     break;
   case 26:
+#ifdef NQFREE
+    /* the hybrids allocate their keys: run only with an allocator from
+     * nqsetal, as Argon2id (test 10) */
+    {
+      void *p = nqmal(1);
+      if (p == NULL) {
+        ran = 0;
+        break;
+      }
+      nqfree(p, 1);
+    }
+#endif
     tkem(&h, &b, NQXWING, 32, 64);
     tkem(&h, &b, NQXFR976, 96, 128);
     break;
