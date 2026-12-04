@@ -113,13 +113,13 @@ The not-applicable reasons, each a feature the library does not have:
   implements RFC 5280, not the Baseline Requirements. Run with
   `tlimbo --webpki` and 43 of the 56 are runnable: 28 pass, 15 differ,
   and all 15 are CABF rules outside RFC 5280: the subject CN must be a
-  character-for-character SAN entry (7, BR 7.1.4.3), a root's
-  authorityKeyIdentifier fields (3, BR 7.1.2.1.3), a root's extKeyUsage
-  (1, BR 7.1.2.1.2), critical SAN with a non-empty subject (1, BR
-  7.1.2.7.12), a CA:TRUE leaf (1, BR 7.1.2.7.8), and an RSA modulus not
-  divisible by 8 (1, BR 6.1.5). The other 13 need a caller key-usage
-  constraint, the public suffix list, or the WebPKI EKU/subscriber-key
-  profile.
+  character-for-character SAN entry (9, BR 7.1.4.3), a root's
+  authorityKeyIdentifier fields (3, BR 7.1.2.1.3), critical SAN with a
+  non-empty subject (1, BR 7.1.2.7.12), a CA:TRUE leaf (1, BR 7.1.2.7.8),
+  and an RSA modulus not divisible by 8 (1, BR 6.1.5). The other 13 need a
+  caller key-usage constraint, the public suffix list, or the WebPKI
+  EKU/subscriber-key profile (a root's extKeyUsage and anyExtendedKeyUsage
+  among them).
 - **rfc5280, 10 cases: client-certificate validation.** `validation_kind`
   is CLIENT, whose input is a list of names a *server* accepts from a
   client certificate; `nqtlname` is the client-side direction and there
@@ -207,13 +207,15 @@ not applicable.
 
 ### Harness defects found and fixed
 
-The first run reported 71 failures. Two were the harness's: it parsed
-every certificate in the input and failed the case when an unrelated
-root or intermediate did not parse
+The first full run, with the WebPKI group in scope, reported 71
+failures. Two were the harness's: it parsed every certificate in the
+input and failed the case when an unrelated root or intermediate did
+not parse
 (`rfc5280::unknown-critical-extension-unrelated-{root,intermediate}`,
 both expected SUCCESS). `nqtlca` skips a PEM block that is not a
 certificate, so the harness now leaves such a certificate out and says
-so. The remaining 49 are the library's. The run currently leaves 12
+so. With the profile group scoped out as above and those two fixed, 49
+remain, all the library's. The run currently leaves 12
 certificates out across the corpus; each is named on stderr, and ten are
 in cases limbo expects to fail (the malformed certificate is the reason)
 while two are the unrelated certificates above.
