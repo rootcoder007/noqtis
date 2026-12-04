@@ -112,13 +112,15 @@ against what is here:
   small-order keys among the invalid ones), `tests/txdh.c` and
   `tests/tx448.c`, and the RSA and ECDSA sets in `tests/tcls.c`. Nothing
   was added; the sets are pinned by commit and digest in the manifest.
-- **C2SP x509-limbo** would apply: noqtis parses certificates
-  (`src/der`) and validates a chain (`src/tls`, tested by
-  `tests/tx509.c` and `tests/ttlscrt.c`). It needs its own harness — a
-  JSON reader for a thousand cases, a trust store, and a bridge to the
-  validator's internal entry point — and the TLS and X.509 tests already
-  carry a differential against OpenSSL. Worth doing; not part of this
-  change.
+- **C2SP x509-limbo** applies: noqtis parses certificates (`src/der`) and
+  validates a chain (`src/tls`, tested by `tests/tx509.c` and
+  `tests/ttlscrt.c`). `tests/limbo` is that harness now:
+  `tools/limbo2txt.py` turns the suite's JSON into records,
+  `tests/limbo/tlimbo.c` answers them through `nqchain` and `nqtlname`,
+  and `.github/workflows/limbo.yml` runs it nightly against the corpus
+  `tests/limbo/limbo.pin` pins. Its README says which of the suite's
+  groups the library can be held to, which it cannot and what feature
+  each would need, and the 49 cases it disagrees with.
 - **quarkslab/crypto-condor** drives OpenSSL-shaped modules through a
   fixed test interface. noqtis's interface is its own: `nqsign` is not
   `EVP_DigestSign`, and there is nothing to bind. It does not fit.
