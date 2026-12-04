@@ -179,10 +179,14 @@ jobs:
           # tcls (RSA bignum, OpenSSL set) is too slow here: ASan runs it;
           # tlcli and tlget are the TLS tests' clients, which srv.sh runs
           # shellcheck disable=SC2016 # the quoted script is for the inner sh
+          # tconf reads a corpus and exits 2 on no argument, so it is given the
+          # slice kept in the tree; everything else takes none
           find ../build -maxdepth 1 -type f -name 't*' -perm -u+x |
             grep -Ev '/(tslhct|tcls|tlcli|tlget)$' | xargs -P4 -I{} sh -c '
             n=$(basename {}); s=$(date +%s)
-            valgrind --error-exitcode=9 --leak-check=full -q {} \
+            args=
+            [ "$n" = tconf ] && args=conformance/mlkem-external.txt
+            valgrind --error-exitcode=9 --leak-check=full -q {} $args \
               > "$RUNNER_TEMP/vg.$n" 2>&1; rc=$?
             echo "== $n rc=$rc $(($(date +%s) - s))s"
             cat "$RUNNER_TEMP/vg.$n"; exit $rc'
