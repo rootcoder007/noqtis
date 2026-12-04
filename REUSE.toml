@@ -13,6 +13,12 @@ SPDX-FileCopyrightText = "National Institute of Standards and Technology (US gov
 SPDX-License-Identifier = "LicenseRef-US-Government-Work"
 
 [[annotations]]
+path = "tests/conformance/*.txt"
+precedence = "closest"
+SPDX-FileCopyrightText = "National Institute of Standards and Technology (US government work)"
+SPDX-License-Identifier = "LicenseRef-US-Government-Work"
+
+[[annotations]]
 path = "tests/vectors/wycheproof/**"
 precedence = "closest"
 SPDX-FileCopyrightText = "The Wycheproof authors (https://github.com/C2SP/wycheproof)"
