@@ -1,0 +1,33 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+
+Register the noqtis module with cryptofuzz: one include, one load. This
+is the whole of the change the upstream tree needs; the module itself
+lives in its own directory, copied to modules/noqtis by tests/cryptofuzz/
+run.sh.
+
+diff --git a/entry.cpp b/entry.cpp
+--- a/entry.cpp
++++ b/entry.cpp
+@@ -198,6 +198,10 @@
+   #include <modules/libecc/module.h>
+ #endif
+ 
++#if defined(CRYPTOFUZZ_NOQTIS)
++  #include <modules/noqtis/module.h>
++#endif
++
+ #if defined(CRYPTOFUZZ_CHIA_BLS)
+   #include <modules/chia_bls/module.h>
+ #endif
+@@ -718,6 +722,10 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv) {
+     driver->LoadModule( std::make_shared<cryptofuzz::module::libecc>() );
+ #endif
+ 
++#if defined(CRYPTOFUZZ_NOQTIS)
++    driver->LoadModule( std::make_shared<cryptofuzz::module::Noqtis>() );
++#endif
++
+ #if defined(CRYPTOFUZZ_CHIA_BLS)
+     driver->LoadModule( std::make_shared<cryptofuzz::module::chia_bls>() );
+ #endif
