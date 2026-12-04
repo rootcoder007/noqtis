@@ -111,12 +111,12 @@ The not-applicable reasons, each a feature the library does not have:
   validation.
 - **webpki, 56 cases: the CA/Browser Forum WebPKI profile.** noqtis
   implements RFC 5280, not the Baseline Requirements. Run with
-  `tlimbo --webpki` and 43 of the 56 are runnable: 28 pass, 15 differ,
-  and all 15 are CABF rules outside RFC 5280: the subject CN must be a
+  `tlimbo --webpki` and 43 of the 56 are runnable: 27 pass, 16 differ,
+  and all 16 are CABF rules outside RFC 5280: the subject CN must be a
   character-for-character SAN entry (9, BR 7.1.4.3), a root's
   authorityKeyIdentifier fields (3, BR 7.1.2.1.3), critical SAN with a
-  non-empty subject (1, BR 7.1.2.7.12), a CA:TRUE leaf (1, BR 7.1.2.7.8),
-  and an RSA modulus not divisible by 8 (1, BR 6.1.5). The other 13 need a
+  non-empty subject (1, BR 7.1.2.7.12), a leaf asserting CA:TRUE (2, BR
+  7.1.2.7.8), and an RSA modulus not divisible by 8 (1, BR 6.1.5). The other 13 need a
   caller key-usage constraint, the public suffix list, or the WebPKI
   EKU/subscriber-key profile (a root's extKeyUsage and anyExtendedKeyUsage
   among them).
