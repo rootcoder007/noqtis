@@ -268,8 +268,10 @@ int nqtlpath(nqtls *t, int64_t now) {
       return nqtlfail(t, NQEVRFY, 43, "the server's certificate has a "
                       "critical extension noqtis does not handle");
     }
-    if ((leaf->ext & NQXHASEKU) == 0 ||
-        (leaf->eku & NQXEKUSRV) == 0) {
+    /* a leaf with no extKeyUsage may serve any purpose (RFC 5280
+     * 4.2.1.12), so this reading holds only for one that lists
+     * purposes excluding serverAuth */
+    if ((leaf->ext & NQXHASEKU) != 0 && (leaf->eku & NQXEKUSRV) == 0) {
       return nqtlfail(t, NQEVRFY, 42, "the server's certificate is not "
                       "for TLS servers (no serverAuth)");
     }
