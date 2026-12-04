@@ -394,9 +394,15 @@ int nqchain(const nqcert *leaf, const nqxchk *k, const nqcert **path,
       }
     }
   }
-  /* the purpose */
-  if (k->eku != 0 &&
-      ((leaf->ext & NQXHASEKU) == 0 || (leaf->eku & k->eku) == 0)) {
+  /* the purpose. RFC 5280 4.2.1.12: a certificate with no extKeyUsage
+   * "may be used for any purpose", so an absent extension holds for
+   * every k->eku; one that is present holds only for the purposes it
+   * lists. The present-but-empty extension is not the absent case: it
+   * lists no purpose, so it holds for none, and 4.2.1.12 forbids it
+   * ("MUST NOT be empty") -- nqcprs refuses one (exteku, src/der/x509.c),
+   * so a leaf that parsed with NQXHASEKU carries at least one purpose. */
+  if (k->eku != 0 && (leaf->ext & NQXHASEKU) != 0 &&
+      (leaf->eku & k->eku) == 0) {
     return NQEVRFY;
   }
   *np = n;

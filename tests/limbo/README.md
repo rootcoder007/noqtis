@@ -92,8 +92,8 @@ would need, not silently skipped:
 | group | cases | run | pass | fail | n/a | held to |
 |---|---:|---:|---:|---:|---:|---|
 | bettertls | 9572 | 9572 | 9546 | 26 | 0 | yes: name constraints and path building |
-| rfc5280 | 109 | 98 | 80 | 18 | 11 | yes, except client-side and policy cases |
-| pathlen | 13 | 8 | 7 | 1 | 5 | yes, except caller depth limits |
+| rfc5280 | 109 | 98 | 82 | 16 | 11 | yes, except client-side and policy cases |
+| pathlen | 13 | 8 | 8 | 0 | 5 | yes, except caller depth limits |
 | pathological | 11 | 10 | 8 | 2 | 1 | yes, except caller depth limits |
 | rfc9881 | 6 | 6 | 4 | 2 | 0 | yes: ML-DSA certificate key usage |
 | cve | 3 | 3 | 3 | 0 | 0 | yes |
@@ -101,7 +101,7 @@ would need, not silently skipped:
 | online | 14 | 14 | 14 | 0 | 0 | yes |
 | crl | 22 | 0 | 0 | 0 | 22 | **no**: CRL revocation |
 | webpki | 56 | 0 | 0 | 0 | 56 | **no**: the WebPKI profile |
-| **total** | **9807** | **9712** | **9663** | **49** | **95** | |
+| **total** | **9807** | **9712** | **9666** | **46** | **95** | |
 
 The not-applicable reasons, each a feature the library does not have:
 
@@ -140,9 +140,24 @@ set in 2 webpki cases, already out of scope as a group.
 
 ## Results
 
-9,807 cases; 9,712 run; 9,663 agree with limbo; 49 do not; 95 are not
-applicable for the reasons above. The 49 are all library behaviour:
-none is a harness defect. They fall into four classes.
+9,807 cases; 9,712 run; 9,666 agree with limbo; 46 do not; 95 are not
+applicable for the reasons above. The 46 are all library behaviour:
+none is a harness defect. They fall into three classes.
+
+### Fixed since the first run
+
+- **A leaf with no extKeyUsage was refused (3 cases).**
+  `rfc5280::eku::ee-without-eku`, `rfc5280::ca-as-leaf` and
+  `pathlen::validation-ignores-pathlen-in-leaf` have valid chains and a
+  leaf without EKU. `nqchain` required the extension whenever `k->eku`
+  was non-zero, and `nqtlpath` always passes `NQXEKUSRV`, so the TLS
+  client rejected a server certificate without EKU. RFC 5280 4.2.1.12
+  says such a certificate "may be used for any purpose": the check in
+  `src/der/chain.c` now holds a leaf to `k->eku` only when it carries an
+  extKeyUsage that is present, and `src/tls/crt.c` reads a failed path
+  the same way. An extension that is present and empty still holds for
+  no purpose (4.2.1.12 forbids it, and `nqcprs` refuses one).
+  `tests/tx509.c` covers both behaviours. The three cases agree now.
 
 ### Valid chains rejected
 
@@ -158,19 +173,6 @@ none is a harness defect. They fall into four classes.
   path longer than the eight certificates `nqchain` will follow; the call
   returns `NQELIM`. The limit is documented, but it rejects real chains
   (cross-signed hierarchies with more than seven links).
-
-### Valid certificates rejected
-
-- **3 cases: a leaf with no extKeyUsage is refused.**
-  `rfc5280::eku::ee-without-eku`, `rfc5280::ca-as-leaf` and
-  `pathlen::validation-ignores-pathlen-in-leaf` have valid chains and a
-  leaf without EKU. `nqchain` requires the extension when `k->eku` is
-  non-zero (`src/der/chain.c`, the last check), and `nqtlpath` always
-  passes `NQXEKUSRV`; RFC 5280 4.2.1.12 says an absent EKU means the
-  certificate may be used for any purpose. This is a real
-  interoperability defect in the TLS client: a server certificate
-  without EKU, which RFC 5280 permits, is rejected. It is the most
-  consequential finding here.
 
 ### Invalid chains accepted
 
@@ -202,7 +204,7 @@ subtrees against 2048 names. The suite marks them `denial-of-service`
 and says they are "technically valid" but that implementations should
 refuse the quadratic work; noqtis does the work and accepts. This is an
 optional feature the library does not implement, not a correctness
-defect, and it is the one class in the 49 that could also be reported as
+defect, and it is the one class in the 46 that could also be reported as
 not applicable.
 
 ### Harness defects found and fixed
@@ -215,14 +217,15 @@ not parse
 both expected SUCCESS). `nqtlca` skips a PEM block that is not a
 certificate, so the harness now leaves such a certificate out and says
 so. With the profile group scoped out as above and those two fixed, 49
-remain, all the library's. The run currently leaves 12
+remained, all the library's; the extKeyUsage check above has since
+fixed three, leaving 46. The run currently leaves 12
 certificates out across the corpus; each is named on stderr, and ten are
 in cases limbo expects to fail (the malformed certificate is the reason)
 while two are the unrelated certificates above.
 
 ## Known failures and the nightly job
 
-`known-failures.txt` lists the 49 ids with the class they belong to.
+`known-failures.txt` lists the 46 ids with the class they belong to.
 `tlimbo --baseline known-failures.txt` exits 0 only when the failures are
 exactly that list: an unlisted failure fails, and a listed case that now
 passes (a fix, or a case that became not applicable) fails until the

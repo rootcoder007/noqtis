@@ -45,14 +45,6 @@ rfc5280::nc::nc-forbids-same-chain-ica
 # The call returns NQELIM; the path needs more than eight certificates.
 bettertls::pathbuilding::tc61
 
-# --- a valid leaf with no extKeyUsage is refused (3) ---
-# nqchain requires the extension when the purpose is non-zero; RFC 5280
-# 4.2.1.12 says an absent EKU permits any purpose. nqtlpath always asks
-# for serverAuth, so the TLS client rejects these certificates.
-rfc5280::eku::ee-without-eku
-rfc5280::ca-as-leaf
-pathlen::validation-ignores-pathlen-in-leaf
-
 # --- an invalid certificate is accepted (13) ---
 # RFC 5280 4.2.1.1: authorityKeyIdentifier missing from a leaf, an
 # intermediate, a cross-signed root.

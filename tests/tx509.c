@@ -359,11 +359,26 @@ static void tchain(void) {
   NQTEQI(chain(tsa, anc, 1, pool, 1, t, NQXEKUTS, &np), NQOK);
   NQTEQI(np, 3);
   NQTEQI(chain(tsa, anc, 1, pool, 1, t, 0, &np), NQOK);
-  /* a purpose the leaf was not issued for */
+  /* a purpose the leaf was not issued for: rsa_tsa's extKeyUsage is
+   * present and lists timeStamping alone, so every other purpose fails */
   NQTEQI(chain(tsa, anc, 1, pool, 1, t, NQXEKUCODE, &np), NQEVRFY);
-  NQTEQI(chain(L("rsa_leaf_good"), anc, 1, pool, 1, t, NQXEKUTS, &np),
-         NQEVRFY);
+  NQTEQI(chain(tsa, anc, 1, pool, 1, t, NQXEKUSRV, &np), NQEVRFY);
+  /* no extKeyUsage at all: RFC 5280 4.2.1.12, such a certificate "may be
+   * used for any purpose", so every requested purpose holds. rsa_leaf_good
+   * is issued without the extension, which is the server certificate the
+   * TLS client must accept */
+  NQTEQI((L("rsa_leaf_good")->ext & NQXHASEKU), 0);
+  NQTEQI(chain(L("rsa_leaf_good"), anc, 1, pool, 1, t, NQXEKUSRV, &np), NQOK);
+  NQTEQI(chain(L("rsa_leaf_good"), anc, 1, pool, 1, t, NQXEKUTS, &np), NQOK);
   NQTEQI(chain(L("rsa_leaf_good"), anc, 1, pool, 1, t, 0, &np), NQOK);
+  /* present but empty is the other thing: it lists no purpose, so none
+   * holds. nqcprs refuses the wire form (4.2.1.12 says MUST NOT be
+   * empty); this is the in-memory shape it would leave */
+  c = *L("rsa_leaf_good");
+  c.ext |= NQXHASEKU;
+  c.eku = 0;
+  NQTEQI(chain(&c, anc, 1, pool, 1, t, NQXEKUSRV, &np), NQEVRFY);
+  NQTEQI(chain(&c, anc, 1, pool, 1, t, 0, &np), NQOK);
   /* outside the validity window */
   NQTEQI(chain(tsa, anc, 1, pool, 1, tsa->nb - 1, 0, &np), NQEVRFY);
   NQTEQI(chain(tsa, anc, 1, pool, 1, tsa->na + 1, 0, &np), NQEVRFY);
