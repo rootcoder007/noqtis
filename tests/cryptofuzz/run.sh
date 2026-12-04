@@ -131,8 +131,10 @@ if [ ! -f "$ossl/libcrypto.a" ]; then
   if [ ! -d "$ossl" ]; then
     tar -C "$store/src" -xf "$store/src/openssl-3.5.9.tar.gz"
   fi
-  ( cd "$ossl" && ./Configure no-shared no-tests no-docs >/dev/null &&
-    make -j"$jobs" build_libs )
+  # md2 and rc5 as well: cryptofuzz's OpenSSL module names EVP_md2 and the
+  # RC5 ciphers, and a library without them does not compile against it
+  ( cd "$ossl" && ./Configure no-shared no-tests no-docs enable-md2 enable-rc5 \
+      >/dev/null && make -j"$jobs" build_libs )
 fi
 [ -f "$ossl/libcrypto.a" ] || die "$ossl: no libcrypto.a"
 
@@ -149,9 +151,15 @@ nqlib=$build/noqtis/libnoqtis.a
 
 # ---- the modules ----
 
+# the repository tables are generated and not in the tree; every module
+# includes them, so they are made before anything is compiled
+( cd "$cf" && ./gen_repository.py >/dev/null )
+
 # fuzzer-no-link at compile time is what instruments the objects for
 # coverage: without it libFuzzer is a random input generator and says so
-cxxflags="-O1 -g -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined -I $boost"
+# OpenSSL's headers too: entry.cpp includes modules/openssl/module.h, so
+# the front end needs them as much as that module does
+cxxflags="-O1 -g -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined -I $boost -I $ossl/include"
 
 ( cd "$cf/modules/openssl" && rm -f module.o bn_ops.o module.a &&
   env CXX=clang++ CXXFLAGS="$cxxflags" \
@@ -165,7 +173,6 @@ cxxflags="-O1 -g -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undef
 
 # ---- cryptofuzz itself ----
 
-( cd "$cf" && ./gen_repository.py >/dev/null )
 ( cd "$cf" && env CXX=clang++ \
     CXXFLAGS="$cxxflags -DCRYPTOFUZZ_NOQTIS" \
     LIBFUZZER_LINK="-fsanitize=fuzzer" \
@@ -178,6 +185,8 @@ cxxflags="-O1 -g -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undef
 
 mkdir -p "$corpus"
 echo "run.sh: $secs seconds, $jobs jobs, corpus $corpus" >&2
+# the failing input is written beside the corpus, where the job that
+# uploads it looks, rather than in whatever directory the run started in
 exec "$cf/cryptofuzz" -max_total_time="$secs" -timeout=60 -rss_limit_mb=4096 \
-  -print_final_stats=1 --min-modules=2 --force-module=noqtis \
-  --digests="$digests" "$corpus"
+  -artifact_prefix="$corpus/" -print_final_stats=1 --min-modules=2 \
+  --force-module=noqtis --digests="$digests" "$corpus"
