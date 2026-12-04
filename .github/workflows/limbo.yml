@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# C2SP x509-limbo against noqtis's own path validation.
+#
+# limbo publishes about ten thousand X.509 path cases: a leaf, a pool of
+# intermediates, trust anchors and the result path validation must give.
+# The harness is tests/limbo/tlimbo.c, the corpus is fetched at run time
+# at the commit and digest tests/limbo/limbo.pin names, and the records
+# it reads are made from limbo.json by tools/limbo2txt.py. Nothing of the
+# corpus is committed, so an expected answer cannot be edited to agree
+# with the library it tests.
+#
+# Nightly, not on every push: the suite is 41 MB and changes only when
+# limbo publishes, so no push can change the outcome. workflow_dispatch
+# runs it when a change is being judged. tests/limbo/known-failures.txt
+# names the failures already known to be library limits or defects: a
+# new failure fails the job, and so does a listed case that now passes,
+# so the baseline cannot hide a regression or a fix.
+name: limbo
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: limbo-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  limbo:
+    name: x509-limbo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NQVECTORS: ${{ github.workspace }}/vectors
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the suite, at the commit and digest the pin names
+        run: sh tests/limbo/fetch.sh
+      - name: configure and build the test library
+        # the tests link nqint, the same objects as the library with the
+        # hidden symbols testable; the harness is built here rather than
+        # in CMakeLists.txt, which this change does not touch
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQCLI=OFF
+          cmake --build build -j4 --target nqint
+      - name: the harness
+        run: |
+          cc -std=gnu11 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
+             -Wstrict-prototypes -Wcast-qual -Wvla -Wmissing-prototypes \
+             -Werror -Iinclude -Isrc -DNQTEST \
+             tests/limbo/tlimbo.c build/libnqint.a -lpthread -ldl \
+             -o build/tlimbo
+      - name: limbo.json to the records the harness reads
+        run: |
+          python3 tools/limbo2txt.py "$NQVECTORS/limbo/limbo.json" \
+            -o "$NQVECTORS/limbo/corpus.txt"
+          cases=$(python3 -c 'import json,sys; \
+            print(len(json.load(open(sys.argv[1]))["testcases"]))' \
+            "$NQVECTORS/limbo/limbo.json")
+          records=$(grep -c '^record x509-limbo$' "$NQVECTORS/limbo/corpus.txt")
+          echo "$cases cases in limbo.json, $records records converted"
+          [ "$cases" = "$records" ]
+      - name: every case, or why it is not one this validator can answer
+        # the report prints, per top-level group, cases seen, run, passed,
+        # failed and not applicable, and the feature every skipped case
+        # needed; the exit status is 0 only when the failures are exactly
+        # those tests/limbo/known-failures.txt names
+        run: |
+          build/tlimbo "$NQVECTORS/limbo/corpus.txt" \
+            --failures "$NQVECTORS/limbo/failures.tsv" \
+            --baseline tests/limbo/known-failures.txt
+      - name: the failures, when there are any
+        if: failure()
+        run: cat "$NQVECTORS/limbo/failures.tsv" 2>/dev/null || true
