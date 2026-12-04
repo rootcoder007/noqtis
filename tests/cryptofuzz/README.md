@@ -11,9 +11,10 @@ specification to consult.
 cryptofuzz offers, answered through `include/noqtis.h`. `run.sh` fetches
 cryptofuzz, Boost's headers and an OpenSSL static library into the vector
 store (pinned by commit and digest, never committed), applies
-`cryptofuzz-entry.patch` — one include and one `LoadModule`, the whole of
-what registering a module costs upstream — copies the module into
-`modules/noqtis`, and runs the fuzzer for a given number of seconds.
+`cryptofuzz-entry.patch` — one include, one `LoadModule`, and the module's
+name in the generated table, which is the whole of what registering a
+module costs upstream — copies the module into `modules/noqtis`, and runs
+the fuzzer for a given number of seconds.
 
     tests/cryptofuzz/run.sh -t 600          # ten minutes
     tests/cryptofuzz/run.sh -t 60 -j 2      # a smoke test
@@ -72,3 +73,12 @@ output, which is what a report needs:
 
 The disagreement is not necessarily a defect in noqtis; it is a defect in
 one of the two, and the vector tests and the specification say which.
+
+## The first run
+
+Ten minutes on eight cores, 4 December 2026, a cold corpus: 1,101,904
+executions at 1833 a second, 2904 inputs kept, and no disagreement over
+the ten digests, HMAC on them, and PBKDF2. The comparison is live rather
+than vacuous — the same run with one bit flipped in the module's SHA-256
+output stops at the 88th execution — so a quiet run is a run that
+compared, not a run that looked away.

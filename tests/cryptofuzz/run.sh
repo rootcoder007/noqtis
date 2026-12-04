@@ -73,6 +73,10 @@ die() {
   exit 1
 }
 
+# cryptofuzz's third_party/cpu_features asks cmake for 3.1, which cmake 4
+# refuses without this; it is read by any cmake the build below starts
+export CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
+
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$1" | cut -d' ' -f1
@@ -145,7 +149,9 @@ nqlib=$build/noqtis/libnoqtis.a
 
 # ---- the modules ----
 
-cxxflags="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -I $boost"
+# fuzzer-no-link at compile time is what instruments the objects for
+# coverage: without it libFuzzer is a random input generator and says so
+cxxflags="-O1 -g -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined -I $boost"
 
 ( cd "$cf/modules/openssl" && rm -f module.o bn_ops.o module.a &&
   env CXX=clang++ CXXFLAGS="$cxxflags" \
@@ -173,4 +179,5 @@ cxxflags="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -I $boost"
 mkdir -p "$corpus"
 echo "run.sh: $secs seconds, $jobs jobs, corpus $corpus" >&2
 exec "$cf/cryptofuzz" -max_total_time="$secs" -timeout=60 -rss_limit_mb=4096 \
-  -print_final_stats=1 -min_modules=2 --digests="$digests" "$corpus"
+  -print_final_stats=1 --min-modules=2 --force-module=noqtis \
+  --digests="$digests" "$corpus"

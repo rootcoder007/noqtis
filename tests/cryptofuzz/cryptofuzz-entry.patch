@@ -1,10 +1,13 @@
 SPDX-License-Identifier: GPL-2.0-or-later
 Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 
-Register the noqtis module with cryptofuzz: one include, one load. This
-is the whole of the change the upstream tree needs; the module itself
-lives in its own directory, copied to modules/noqtis by tests/cryptofuzz/
-run.sh.
+Register the noqtis module with cryptofuzz. This is the whole of the
+change the upstream tree needs: one include and one load in entry.cpp, and
+the module's name in the generated table in gen_repository.py, without
+which no input can select it (the corpus mutator draws module IDs from
+that table, and --force-module looks the name up in it). The module itself
+lives in its own directory, copied to modules/noqtis by
+tests/cryptofuzz/run.sh.
 
 diff --git a/entry.cpp b/entry.cpp
 --- a/entry.cpp
@@ -31,3 +34,14 @@ diff --git a/entry.cpp b/entry.cpp
  #if defined(CRYPTOFUZZ_CHIA_BLS)
      driver->LoadModule( std::make_shared<cryptofuzz::module::chia_bls>() );
  #endif
+diff --git a/gen_repository.py b/gen_repository.py
+--- a/gen_repository.py
++++ b/gen_repository.py
+@@ -369,6 +369,7 @@ modules.Add( Module("noble-curves") )
+ modules.Add( Module("noble-ed25519") )
+ modules.Add( Module("noble-hashes") )
+ modules.Add( Module("noble-secp256k1") )
++modules.Add( Module("noqtis") )
+ modules.Add( Module("num-bigint") )
+ modules.Add( Module("pairing_ce") )
+ modules.Add( Module("pasta_curves") )
