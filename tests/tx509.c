@@ -379,6 +379,18 @@ static void tchain(void) {
   c.eku = 0;
   NQTEQI(chain(&c, anc, 1, pool, 1, t, NQXEKUSRV, &np), NQEVRFY);
   NQTEQI(chain(&c, anc, 1, pool, 1, t, 0, &np), NQOK);
+  /* present and listing anyExtendedKeyUsage alone (2.5.29.37.0): that
+   * purpose is any purpose, so the leaf holds for serverAuth as it
+   * already did for an issuer (caok) */
+  c = *L("rsa_leaf_good");
+  c.ext |= NQXHASEKU;
+  c.eku = NQXEKUANY;
+  NQTEQI((c.eku & NQXEKUSRV), 0);
+  NQTEQI(chain(&c, anc, 1, pool, 1, t, NQXEKUSRV, &np), NQOK);
+  NQTEQI(chain(&c, anc, 1, pool, 1, t, NQXEKUTS, &np), NQOK);
+  /* present and listing neither the purpose asked for nor anyEKU */
+  c.eku = NQXEKUTS;
+  NQTEQI(chain(&c, anc, 1, pool, 1, t, NQXEKUSRV, &np), NQEVRFY);
   /* outside the validity window */
   NQTEQI(chain(tsa, anc, 1, pool, 1, tsa->nb - 1, 0, &np), NQEVRFY);
   NQTEQI(chain(tsa, anc, 1, pool, 1, tsa->na + 1, 0, &np), NQEVRFY);
