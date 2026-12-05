@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# The x509-limbo cases noqtis does not agree with, as of the pin in
+# tests/limbo/limbo.pin. tlimbo --baseline exits 0 only when the failures
+# are exactly these: a new failure fails the run, and one of these that
+# starts passing fails it too, so the list can only change on purpose.
+# tests/limbo/README.md gives the evidence for each class.
+#
+# None of these is a harness defect. They are, in order:
+
+# --- a valid path exists and the builder does not find it (27) ---
+# The leaf's issuer has two certificates with the same subject and key,
+# one of which leads to an anchor. nqchain takes the first whose
+# signature verifies and never backtracks (src/der/chain.c).
+bettertls::pathbuilding::tc2
+bettertls::pathbuilding::tc23
+bettertls::pathbuilding::tc30
+bettertls::pathbuilding::tc31
+bettertls::pathbuilding::tc32
+bettertls::pathbuilding::tc33
+bettertls::pathbuilding::tc34
+bettertls::pathbuilding::tc35
+bettertls::pathbuilding::tc50
+bettertls::pathbuilding::tc51
+bettertls::pathbuilding::tc52
+bettertls::pathbuilding::tc53
+bettertls::pathbuilding::tc54
+bettertls::pathbuilding::tc56
+bettertls::pathbuilding::tc57
+bettertls::pathbuilding::tc58
+bettertls::pathbuilding::tc59
+bettertls::pathbuilding::tc60
+bettertls::pathbuilding::tc62
+bettertls::pathbuilding::tc63
+bettertls::pathbuilding::tc64
+bettertls::pathbuilding::tc65
+bettertls::pathbuilding::tc66
+bettertls::pathbuilding::tc67
+bettertls::pathbuilding::tc68
+rfc5280::nc::nc-forbids-alternate-chain-ica
+rfc5280::nc::nc-forbids-same-chain-ica
+
+# --- a valid path is longer than NQXMAXPATH (1) ---
+# The call returns NQELIM; the path needs more than eight certificates.
+bettertls::pathbuilding::tc61
+
+# --- an invalid certificate is accepted (13) ---
+# RFC 5280 4.2.1.1: authorityKeyIdentifier missing from a leaf, an
+# intermediate, a cross-signed root.
+rfc5280::aki::leaf-missing-aki
+rfc5280::aki::intermediate-missing-aki
+rfc5280::aki::cross-signed-root-missing-aki
+# RFC 5280 4.2.1.2: subjectKeyIdentifier missing from an intermediate.
+rfc5280::ski::intermediate-missing-ski
+# RFC 5280 4.2.1.9: keyCertSign on a CA:FALSE leaf.
+rfc5280::leaf-ku-keycertsign
+# RFC 5280 4.2.1.10: nameConstraints not critical, present in an EE
+# (twice), and a permitted subtree with a leading period.
+rfc5280::nc::permitted-dns-match-noncritical
+rfc5280::nc::not-allowed-in-ee-noncritical
+rfc5280::nc::not-allowed-in-ee-critical
+rfc5280::nc::invalid-dnsname-leading-period
+# RFC 5280 4.2.1.6: a non-critical SAN under an empty subject, and a
+# malformed dNSName (leading period) in a SAN.
+rfc5280::san::noncritical-with-empty-subject
+rfc5280::nc::nc-permits-invalid-dns-san
+# RFC 9881 5: keyEncipherment and keyAgreement on an ML-DSA key.
+rfc9881::ml-dsa-44-key-encipherment
+rfc9881::ml-dsa-44-key-agreement
+
+# --- the trust anchor's extensions are not validated (3) ---
+# nqchain does not check its anchor for a subjectKeyIdentifier or a
+# critical basicConstraints; RFC 5280 6.1.1 leaves the anchor outside
+# path validation. limbo expects failure because the certificate as
+# published is malformed.
+rfc5280::ski::root-missing-ski
+rfc5280::root-missing-basic-constraints
+rfc5280::root-non-critical-basic-constraints
+
+# --- pathological input noqtis does not refuse (2) ---
+# 2048 permitted and excluded name constraints against 2048 names. The
+# suite marks these "denial-of-service" and says they are technically
+# valid but should be refused for the quadratic work; noqtis does the
+# work and accepts. An optional feature, not a correctness defect.
+pathological::nc-dos-1
+pathological::nc-dos-2

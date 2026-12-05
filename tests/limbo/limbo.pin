@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# The x509-limbo suite tests/limbo runs, pinned twice: by the commit of
+# C2SP/x509-limbo that published limbo.json, and by its SHA-256. The
+# corpus is 41 MB of JSON and is never committed; this file is.
+#
+#   <sha256> <url>
+#
+# tests/limbo/fetch.sh downloads the URL into
+# <store>/limbo/limbo.json and refuses a file whose digest differs, so a
+# harness can only be "fixed" by changing the code that reads the corpus,
+# not the corpus. The store is $NQVECTORS, else the vectors disk when it
+# is mounted, else ./noqtis-vectors, as tools/vectors.sh has it.
+#
+# To move to a new suite, change both fields: the commit in the URL and
+# the digest of the limbo.json at that commit.
+56799cefd65fc9e0bdb9cb0f97fce6734533b45df3de4fc17fdc7b7b79654fca https://raw.githubusercontent.com/C2SP/x509-limbo/b12423782a88abead01141fa6582254e3eb49e74/limbo.json

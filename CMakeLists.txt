@@ -350,6 +350,25 @@ if(NQTESTS)
     add_test(NAME ${name} COMMAND ${name}
              WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests)
   endforeach()
+  # the conformance test: records converted from NIST's ACVP vector sets
+  # by tools/acvp2txt.py, answered through the public API, with the
+  # length checks FIPS 203, 204 and 205 state beside each one. The file
+  # in the tree is a slice of the corpus tools/vectors.sh fetches, so
+  # that every build runs some of it without a network; the conformance
+  # job runs all of it. tests/conformance/README.md says what is there
+  # and why.
+  add_executable(tconf ${PROJECT_SOURCE_DIR}/tests/conformance/tconf.c)
+  target_link_libraries(tconf PRIVATE nqint)
+  target_include_directories(tconf PRIVATE ${PROJECT_SOURCE_DIR}/src
+                             ${PROJECT_SOURCE_DIR}/tests)
+  target_compile_options(tconf PRIVATE ${NQWARN})
+  set(NQCONFV ${PROJECT_SOURCE_DIR}/tests/conformance/mlkem-external.txt)
+  add_test(NAME tconf COMMAND tconf ${NQCONFV})
+  # the same file with one expected byte changed must fail: a test that
+  # reads its vectors but does not compare them would not
+  add_test(NAME tconf-flip COMMAND tconf flip ${NQCONFV})
+  set_tests_properties(tconf-flip PROPERTIES WILL_FAIL TRUE)
+
   # the fault tests: the library's sources again, with the fault hooks
   # that NQTEST compiles in (src/core/int.h); the library and the other
   # tests never have them
