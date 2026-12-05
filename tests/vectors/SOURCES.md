@@ -1,5 +1,12 @@
 # Test vector sources
 
+Every file under `acvp/` and `wycheproof/` is also pinned in
+`tools/vectors.manifest` by the commit that published it and by its
+SHA-256, which `tools/vectors.sh verify` fetches and compares with
+the copies here (`conformance` workflow, nightly). The same manifest
+names the ACVP sets the conformance test fetches and converts
+(`tests/conformance/`).
+
 - `acvp/`: NIST ACVP-Server, https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files
   (folder names unchanged; prompt.json and expectedResults.json per set).
 - `wycheproof/`: C2SP Wycheproof, https://github.com/C2SP/wycheproof/tree/main/testvectors_v1

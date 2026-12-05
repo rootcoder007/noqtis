@@ -13,7 +13,15 @@ cp -R "$WORK/nq/fix/." "$OUT/fix/"
 for f in fuzz/f*.c; do
   t=$(basename "$f" .c)
   cp "$WORK/nq/$t" "$OUT/"
-  (cd "fuzz/corpus/$t" && zip -q -r "$OUT/${t}_seed_corpus.zip" .)
+  # A target may be added before its seed corpus is: a missing corpus is not
+  # a build failure, it only means the fuzzer starts from nothing. Without
+  # this guard one new target without a corpus fails the whole build, which
+  # is what happened when ffr was added (2026-12-02).
+  if [ -d "fuzz/corpus/$t" ]; then
+    (cd "fuzz/corpus/$t" && zip -q -r "$OUT/${t}_seed_corpus.zip" .)
+  else
+    echo "no seed corpus for $t (fuzz/corpus/$t)" >&2
+  fi
   case $t in
     fder | fx509 | focsp | ftsp | fcls | fers) cp fuzz/der.dict "$OUT/$t.dict" ;;
     fjson | fcap | fproof | fcard) cp fuzz/json.dict "$OUT/$t.dict" ;;

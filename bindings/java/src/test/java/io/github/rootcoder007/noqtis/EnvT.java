@@ -62,7 +62,13 @@ final class EnvT {
     eq(fails(() -> Env.snapshot(null, 1 << 20)), Code.ARG, "an unknown flag");
 
     eq(Env.diff(s, s), List.of(), "no difference from itself");
-    if (!System.getProperty("os.name").startsWith("Windows")) {
+    // case-insensitive, and anywhere in the name: a runner image reports
+    // os.name as "Windows Server 2025" on one host and "windows-2025" on
+    // another, and the exact-case prefix test let the second through, so
+    // the block below ran on Windows and failed with [] (2026-12-02)
+    if (!System.getProperty("os.name")
+        .toLowerCase(java.util.Locale.ROOT)
+        .contains("windows")) {
       // on Windows the snapshot walks no /proc tree, so a changed sysctl is not seen
       Files.writeString(m.resolve("proc/sys/vm/swappiness"), "10\n");
       eq(

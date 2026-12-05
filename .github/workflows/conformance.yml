@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# Noqtis against vectors fetched at run time.
+#
+# Every other job tests against the corpus committed in tests/vectors.
+# That corpus is right, but it lives in the same commit as the code it
+# has to agree with: a library that changed, and a vector file edited to
+# answer it, would pass. This job fetches the files from the URLs and
+# digests tools/vectors.manifest pins, so the answers come from NIST and
+# from Wycheproof rather than from this repository, and it compares the
+# corpus in the tree with what upstream published.
+#
+# Nightly, not on every push: it downloads about 180 MB, and the vector
+# sets change only when NIST draws new samples (every few months), so no
+# push can change the outcome. workflow_dispatch runs it when a release
+# is being prepared.
+name: conformance
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  external:
+    name: external vectors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NQVECTORS: ${{ github.workspace }}/vectors
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the vectors, at the URLs the manifest pins
+        run: sh tools/vectors.sh fetch
+      - name: every digest as pinned
+        run: sh tools/vectors.sh check
+      - name: the corpus in this tree is the one upstream published
+        # a vector file edited in a commit that also changed the library
+        # fails here, whatever the tests then say
+        run: sh tools/vectors.sh verify
+      - name: configure and build the harnesses
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQCLI=OFF
+          cmake --build build -j4 --target tconf acvmk acvmd acvsl
+      - name: every record, through the public API
+        # ML-KEM key generation, encapsulation and decapsulation; ML-DSA
+        # key generation and verification; SLH-DSA verification; and the
+        # length checks beside each record. A SLH-DSA "s" key generation
+        # takes seconds, so those twelve are the next step, one test per
+        # parameter set, as the other jobs sample the slow sets.
+        run: |
+          sh tools/vectors.sh export "$NQVECTORS/all.txt" \
+            ML-KEM-keyGen-FIPS203 ML-KEM-encapDecap-FIPS203 \
+            ML-DSA-keyGen-FIPS204 ML-DSA-sigVer-FIPS204 \
+            SLH-DSA-sigVer-FIPS205
+          build/tconf "$NQVECTORS/all.txt"
+      - name: the SLH-DSA key generations, one test of each set
+        run: |
+          sh tools/vectors.sh export "$NQVECTORS/slh-keygen.txt" --limit 1 \
+            SLH-DSA-keyGen-FIPS205
+          build/tconf "$NQVECTORS/slh-keygen.txt"
+      - name: the file in the tree is what upstream converts to
+        # tools/vectors.sh export of the same three sets must give the
+        # committed file byte for byte: a stale or edited pin fails here
+        run: |
+          sh tools/vectors.sh export "$NQVECTORS/extract.txt" --limit 1 \
+            ML-KEM-keyGen-FIPS203 ML-KEM-encapDecap-FIPS203 \
+            ML-DSA-keyGen-FIPS204
+          cmp "$NQVECTORS/extract.txt" tests/conformance/mlkem-external.txt
+      - name: the harness reads its vectors
+        # one expected byte changed: the run must fail, or the comparison
+        # is not being made
+        run: |
+          if build/tconf flip "$NQVECTORS/all.txt"; then
+            echo "tconf passed with a changed vector"
+            exit 1
+          fi
+      - name: the ACVP harnesses on the same files, unconverted
+        # the other direction: the library's own ACVP response against
+        # the expected results, on files this run fetched
+        run: |
+          for s in ML-KEM-keyGen-FIPS203 ML-KEM-encapDecap-FIPS203 \
+                   ML-DSA-keyGen-FIPS204 ML-DSA-sigVer-FIPS204 \
+                   SLH-DSA-keyGen-FIPS205 SLH-DSA-sigVer-FIPS205; do
+            case $s in
+            ML-KEM-*) h=acvmk ;;
+            ML-DSA-*) h=acvmd ;;
+            *) h=acvsl ;;
+            esac
+            d=$NQVECTORS/current/acvp/$s
+            build/acvp/$h "$d/prompt.json" "$NQVECTORS/$s.json" \
+              "$d/expectedResults.json"
+          done

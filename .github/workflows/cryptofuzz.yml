@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# Differential fuzzing against OpenSSL with cryptofuzz.
+#
+# The vector tests in the conformance job check the answers NIST wrote
+# down. This checks the answers nobody wrote down: cryptofuzz runs the same
+# inputs through noqtis and through OpenSSL and stops on the first
+# disagreement. The module covers what this revision of cryptofuzz can
+# express and both libraries answer -- the digests, HMAC and PBKDF2; it has
+# no KEM or signature operation, so ML-KEM and ML-DSA stay with
+# tests/ossl/xossl.c (see tests/cryptofuzz/README.md).
+#
+# Ten minutes, nightly, so it is a smoke test over the primitives rather
+# than a second full fuzzing stack beside fuzz/ossl/fdiff.c. The corpus of
+# accepted inputs and the three built trees live in the vector store, which
+# a runner keeps between runs only if the job caches it; they are rebuilt
+# otherwise, in about four minutes.
+name: cryptofuzz
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cryptofuzz-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  differential:
+    name: noqtis against OpenSSL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # fedora:latest
+    container: docker.io/library/fedora@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+    env:
+      NQVECTORS: ${{ github.workspace }}/vectors
+    steps:
+      - name: deps
+        run: dnf -y install clang compiler-rt cmake gcc-c++ make git curl tar findutils perl
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: cryptofuzz, Boost and OpenSSL, as pinned
+        # fetched into the store, never into the tree: cryptofuzz at the
+        # commit tests/cryptofuzz/run.sh names, Boost's headers and an
+        # OpenSSL 3.5 static library by digest. -n stops after the build.
+        run: sh tests/cryptofuzz/run.sh -n -j 4
+      - name: ten minutes of differential fuzzing
+        run: sh tests/cryptofuzz/run.sh -t 600 -j 4 2>&1 | tee fuzz.log
+      - name: the run did what it says
+        # a run that executed nothing, or compared nothing, is not a pass:
+        # libFuzzer's own numbers are in the log
+        run: |
+          grep -q "stat::number_of_executed_units" fuzz.log
+          n=$(sed -n 's/^stat::number_of_executed_units: *//p' fuzz.log | tail -1)
+          echo "executions: $n"
+          test "${n:-0}" -gt 1000
+      - name: the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cryptofuzz
+          path: |
+            fuzz.log
+            vectors/corpus/cryptofuzz-noqtis/crash-*
+            vectors/corpus/cryptofuzz-noqtis/timeout-*
+            vectors/corpus/cryptofuzz-noqtis/oom-*
+          if-no-files-found: ignore
+          retention-days: 30

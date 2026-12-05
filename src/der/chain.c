@@ -394,9 +394,18 @@ int nqchain(const nqcert *leaf, const nqxchk *k, const nqcert **path,
       }
     }
   }
-  /* the purpose */
-  if (k->eku != 0 &&
-      ((leaf->ext & NQXHASEKU) == 0 || (leaf->eku & k->eku) == 0)) {
+  /* the purpose. RFC 5280 4.2.1.12 names three shapes. Absent: the
+   * certificate "may be used for any purpose", so it holds for every
+   * k->eku. Present and listing the purpose asked for, or
+   * anyExtendedKeyUsage ("any purpose", 2.5.29.37.0), holds; anyEKU is
+   * honoured here exactly as caok() honours it for an issuer.
+   * Present and listing neither holds for none -- and the
+   * present-but-empty extension is that last case, since it lists no
+   * purpose at all. 4.2.1.12 forbids the empty one ("MUST NOT be
+   * empty") and nqcprs refuses the wire form (exteku, src/der/x509.c),
+   * so a leaf that parsed with NQXHASEKU carries at least one purpose. */
+  if (k->eku != 0 && (leaf->ext & NQXHASEKU) != 0 &&
+      (leaf->eku & (k->eku | NQXEKUANY)) == 0) {
     return NQEVRFY;
   }
   *np = n;

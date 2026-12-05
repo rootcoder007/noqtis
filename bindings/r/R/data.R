@@ -77,25 +77,6 @@ nqdadd <- function(dir, files, url = NULL, title = NULL, publisher = NULL,
   invisible(dir)
 }
 
-#' The fields nqdadd() sets, without the NULL ones, each checked to be one
-#' string; retrieved "now" is the time now.
-#' @param url,title,publisher,licence,retrieved As for nqdadd().
-#' @noRd
-.srcf <- function(url, title, publisher, licence, retrieved) {
-  f <- list(
-    url = url, title = title, publisher = publisher, licence = licence
-  )
-  if (!is.null(retrieved)) {
-    f$retrieved <- if (identical(retrieved, "now")) .now() else retrieved
-  }
-  f <- f[!vapply(f, is.null, TRUE)]
-  for (n in names(f)) {
-    if (!.is1(f[[n]])) {
-      stop(sprintf("'%s' must be one string", n), call. = FALSE)
-    }
-  }
-  f
-}
 
 #' @rdname nqdata
 #' @export
@@ -451,4 +432,24 @@ nqdreply <- function(resolver, reply) {
 #' @export
 nqdwayback <- function(url) {
   .Call(Cdwb, enc2utf8(url))
+}
+
+#' The fields nqdadd() sets, without the NULL ones, each checked to be one
+#' string; retrieved "now" is the time now.
+#' @param url,title,publisher,licence,retrieved As for nqdadd().
+#' @noRd
+.srcf <- function(url, title, publisher, licence, retrieved) {
+  f <- list(
+    url = url, title = title, publisher = publisher, licence = licence
+  )
+  if (!is.null(retrieved)) {
+    f$retrieved <- if (identical(retrieved, "now")) .now() else retrieved
+  }
+  f <- f[!vapply(f, is.null, TRUE)]
+  for (n in names(f)) {
+    if (!.is1(f[[n]])) {
+      stop(sprintf("'%s' must be one string", n), call. = FALSE)
+    }
+  }
+  f
 }

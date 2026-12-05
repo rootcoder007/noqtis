@@ -211,7 +211,9 @@ typedef struct {
  * (basicConstraints cA; keyUsage keyCertSign, which an intermediate must
  * carry), path lengths hold, every signature verifies through ops, the
  * key identifiers agree where both are present, and the leaf lists
- * k->eku (an issuer that lists purposes must list it or any). path gets
+ * k->eku when it carries an extKeyUsage at all: an absent one permits
+ * any purpose (RFC 5280 4.2.1.12), one that is present must list the
+ * purpose, as must an issuer that lists purposes (it or any). path gets
  * leaf ... anchor (*np entries, at most cap). NQEVRFY when no path
  * checks out. An intermediate that is an alias of an anchor (nqxalias)
  * ends the path at the anchor itself; the leaf is never its own
