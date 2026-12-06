@@ -200,6 +200,14 @@ Central; the library is inside the jar. Each release also carries archives
 with `install.sh` and `install.ps1`, and there are RPMs and debs on Fedora
 COPR and the openSUSE Build Service.
 
+To update the command later, run `noqtis update`: it upgrades a Homebrew
+copy with brew, names the package manager that owns any other packaged copy,
+and replaces a copy the install scripts made with the newest release, checked
+against its signed `SHA256SUMS`. When GitHub cannot be reached, the release
+files are also served at `https://noqtis.dev/rel` (a daily copy
+of the latest release); `NOQTIS_BASE=https://noqtis.dev/rel`
+points the install scripts there.
+
 From this repository:
 
 ```sh
