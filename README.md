@@ -17,8 +17,9 @@
 [![COPR](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fcopr.fedorainfracloud.org%2Fapi_3%2Fpackage%2F%3Fownername%3Drootcoder007%26projectname%3Dnoqtis%26packagename%3Dnoqtis%26with_latest_build%3Dtrue&query=%24.builds.latest.state&label=COPR%20build&color=2ea44f)](https://copr.fedorainfracloud.org/coprs/rootcoder007/noqtis/)
 [![OBS](https://build.opensuse.org/projects/home:rootcoder007/packages/noqtis/badge.svg?type=default)](https://build.opensuse.org/package/show/home:rootcoder007/noqtis)
 
-**Seal the exact files behind a result with a post-quantum signature, so
-anyone can check later, offline, that nothing changed.**
+**NOQTIS (nɑːktɪs) seals the exact files behind a result with a post-quantum
+signature, so anyone can check later, offline, that nothing changed — or see
+exactly what did.**
 
 **N**otary **o**f **Q**uantum-Safe **T**raceable **I**nputs and **S**eals.
 
