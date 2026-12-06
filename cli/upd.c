@@ -38,6 +38,14 @@
 #include <dlfcn.h>
 #endif
 #include <unistd.h>
+#include <limits.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#include <stdint.h>
+#endif
+#endif
+#ifdef _WIN32
+#include <process.h>
 #endif
 
 #define NCREL "https://github.com/rootcoder007/noqtis/releases/"
@@ -229,7 +237,202 @@ int ncupdnow(void) {
     printf("noqtis %s is up to date\n", nqver());
   return NCOK;
 }
+
+/* `noqtis update`: the newest release, put where this copy is and the way
+ * this copy came. A copy that a package manager owns (Homebrew, a system
+ * package, Nix, Snap, winget, Scoop) is left to that manager: brew is run,
+ * the others are named. A copy that install.sh or install.ps1 put in
+ * PREFIX/bin is replaced by that release's own installer, taken from GitHub
+ * or, when GitHub cannot be reached, from the copy kept at
+ * noqtis.dev/rel. The installer runs only once it matches the
+ * release's SHA256SUMS, and on Unix once SHA256SUMS matches its SSH
+ * signature; the installer then checks the archive the same way. */
+#define NCSIGNER "noqtis ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITExiNM+YezpSqyif5ZOhFb+abk4iy7CadyZnUMLRMj"
+#define NCMIRROR "https://noqtis.dev/rel"
+#define NCPMAX 4096
+
+/* the path of this program in p (NCPMAX bytes); 0 when it cannot be had */
+static int selfpath(char *p) {
+#ifdef _WIN32
+  DWORD n = GetModuleFileNameA(NULL, p, NCPMAX);
+  return n > 0 && n < NCPMAX;
+#elif defined(__APPLE__)
+  char b[NCPMAX];
+  uint32_t n = sizeof b;
+  return _NSGetExecutablePath(b, &n) == 0 && realpath(b, p) != NULL;
 #else
+  ssize_t n = readlink("/proc/self/exe", p, NCPMAX - 1);
+  if (n <= 0)
+    return 0;
+  p[n] = '\0';
+  return 1;
+#endif
+}
+
+#ifdef _WIN32
+/* PowerShell's -EncodedCommand: base64 of s in UTF-16LE, in a new buffer */
+static char *b64u16(const char *s) {
+  static const char a[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  size_t n = strlen(s) * 2, i, k = 0;
+  unsigned char *u = malloc(n + 1);
+  char *o = malloc(n / 3 * 4 + 8);
+  if (u == NULL || o == NULL) {
+    free(u);
+    free(o);
+    return NULL;
+  }
+  for (i = 0; s[i] != '\0'; i++) {
+    u[2 * i] = (unsigned char)s[i];
+    u[2 * i + 1] = 0;
+  }
+  for (i = 0; i < n; i += 3) {
+    unsigned v = ((unsigned)u[i] << 16) |
+                 (i + 1 < n ? (unsigned)u[i + 1] << 8 : 0u) |
+                 (i + 2 < n ? (unsigned)u[i + 2] : 0u);
+    o[k++] = a[(v >> 18) & 63];
+    o[k++] = a[(v >> 12) & 63];
+    o[k++] = i + 1 < n ? a[(v >> 6) & 63] : '=';
+    o[k++] = i + 2 < n ? a[v & 63] : '=';
+  }
+  o[k] = '\0';
+  free(u);
+  return o;
+}
+#endif
+
+int ncupdself(void) {
+  char v[NCVMAX + 1], exe[NCPMAX], prefix[NCPMAX];
+  char *e, *f;
+  latest(10, v);
+  if (v[0] != '\0' && !later(v, nqver())) {
+    printf("noqtis %s is up to date\n", nqver());
+    return NCOK;
+  }
+  if (!selfpath(exe)) {
+    ncmsg("update", "cannot tell where this program is, so it cannot be replaced");
+    return NCBAD;
+  }
+  if (strstr(exe, "/Cellar/") || strstr(exe, "/homebrew/") || strstr(exe, "/linuxbrew/")) {
+    fprintf(stderr, "noqtis: installed by Homebrew; running brew upgrade noqtis\n");
+#ifndef _WIN32
+    execlp("brew", "brew", "upgrade", "noqtis", (char *)NULL);
+#endif
+    ncmsg("update", "brew could not be run; run brew upgrade noqtis yourself");
+    return NCBAD;
+  }
+  if ((strncmp(exe, "/usr/", 5) == 0 && strncmp(exe, "/usr/local/", 11) != 0) ||
+      strncmp(exe, "/nix/", 5) == 0 || strncmp(exe, "/snap/", 6) == 0) {
+    ncmsg("update", "this copy (%s) belongs to a package manager (apt, dnf, zypper, pacman, apk, Nix, Snap, ...); update it with that", exe);
+    return NCBAD;
+  }
+  if (strstr(exe, "\\WinGet\\")) {
+    ncmsg("update", "installed by winget; run winget upgrade noqtis");
+    return NCBAD;
+  }
+  if (strstr(exe, "\\scoop\\")) {
+    ncmsg("update", "installed by Scoop; run scoop update noqtis");
+    return NCBAD;
+  }
+  /* PREFIX/bin/noqtis, as the installers lay it out */
+  strcpy(prefix, exe);
+  e = strrchr(prefix, '/');
+  if (strrchr(prefix, '\\') > e) e = strrchr(prefix, '\\');
+  if (e != NULL) *e = '\0';
+  f = strrchr(prefix, '/');
+  if (strrchr(prefix, '\\') > f) f = strrchr(prefix, '\\');
+  if (e == NULL || f == NULL || strcmp(f + 1, "bin") != 0) {
+    ncmsg("update", "this copy (%s) is not in a PREFIX/bin that an installer made; update it the way it was installed", exe);
+    return NCBAD;
+  }
+  *f = '\0';
+  if (v[0] != '\0')
+    fprintf(stderr, "noqtis: %s -> %s\n", nqver(), v);
+#ifdef _WIN32
+  {
+    /* A running program cannot be overwritten but can be renamed: the old
+     * one steps aside for the installer and goes back if the installer
+     * fails. */
+    static const char ps[] =
+        "$ErrorActionPreference='Stop';$t=Join-Path $env:TEMP ('noqtis-upd-'+[guid]::NewGuid());"
+        "New-Item -ItemType Directory $t|Out-Null;$base=$null;"
+        "foreach($b in 'https://github.com/rootcoder007/noqtis/releases','" NCMIRROR "'){"
+        "try{Invoke-WebRequest -UseBasicParsing \"$b/latest/download/SHA256SUMS\" -OutFile \"$t\\S\";"
+        "Invoke-WebRequest -UseBasicParsing \"$b/latest/download/install.ps1\" -OutFile \"$t\\i.ps1\";$base=$b;break}"
+        "catch{Write-Host \"noqtis: $b did not answer; trying the next source\"}};"
+        "if(-not $base){throw 'neither GitHub nor noqtis.dev could be reached'};"
+        "$w=Get-Content \"$t\\S\"|ForEach-Object{$p=$_ -split '\\s+';if($p[1] -eq 'install.ps1' -or $p[1] -eq '*install.ps1'){$p[0]}}|Select-Object -First 1;"
+        "if($w -ne (Get-FileHash \"$t\\i.ps1\" -Algorithm SHA256).Hash.ToLower()){throw 'install.ps1 does not match SHA256SUMS; nothing was changed'};"
+        "$env:NOQTIS_BASE=$base;& powershell -NoProfile -ExecutionPolicy Bypass -File \"$t\\i.ps1\";exit $LASTEXITCODE";
+    char old[NCPMAX + 8], *enc;
+    intptr_t rc;
+    if (strlen(exe) + 5 >= sizeof old) {
+      ncmsg("update", "the path of this program is too long");
+      return NCBAD;
+    }
+    sprintf(old, "%s.old", exe);
+    DeleteFileA(old);
+    if (!MoveFileExA(exe, old, MOVEFILE_REPLACE_EXISTING)) {
+      ncmsg("update", "cannot move %s aside to replace it", exe);
+      return NCBAD;
+    }
+    enc = b64u16(ps);
+    if (enc == NULL || _putenv_s("NOQTIS_PREFIX", prefix) != 0) {
+      free(enc);
+      MoveFileExA(old, exe, MOVEFILE_REPLACE_EXISTING);
+      ncmsg("update", "out of memory");
+      return NCBAD;
+    }
+    rc = _spawnlp(_P_WAIT, "powershell.exe", "powershell.exe", "-NoProfile",
+                  "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc, (char *)NULL);
+    free(enc);
+    if (rc != 0) {
+      MoveFileExA(old, exe, MOVEFILE_REPLACE_EXISTING);
+      ncmsg("update", "the update did not finish; this copy was put back");
+      return NCBAD;
+    }
+    return NCOK;
+  }
+#else
+  {
+    static const char sh[] =
+        "set -eu\n"
+        "t=$(mktemp -d); trap 'rm -rf \"$t\"' EXIT\n"
+        "base=\n"
+        "for b in https://github.com/rootcoder007/noqtis/releases " NCMIRROR "; do\n"
+        "  if curl -fsSL --connect-timeout 15 -o \"$t/S\" \"$b/latest/download/SHA256SUMS\" &&\n"
+        "     curl -fsSL --connect-timeout 15 -o \"$t/S.sig\" \"$b/latest/download/SHA256SUMS.sig\" &&\n"
+        "     curl -fsSL --connect-timeout 15 -o \"$t/i.sh\" \"$b/latest/download/install.sh\"; then base=$b; break; fi\n"
+        "  echo \"noqtis: $b did not answer; trying the next source\" >&2\n"
+        "done\n"
+        "[ -n \"$base\" ] || { echo 'noqtis: neither GitHub nor noqtis.dev could be reached' >&2; exit 1; }\n"
+        "if [ \"${NOQTIS_VERIFY:-1}\" != 0 ]; then\n"
+        "  command -v ssh-keygen >/dev/null 2>&1 || { echo 'noqtis: ssh-keygen (OpenSSH) is needed to check who signed the release; install it, or set NOQTIS_VERIFY=0' >&2; exit 1; }\n"
+        "  printf '%s\\n' \"${NOQTIS_SSHKEY:-$2}\" > \"$t/a\"\n"
+        "  ssh-keygen -Y verify -f \"$t/a\" -I noqtis -n file -s \"$t/S.sig\" < \"$t/S\" >/dev/null 2>&1 ||\n"
+        "    { echo 'noqtis: the signature of SHA256SUMS does not verify; nothing was changed' >&2; exit 1; }\n"
+        "fi\n"
+        "w=$(awk '$2==\"install.sh\"||$2==\"*install.sh\"{print $1}' \"$t/S\")\n"
+        "g=$( (sha256sum \"$t/i.sh\" 2>/dev/null || shasum -a 256 \"$t/i.sh\") | cut -d' ' -f1)\n"
+        "[ -n \"$w\" ] && [ \"$w\" = \"$g\" ] || { echo 'noqtis: install.sh does not match SHA256SUMS; nothing was changed' >&2; exit 1; }\n"
+      "# the release SHA256SUMS names; never one older than this copy\n"
+      "nv=$(sed -n 's/^[0-9a-f]*  \\*\\{0,1\\}noqtis-\\([0-9][0-9.]*[0-9]\\)-.*/\\1/p' \"$t/S\" | head -n 1)\n"
+      "if [ -n \"$nv\" ] && ! awk -v a=\"$nv\" -v b=\"$3\" 'BEGIN{n=split(a,x,\".\");m=split(b,y,\".\");for(i=1;i<=(n>m?n:m);i++){if(x[i]+0>y[i]+0)exit 0;if(x[i]+0<y[i]+0)exit 1};exit 1}'; then\n"
+      "  echo \"noqtis $3 is up to date (the newest release found is $nv)\" >&2; exit 0\n"
+      "fi\n"
+        "NOQTIS_BASE=$base sh \"$t/i.sh\" --prefix \"$1\"\n";
+    execl("/bin/sh", "sh", "-c", sh, "sh", prefix, NCSIGNER, nqver(), (char *)NULL);
+    ncmsg("update", "/bin/sh could not be run");
+    return NCBAD;
+  }
+#endif
+}
+#else
+int ncupdself(void) {
+  ncmsg("update", "this build cannot update itself");
+  return NCBAD;
+}
+
 int ncupdnow(void) {
   ncmsg("version", "this build cannot ask for the latest release");
   return NCBAD;

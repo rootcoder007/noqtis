@@ -31,6 +31,7 @@ typedef struct {
   const char *use;
 } nccmd;
 
+static int ncupd(int argc, char **argv);
 static int ncver(int argc, char **argv);
 static int ncalgs(int argc, char **argv);
 static int ncself(int argc, char **argv);
@@ -757,6 +758,17 @@ static const nccmd cmds[] = {
    "  Runs nqselftest: known answers for every algorithm family (SLH-DSA\n"
    "  by its key generation only; nqselftest(3) lists the tests). Exit 0\n"
    "  when every one matches, 1 when one does not.\n"},
+  {"update", ncupd, "install the newest release in place of this one",
+   "usage: noqtis update\n"
+   "  Installs the newest release the way this copy came. Homebrew is\n"
+   "  upgraded with brew upgrade noqtis; a copy that a system package, Nix,\n"
+   "  Snap, winget or Scoop owns is left to that manager, which is named.\n"
+   "  A copy that install.sh or install.ps1 put in PREFIX/bin is replaced\n"
+   "  by the newest release's installer, from GitHub or, when GitHub\n"
+   "  cannot be reached, from https://noqtis.dev/rel; it\n"
+   "  runs only once it matches the release's SHA256SUMS and, on Unix,\n"
+   "  SHA256SUMS matches its SSH signature (NOQTIS_VERIFY=0 skips that).\n"
+   "  Exit 0 when up to date or updated, 1 otherwise.\n"},
   {"version", ncver, "print the version",
    "usage: noqtis version [--check]\n"
    "  --check asks whether a newer release exists and says so. Exit 0,\n"
@@ -976,6 +988,13 @@ static int noargs(const char *cmd, int argc, char **argv) {
     return NCUSE;
   }
   return NCOK;
+}
+
+static int ncupd(int argc, char **argv) {
+  int rc = noargs("update", argc, argv);
+  if (rc != NCOK)
+    return rc < 0 ? NCOK : rc;
+  return ncupdself();
 }
 
 static int ncver(int argc, char **argv) {

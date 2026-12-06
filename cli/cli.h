@@ -56,6 +56,10 @@ void ncmsg(const char *cmd, const char *fmt, ...);
 /* `noqtis version --check`: asks now and prints the answer. NCOK, or
  * NCBAD when the latest release cannot be asked for. */
 int ncupdnow(void);
+/* `noqtis update`: installs the newest release in place of this copy, or
+ * names the package manager that owns it. Returns only on failure, or
+ * when this copy is up to date or is replaced on Windows. */
+int ncupdself(void);
 /* Prints the usage of cmd to f; 0 if cmd is unknown. */
 int ncuse(FILE *f, const char *cmd);
 /* Prints "noqtis <cmd>: <what>: <nqerr(rc)>" and returns NCUSE. */

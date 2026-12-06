@@ -24,7 +24,7 @@ _noqtis() {
   prev=${COMP_WORDS[COMP_CWORD-1]}
   if [ "$COMP_CWORD" -eq 1 ]; then
     COMPREPLY=($(compgen -W "keygen passwd sign verify enc dec box unbox keys cert smime pgp token armor dearmor hash seal check
-      prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest version -V
+      prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest update version -V
       --version" -- "$cur"))
     return
   fi

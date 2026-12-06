@@ -423,7 +423,7 @@ _arguments -C \
     pack\:"start, build and check a reproducibility bundle"
     chunk\:"chunk digests of a large file, a piece checked"
     chain\:"check an append-only chain of capsules"
-    inspect\:"show what a seal says" selftest\:"run the known-answer self-test" timestamp\:"add public timestamps" ers\:"start or renew an evidence record"
+    inspect\:"show what a seal says" selftest\:"run the known-answer self-test" update\:"install the newest release in place of this one" timestamp\:"add public timestamps" ers\:"start or renew an evidence record"
     data\:"make, show and check a data record"
     schema\:"pin and check the schema of CSV files"
     diff\:"what changed between two capsules"

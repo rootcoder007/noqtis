@@ -1,0 +1,63 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-UPDATE 1
+.Os
+.Sh NAME
+.Nm noqtis-update
+.Nd install the newest release of noqtis in place of this one
+.Sh SYNOPSIS
+.Nm noqtis update
+.Sh DESCRIPTION
+.Nm noqtis update
+asks for the newest release and, when it is later than the running
+copy, installs it the way that copy came:
+.Bl -bullet
+.It
+A copy that Homebrew installed is upgraded with
+.Ic brew upgrade noqtis .
+.It
+A copy that a system package, Nix, Snap, winget or Scoop owns is left
+to that manager, which is named; nothing is changed.
+.It
+A copy that
+.Pa install.sh
+or
+.Pa install.ps1
+put in
+.Pa PREFIX/bin
+is replaced by the newest release's own installer, run with the same
+.Ar PREFIX .
+The installer, the release's
+.Pa SHA256SUMS
+and its signature are taken from GitHub or, when GitHub cannot be
+reached, from the copy kept at
+.Lk https://noqtis.dev/rel ,
+which a daily job fills from GitHub and which holds only files whose
+SHA-256 matches that
+.Pa SHA256SUMS .
+The installer is run only once it matches
+.Pa SHA256SUMS
+and, on Unix, once
+.Pa SHA256SUMS
+matches its SSH signature
+.Pq Xr ssh-keygen 1 ;
+it then checks the archive the same way before it copies anything.
+A release older than the running copy is never installed.
+On Windows the running program is renamed aside for the installer and
+put back if the installer fails.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width NOQTIS_SSHKEY
+.It Ev NOQTIS_VERIFY
+0: do not check who signed
+.Pa SHA256SUMS
+(Unix).
+.It Ev NOQTIS_SSHKEY
+another release key, as an allowed-signers line.
+.El
+.Sh EXIT STATUS
+0 when this copy is up to date or was replaced, 1 when it was not.
+.Sh SEE ALSO
+.Xr noqtis 1 ,
+.Xr noqtis-version 1
