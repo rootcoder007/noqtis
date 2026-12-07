@@ -1567,9 +1567,16 @@ NQAPI int nqukp11at(const char *pin, size_t pinlen, nqukf *f);
  * dev its path (NULL: the first one found), pin its PIN (NULL: none).
  * With f->publen 0 it makes a credential (the relying party "noqtis";
  * a touch) and asks it once; else it asks the credential in f. NQENOSUP
- * when noqtis was built without libfido2; NQEIO when no authenticator
- * answers or it refuses (no touch, wrong PIN). */
+ * when noqtis was built without libfido2; NQEVRFY for a wrong PIN, or a
+ * PIN the authenticator has blocked; NQELIM when it takes no PIN until
+ * it is plugged in again (too many wrong in a row); NQEARG when it
+ * needs a PIN and none was given, or has none set; NQEIO when no
+ * authenticator answers or it refuses otherwise (no touch). */
 NQAPI int nqukfido(const char *dev, const char *pin, nqukf *f);
+/* The PIN tries the FIDO2 authenticator at dev (NULL: the first found)
+ * has left, to *tries (0: its PIN is blocked). NQENOSUP without
+ * libfido2; NQEIO when none answers. */
+NQAPI int nqukfidopin(const char *dev, int *tries);
 
 /* ---- TLS client ----------------------------------------------------- */
 

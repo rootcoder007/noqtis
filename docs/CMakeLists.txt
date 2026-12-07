@@ -24,7 +24,7 @@ set(NQMANAKA
   "nqpwenc:nqpwdec,nqpwenc2,nqpbkdf2"
   "nqkseal:nqkopen"
   "nqkfeini:nqkfeupd,nqkfefin,nqkfdini,nqkfdupd,nqkfdfin,nqkfkini"
-  "nqunlk:nqukseal,nqukopen,nqukinfo,nqukfac,nqukcal,nqukkey,nqukp11,nqukp11at,nqukfido"
+  "nqunlk:nqukseal,nqukopen,nqukinfo,nqukfac,nqukcal,nqukkey,nqukp11,nqukp11at,nqukfido,nqukfidopin"
   "nqrep:nqrepn,nqrepi,nqrepfree"
   "nqtsput:nqtsreq"
   "nqinsp:nqfiles"

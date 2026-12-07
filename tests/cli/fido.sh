@@ -88,6 +88,7 @@ ok 0 "extract" nqf "$P" "$pin" "" vault extract v.nqv --pass-fd 3 --weak --fido2
 same d/b.bin o1/d/b.bin "the file back"
 r0=$(retries)
 ok 2 "a wrong PIN" nqf "$P" 0000 "" vault list v.nqv --pass-fd 3 --weak --fido2-dev "$dev" --fido2-pin-fd 4
+has err "wrong FIDO2 PIN ($((r0 - 1)) tries left)" "says so, with the tries left"
 n=$((n + 1))
 [ -n "$r0" ] && [ "$(retries)" = $((r0 - 1)) ] || { bad=$((bad + 1)); echo "FAIL the authenticator did not count the wrong PIN ($r0, then $(retries))" >&2; }
 ok 0 "the right PIN again" nqf "$P" "$pin" "" vault list v.nqv --pass-fd 3 --weak --fido2-dev "$dev" --fido2-pin-fd 4
@@ -138,6 +139,8 @@ EOG"
     bad=$((bad + 1)); echo "FAIL cryptsetup took a wrong PIN" >&2
     cryptsetup close nqfb 2>/dev/null
   fi
+  ok 1 "noqtis luks open, a wrong PIN" nqf "$P" "" 0000 luks open v.img nqfa --pass-fd 3 --fido2-dev "$dev" --fido2-pin-fd 5
+  has err "wrong FIDO2 PIN (" "the plugin says so, with the tries left"
   ok 0 "the PIN reset" nqf "$P" "" "$pin" luks open v.img nqfa --pass-fd 3 --fido2-dev "$dev" --fido2-pin-fd 5
   cryptsetup close nqfa 2>/dev/null
   ok 0 "luks rekey with --fido2" sh -c "'$nq' luks rekey v.img --luks-pass-fd 4 --pass-fd 3 --fido2 --fido2-dev '$dev' --fido2-pin-fd 5 3<<EOF 4<old 5<<EOG
@@ -156,6 +159,16 @@ EOG"
 else
   echo "fido: not root, no cryptsetup or no plugin: the LUKS2 checks skipped" >&2
 fi
+
+# three wrong PINs in a row: the authenticator takes none until it is
+# plugged in again (CTAP 2.1, PIN_AUTH_BLOCKED), and says so; last, as
+# a hardware authenticator is of no use afterwards (soft-fido2 takes the
+# right PIN again at once, so that is not checked)
+ok 2 "a wrong PIN, once" nqf "$Q" 0000 "" vault list v.nqv --pass-fd 3 --weak --fido2-dev "$dev" --fido2-pin-fd 4
+ok 2 "twice" nqf "$Q" 0000 "" vault list v.nqv --pass-fd 3 --weak --fido2-dev "$dev" --fido2-pin-fd 4
+has err "wrong FIDO2 PIN (" "the second, with the tries left"
+ok 2 "three times" nqf "$Q" 0000 "" vault list v.nqv --pass-fd 3 --weak --fido2-dev "$dev" --fido2-pin-fd 4
+has err "plug it in again" "says the authenticator wants plugging in again"
 
 echo "fido: $n checks, $bad failed"
 [ "$bad" = 0 ]

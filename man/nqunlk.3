@@ -12,7 +12,8 @@
 .Nm nqukkey ,
 .Nm nqukp11 ,
 .Nm nqukp11at ,
-.Nm nqukfido
+.Nm nqukfido ,
+.Nm nqukfidopin
 .Nd keep a key under a passphrase and hardware factors
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
@@ -44,6 +45,8 @@ libnoqtis, \-lnoqtis
 .Fn nqukp11at "const char *pin" "size_t pinlen" "nqukf *f"
 .Ft int
 .Fn nqukfido "const char *dev" "const char *pin" "nqukf *f"
+.Ft int
+.Fn nqukfidopin "const char *dev" "int *tries"
 .Sh DESCRIPTION
 These functions keep a random key (a disk volume's, a vault's:
 .Dv NQUKKMIN
@@ -172,6 +175,19 @@ for the first found;
 .Fa pin
 the authenticator's PIN, or
 .Dv NULL .
+A wrong PIN, or one the authenticator has blocked, is
+.Er NQEVRFY ;
+too many wrong in a row, so that it takes none until it is plugged in
+again,
+.Er NQELIM ;
+a PIN it needs and was not given, or has not set,
+.Er NQEARG .
+.Fn nqukfidopin
+writes the PIN tries the authenticator at
+.Fa dev
+has left to
+.Fa *tries
+(0: blocked), for the message after such a refusal.
 .El
 .Ss Sealing and opening
 .Fn nqukseal
@@ -290,11 +306,13 @@ a PKCS #11 module
 .Fn nqukp11at
 does not load (see above).
 .It Bq Er NQEVRFY
-A wrong passphrase or factor, or a changed record; a wrong token PIN.
+A wrong passphrase or factor, or a changed record; a wrong token PIN; a
+wrong or blocked FIDO2 PIN.
 .It Bq Er NQEMEM
 Argon2id's memory could not be allocated.
 .It Bq Er NQEIO
-A PKCS #11 module or FIDO2 authenticator refused or did not answer.
+A PKCS #11 module or FIDO2 authenticator refused or did not answer
+(for FIDO2, other than for its PIN).
 .It Bq Er NQENOSUP
 No libfido2 in this build; a token key that is neither ML-KEM nor
 Ed25519, or that does not sign deterministically.

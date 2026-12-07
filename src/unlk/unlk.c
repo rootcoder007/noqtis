@@ -628,6 +628,13 @@ int nqukfido(const char *dev, const char *pin, nqukf *f) {
   f->has = 0;
   return NQENOSUP;
 }
+
+int nqukfidopin(const char *dev, int *tries) {
+  (void)dev;
+  if (tries == NULL) return NQEARG;
+  *tries = -1;
+  return NQENOSUP;
+}
 #else
 /* the public part: rp id length || "noqtis" || credential id length (16
  * bits) || credential id || hmac salt (32) */
@@ -656,6 +663,27 @@ static int fdev(const char *path, fido_dev_t **d) {
   return NQOK;
 }
 
+/* libfido2's answer as noqtis's: a wrong PIN, and one the authenticator
+ * blocked (no tries left), NQEVRFY; blocked until it is plugged in
+ * again (too many wrong PINs in a row), NQELIM; a PIN it needs and was
+ * not given, or has none set, NQEARG; anything else NQEIO */
+static int fderr(int r) {
+  switch (r) {
+  case FIDO_OK:
+    return NQOK;
+  case FIDO_ERR_PIN_INVALID:
+  case FIDO_ERR_PIN_BLOCKED:
+    return NQEVRFY;
+  case FIDO_ERR_PIN_AUTH_BLOCKED:
+    return NQELIM;
+  case FIDO_ERR_PIN_REQUIRED:
+  case FIDO_ERR_PIN_NOT_SET:
+    return NQEARG;
+  default:
+    return NQEIO;
+  }
+}
+
 /* the hmac-secret of the credential (id, idlen) for salt */
 static int fdask(fido_dev_t *d, const char *pin, const uint8_t *id,
                  size_t idlen, const uint8_t salt[32], uint8_t sec[32]) {
@@ -673,7 +701,7 @@ static int fdask(fido_dev_t *d, const char *pin, const uint8_t *id,
        fido_assert_set_up(a, FIDO_OPT_TRUE) != FIDO_OK)) {
     rc = NQEARG;
   }
-  if (rc == NQOK && fido_dev_get_assert(d, a, pin) != FIDO_OK) rc = NQEIO;
+  if (rc == NQOK) rc = fderr(fido_dev_get_assert(d, a, pin));
   if (rc == NQOK) {
     if (fido_assert_count(a) != 1 || fido_assert_hmac_secret_len(a, 0) != 32) {
       rc = NQEIO;
@@ -709,7 +737,7 @@ int nqukfido(const char *dev, const char *pin, nqukf *f) {
       rc = NQEARG;
     }
     if (rc == NQOK) rc = fdev(dev, &d);
-    if (rc == NQOK && fido_dev_make_cred(d, c, pin) != FIDO_OK) rc = NQEIO;
+    if (rc == NQOK) rc = fderr(fido_dev_make_cred(d, c, pin));
     if (rc == NQOK) {
       il = fido_cred_id_len(c);
       if (il < 1 || il > NQUKPUB - 3 - sizeof RP - 32) rc = NQEIO;
@@ -754,6 +782,22 @@ int nqukfido(const char *dev, const char *pin, nqukf *f) {
   } else {
     nqwipe(f->sec, sizeof f->sec);
     if (f->kind == NQUKFIDO && !f->has && f->publen == 0) f->kind = 0;
+  }
+  return rc;
+}
+
+int nqukfidopin(const char *dev, int *tries) {
+  fido_dev_t *d = NULL;
+  int rc, n = -1;
+  if (tries == NULL) return NQEARG;
+  *tries = -1;
+  fido_init(0);
+  rc = fdev(dev, &d);
+  if (rc == NQOK && fido_dev_get_retry_count(d, &n) != FIDO_OK) rc = NQEIO;
+  if (rc == NQOK) *tries = n;
+  if (d != NULL) {
+    fido_dev_close(d);
+    fido_dev_free(&d);
   }
   return rc;
 }

@@ -314,6 +314,34 @@ static int fido(const char *cmd, const char *dev, const char *pinfd,
     ncmsg(cmd, "this build of noqtis has no FIDO2 (built without libfido2)");
     return NCUSE;
   }
+  if (rc == NQEVRFY) {
+    int left = -1;
+    if (nqukfidopin(dev, &left) == NQOK && left == 0)
+      ncmsg(cmd, "the FIDO2 authenticator's PIN is blocked: no tries left "
+            "(only a reset of the authenticator, which ends its "
+            "credentials, lifts it)");
+    else if (left > 0)
+      ncmsg(cmd, "wrong FIDO2 PIN (%d %s left)", left,
+            left == 1 ? "try" : "tries");
+    else
+      ncmsg(cmd, "wrong FIDO2 PIN");
+    return NCUSE;
+  }
+  if (rc == NQELIM) {
+    ncmsg(cmd, "the FIDO2 authenticator takes no PIN now (too many wrong "
+          "in a row): unplug it and plug it in again");
+    return NCUSE;
+  }
+  if (rc == NQEARG && pin == NULL) {
+    ncmsg(cmd, "the FIDO2 authenticator needs its PIN: give "
+          "--fido2-pin-fd");
+    return NCUSE;
+  }
+  if (rc == NQEARG) {
+    ncmsg(cmd, "the FIDO2 authenticator has no PIN set: set one "
+          "(fido2-token -S) and enrol again");
+    return NCUSE;
+  }
   if (rc != NQOK) {
     ncmsg(cmd, "the FIDO2 authenticator did not answer, or refused (%s)",
           nqerr(rc));

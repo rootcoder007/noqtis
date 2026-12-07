@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The unlock module (nqukseal, nqukopen, nqukinfo, nqukfac, nqukcal,
- * nqukkey, nqukp11, nqukp11at, nqukfido): round trips with the
+ * nqukkey, nqukp11, nqukp11at, nqukfido, nqukfidopin): round trips with the
  * passphrase alone and with one, two and three factors; every factor
  * required (left out, a wrong secret, another public part); a wrong
  * passphrase; every byte of a record changed; cut and lengthened
@@ -163,6 +163,7 @@ static void args(void) {
   NQTEQI(nqukp11(NULL, NULL, NULL, &f[0]), NQEARG);
   NQTEQI(nqukp11at(NULL, 0, NULL), NQEARG);
   NQTEQI(nqukfido(NULL, NULL, NULL), NQEARG);
+  NQTEQI(nqukfidopin(NULL, NULL), NQEARG);
 }
 
 /* the header's fields out of their limits: refused before Argon2id */
@@ -313,6 +314,11 @@ static void fido(void) {
   rc = nqukfido("/nonexistent/fido", NULL, &f);
   NQTCHK(rc == NQENOSUP || rc == NQEIO);
   NQTCHK(!f.has);
+  {
+    int t = 5;
+    rc = nqukfidopin("/nonexistent/fido", &t);
+    NQTCHK((rc == NQENOSUP || rc == NQEIO) && t == -1);
+  }
 }
 
 #ifdef NQTOKPATH

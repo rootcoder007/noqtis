@@ -268,7 +268,29 @@ static int opentok(struct crypt_device *cd, int token, const char *pin,
         if (t.pins[k] == NQUKFIDO) fp = pins[k];
       }
       rc = nqukfido(u != NULL ? u->fdev : NULL, fp, &f[i]);
-      if (rc != NQOK) {
+      if (rc == NQEVRFY) {
+        int left = -1;
+        char m[96];
+        if (nqukfidopin(u != NULL ? u->fdev : NULL, &left) == NQOK &&
+            left == 0)
+          snprintf(m, sizeof m, "the FIDO2 authenticator's PIN is blocked");
+        else if (left > 0)
+          snprintf(m, sizeof m, "wrong FIDO2 PIN (%d %s left)", left,
+                   left == 1 ? "try" : "tries");
+        else
+          snprintf(m, sizeof m, "wrong FIDO2 PIN");
+        sayv(cd, u, m);
+        ret = -ENOANO;
+      } else if (rc == NQELIM) {
+        sayv(cd, u, "the FIDO2 authenticator takes no PIN now (too many "
+                    "wrong in a row): unplug it and plug it in again");
+        ret = -EPERM;
+      } else if (rc == NQEARG) {
+        say(cd, u, "the FIDO2 authenticator needs its PIN (after the "
+                   "passphrase and a space, or noqtis luks open "
+                   "--fido2-pin-fd)");
+        ret = -ENOANO;
+      } else if (rc != NQOK) {
         say(cd, u, "the FIDO2 authenticator is not here, or refused");
         ret = -EAGAIN;
       }
