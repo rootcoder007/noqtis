@@ -25,7 +25,7 @@ SPDX-FileCopyrightText = "The Wycheproof authors (https://github.com/C2SP/wychep
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = ["tests/vectors/tls/rfc8448.txt", "tests/vectors/b2b/rfc7693.txt", "tests/vectors/kt/rfc9861.txt", "tests/vectors/sym/rfc.txt", "tests/vectors/argon2/rfc9106.txt", "tests/vectors/ed/rfc8032.json", "tests/vectors/pgp/rfc9980-a4.pub.asc", "tests/vectors/pgp/rfc9980-a4.sec.asc", "tests/vectors/pgp/rfc9980-a4.sig.asc"]
+path = ["tests/vectors/tls/rfc8448.txt", "tests/vectors/b2b/rfc7693.txt", "tests/vectors/kt/rfc9861.txt", "tests/vectors/sym/rfc.txt", "tests/vectors/argon2/rfc9106.txt", "tests/vectors/ed/rfc8032.json", "tests/vectors/pgp/rfc9980-a4.pub.asc", "tests/vectors/pgp/rfc9980-a4.sec.asc", "tests/vectors/pgp/rfc9980-a4.sig.asc", "tests/vectors/comp/rfc10073.txt"]
 precedence = "closest"
 SPDX-FileCopyrightText = "IETF Trust and the persons identified as the document authors"
 SPDX-License-Identifier = "LicenseRef-IETF-Trust"
