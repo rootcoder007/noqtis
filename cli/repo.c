@@ -8,6 +8,9 @@
  */
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L /* symlink, readlink, mkdtemp, setenv */
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE /* mkdtemp is hidden under plain POSIX */
+#endif
 #endif
 #include "cli.h"
 
