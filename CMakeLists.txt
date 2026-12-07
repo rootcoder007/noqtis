@@ -637,6 +637,12 @@ endif()
 if(NQFIDOLIB)
   set(NQPCPRIV "${NQPCPRIV} -lfido2")
 endif()
+# a static libnoqtis names PkgConfig::FIDO2 in its exported link
+# interface: noqtisConfig.cmake makes that target again
+set(NQFIDOCFG OFF)
+if(NQFIDOLIB AND NOT NQSHARED)
+  set(NQFIDOCFG ON)
+endif()
 foreach(l ${NQNETLIBS})
   if(l STREQUAL "Threads::Threads")
     if(CMAKE_THREAD_LIBS_INIT)
