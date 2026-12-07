@@ -90,6 +90,13 @@ serve() {
   while ! grep -q ACCEPT "$tmp/log" 2>/dev/null; do
     i=$((i + 1))
     if [ $i -gt 50 ] || ! kill -0 $pid 2>/dev/null; then
+      # a LibreSSL without a group a case asks for (OpenBSD's has no
+      # ffdhe2048): skipped and counted, as an option it lacks is
+      if [ $lib = libressl ] && grep -q "Failed to set groups" "$tmp/log"; then
+        echo "skip (this LibreSSL has no group of: $*)" | sed "s|$pki/||g"
+        skips=$((skips + 1))
+        return 1
+      fi
       echo "s_server did not start: $*"
       cat "$tmp/log"
       return 1
@@ -124,7 +131,8 @@ check() {
     # close_notify (which the client reports), it has no extended master
     # secret in TLS 1.2, and it will not serve a certificate whose
     # keyUsage lacks digitalSignature at all
-    out=${out% (no close_notify)}
+    # quoted: ksh (OpenBSD's sh) reads ( ) in a pattern as a group
+    out=${out%" (no close_notify)"}
     case $pat in *" 0303 1") pat="${pat%1}0" ;; esac
     [ "$name" = "no digitalSignature" ] && pat="fail: *handshake_failure*"
   fi
