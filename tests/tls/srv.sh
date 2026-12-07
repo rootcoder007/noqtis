@@ -239,11 +239,27 @@ mlpki() {
       -extfile "$d/leaf.ext" > /dev/null 2>&1 || return 1
   done
 }
+# a peer whose TLS policy lists no ML-DSA signature scheme makes the
+# certificates but will not sign a handshake with them (RHEL 9's default
+# crypto policy: "no suitable signature algorithm"); one probe, and then
+# the cases that need such a server are skipped and counted
+mltls() {
+  serve -cert $ml/l65.pem -key $ml/l65.key -www || return 1
+  "$cli" localhost $port $ml/root.pem > /dev/null 2>&1
+  kill $pid 2>/dev/null
+  wait $pid 2>/dev/null
+  ! grep -q "no suitable signature algorithm" "$tmp/log"
+}
 if mlpki; then
   ml=$tmp/ml
-  serve -cert $ml/l65.pem -key $ml/l65.key -www $hg && check "ML-DSA-65 certificate, ML-DSA-87 root" "ok 1301 $hy 0 *" localhost $port $ml/root.pem
-  serve -cert $ml/l44.pem -key $ml/l44.key -www $hg && check "ML-DSA-44 certificate" "ok 1301 $hy 0 *" localhost $port $ml/root.pem
-  serve -cert $ml/l65.pem -key $ml/l65.key -www && check "ML-DSA, wrong root" "fail: *no valid path*" localhost $port $r
+  if mltls; then
+    serve -cert $ml/l65.pem -key $ml/l65.key -www $hg && check "ML-DSA-65 certificate, ML-DSA-87 root" "ok 1301 $hy 0 *" localhost $port $ml/root.pem
+    serve -cert $ml/l44.pem -key $ml/l44.key -www $hg && check "ML-DSA-44 certificate" "ok 1301 $hy 0 *" localhost $port $ml/root.pem
+    serve -cert $ml/l65.pem -key $ml/l65.key -www && check "ML-DSA, wrong root" "fail: *no valid path*" localhost $port $r
+  else
+    echo "skip (the peer's TLS policy allows no ML-DSA signature): the 3 cases of an ML-DSA server"
+    skips=$((skips + 3))
+  fi
   serve $c -www && check "RSA server, ML-DSA root" "fail: *no valid path*" localhost $port $ml/root.pem
 else
   echo "note: the peer cannot make ML-DSA certificates; ML-DSA cases skipped"
