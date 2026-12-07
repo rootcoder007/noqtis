@@ -549,7 +549,12 @@ if [ -z "$win" ] && [ -r /proc/self/limits ] && command -v mkfifo >/dev/null 2>&
   done
   ok 0 "no core file while it waits" grep -q \
     '^Max core file size  *0  *0 ' "/proc/$pid/limits"
-  ok 1 "its environment not readable" sh -c "cat /proc/$pid/environ"
+  # PR_SET_DUMPABLE closes /proc/<pid>/environ to the user's other
+  # programs on Linux (root reads it anyway); NetBSD's procfs has its own
+  # rules (as gpg.sh)
+  if [ "$(uname -s)" = Linux ] && [ "$(id -u)" != 0 ]; then
+    ok 1 "its environment not readable" sh -c "cat /proc/$pid/environ"
+  fi
   printf '%s\n' "$P" > pwfifo
   wait "$pid"
 fi
