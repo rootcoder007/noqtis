@@ -38,14 +38,20 @@ typedef struct {
 } out;
 
 static void lput(out *o, const char *s) {
-  size_t l = strlen(s);
-  if (o->n + l >= o->cap) {
-    o->full = 1;
-    return;
+  /* byte by byte against the room left, not strlen and memcpy: compilers
+   * turn a length loop into a call of strlen, and the freestanding build
+   * takes only memcpy, memmove, memset and strcmp from outside */
+  size_t n = o->n;
+  for (; *s != 0; s++) {
+    if (n + 1 >= o->cap) {
+      o->b[o->n] = '\0'; /* the line as it was: none of s */
+      o->full = 1;
+      return;
+    }
+    o->b[n++] = *s;
   }
-  memcpy(o->b + o->n, s, l);
-  o->n += l;
-  o->b[o->n] = '\0';
+  o->n = n;
+  o->b[n] = '\0';
 }
 
 static void lputu(out *o, uint64_t v) {
