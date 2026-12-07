@@ -137,7 +137,7 @@ static double tok(const uint8_t *s, size_t n, int *word) {
  * dashes; two or more letter tokens are words of a 7776-word list (a
  * diceware passphrase), counted as such whatever their letters */
 static double guesses(const uint8_t *pw, size_t n, char *what, size_t cap) {
-  size_t i = 0, nt = 0, nw = 0, ndig = 0;
+  size_t i = 0, nt = 0, nw = 0, ndig = 0, ts[64], tl[64], k2;
   double g = 1, sep = 1;
   int alldig = n > 0, word = 0;
   for (i = 0; i < n; i++) alldig &= isdig(pw[i]);
@@ -157,6 +157,17 @@ static double guesses(const uint8_t *pw, size_t n, char *what, size_t cap) {
     if (j > i) {
       t = tok(pw + i, j - i, &w);
       if (letters && j - i <= 12 && t > 7776.0) t = 7776.0, w = 1;
+      /* a token said before adds only which one it repeats */
+      for (k2 = 0; k2 < nt && k2 < 64; k2++) {
+        if (tl[k2] == j - i && memcmp(pw + ts[k2], pw + i, j - i) == 0) {
+          t = (double)nt;
+          break;
+        }
+      }
+      if (nt < 64) {
+        ts[nt] = i;
+        tl[nt] = j - i;
+      }
       g *= t;
       nt++;
       nw += (size_t)w;
@@ -317,8 +328,6 @@ int ncukmk(const char *cmd, const ncuo *u, const uint8_t *pw, size_t pwn,
   size_t nf = 0, n = 0, i;
   uint32_t m = NQUKMPOL, t = 0, est = 0, ms = NQUKMS;
   int rc, ret = NCUSE;
-  clock_t c0, c1;
-  double took = 0;
   char *e = NULL;
   *rec = NULL;
   *recn = 0;
@@ -347,6 +356,17 @@ int ncukmk(const char *cmd, const ncuo *u, const uint8_t *pw, size_t pwn,
       u->mod == NULL && getenv("NOQTIS_PKCS11") == NULL) {
     ncmsg(cmd, "a token key needs its module: --token-module <path>");
     return NCUSE;
+  }
+  /* the passphrase checked first, at the cost measured here: before a
+   * token or authenticator is asked, before Argon2id runs at all */
+  rc = nqukcal(ms, m, &t, &est);
+  if (rc != NQOK) return nclib(cmd, "timing Argon2id", rc);
+  {
+    char cs[64];
+    snprintf(cs, sizeof cs, "Argon2id %lu MiB x %lu pass%s",
+             (unsigned long)(m / 1024), (unsigned long)t, t == 1 ? "" : "es");
+    if (ncpwchk(cmd, pw, pwn, cs, ncgpua2(m, t), (double)est, u) != NCOK)
+      return NCUSE;
   }
   f = (nqukf *)calloc(NQUKFMAX, sizeof *f);
   if (f == NULL) return nclib(cmd, "memory", NQEMEM);
@@ -392,11 +412,6 @@ int ncukmk(const char *cmd, const ncuo *u, const uint8_t *pw, size_t pwn,
     ncmsg(cmd, "--fido2-dev and --fido2-pin-fd go with --fido2");
     goto done;
   }
-  rc = nqukcal(ms, m, &t, &est);
-  if (rc != NQOK) {
-    nclib(cmd, "timing Argon2id", rc);
-    goto done;
-  }
   rc = nqukseal(pw, pwn, m, t, 0, f, nf, key, klen, NULL, 0, &n);
   if (rc != NQEBUF) {
     nclib(cmd, "the unlock record", rc);
@@ -407,38 +422,24 @@ int ncukmk(const char *cmd, const ncuo *u, const uint8_t *pw, size_t pwn,
     nclib(cmd, "memory", NQEMEM);
     goto done;
   }
-  /* the real cost here, timed, is what the passphrase check uses */
-  c0 = clock();
   rc = nqukseal(pw, pwn, m, t, 0, f, nf, key, klen, *rec, n, recn);
-  c1 = clock();
-  if (rc == NQOK && c0 != (clock_t)-1 && c1 != (clock_t)-1)
-    took = (double)(c1 - c0) * 1000.0 / CLOCKS_PER_SEC;
-  else
-    took = est;
   if (rc != NQOK) {
     nclib(cmd, rc == NQEMEM ? "the unlock record (Argon2id's memory)"
                             : "the unlock record",
           rc);
-  } else {
-    char cs[64];
-    snprintf(cs, sizeof cs, "Argon2id %lu MiB x %lu pass%s",
-             (unsigned long)(m / 1024), (unsigned long)t, t == 1 ? "" : "es");
-    if (ncpwchk(cmd, pw, pwn, cs, ncgpua2(m, t), took, u) == NCOK)
-      ret = NCOK;
-  }
-  if (ret != NCOK) {
     ncfree(*rec, n, 1);
     *rec = NULL;
     *recn = 0;
     goto done;
   }
+  ret = NCOK;
   fprintf(stderr, "noqtis %s: unlock: passphrase", cmd);
   for (i = 0; i < nf; i++)
     fprintf(stderr, " + %s", f[i].kind == NQUKKEY   ? "key file"
                              : f[i].kind == NQUKP11 ? "PKCS #11 token"
                                                     : "FIDO2");
   fprintf(stderr, ", Argon2id %lu MiB x %lu, %.1f s here\n",
-          (unsigned long)(m / 1024), (unsigned long)t, took / 1000.0);
+          (unsigned long)(m / 1024), (unsigned long)t, est / 1000.0);
 done:
   nqwipe(f, NQUKFMAX * sizeof *f);
   free(f);
@@ -491,6 +492,9 @@ int ncukopen(const char *cmd, const ncuo *u, const uint8_t *pw, size_t pwn,
                                    "token has locked it"
                    : rc == NQEARG ? "the token key it was enrolled with is "
                                     "not there: is the token present?"
+                   : rc == NQELIM ? "the PKCS #11 module the record names is "
+                                    "not loaded: not an absolute path, or a "
+                                    "file or folder others may change"
                                   : "the PKCS #11 token refused (%s)",
               nqerr(rc));
         goto done;
@@ -606,6 +610,7 @@ int ncrecovery(int argc, char **argv) {
     {'\0', "gpus", 1, &u.gpus, NULL},
     {'f', "force", 0, NULL, &force}
   };
+  ncnocore();
   memset(&u, 0, sizeof u);
   if (argc < 2 || strcmp(argv[1], "-h") == 0 ||
       strcmp(argv[1], "--help") == 0) {

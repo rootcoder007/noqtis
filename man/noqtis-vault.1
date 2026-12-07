@@ -89,6 +89,7 @@ is
 .Op Fl -fido2-dev Ar path
 .Op Fl -fido2-pin-fd Ar n
 .Op Fl -weak
+.Op Fl -allow-rollback
 .Ed
 .Sh DESCRIPTION
 .Nm noqtis vault
@@ -127,7 +128,13 @@ on a PKCS #11 token
 its PIN from
 .Fl -pin-fd .
 The record keeps the module's path, the token's serial and the key's ID,
-so opening needs only the PIN;
+so opening needs only the PIN.
+The record is read before anything in it is authenticated, so the module
+it names is loaded only from an absolute path, and on POSIX systems only
+when the file, after links, and every folder above it belong to root or
+to the user and no one else may write them (a sticky folder such as
+.Pa /tmp
+aside); as root, only root's own, writable by no group;
 .It Fl -fido2
 a FIDO2 authenticator with the hmac-secret extension, through libfido2
 (when noqtis was built with it): two touches to enrol, one to open.
@@ -162,15 +169,42 @@ record the same way, for when the passphrase or a factor is lost.
 Every change writes a new file beside the vault and renames it over the
 old one, owner-only: an interrupted command leaves the vault as it was.
 Nothing is decrypted to a temporary file.
+A command that writes
+.Pq Cm add , rekey , recover
+locks the vault file
+.Pf ( Xr fcntl 2 ;
+.Fn LockFileEx
+on Windows) from reading it to the rename: a second one waits, saying
+so, and then works on what the first wrote.
+On Windows, where no file open elsewhere is renamed over, the first may
+instead fail with nothing changed.
+.Ss Rollback
+The header counts the writes, under its MAC.
+The highest count opened or written of each vault is kept in
+.Pa ~/.noqtis/vault-state
+.Pf ( Ev USERPROFILE
+on Windows; owner-only), one line per vault id with an HMAC under a key
+made from the vault's key, so no line can be raised or moved to another
+vault without it.
+A vault with a lower count than the one kept is an older copy put in the
+place of the newer, and is refused;
+.Fl -allow-rollback
+opens it, and a write of it then counts after the newest.
+A line changed is said and ignored.
+This tells an older copy only on a machine and account that saw the
+newer: a new machine, or the state file removed, takes the vault as it
+finds it.
 .Ss The passphrase check
 When a passphrase is set
 .Pq Cm create , rekey , recover ,
-the tool estimates how many guesses an attacker needs to try every
+before any factor is asked and before the record is made, the tool
+estimates how many guesses an attacker needs to try every
 passphrase like it (digits only, a dictionary word with a capital,
 substitutions and a few digits or symbols after it, words of a 7776-word
 list, or random characters of the classes it uses; repeats and runs
-count as little) and prints the worst case at the real Argon2id cost
-just measured: on this machine, on one GPU, and on
+count as little) and prints the worst case at the Argon2id cost just measured on this
+machine (a word said again adds only which earlier one it repeats): on
+this machine, on one GPU, and on
 .Fl -gpus
 GPUs (default 100).
 A GPU is taken to move 2 TB a second through its memory and each guess
@@ -203,9 +237,11 @@ keeps the sealed key unless
 gives another.
 .Sh FORMAT
 .Bd -literal -offset indent
-"NQVT" 01 id[16] BE32(rl) record BE32(cl) recovery mac[32]
+"NQVT" 01 id[16] BE64(ver) BE32(rl) record BE32(cl) recovery mac[32]
 salt[32] BE64(il) index body
 .Ed
+.Pp
+ver counts the writes, 1 for a new vault.
 .Pp
 The record is the unlock record of the 32-byte vault key VK; recovery is
 VK under
@@ -253,11 +289,18 @@ $ noqtis vault recover docs.nqv --recovery-key rec.key --new-pass-fd 3 \e
 .Pa docs/guides/disk-and-vault.md :
 what this protects against, and what it does not.
 .Sh CAVEATS
-A copy of the vault made earlier opens as it was: noqtis cannot tell an
-old vault from the newest (a rollback).
-Two commands writing one vault at once: the last rename wins.
+An older copy is told only where
+.Pa ~/.noqtis/vault-state
+saw the newer (see
+.Sx Rollback ) .
+.Cm rekey
+and
+.Cm recover
+keep the vault's key: whoever had the old passphrase and factors and a
+copy of the old header can still open later copies of the vault.
+When they may have, make a new vault and move the files into it.
 The total size of the body shows, and so does the time of the last
 change.
-The time a guess takes here is processor time of noqtis's own
-Argon2id, whose lanes run one after another; an attacker's runs them at
-once.
+The time a guess takes here is the wall-clock time of noqtis's own
+Argon2id, its four lanes on threads of their own; an attacker with
+faster hardware is faster.

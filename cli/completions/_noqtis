@@ -69,6 +69,7 @@ _noqtis_cmd() {
         '--as=[name in the vault]:name:' \
         '--json[print JSON]' \
         '--weak[keep a weak passphrase or open a weak vault]' \
+        '--allow-rollback[open an older copy of the vault]' \
         '--gpus=[GPUs the passphrase check assumes]:n:' \
         '(-f --force)'{-f,--force}'[replace existing files]' \
         '--key-file=[key file]:key-file:' \
@@ -118,6 +119,8 @@ _noqtis_cmd() {
         '--recovery-key=[recovery secret key]:key:_files' \
         '--recovery-pub=[recovery public key]:key.pub:_files' \
         '--token=[token number]:n:' \
+        '--grow-header=[header backup file]:file:_files' \
+        '--key-file-in-token[keep the key file path in the token]' \
         '--weak[keep a weak passphrase]' \
         '--gpus=[GPUs the passphrase check assumes]:n:' \
         '--key-file=[key file]:key-file:' \

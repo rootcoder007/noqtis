@@ -567,7 +567,8 @@ int ncrcvopen(const char *cmd, const char *keyp, const ncpw *pwo,
               uint8_t *msg, size_t cap, size_t *mn);
 int ncrecovery(int argc, char **argv);
 int ncvault(int argc, char **argv);
-/* the vault's parsers for fuzz/fvlt.c: an index (b[0] odd) or a header */
+/* the vault's parsers for fuzz/fvlt.c: a state file (b[0] % 4 == 3),
+ * an index (else b[0] odd) or a header */
 int ncvfz(const uint8_t *b, size_t n);
 int ncluks(int argc, char **argv);
 /* the size and modification time of the open regular file f: NCOK, or
@@ -576,6 +577,10 @@ int ncfstat(FILE *f, uint64_t *size, int64_t *mtime);
 /* the regular files directly in the folder dir (no links), sorted, as
  * new strings in a new array (free each and the array): NCOK or NCUSE */
 int ncls(const char *dir, char ***names, size_t *n);
+/* Locks the open file f (path) for writing, waiting (and saying so) for
+ * another process that holds it: NCOK, NCBAD when path was renamed over
+ * meanwhile (open it again), NCUSE (ncerr says why). Closing f lets go. */
+int nclockw(const char *cmd, FILE *f, const char *path);
 
 /* ---- commands ---- */
 

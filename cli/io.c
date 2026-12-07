@@ -243,6 +243,54 @@ int ncls(const char *dir, char ***names, size_t *n) {
   return NCOK;
 }
 
+int nclockw(const char *cmd, FILE *f, const char *path) {
+#ifdef _WIN32
+  /* a byte far past the end, so readers of the file are not held */
+  HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
+  OVERLAPPED o;
+  (void)path;
+  memset(&o, 0, sizeof o);
+  o.OffsetHigh = 0x40000000u;
+  if (LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1,
+                 0, &o))
+    return NCOK;
+  ncmsg(cmd, "waiting for another noqtis writing %s", ncesc(path));
+  memset(&o, 0, sizeof o);
+  o.OffsetHigh = 0x40000000u;
+  if (!LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &o)) {
+    ncerr = EIO;
+    return NCUSE;
+  }
+  return NCOK;
+#else
+  struct flock l;
+  struct stat a, b;
+  int fd = fileno(f);
+  memset(&l, 0, sizeof l);
+  l.l_type = F_WRLCK;
+  l.l_whence = SEEK_SET;
+  if (fcntl(fd, F_SETLK, &l) != 0) {
+    if (errno != EACCES && errno != EAGAIN) {
+      ncerr = errno;
+      return NCUSE;
+    }
+    ncmsg(cmd, "waiting for another noqtis writing %s", ncesc(path));
+    while (fcntl(fd, F_SETLKW, &l) != 0) {
+      if (errno != EINTR) {
+        ncerr = errno;
+        return NCUSE;
+      }
+    }
+  }
+  /* the file locked must still be the one of that name */
+  if (fstat(fd, &a) != 0 || stat(path, &b) != 0) {
+    ncerr = errno;
+    return NCUSE;
+  }
+  return a.st_dev == b.st_dev && a.st_ino == b.st_ino ? NCOK : NCBAD;
+#endif
+}
+
 static int rmpath(const char *path) {
 #ifdef _WIN32
   wchar_t *p = wide(path);

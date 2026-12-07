@@ -270,14 +270,16 @@ static const nccmd cmds[] = {
    "         [--fido2 [--fido2-dev <path>] [--fido2-pin-fd <n>]]\n"
    "         [--kdf-mib <MiB>] [--kdf-ms <ms>]   (new-enrol: each --new-...)\n"
    "  open:  [--key-file <f>] [--pin-fd <n>] [--fido2-dev <path>]\n"
-   "         [--fido2-pin-fd <n>] [--weak]\n"
+   "         [--fido2-pin-fd <n>] [--weak] [--allow-rollback]\n"
    "  Files and folders in one file: contents, names and sizes encrypted\n"
    "  (ChaCha20-Poly1305 chunks; a changed, cut or reordered chunk is\n"
    "  refused), unlocked by the passphrase through Argon2id (1 GiB, about\n"
    "  1 s here) and every factor enrolled: a key file, a PKCS #11 token\n"
    "  key, a FIDO2 authenticator. --recovery-pub also seals the vault's\n"
    "  key to a recovery key (`noqtis recovery keygen`). Every write goes\n"
-   "  to a new file renamed over the vault, owner-only.\n"
+   "  to a new file renamed over the vault, owner-only, the vault locked\n"
+   "  meanwhile; an older copy than one seen here is refused.\n"
+   "  --allow-rollback  open an older copy anyway\n"
    "  --weak   keep a passphrase the check refuses, or less memory; open a\n"
    "           vault under 1 GiB\n"
    "  --gpus   the attacker the passphrase check assumes (default 100)\n"
@@ -295,7 +297,9 @@ static const nccmd cmds[] = {
    "  See noqtis-recovery(1).\n"},
   {"luks", ncluks, "unlock a LUKS2 volume with noqtis (cryptsetup token)",
    "usage: noqtis luks enroll <device> --pass-fd <n> --luks-pass-fd <n>\n"
-   "                          [enrol] [--recovery-pub <p> [--recovery-out <f>]]\n"
+   "                          [enrol] [--key-file-in-token]\n"
+   "                          [--recovery-pub <p> [--recovery-out <f> |\n"
+   "                           --grow-header <backup>]]\n"
    "                          [--weak] [--gpus <n>] [--force]\n"
    "       noqtis luks open <device> <name> --pass-fd <n> [open] [--token <n>]\n"
    "       noqtis luks open <device> <name> --recovery-key <k> [--pass-fd <n>]\n"
@@ -307,7 +311,11 @@ static const nccmd cmds[] = {
    "  noqtis holding it under the unlock record; cryptsetup then opens the\n"
    "  volume with `cryptsetup open --token-type noqtis` through the token\n"
    "  plugin libcryptsetup-token-noqtis.so. remove takes out the token and\n"
-   "  its keyslot. See noqtis-luks(1).\n"},
+   "  its keyslot. --grow-header writes a 16 KiB header anew with room\n"
+   "  for the recovery wrapping (the data stays; the old header to\n"
+   "  <backup>); --key-file-in-token lets cryptsetup read the key file;\n"
+   "  a token PIN follows the passphrase at cryptsetup's prompt, after a\n"
+   "  space. See noqtis-luks(1).\n"},
   {"gpg", ncgpg, "gpg's command line for git, apt, rpm: OpenPGP v6",
    "usage: noqtis gpg [-u <key> ...] (--detach-sign | --clearsign | --sign)\n"
    "                  [--armor] [-o <out>] [--status-fd <n>] [<file>]\n"

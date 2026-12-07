@@ -6,8 +6,16 @@
  *
  * The file is
  *
- *   "NQVT" || 1 || id[16] || BE32(rl) || rec || BE32(cl) || rcv || mac
- *   || salt[32] || BE64(il) || index || body
+ *   "NQVT" || 1 || id[16] || BE64(ver) || BE32(rl) || rec || BE32(cl)
+ *   || rcv || mac || salt[32] || BE64(il) || index || body
+ *
+ * ver counts the writes (1 for a new vault). The highest ver this user
+ * has seen of each vault id is kept in ~/.noqtis/vault-state, each line
+ * "<id hex> <ver> <HMAC hex>" under HMAC(VK, "noqtis-vault-1 state" ||
+ * id), so an older copy put back in its place is refused
+ * (--allow-rollback opens it). A writer locks the vault file (fcntl,
+ * LockFileEx) from reading it to renaming the new one over it, so two
+ * at once wait in turn instead of the last rename losing the first.
  *
  * rec is the unlock record (nqunlk(3)) of the vault key VK (32 bytes);
  * rcv is VK sealed to a recovery key (nqkseal, the max profile KEM,
@@ -34,6 +42,7 @@
 #define VNAME 4096u
 #define VNMAX 1000000u
 #define RCTX "noqtis-vault-1"
+#define VFIX 33u /* the header before the record */
 
 typedef struct {
   char *name;
@@ -48,6 +57,7 @@ typedef struct {
   uint8_t *hdr; /* the header through mac */
   size_t hn;
   uint8_t id[16];
+  uint64_t ver; /* the writes so far */
   const uint8_t *rec, *rcv;
   size_t recn, rcvn;
   uint8_t vk[32];
@@ -324,25 +334,27 @@ static int pass(FILE *in, FILE *out, uint64_t n) {
 /* the header of the vault at path, into v (the file left open after
  * it): NCOK, NCBAD for a file that is not a vault, NCUSE */
 static int vheadf(const char *cmd, const char *path, vlt *v) {
-  uint8_t h[25];
+  uint8_t h[VFIX];
   size_t rl, cl;
-  if (rd(v->f, h, 25) != NCOK || memcmp(h, "NQVT", 4) != 0 || h[4] != 1) {
+  int j;
+  if (rd(v->f, h, VFIX) != NCOK || memcmp(h, "NQVT", 4) != 0 || h[4] != 1) {
     ncmsg(cmd, "%s is not a noqtis vault (or not of this version)",
           ncesc(path));
     return NCBAD;
   }
   memcpy(v->id, h + 5, 16);
-  rl = (size_t)h[21] << 24 | (size_t)h[22] << 16 | (size_t)h[23] << 8 | h[24];
+  for (j = 0; j < 8; j++) v->ver = v->ver << 8 | h[21 + j];
+  rl = (size_t)h[29] << 24 | (size_t)h[30] << 16 | (size_t)h[31] << 8 | h[32];
   if (rl < NQUKFIX || rl > VRECMAX) goto bad;
-  v->hn = 25 + rl + 4;
+  v->hn = VFIX + rl + 4;
   if ((v->hdr = (uint8_t *)malloc(v->hn + VRCVMAX + 32)) == NULL)
     return nclib(cmd, "memory", NQEMEM);
-  memcpy(v->hdr, h, 25);
-  if (rd(v->f, v->hdr + 25, rl + 4) != NCOK) goto bad;
-  cl = (size_t)v->hdr[25 + rl] << 24 | (size_t)v->hdr[26 + rl] << 16 |
-       (size_t)v->hdr[27 + rl] << 8 | v->hdr[28 + rl];
+  memcpy(v->hdr, h, VFIX);
+  if (rd(v->f, v->hdr + VFIX, rl + 4) != NCOK) goto bad;
+  cl = (size_t)v->hdr[VFIX + rl] << 24 | (size_t)v->hdr[VFIX + 1 + rl] << 16 |
+       (size_t)v->hdr[VFIX + 2 + rl] << 8 | v->hdr[VFIX + 3 + rl];
   if (cl > VRCVMAX || rd(v->f, v->hdr + v->hn, cl + 32) != NCOK) goto bad;
-  v->rec = v->hdr + 25;
+  v->rec = v->hdr + VFIX;
   v->recn = rl;
   v->rcv = v->hdr + v->hn;
   v->rcvn = cl;
@@ -353,13 +365,159 @@ bad:
   return NCBAD;
 }
 
-static int vhead(const char *cmd, const char *path, vlt *v) {
+/* the vault at path opened and its header read; lk: locked for a
+ * write first, and opened again when another writer renamed a new one
+ * over it while this one waited */
+static int vhead(const char *cmd, const char *path, vlt *v, int lk) {
+  int rc;
   memset(v, 0, sizeof *v);
-  if ((v->f = ncfopen(path, "rb")) == NULL) {
-    ncmsg(cmd, "cannot read %s%s", ncesc(path), ncwhy());
-    return NCUSE;
+  for (;;) {
+    /* a writer opens it for writing too: fcntl's lock wants that */
+    if ((v->f = ncfopen(path, lk ? "r+b" : "rb")) == NULL) {
+      ncmsg(cmd, "cannot %s %s%s", lk ? "open for writing" : "read",
+            ncesc(path), ncwhy());
+      return NCUSE;
+    }
+    if (!lk || (rc = nclockw(cmd, v->f, path)) == NCOK) break;
+    fclose(v->f);
+    v->f = NULL;
+    if (rc != NCBAD) {
+      ncmsg(cmd, "cannot lock %s%s", ncesc(path), ncwhy());
+      return NCUSE;
+    }
   }
   return vheadf(cmd, path, v);
+}
+
+/* ---- the versions seen (~/.noqtis/vault-state) ---- */
+
+static int stpath(char *o, size_t cap) {
+#ifdef _WIN32
+  const char *h = getenv("USERPROFILE");
+#else
+  const char *h = getenv("HOME");
+#endif
+  int n;
+  if (h == NULL || h[0] == '\0') return NCUSE;
+  n = snprintf(o, cap, "%s/.noqtis/vault-state", h);
+  return n > 0 && (size_t)n < cap ? NCOK : NCUSE;
+}
+
+/* the line of v's id and version ver, with its MAC: 32 + 1 + 20 + 1 +
+ * 64 + 1 characters at most */
+static int stline(const vlt *v, uint64_t ver, char *o, size_t cap) {
+  uint8_t k[32], m[24], mac[32];
+  char ih[33], mh[65];
+  int j, rc;
+  memcpy(m, v->id, 16);
+  for (j = 0; j < 8; j++) m[16 + j] = (uint8_t)(ver >> (56 - 8 * j));
+  rc = kdf(v->vk, "noqtis-vault-1 state", v->id, NULL, 0, k);
+  if (rc == NQOK) rc = nqhmac(NQS256, k, 32, m, sizeof m, mac, 32);
+  nqwipe(k, sizeof k);
+  if (rc != NQOK) return NCUSE;
+  nchexe(v->id, 16, ih);
+  ih[32] = '\0';
+  nchexe(mac, 32, mh);
+  mh[64] = '\0';
+  snprintf(o, cap, "%s %llu %s\n", ih, (unsigned long long)ver, mh);
+  return NCOK;
+}
+
+/* the highest version of v seen here (0: none), from the state file b
+ * (n bytes); *at and *len where its line is (len 0: none) */
+static uint64_t stfind(const char *cmd, const vlt *v, const char *b,
+                       size_t n, size_t *at, size_t *len) {
+  char ih[33], want[128];
+  size_t i = 0;
+  *at = n;
+  *len = 0;
+  nchexe(v->id, 16, ih);
+  while (i < n) {
+    const char *e = (const char *)memchr(b + i, '\n', n - i);
+    size_t l = e != NULL ? (size_t)(e - (b + i)) + 1 : n - i;
+    if (l > 34 && memcmp(b + i, ih, 32) == 0 && b[i + 32] == ' ') {
+      char *end = NULL;
+      unsigned long long ver;
+      char num[24];
+      size_t k = 0;
+      while (k < sizeof num - 1 && i + 33 + k < n && b[i + 33 + k] >= '0' &&
+             b[i + 33 + k] <= '9') {
+        num[k] = b[i + 33 + k];
+        k++;
+      }
+      num[k] = '\0';
+      ver = strtoull(num, &end, 10);
+      *at = i;
+      *len = l;
+      if (k > 0 && k < 21 && stline(v, ver, want, sizeof want) == NCOK &&
+          strlen(want) == l && nqcteq((const uint8_t *)want,
+                                      (const uint8_t *)b + i, l))
+        return ver;
+      ncmsg(cmd, "the line of this vault in the vault state was changed: "
+            "ignored");
+      return 0;
+    }
+    i += l;
+  }
+  return 0;
+}
+
+/* v's version, against the state: NCOK, or NCBAD for an older copy
+ * than one seen before (unless rb: then v's version becomes the one
+ * seen, so that what is written of it counts as newest); the state
+ * notes v's version when it is the highest (a note that fails is said,
+ * not an error) */
+static int stcheck(const char *cmd, const char *path, vlt *v, int rb) {
+  char p[4200], line[128];
+  uint8_t *b = NULL, *nb;
+  size_t n = 0, at = 0, len = 0;
+  uint64_t seen;
+  if (stpath(p, sizeof p) != NCOK) {
+    ncmsg(cmd, "no HOME: an older copy of the vault cannot be told");
+    return NCOK;
+  }
+  if (ncrdx(p, 0, (size_t)1 << 24, &b, &n) != NQOK) {
+    free(b);
+    b = NULL;
+    n = 0;
+  }
+  seen = stfind(cmd, v, (const char *)b, n, &at, &len);
+  if (seen > v->ver && !rb) {
+    ncmsg(cmd, "%s is an older copy of the vault (write %llu; write %llu "
+          "was seen here): refused (--allow-rollback opens it)",
+          ncesc(path), (unsigned long long)v->ver,
+          (unsigned long long)seen);
+    free(b);
+    return NCBAD;
+  }
+  /* an older copy opened anyway: a write of it comes after the newest */
+  if (seen > v->ver) v->ver = seen;
+  if (seen >= v->ver && len > 0) {
+    free(b);
+    return NCOK;
+  }
+  if (stline(v, v->ver, line, sizeof line) != NCOK ||
+      (nb = (uint8_t *)malloc(n + sizeof line)) == NULL) {
+    free(b);
+    return NCOK;
+  }
+  /* the file with this vault's line replaced, or added */
+  if (at > 0) memcpy(nb, b, at);
+  memcpy(nb + at, line, strlen(line));
+  if (n > at + len) memcpy(nb + at + strlen(line), b + at + len, n - at - len);
+  {
+    size_t nn = n - len + strlen(line);
+    char d[4200];
+    snprintf(d, sizeof d, "%s", p);
+    *strrchr(d, '/') = '\0';
+    (void)ncmkdir(d);
+    if (ncwr(p, nb, nn, 1, 1) != NQOK)
+      ncmsg(cmd, "cannot note the vault's write in %s%s: an older copy "
+            "will not be told", ncesc(p), ncwhy());
+  }
+  free(nb);
+  free(b);
+  return NCOK;
 }
 
 int ncvfz(const uint8_t *b, size_t n) {
@@ -368,6 +526,15 @@ int ncvfz(const uint8_t *b, size_t n) {
   size_t ne = 0, i;
   int rc;
   if (n < 1) return 0;
+  if (b[0] % 4 == 3) {
+    /* a state file, against a vault of a fixed id and key */
+    size_t at = 0, len = 0;
+    memset(&v, 0, sizeof v);
+    memset(v.id, 0x11, sizeof v.id);
+    memset(v.vk, 0x22, sizeof v.vk);
+    (void)stfind("vault", &v, (const char *)b + 1, n - 1, &at, &len);
+    return at + len <= n - 1 ? NCOK : NCUSE;
+  }
   if (b[0] & 1) {
     /* the index's plaintext */
     rc = ncvidx(b + 1, n - 1, &e, &ne);
@@ -392,6 +559,7 @@ typedef struct {
   ncpw pw;
   ncuo u;
   const char *rkey; /* --recovery-key */
+  int rb;           /* --allow-rollback */
 } vopen;
 
 /* unlocks v (its header read), checks the header's MAC and reads the
@@ -434,6 +602,10 @@ static int vunlock(const char *cmd, const char *path, const vopen *o,
           ncesc(path));
     return NCBAD;
   }
+  if (v->ver < 1 || stcheck(cmd, path, v, o->rb) != NCOK) {
+    if (v->ver < 1) ncmsg(cmd, "%s: the vault's header is damaged", path);
+    return NCBAD;
+  }
   if (rd(v->f, salt, 32) != NCOK || rd(v->f, l8, 8) != NCOK) goto bad;
   for (i = 0; i < 8; i++) il = il << 8 | l8[i];
   if (il < 16 || il > ctlen(VIDXMAX)) goto bad;
@@ -468,6 +640,11 @@ static int vwrite(const char *cmd, const char *path, int force, vlt *v,
   size_t bn = 0, i;
   int ret = NCUSE, bad = 1, j;
   FILE *f;
+  /* one write more: the version in the header, under its MAC */
+  v->ver++;
+  for (j = 0; j < 8; j++) v->hdr[21 + j] = (uint8_t)(v->ver >> (56 - 8 * j));
+  if (hmac(v->vk, v->hdr, v->hn - 32, v->hdr + v->hn - 32) != NQOK)
+    return nclib(cmd, "the header's MAC", NQEARG);
   if (mkidx(v->e, v->ne, &ib, &bn) != NCOK) {
     ncmsg(cmd, "too many files, or names too long, for one vault");
     return NCUSE;
@@ -498,6 +675,9 @@ static int vwrite(const char *cmd, const char *path, int force, vlt *v,
       }
       continue;
     }
+    /* a file added and then replaced in the same run (--force) is in no
+     * index: no body either, or every body after it would be misplaced */
+    if (!v->e[i].keep) continue;
     {
       FILE *in = ncfopen(v->e[i].src, "rb");
       uint64_t sz = 0;
@@ -532,39 +712,49 @@ static int vwrite(const char *cmd, const char *path, int force, vlt *v,
 done:
   nqwipe(ik, sizeof ik);
   ncfree(ib, bn, 1);
+#ifdef _WIN32
   /* the old vault closed before the new one is renamed over it (Windows
-   * renames over no open file) */
+   * renames over no open file): its lock goes with it */
   if (old != NULL) {
     fclose(old);
     v->f = NULL;
   }
+#endif
   if (ncclose(f, path, bad) != 0 || bad) {
     if (!bad) ncmsg(cmd, "cannot write %s%s", ncesc(path), ncwhy());
-    return NCUSE;
+    ret = NCUSE;
+  } else {
+    ret = stcheck(cmd, path, v, 1);
   }
-  ret = NCOK;
+  /* elsewhere the lock is held until the new one is in place */
+  if (old != NULL) {
+    fclose(old);
+    v->f = NULL;
+  }
   return ret;
 }
 
 /* the header for v's id, record and recovery wrapping, with its MAC */
 static int mkhdr(const char *cmd, vlt *v, const uint8_t *rec, size_t rn,
                  const uint8_t *rcv, size_t cn) {
-  size_t n = 25 + rn + 4 + cn + 32;
+  size_t n = VFIX + rn + 4 + cn + 32;
   uint8_t *h = (uint8_t *)malloc(n);
+  int j;
   if (h == NULL) return nclib(cmd, "memory", NQEMEM);
   memcpy(h, "NQVT", 4);
   h[4] = 1;
   memcpy(h + 5, v->id, 16);
-  h[21] = (uint8_t)(rn >> 24);
-  h[22] = (uint8_t)(rn >> 16);
-  h[23] = (uint8_t)(rn >> 8);
-  h[24] = (uint8_t)rn;
-  memcpy(h + 25, rec, rn);
-  h[25 + rn] = (uint8_t)(cn >> 24);
-  h[26 + rn] = (uint8_t)(cn >> 16);
-  h[27 + rn] = (uint8_t)(cn >> 8);
-  h[28 + rn] = (uint8_t)cn;
-  if (cn > 0) memcpy(h + 29 + rn, rcv, cn);
+  h[29] = (uint8_t)(rn >> 24);
+  h[30] = (uint8_t)(rn >> 16);
+  h[31] = (uint8_t)(rn >> 8);
+  h[32] = (uint8_t)rn;
+  memcpy(h + VFIX, rec, rn);
+  h[VFIX + rn] = (uint8_t)(cn >> 24);
+  h[VFIX + 1 + rn] = (uint8_t)(cn >> 16);
+  h[VFIX + 2 + rn] = (uint8_t)(cn >> 8);
+  h[VFIX + 3 + rn] = (uint8_t)cn;
+  if (cn > 0) memcpy(h + VFIX + 4 + rn, rcv, cn);
+  for (j = 0; j < 8; j++) h[21 + j] = (uint8_t)(v->ver >> (56 - 8 * j));
   if (hmac(v->vk, h, n - 32, h + n - 32) != NQOK) {
     free(h);
     return nclib(cmd, "the header's MAC", NQEARG);
@@ -572,9 +762,9 @@ static int mkhdr(const char *cmd, vlt *v, const uint8_t *rec, size_t rn,
   free(v->hdr);
   v->hdr = h;
   v->hn = n;
-  v->rec = h + 25;
+  v->rec = h + VFIX;
   v->recn = rn;
-  v->rcv = h + 29 + rn;
+  v->rcv = h + VFIX + 4 + rn;
   v->rcvn = cn;
   return NCOK;
 }
@@ -840,6 +1030,8 @@ int ncvault(int argc, char **argv) {
   ncpw npw = {NULL, NULL};
   vlt v;
   size_t cap = 0, nold = 0, i;
+  /* the vault key and passphrase: no core file, no ptrace */
+  ncnocore();
   memset(&o, 0, sizeof o);
   memset(&nu, 0, sizeof nu);
   memset(&v, 0, sizeof v);
@@ -852,6 +1044,7 @@ int ncvault(int argc, char **argv) {
       {'C', "dir", 1, &dir, NULL},
       {'\0', "as", 1, &as, NULL},
       {'\0', "json", 0, NULL, &json},
+      {'\0', "allow-rollback", 0, NULL, &o.rb},
       {'\0', "weak", 0, NULL, &o.u.weak},
       {'\0', "gpus", 1, &o.u.gpus, NULL},
       {'f', "force", 0, NULL, &force},
@@ -902,6 +1095,7 @@ int ncvault(int argc, char **argv) {
     bad |= !ise && dir != NULL;
     bad |= !isa && as != NULL;
     bad |= !isl && json;
+    bad |= isc && o.rb;
     bad |= !(isa || ise || isc) && force;
     bad |= !(isc || isr || isv) && o.u.gpus != NULL;
     bad |= (isc || isl || isr || isv) && np != 1;
@@ -922,7 +1116,8 @@ int ncvault(int argc, char **argv) {
     ret = NCOK;
     goto done;
   }
-  rc = vhead("vault", argv[0], &v);
+  rc = vhead("vault", argv[0], &v,
+             strcmp(sub, "list") != 0 && strcmp(sub, "extract") != 0);
   if (rc != NCOK) {
     ret = rc;
     goto done;

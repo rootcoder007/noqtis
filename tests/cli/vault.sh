@@ -21,6 +21,9 @@ rm -rf "$w"
 mkdir -p "$w" || exit 2
 trap 'rm -rf "$w"' EXIT INT TERM
 cd "$w" || exit 2
+# the versions seen (~/.noqtis/vault-state) go here, not to the user's
+HOME=$w
+export HOME
 n=0
 bad=0
 W="--kdf-mib 8 --weak"
@@ -95,6 +98,10 @@ has err "refused" "and refuses"
 no v0 "nothing written for a refused passphrase"
 ok 2 "a word and digits refused" sh -c "echo Password123 | '$nq' vault create v0 --pass-fd 0"
 has err "a word" "a dictionary word is seen"
+ok 2 "one word six times refused" sh -c "echo 'zebra zebra zebra zebra zebra zebra' | '$nq' vault create v0 --pass-fd 0"
+no v0 "nothing written for a repeated word"
+ok 2 "the check before any factor is asked" sh -c "echo 123456 | '$nq' vault create v0 --pass-fd 0 --key-file nothere"
+has err "6 digits" "the passphrase is judged first"
 ok 2 "kdf under 1 GiB wants --weak" v create v0 --pass-fd 3 --kdf-mib 8
 has err "weak" "the reason names --weak"
 no v0 "nothing written"
@@ -136,6 +143,16 @@ ok 0 "replace with --force" v add v.nqv --pass-fd 3 --weak --force --as x/hello.
 mkdir o3
 ok 0 "extract the replaced file" v extract v.nqv --pass-fd 3 --weak -C o3 x/hello.txt
 same d/sub/one.bin o3/x/hello.txt "the new file under the old name"
+# one name twice in one add with --force: the later one only, and the
+# body of the earlier one not left in the file
+mkdir r1 r2
+echo one > r1/same
+echo two > r2/same
+ok 0 "one name twice, --force" v add v.nqv --pass-fd 3 --weak --force r1/same r2/same
+mkdir o3b
+ok 0 "extract all after it" v extract v.nqv --pass-fd 3 --weak -C o3b
+same r2/same o3b/same "the later file kept"
+same d/sub/deep/big.bin o3b/d/sub/deep/big.bin "and the others whole"
 
 # a wrong passphrase, the floor, missing options
 ok 1 "a wrong passphrase" vq list v.nqv --pass-fd 3 --weak
@@ -296,6 +313,71 @@ EOF
 EOG"
   has out "a.txt" "lists"
   unset NQTOKFILE
+fi
+
+# rollback: an older copy put back is refused, --allow-rollback opens
+# it, and a changed line of the state is said and ignored
+ok 0 "a vault for rollback" v create rb.nqv --pass-fd 3 $W
+cp rb.nqv rb.old
+ok 0 "a write after the copy" v add rb.nqv --pass-fd 3 --weak d/a.txt
+cp rb.nqv rb.new
+cp rb.old rb.nqv
+ok 1 "the older copy refused" v list rb.nqv --pass-fd 3 --weak
+has err "older copy" "says it is older"
+ok 2 "--allow-rollback is not for create" v create rb2.nqv --pass-fd 3 $W --allow-rollback
+ok 0 "the older copy with --allow-rollback" v list rb.nqv --pass-fd 3 --weak --allow-rollback
+ok 0 "a write of it with --allow-rollback" v add rb.nqv --pass-fd 3 --weak --allow-rollback d/empty
+ok 0 "that write is now the newest" v list rb.nqv --pass-fd 3 --weak
+cp rb.new rb.nqv
+ok 1 "and the copy before it is older" v list rb.nqv --pass-fd 3 --weak
+n=$((n + 1))
+case $(ls -l .noqtis/vault-state) in -rw-------*) ;; *) bad=$((bad + 1)); echo "FAIL the vault state is not owner-only" >&2 ;; esac
+sed 's/ [0-9][0-9]* / 99 /' .noqtis/vault-state > st && cp st .noqtis/vault-state
+ok 0 "a changed state line is ignored" v list rb.nqv --pass-fd 3 --weak
+has err "was changed" "and said"
+
+# two writers at once: the second waits for the first, and both files
+# are in the vault (no rename lost the other's)
+if command -v mkfifo >/dev/null 2>&1; then
+  ok 0 "a vault for two writers" v create lk.nqv --pass-fd 3 $W
+  mkfifo lkfifo
+  "$nq" vault add lk.nqv --pass-fd 3 --weak d/a.txt 3<>lkfifo >/dev/null 2>lk1.err &
+  p1=$!
+  sleep 1
+  v add lk.nqv --pass-fd 3 --weak d/empty >/dev/null 2>lk2.err &
+  p2=$!
+  i=0
+  while [ $i -lt 100 ] && ! grep -q waiting lk2.err 2>/dev/null; do
+    sleep 0.1 2>/dev/null || sleep 1
+    i=$((i + 1))
+  done
+  has lk2.err "waiting" "the second writer waits"
+  printf '%s\n' "$P" > lkfifo
+  wait "$p1"
+  wait "$p2"
+  ok 0 "both writes in the vault" v list lk.nqv --pass-fd 3 --weak
+  has out "a.txt" "the first writer's file"
+  has out "empty" "the second writer's file"
+fi
+
+# while it waits for the passphrase: no core file, and on Linux no
+# other process of the user reads its memory or environment
+if [ -r /proc/self/limits ] && command -v mkfifo >/dev/null 2>&1; then
+  mkfifo pwfifo
+  "$nq" vault list v.nqv --pass-fd 3 --weak 3<>pwfifo >/dev/null 2>&1 &
+  pid=$!
+  i=0
+  while [ $i -lt 100 ]; do
+    grep -q '^Max core file size  *0  *0 ' "/proc/$pid/limits" 2>/dev/null &&
+      break
+    sleep 0.1 2>/dev/null || sleep 1
+    i=$((i + 1))
+  done
+  ok 0 "no core file while it waits" grep -q \
+    '^Max core file size  *0  *0 ' "/proc/$pid/limits"
+  ok 1 "its environment not readable" sh -c "cat /proc/$pid/environ"
+  printf '%s\n' "$P" > pwfifo
+  wait "$pid"
 fi
 
 # no temporary file left anywhere
