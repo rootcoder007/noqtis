@@ -278,9 +278,11 @@ static const nccmd cmds[] = {
    "           to the system's gpgv. See noqtis-apt(1).\n"},
   {"rpm", ncrpm, "sign rpm packages and repositories",
    "usage: noqtis rpm sign -k <key> [-k <key> ...] [--homedir <dir>]\n"
-   "                       [--passphrase-fd <n>] (<file.rpm> | <repo>) ...\n"
-   "  Adds a version 6 signature of every key to each package (through\n"
-   "  rpmsign --rpmv6), and signs a repository's repodata/repomd.xml\n"
+   "                       [--passphrase-fd <n>] [--keep-signatures]\n"
+   "                       (<file.rpm> | <repo>) ...\n"
+   "  Gives each package a version 6 signature of every key (through\n"
+   "  rpmsign --rpmv6) in place of the ones it had, unless\n"
+   "  --keep-signatures, and signs a repository's repodata/repomd.xml\n"
    "  into repomd.xml.asc. See noqtis-rpm(1).\n"},
   {"pgp", ncpgp, "OpenPGP keys, signatures and encrypted messages",
    "usage: noqtis pgp keygen -n <user ID> [-a <alg>] [--sign-only]\n"

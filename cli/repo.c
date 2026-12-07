@@ -387,10 +387,13 @@ static int rpmval(char *o, size_t cap, const char *s, int sp) {
 
 /* every key adds its own version 6 signature to the package, made by
  * this program through a link named noqtis-gpg; the passphrase (pw, pn
- * bytes, or NULL) reaches it through a pipe, never the environment */
+ * bytes, or NULL) reaches it through a pipe, never the environment.
+ * The first key's run is --resign, which drops the signatures the
+ * package had (version 4 RSA ones too, which rpm 4 would still report),
+ * unless keep */
 static int rpmpkg(const char *path, const char **ks, int nk,
                   const kargs *k, const char *gl, const uint8_t *pw,
-                  size_t pn) {
+                  size_t pn, int keep) {
   int i, rc;
   for (i = 0; i < nk; i++) {
     char d1[4400], d2[4400], d3[4500], kr[4300], id[200];
@@ -441,7 +444,8 @@ static int rpmpkg(const char *path, const char **ks, int nk,
       v[n++] = (char *)(uintptr_t)"--define";
       v[n++] = d3;
     }
-    v[n++] = (char *)(uintptr_t)"--addsign";
+    v[n++] = (char *)(uintptr_t)(i == 0 && !keep ? "--resign"
+                                                 : "--addsign");
     v[n++] = (char *)(uintptr_t)path;
     v[n] = NULL;
     rc = run(v);
@@ -458,11 +462,12 @@ static int rpmpkg(const char *path, const char **ks, int nk,
 
 int ncrpm(int argc, char **argv) {
   const char *ks[NCMAXV], *home = NULL, *pwfd = NULL;
-  int nk = 0, np, help = 0, i, ret = NCOK;
+  int nk = 0, np, help = 0, i, ret = NCOK, keep = 0;
   kargs k;
   ncopt o[] = {{'k', "key", NCMANY, ks, &nk},
                {'\0', "homedir", 1, &home, NULL},
-               {'\0', "passphrase-fd", 1, &pwfd, NULL}};
+               {'\0', "passphrase-fd", 1, &pwfd, NULL},
+               {'\0', "keep-signatures", 0, NULL, &keep}};
 #ifndef _WIN32
   char tmp[64] = "", gl[128] = "", self[4200];
   uint8_t *pw = NULL;
@@ -543,7 +548,7 @@ int ncrpm(int argc, char **argv) {
         }
       }
     }
-    ret = rpmpkg(p, ks, nk, &k, gl, pw, pn);
+    ret = rpmpkg(p, ks, nk, &k, gl, pw, pn, keep);
     if (ret == NCOK) printf("%s: signed by %d keys\n", p, nk);
 #endif
   }

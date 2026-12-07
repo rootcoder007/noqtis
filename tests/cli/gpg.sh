@@ -295,11 +295,16 @@ fi
 # the passphrase reaches noqtis gpg through a pipe, never the
 # environment (rpmsign and all it runs once saw NOQTIS_PGP_PASS); key
 # names reach rpm's macros with % doubled; the temporary folder goes
-# even when a later argument fails
+# even when a later argument fails; the package keeps no signature it
+# had (rpm 4 would still see an RSA one) unless --keep-signatures: the
+# stand-in writes a line to it for each signature, and --resign drops
+# the ones there
 mkdir -p locked rb
 printf 'a passphrase for rpm\n' > pw
 "$nq" pgp keygen -a mldsa87-ed448 --sign-only -n "Locked <l@example.org>" \
   --pass-fd 3 -o locked/l 3<pw >/dev/null || exit 2
+"$nq" pgp keygen -a slh-shake-128f --sign-only -n "Locked 2 <m@example.org>" \
+  --pass-fd 3 -o locked/m 3<pw >/dev/null || exit 2
 cat > rb/rpmsign <<'EOF'
 #!/bin/sh
 env > "$RPMLOG.env"
@@ -313,6 +318,8 @@ for a in "$@"; do
     eval "cat <&$fd" > "$RPMLOG.pw" ;;
   esac
 done
+case " $* " in *" --resign "*) : > "$a" ;; esac
+echo sig >> "$a"
 exit 0
 EOF
 chmod +x rb/rpmsign
@@ -324,6 +331,16 @@ hasnt rpmlog.env "NOQTIS_PGP_PASS" "no passphrase in rpmsign's environment"
 hasnt rpmlog.env "a passphrase for rpm" "no passphrase in the environment"
 has rpmlog.pw "^a passphrase for rpm\$" "the passphrase through a pipe"
 ok 1 "the temporary folder removed" test -e "$(cat rpmlog.dir)"
+echo rsa > old.rpm
+ok 0 "rpm sign, a package signed before" env PATH="$w/rb:$PATH" "$nq" rpm \
+  sign -k locked/l -k locked/m --passphrase-fd 3 old.rpm 3<pw
+ok 0 "its old signature gone, the two new ones there" test \
+  "$(cat old.rpm)" = "$(printf 'sig\nsig')"
+echo rsa > old.rpm
+ok 0 "rpm sign --keep-signatures" env PATH="$w/rb:$PATH" "$nq" rpm sign \
+  --keep-signatures -k locked/l -k locked/m --passphrase-fd 3 old.rpm 3<pw
+ok 0 "its old signature kept" test \
+  "$(cat old.rpm)" = "$(printf 'rsa\nsig\nsig')"
 # --passphrase-file: its first line, as gpg reads it
 printf 'a passphrase for rpm\nanother line\n' > pw2
 ok 0 "--passphrase-file, the first line" "$nq" gpg --keyring locked/l \

@@ -67,7 +67,10 @@ noqtis gpg $k --yes -abs -o "$3" "$1"
 ### An rpm repository
 
 Packages are signed through `rpmsign` (rpm 6 or later), one version 6
-signature per key; the repository metadata after `createrepo_c`:
+signature per key, in place of the signatures a package had (a version 4
+RSA one too, which rpm 4 would still report as `NOKEY`; add
+`--keep-signatures` to keep them); the repository metadata after
+`createrepo_c`:
 
 ```sh
 $ noqtis rpm sign -k ~/repo-keys/mldsa -k ~/repo-keys/slh *.rpm

@@ -13,20 +13,30 @@
 .Op Fl k Ar key ...
 .Op Fl -homedir Ar dir
 .Op Fl -passphrase-fd Ar n
+.Op Fl -keep-signatures
 .Ar file.rpm | repo ...
 .Sh DESCRIPTION
 .Cm sign
-adds to each
+gives each
 .Ar file.rpm
 a version 6 OpenPGP signature of every
 .Fl k
 key, through
-.Ql rpmsign --rpmv6 --addsign
+.Ql rpmsign --rpmv6
 with
 .Xr noqtis-gpg 1
 as rpm's
 .Li %__gpg
 (rpm 6 and later; rpmsign must be installed).
+The signatures the package had, version 4 RSA ones included, are
+removed first: the first key's run is
+.Ql rpmsign --resign
+and the others'
+.Ql --addsign ,
+so an rpm 4 that cannot read the new ones does not report an old one
+it has no key for;
+.Fl -keep-signatures
+keeps them and adds the new ones.
 For a folder
 .Ar repo
 it signs
