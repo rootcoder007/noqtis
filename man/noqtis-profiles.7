@@ -33,8 +33,10 @@ and
 refuse any key that is not the profile's.
 .Nm noqtis pgp keygen
 takes
-.Cm standard
-only (see
+.Cm max
+only with
+.Fl -sign-only
+(see
 .Sx OPENPGP ) .
 .Ss max
 .Bl -tag -width Ds
@@ -154,8 +156,12 @@ makes an ML-DSA-65+Ed25519 key with an ML-KEM-768+X25519 subkey
 OpenPGP has no FrodoKEM and no three-part signature, so it is not the
 same protection.
 .Fl -profile Cm max
-is refused: it would need ML-DSA-87+Ed448 and ML-KEM-1024+X448, which
-noqtis's OpenPGP does not have.
+.Fl -sign-only
+makes an ML-DSA-87+Ed448 key (RFC 9980) with no subkey.
+Without
+.Fl -sign-only
+it is refused: the max encryption subkey would be ML-KEM-1024+X448
+(RFC 9980), which noqtis's OpenPGP does not have yet.
 .Sh ENVIRONMENT
 .Bl -tag -width Ds
 .It Ev NOQTIS_PROFILE

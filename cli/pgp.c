@@ -457,14 +457,20 @@ int ncpgp(int argc, char **argv) {
       content == NULL && !det && !clear && !binary && !sym) {
     if (ncprof("pgp", pf, &prof) != NCOK)
       return NCUSE;
-    if (prof == NCPMAX) {
-      /* RFC 9980's ML-DSA-87+Ed448 (31) and ML-KEM-1024+X448 (36) */
-      ncmsg("pgp", "the max profile is not available for OpenPGP keys: "
-            "it needs ML-DSA-87+Ed448 and ML-KEM-1024+X448 (RFC 9980), "
-            "which noqtis's OpenPGP does not have yet; use --profile "
-            "standard, or noqtis keygen --profile max");
+    if (prof == NCPMAX && alg != NULL && strcmp(alg, "mldsa87-ed448") != 0) {
+      ncmsg("pgp", "--profile max is -a mldsa87-ed448; -a %s is another",
+            alg);
       return NCUSE;
     }
+    if (prof == NCPMAX && !so) {
+      /* RFC 9980's ML-KEM-1024+X448 (36) is not in src/pgp */
+      ncmsg("pgp", "--profile max has no encryption subkey here: it would "
+            "be ML-KEM-1024+X448 (RFC 9980), which noqtis's OpenPGP does "
+            "not have yet; add --sign-only for the ML-DSA-87+Ed448 key "
+            "alone, or use noqtis keygen --profile max");
+      return NCUSE;
+    }
+    if (prof == NCPMAX) alg = "mldsa87-ed448";
     if (prof == NCPSTD && alg != NULL && strcmp(alg, "mldsa65-ed25519") != 0) {
       ncmsg("pgp", "--profile standard is -a mldsa65-ed25519 with an "
             "ML-KEM-768+X25519 subkey; -a %s is another", alg);

@@ -225,8 +225,14 @@ ok 0 "seal with the standard profile" "$nq" seal --profile standard -k ss -p ss.
 ok 0 "check the sealed folder" "$nq" check -p ss.pub cap
 ok 2 "seal: another profile's key" "$nq" seal --profile max -k ss -p ss.pub cap
 ok 0 "pgp keygen --profile standard" "$nq" pgp keygen -n "P <p@example.org>" --profile standard -o pg
-ok 2 "pgp keygen --profile max (not available)" "$nq" pgp keygen -n "P <p@example.org>" --profile max -o pg2
-no pg2 "nothing written for pgp max"
+ok 2 "pgp keygen --profile max with a subkey (not available)" "$nq" pgp keygen -n "P <p@example.org>" --profile max -o pg2
+no pg2 "nothing written for pgp max with a subkey"
+ok 2 "pgp keygen --profile max -a mldsa65-ed25519" "$nq" pgp keygen -n "P <p@example.org>" --profile max --sign-only -a mldsa65-ed25519 -o pg2
+no pg2 "nothing written for pgp max with another -a"
+ok 0 "pgp keygen --profile max --sign-only" "$nq" pgp keygen -n "P <p@example.org>" --profile max --sign-only -o pg3
+ok 0 "pgp show: the max key" "$nq" pgp show pg3.pub
+if ! grep -q mldsa87-ed448 "$w/out"; then bad=$((bad + 1)); echo "FAIL pgp show pg3.pub: not mldsa87-ed448" >&2; fi
+n=$((n + 1))
 
 echo "prof: $n checks, $bad failed"
 [ "$bad" = 0 ]

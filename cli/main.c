@@ -284,7 +284,7 @@ static const nccmd cmds[] = {
    "  into repomd.xml.asc. See noqtis-rpm(1).\n"},
   {"pgp", ncpgp, "OpenPGP keys, signatures and encrypted messages",
    "usage: noqtis pgp keygen -n <user ID> [-a <alg>] [--sign-only]\n"
-   "                         [--profile standard]\n"
+   "                         [--profile standard|max]\n"
    "                         [--pass-fd <n> | --pass-env <name>] -o <key>\n"
    "                         [--force]\n"
    "       noqtis pgp show <key>\n"
