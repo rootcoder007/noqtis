@@ -175,8 +175,8 @@ static void ringfree(gring *r) {
 /* the transferable keys in the binary b, one from each Public-Key or
  * Secret-Key packet to the next */
 static int ringbin(gring *r, const uint8_t *b, size_t n, const char *src) {
-  size_t at = 0, st = 0, hl, bl;
-  int tag, have = 0;
+  size_t at = 0, st = 0, hl = 0, bl = 0;
+  int tag = 0, have = 0;
   for (;;) {
     int end = at >= n;
     if (!end && pkthdr(b, n, at, &tag, &hl, &bl) != NQOK) {
