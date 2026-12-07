@@ -91,6 +91,7 @@ OBJECTS = \
   tls/rec.o \
   tls/sys.o \
   tls/t12.o \
+  unlk/unlk.o \
   web/http.o \
   web/net.o \
   web/pxy.o \

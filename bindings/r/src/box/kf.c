@@ -132,6 +132,27 @@ int nqkfdini(nqkfctx *c, nqkalg alg, const uint8_t *sk, size_t sklen,
   return rc;
 }
 
+int nqkfkini(nqkfctx *c, int enc, const uint8_t *key, size_t klen,
+             const uint8_t *pre, uint32_t chunk) {
+  nqkfst s;
+  if (c == NULL) return NQEARG;
+  nqwipe(c, sizeof *c);
+  if (key == NULL || klen != 32 || pre == NULL || (enc != 0 && enc != 1)) {
+    return NQEARG;
+  }
+  if (chunk == 0) chunk = NQKFCHUNK;
+  if (!ckchunk(chunk)) return NQEARG;
+  memset(&s, 0, sizeof s);
+  s.mag = MAG;
+  s.st = enc ? NQKFENC : NQKFDEC;
+  s.chunk = chunk;
+  memcpy(s.key, key, 32);
+  memcpy(s.pre, pre, 7);
+  memcpy(c, &s, sizeof s);
+  nqwipe(&s, sizeof s);
+  return NQOK;
+}
+
 /* one chunk either way; last 1 ends the stream */
 static int step(nqkfctx *c, int st, int last, const uint8_t *in, size_t n,
                 uint8_t *out, size_t cap, size_t *outlen) {

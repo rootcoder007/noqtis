@@ -598,6 +598,15 @@ NQAPI int nqkfdupd(nqkfctx *c, const uint8_t *in, size_t n, uint8_t *out,
 NQAPI int nqkfdfin(nqkfctx *c, const uint8_t *in, size_t n, uint8_t *out,
                    size_t cap, size_t *outlen);
 
+/* The same stream under the caller's own key, for a key the caller
+ * keeps (a vault's file key, say): no header and no KEM. key is 32
+ * bytes, pre the 7-byte nonce prefix, chunk as above (0 for NQKFCHUNK);
+ * enc 1 starts sealing (then nqkfeupd and nqkfefin), 0 opening (then
+ * nqkfdupd and nqkfdfin). A key and prefix must seal one stream only:
+ * derive a fresh key for each. NQEARG for anything else. */
+NQAPI int nqkfkini(nqkfctx *c, int enc, const uint8_t *key, size_t klen,
+                   const uint8_t *pre, uint32_t chunk);
+
 /* A stream sealed to several KEM public keys at once (each one nqkseal
  * takes; they may differ), and signed by
  * its sender when asked (noqtis-kstream-2). The stream is the one above
@@ -1460,6 +1469,107 @@ NQAPI int nqp11gen(nqp11 *p, int kem, int alg, const char *label,
  * never a seal). */
 NQAPI int nqp11seal(nqp11 *p, const nqp11k *k, const char *dir, int fmt,
                     const char *meta, const nqcin *in, size_t nin);
+
+/* ---- unlocking a key (nqunlk(3)) ------------------------------------ */
+
+/* A key (a volume's, a vault's: NQUKKMIN to NQUKKMAX random bytes) kept
+ * under a passphrase and, when enrolled, other factors: a FIDO2
+ * authenticator's hmac-secret, a key on a PKCS #11 token, a key file.
+ * The record (noqtis-unlock-1, nqunlk(3)) holds the Argon2id
+ * parameters, a random salt, each factor's public part and the key
+ * under ChaCha20-Poly1305; the AEAD's key is HKDF-SHA-256 of
+ * Argon2id(passphrase) and every factor's secret, so EVERY enrolled
+ * factor is needed and none of them alone (nor the passphrase alone)
+ * opens it. Nothing rests on a hardware counter: a guess costs a full
+ * Argon2id run, whatever a token's lockout does.
+ *
+ * Argon2id: m KiB, t passes, p lanes. NQUKMPOL (1 GiB) is the memory a
+ * record should have; callers pass it as the floor to nqukopen, which
+ * refuses a record below the floor before running anything. Every record
+ * is refused outside NQUKMMIN to NQUKMMAX, t over NQUKTMAX or m * t over
+ * NQUKWORK, so a record cannot ask for unbounded memory or time. */
+#define NQUKMPOL 1048576u   /* 1 GiB: the floor callers should use */
+#define NQUKMMIN 8192u      /* 8 MiB: no record below */
+#define NQUKMMAX 4194304u   /* 4 GiB */
+#define NQUKTMAX 64u
+#define NQUKWORK 16777216u  /* m * t at most: 16 GiB of passes */
+#define NQUKP 4u            /* lanes */
+#define NQUKMS 1000u        /* the time nqukcal aims at, in ms */
+#define NQUKKMIN 16u
+#define NQUKKMAX 64u
+#define NQUKFMAX 3u         /* factors besides the passphrase */
+#define NQUKPUB 2048u       /* the most public bytes of one factor */
+#define NQUKFIX 51u         /* the record's fixed header */
+/* the factors */
+#define NQUKFIDO 1          /* FIDO2 hmac-secret (libfido2) */
+#define NQUKP11 2           /* a PKCS #11 token's ML-KEM or Ed25519 key */
+#define NQUKKEY 3           /* a key file */
+/* One factor: kind, its public part (what the record keeps to ask for
+ * it again) and, once asked, its 32-byte secret (has 1). The caller
+ * wipes it (nqwipe) when done. */
+typedef struct {
+  int kind;
+  int has;
+  uint8_t sec[32];
+  size_t publen;
+  uint8_t pub[NQUKPUB];
+} nqukf;
+typedef struct {
+  uint32_t m, t, p;
+  size_t klen;                /* the key's length */
+  size_t nf;                  /* factors besides the passphrase */
+  int kind[NQUKFMAX];
+} nqukinf;
+/* t for a derivation of m KiB (0: NQUKMPOL) that takes about ms
+ * milliseconds here (0: NQUKMS), at least 1: measured on a 64 MiB run
+ * and scaled. *est gets the milliseconds one derivation at (m, *t) is
+ * expected to take (NULL: not wanted). */
+NQAPI int nqukcal(uint32_t ms, uint32_t m, uint32_t *t, uint32_t *est);
+/* The record for key (klen bytes) under the passphrase pw (1 to NQPWLEN
+ * bytes) and the nf factors f (each with has 1; at most one of each
+ * kind): NQUKFIX + the factors' 3 + publen bytes each + klen + 16, to
+ * out (cap; *outlen gets the size, also with NQEBUF). NQEARG for a
+ * parameter outside the limits above. */
+NQAPI int nqukseal(const uint8_t *pw, size_t pwlen, uint32_t m, uint32_t t,
+                   uint32_t p, const nqukf *f, size_t nf, const uint8_t *key,
+                   size_t klen, uint8_t *out, size_t cap, size_t *outlen);
+/* What a record holds, read without any secret: NQEDEC when it is not a
+ * record, NQELIM for parameters outside the limits. */
+NQAPI int nqukinfo(const uint8_t *rec, size_t n, nqukinf *i);
+/* Factor i of the record (0 to nf - 1): kind and public part, has 0. */
+NQAPI int nqukfac(const uint8_t *rec, size_t n, size_t i, nqukf *f);
+/* Opens the record: the key to key (cap; *klen its size, also with
+ * NQEBUF). The nf factors given must include every factor the record
+ * has, each with the same public part and has 1 (NQEARG otherwise,
+ * before Argon2id runs); m under mfloor is NQELIM, before it too. Then
+ * NQEVRFY for a wrong passphrase, a wrong factor secret or any changed
+ * byte; key is zeroed on every error. */
+NQAPI int nqukopen(const uint8_t *pw, size_t pwlen, const nqukf *f,
+                   size_t nf, uint32_t mfloor, const uint8_t *rec, size_t n,
+                   uint8_t *key, size_t cap, size_t *klen);
+/* A key file as a factor: the secret is SHA3-256 of a label and its n
+ * bytes (at least 32); no public part. */
+NQAPI int nqukkey(const uint8_t *b, size_t n, nqukf *f);
+/* A PKCS #11 token's key k (logged in on p) as a factor: an ML-KEM key
+ * (the secret from decapsulating a ciphertext the record keeps) or an
+ * Ed25519 key (from its signature of a challenge the record keeps;
+ * Ed25519 signs deterministically: a token that does not is NQENOSUP).
+ * With f->publen 0 it enrols (module, the module's path, and the
+ * token's serial and the key's ID go into the public part); else it
+ * answers f's public part. nqukp11at does it all from the public part:
+ * loads the module named there, finds the token by its serial, logs in
+ * with pin (NULL: no login) and the key by its ID. The returns of the
+ * nqp11 functions; NQEARG for a key or token the public part does not
+ * name. */
+NQAPI int nqukp11(nqp11 *p, const nqp11k *k, const char *module, nqukf *f);
+NQAPI int nqukp11at(const char *pin, size_t pinlen, nqukf *f);
+/* A FIDO2 authenticator with the hmac-secret extension as a factor:
+ * dev its path (NULL: the first one found), pin its PIN (NULL: none).
+ * With f->publen 0 it makes a credential (the relying party "noqtis";
+ * a touch) and asks it once; else it asks the credential in f. NQENOSUP
+ * when noqtis was built without libfido2; NQEIO when no authenticator
+ * answers or it refuses (no touch, wrong PIN). */
+NQAPI int nqukfido(const char *dev, const char *pin, nqukf *f);
 
 /* ---- TLS client ----------------------------------------------------- */
 
