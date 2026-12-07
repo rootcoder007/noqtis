@@ -298,11 +298,15 @@ static int mkkp(nqlw *kp, nqlw *sec, const ident *d, uint64_t now,
                 uint32_t days, int dry) {
   const nqlcs *c = d->c;
   uint8_t *b = nqmal(2 * c->npk + 2 * c->nsk), ikm[2][NQLHMAX];
-  uint8_t *ipk = b, *epk = b + c->npk, *isk = epk + c->npk,
-          *esk = isk + c->nsk;
+  uint8_t *ipk, *epk, *isk, *esk;
   size_t st, tb;
   int rc = NQOK;
+  /* no arithmetic on the pointer before it is known not to be NULL */
   if (b == NULL) return NQEMEM;
+  ipk = b;
+  epk = b + c->npk;
+  isk = epk + c->npk;
+  esk = isk + c->nsk;
   memset(b, 0, 2 * c->npk + 2 * c->nsk);
   if (!dry) {
     rc = nqrand(ikm[0], 2 * NQLHMAX);

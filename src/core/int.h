@@ -9,6 +9,14 @@
 
 void *nqmal(size_t size);
 
+/* The constant-time code (ML-DSA's nqmdcq and others) takes the sign of a
+ * value as (x >> 31): C leaves the right shift of a negative integer to
+ * the compiler, and every compiler noqtis builds with shifts in the sign
+ * bit. A compiler that did not would build a wrong library, so it builds
+ * none. */
+_Static_assert((-1 >> 1) == -1 && (-8 >> 1) == -4,
+               "noqtis needs an arithmetic right shift of negative integers");
+
 /* Progress for nqsetprog's hook (rand.c): a stage of total units begins,
  * n more are done, it ends. No-ops without a hook. */
 void nqpbeg(int stage, uint64_t total);

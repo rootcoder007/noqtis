@@ -332,8 +332,11 @@ static int decap(const nqlcs *c, const uint8_t *sk, const uint8_t *enc,
     *ssn = nqhlen(dhh(c));
     rc = xdh(c, dh, sk, enc);
     if (rc == NQOK) rc = xdh(c, pk, sk, NULL);
-    memcpy(ctx, enc, nx);
-    memcpy(ctx + nx, pk, nx);
+    /* pk is only read once it was made */
+    if (rc == NQOK) {
+      memcpy(ctx, enc, nx);
+      memcpy(ctx + nx, pk, nx);
+    }
     if (rc == NQOK) rc = lext(dhh(c), s, sn, NULL, 0, "eae_prk", dh, nx, prk);
     if (rc == NQOK)
       rc = lexp(dhh(c), s, sn, prk, "shared_secret", ctx, 2 * nx, ss, *ssn);
