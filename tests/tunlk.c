@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 #include "noqtis.h"
 #include "nqt.h"
@@ -324,6 +327,36 @@ static void env(const char *name, const char *v) {
 #endif
 }
 
+/* g's public part naming the module m instead */
+static void remod(nqukf *g, const char *m) {
+  static uint8_t b[NQUKPUB];
+  size_t il = g->pub[18], at = 19 + il, nl = strlen(m), ml, rest;
+  ml = (size_t)g->pub[at] << 8 | g->pub[at + 1];
+  rest = g->publen - at - 2 - ml;
+  memcpy(b, g->pub, at);
+  b[at] = (uint8_t)(nl >> 8);
+  b[at + 1] = (uint8_t)nl;
+  memcpy(b + at + 2, m, nl);
+  memcpy(b + at + 2 + nl, g->pub + at + 2 + ml, rest);
+  g->publen = at + 2 + nl + rest;
+  memcpy(g->pub, b, g->publen);
+}
+
+#ifndef _WIN32
+/* a copy of the file a to b: 1 when made */
+static int copy(const char *a, const char *b) {
+  FILE *i = fopen(a, "rb"), *o = i != NULL ? fopen(b, "wb") : NULL;
+  char buf[4096];
+  size_t k;
+  int ok = o != NULL;
+  while (ok && (k = fread(buf, 1, sizeof buf, i)) > 0)
+    ok = fwrite(buf, 1, k, o) == k;
+  if (i != NULL) fclose(i);
+  if (o != NULL && fclose(o) != 0) ok = 0;
+  return ok;
+}
+#endif
+
 static void p11(void) {
   char tok[1024];
   nqp11 *p = NULL;
@@ -377,6 +410,30 @@ static void p11(void) {
   NQTEQI(nqukp11at("1234", 4, &g), NQOK);
   NQTEQI(opens(&g, 1, rec, n), NQOK);
   NQTEQM(out, key, 32);
+  /* the module the record names is loaded only from an absolute path,
+   * and on POSIX only a file no one else may write: the record is read
+   * before anything authenticates it */
+  NQTEQI(nqukfac(rec, n, 0, &g), NQOK);
+  remod(&g, "tok.so");
+  NQTEQI(nqukp11at("1234", 4, &g), NQELIM);
+  NQTEQI(nqukfac(rec, n, 0, &g), NQOK);
+  remod(&g, "./tok.so");
+  NQTEQI(nqukp11at("1234", 4, &g), NQELIM);
+#ifndef _WIN32
+  {
+    char cp[1100];
+    snprintf(cp, sizeof cp, "%s.so", tok);
+    NQTCHK(copy(NQTOKPATH, cp));
+    NQTEQI(chmod(cp, 0666), 0);
+    NQTEQI(nqukfac(rec, n, 0, &g), NQOK);
+    remod(&g, cp);
+    NQTEQI(nqukp11at("1234", 4, &g), NQELIM);
+    NQTCHK(!g.has);
+    NQTEQI(chmod(cp, 0600), 0);
+    NQTEQI(nqukp11at("1234", 4, &g), NQOK);
+    remove(cp);
+  }
+#endif
   /* the key gone from the token (another token file): refused */
   env("NQTOKFILE", NULL);
   NQTEQI(nqukfac(rec, n, 0, &g), NQOK);

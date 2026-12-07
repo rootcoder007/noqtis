@@ -23,9 +23,26 @@
  * so a key and nonce are never used twice. Everything that needs no
  * secret (magic, sizes, the limits, the factors given) is checked before
  * Argon2id runs. Every secret is wiped on every path. */
+#if !defined(_WIN32) && !defined(NQFREE)
+#define _XOPEN_SOURCE 700 /* realpath, S_ISVTX, clock_gettime */
+#if defined(__NetBSD__)
+#define _NETBSD_SOURCE 1
+#endif
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE
+#endif
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#if !defined(_WIN32) && !defined(NQFREE) && !defined(__EMSCRIPTEN__) && \
+    !defined(__wasi__)
+#include <limits.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#define MODCHK 1
+#endif
 
 #include "aead/aead.h"
 #include "core/int.h"
@@ -130,10 +147,24 @@ static int lab2(const char *lab, size_t ln, const uint8_t *b, size_t n,
   return rc;
 }
 
+/* milliseconds of the wall clock (the lanes run on threads of their
+ * own, so the processor time would count each of them), or -1 */
+static double msnow(void) {
+#if defined(CLOCK_MONOTONIC) && !defined(_WIN32)
+  struct timespec ts;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+#endif
+  {
+    /* Windows' clock() is the wall clock already */
+    clock_t c = clock();
+    return c == (clock_t)-1 ? -1 : (double)c * 1000.0 / CLOCKS_PER_SEC;
+  }
+}
+
 int nqukcal(uint32_t ms, uint32_t m, uint32_t *t, uint32_t *est) {
   uint8_t o[32];
-  clock_t c0, c1;
-  double per, one;
+  double c0, c1, per, one;
   uint32_t tt;
   int rc;
   if (est != NULL) *est = 0;
@@ -142,14 +173,14 @@ int nqukcal(uint32_t ms, uint32_t m, uint32_t *t, uint32_t *est) {
   if (ms == 0) ms = NQUKMS;
   if (m == 0) m = NQUKMPOL;
   if (m < NQUKMMIN || m > NQUKMMAX) return NQEARG;
-  c0 = clock();
+  c0 = msnow();
   rc = nqa2(2, (const uint8_t *)"calibrate", 9, (const uint8_t *)"noqtis-unlock-1",
             15, NULL, 0, NULL, 0, 1, 65536, NQUKP, o, sizeof o);
-  c1 = clock();
+  c1 = msnow();
   nqwipe(o, sizeof o);
   if (rc != NQOK) return rc;
-  if (c0 == (clock_t)-1 || c1 == (clock_t)-1) return NQENOSUP;
-  per = ((double)(c1 - c0) * 1000.0 / CLOCKS_PER_SEC) / 65536.0;
+  if (c0 < 0 || c1 < 0) return NQENOSUP;
+  per = (c1 - c0) / 65536.0;
   if (per <= 0) per = 1e-6;
   one = per * m; /* ms for one pass of m KiB */
   tt = (uint32_t)((double)ms / one);
@@ -339,7 +370,7 @@ static int p11parse(const nqukf *f, p11pub *q) {
   size_t n = f->publen, at;
   nqksz z;
   memset(q, 0, sizeof q[0]);
-  if (f->kind != NQUKP11 || n < 21) return NQEDEC;
+  if (f->kind != NQUKP11 || n < 21 || n > NQUKPUB) return NQEDEC;
   q->type = b[0];
   q->alg = b[1];
   q->serial = b + 2;
@@ -506,6 +537,41 @@ static int p11slot(const char *mod, unsigned long slot, const char *pin,
   return rc;
 }
 
+/* 1 when the module a record names may be loaded: the record is read
+ * before anything authenticates it, and a library loaded runs its code.
+ * An absolute path; on POSIX the file, after links, and every folder
+ * above it owned by root or this user and writable by no one else
+ * (a folder that is, sticky as /tmp, still is fine); as root, by root
+ * alone and not writable by its group either. */
+static int modok(const char *mod) {
+#ifdef MODCHK
+  char rp[PATH_MAX];
+  struct stat st;
+  uid_t me = geteuid();
+  mode_t w = me == 0 ? (mode_t)022 : (mode_t)002;
+  char *s;
+  if (mod[0] != '/' || strlen(mod) >= sizeof rp || realpath(mod, rp) == NULL)
+    return 0;
+  if (stat(rp, &st) != 0 || !S_ISREG(st.st_mode) ||
+      (st.st_uid != 0 && st.st_uid != me) || (st.st_mode & w) != 0)
+    return 0;
+  while ((s = strrchr(rp, '/')) != NULL) {
+    s[s == rp ? 1 : 0] = '\0';
+    if (stat(rp, &st) != 0 || (st.st_uid != 0 && st.st_uid != me) ||
+        ((st.st_mode & w) != 0 && (st.st_mode & S_ISVTX) == 0))
+      return 0;
+    if (s == rp) break;
+  }
+  return 1;
+#else
+  /* Windows: a drive or a share, never a name the loader searches for */
+  return (((mod[0] >= 'A' && mod[0] <= 'Z') ||
+           (mod[0] >= 'a' && mod[0] <= 'z')) &&
+          mod[1] == ':' && (mod[2] == '\\' || mod[2] == '/')) ||
+         (mod[0] == '\\' && mod[1] == '\\');
+#endif
+}
+
 int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
   char mod[256];
   nqp11 *p = NULL;
@@ -520,6 +586,7 @@ int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
   memcpy(mod, q.mod, q.modlen);
   mod[q.modlen] = '\0';
   if (strlen(mod) != q.modlen) return NQEDEC;
+  if (!modok(mod)) return NQELIM;
   rc = nqp11open(mod, &p);
   if (rc != NQOK) return rc;
   rc = nqp11toks(p, t, 16, &nt);
@@ -563,7 +630,7 @@ int nqukfido(const char *dev, const char *pin, nqukf *f) {
  * bits) || credential id || hmac salt (32) */
 #define RP "noqtis"
 
-static int fdopen(const char *path, fido_dev_t **d) {
+static int fdev(const char *path, fido_dev_t **d) {
   fido_dev_info_t *di = NULL;
   size_t n = 0;
   char p[1024];
@@ -638,7 +705,7 @@ int nqukfido(const char *dev, const char *pin, nqukf *f) {
          fido_cred_set_rk(c, FIDO_OPT_FALSE) != FIDO_OK)) {
       rc = NQEARG;
     }
-    if (rc == NQOK) rc = fdopen(dev, &d);
+    if (rc == NQOK) rc = fdev(dev, &d);
     if (rc == NQOK && fido_dev_make_cred(d, c, pin) != FIDO_OK) rc = NQEIO;
     if (rc == NQOK) {
       il = fido_cred_id_len(c);
@@ -663,12 +730,13 @@ int nqukfido(const char *dev, const char *pin, nqukf *f) {
   } else {
     size_t at = (size_t)f->pub[0] + 1, il;
     rc = NQOK;
-    if (f->kind != NQUKFIDO || f->publen < at + 2 + 32) {
+    if (f->kind != NQUKFIDO || f->publen > NQUKPUB ||
+        f->publen < at + 2 + 32) {
       rc = NQEDEC;
     } else {
       il = (size_t)f->pub[at] << 8 | f->pub[at + 1];
       if (f->publen != at + 2 + il + 32 || il < 1) rc = NQEDEC;
-      if (rc == NQOK) rc = fdopen(dev, &d);
+      if (rc == NQOK) rc = fdev(dev, &d);
       if (rc == NQOK) {
         rc = fdask(d, pin, f->pub + at + 2, il, f->pub + at + 2 + il, f->sec);
       }

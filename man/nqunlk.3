@@ -143,6 +143,14 @@ finds the token by its serial, logs in with
 .Fa pin
 .Pf ( Dv NULL :
 no login) and finds the key by its ID.
+The public part is read before anything authenticates it, so the module
+is loaded only from an absolute path and, on POSIX systems, only when
+the file (after links) and every folder above it belong to root or to
+the caller's effective user and no one else may write them (a sticky
+folder aside); with an effective user of root, only root's own and
+writable by no group
+.Pf ( Er NQELIM
+otherwise).
 .It Dv NQUKFIDO
 A FIDO2 authenticator with the hmac-secret extension (CTAP 2.1),
 through libfido2 when noqtis was built with it
@@ -244,7 +252,7 @@ that takes about
 milliseconds (0:
 .Dv NQUKMS ,
 one second) on this machine, never under one pass: it times one
-64 MiB pass of processor time and scales, as Argon2id's time is close to
+64 MiB pass on the wall clock and scales, as Argon2id's time is close to
 linear in m times t.
 .Pf * Fa est
 gets the expected milliseconds of one derivation at (m, t).
@@ -252,9 +260,10 @@ The memory floor wins over the time target: on a machine where one
 1 GiB pass takes longer than
 .Fa ms ,
 t is 1.
-noqtis runs Argon2id's lanes one after another in the calling thread,
-so p does not change the time here; an attacker's implementation may
-run them at once.
+noqtis runs the p lanes of each slice on threads of their own (POSIX
+threads, or Windows'), at most 16 at once, so the time here is about
+that of one lane on a machine with p cores; the freestanding build and
+WebAssembly run them one after another, to the same bytes.
 .Sh RETURN VALUES
 .Dv NQOK ,
 or
@@ -276,7 +285,10 @@ gets the size.
 Not a record of this version, or one whose sizes do not add up.
 .It Bq Er NQELIM
 Parameters outside the limits, or memory under
-.Fa mfloor .
+.Fa mfloor ;
+a PKCS #11 module
+.Fn nqukp11at
+does not load (see above).
 .It Bq Er NQEVRFY
 A wrong passphrase or factor, or a changed record; a wrong token PIN.
 .It Bq Er NQEMEM
