@@ -8,6 +8,10 @@ a public issue. We aim to reply within 7 days and to publish a fix and
 advisory within 90 days. Fixed vulnerabilities are listed at
 <https://github.com/rootcoder007/noqtis/security/advisories>.
 
+The maintainer, Vansh Singh Ruhela
+([@rootcoder007](https://github.com/rootcoder007)), reads every report
+and is the upstream contact for distributions that package NOQTIS.
+
 The data layer, nqd (`nqd/`, `include/nqd.h`: data records, CSV
 schemas, drift statistics), is a separate library on the public API,
 outside the core (`src/`) an audit of noqtis covers. Report its bugs

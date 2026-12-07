@@ -38,6 +38,13 @@ KEM secret keys and public keys keep
 .Ql noqtis-key-1 .
 noqtis before 0.3.0 does not read a version 2 file.
 It prints one line naming the algorithm and both files.
+.Pp
+These key files are for the native commands
+.Pq Xr noqtis-sign 1 , Xr noqtis-seal 1 , Xr noqtis-check 1 .
+apt, dnf, git and anything else that expects OpenPGP need an OpenPGP key,
+made with
+.Ql noqtis pgp keygen
+.Pq Xr noqtis-pgp 1 .
 .Bl -tag -width Ds
 .It Fl a Ar alg , Fl -alg Ns = Ns Ar alg
 A signature or KEM algorithm, by any name

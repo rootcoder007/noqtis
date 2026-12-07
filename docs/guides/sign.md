@@ -10,6 +10,11 @@ $ noqtis verify -p me.pub -s report.pdf.sig report.pdf
 report.pdf: OK (ML-DSA-65)
 ```
 
+These keys are for `noqtis sign`, `seal` and `check`. git, apt, rpm and
+other OpenPGP programs need an OpenPGP key from `noqtis pgp keygen`
+instead; see [pq-repo-signing.md](pq-repo-signing.md) and
+`noqtis-gpg(1)`.
+
 `verify` exits 0 when the signature is valid, 1 when it is not, 2 on a
 usage or file error:
 

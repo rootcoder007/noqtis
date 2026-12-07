@@ -74,6 +74,19 @@ keyUsage, name constraints and the host name (subjectAltName only) are
 checked on every connection; there is no switch that turns a check off.
 A private CA is trusted only by giving it as the anchors.
 
+**Post-quantum certificates.** The client offers ML-DSA-44, -65 and -87
+(draft-ietf-tls-mldsa-06) as well as the classical signature schemes, so
+a server with an ML-DSA certificate can sign the handshake with it. The
+signature is pure ML-DSA with an empty context, over the same bytes TLS
+1.3 always signs. The certificates of the path may be signed with ML-DSA,
+SLH-DSA or composite ML-DSA (RFC 10073), in which ML-DSA is paired with
+RSA, ECDSA on P-256 or P-384, Ed25519 or Ed448 and both signatures must
+verify. The brainpool and P-521 composites are not supported, so a path
+through one fails. TLS 1.2 has no ML-DSA, and the client refuses an
+ML-DSA key there. A server that signs its handshake with a composite key
+is not supported: the composite forms apply to the signatures on
+certificates.
+
 **TLS 1.2, and the extended master secret.** TLS 1.2 is offered as a
 fallback (the caller can refuse it: `NQTLV13`, `NQHV13`) and kept to
 ECDHE (X25519, P-256, P-384) with AES-GCM or ChaCha20-Poly1305: no CBC,
@@ -446,6 +459,7 @@ JSON files NIST's ACVP server publishes and in Google's/C2SP's Wycheproof:
 | ML-DSA (FIPS 204) | ACVP keyGen, sigGen, sigVer; Wycheproof `mldsa_*` sign and verify |
 | SLH-DSA (FIPS 205) | ACVP keyGen, sigGen, sigVer for all twelve sets |
 | ML-KEM (FIPS 203) | ACVP keyGen and encapDecap (including both key checks); Wycheproof `mlkem_*` |
+| Composite ML-DSA (RFC 10073), ML-DSA in X.509 (RFC 9881) | RFC 10073 appendix E: 15 composite and 3 ML-DSA self-signed certificates and their sample signatures |
 | HQC (specification 5.1) | the reference implementation v5.1.0's 300 known answers (digests) and 2,400 Reed-Solomon vectors |
 | SHA-2, SHA-3, SHAKE | ACVP AFT and MCT (LDT on request) |
 | HMAC | ACVP HMAC-SHA2 and HMAC-SHA3 |
@@ -474,6 +488,15 @@ counts. Every vector file's source URL and SHA-256 are in
 `tests/vectors/SOURCES.md`. Each algorithm also has an ACVP harness that
 writes responses in the format a CAVP lab accepts; [Validation](https://noqtis.dev/validation/)
 says how a lab would run them. There is no CAVP or CMVP certificate.
+
+To run the vectors yourself, build from source and run
+`ctest --test-dir build --output-on-failure`; each test prints its
+counts. Passing them shows the arithmetic matches the standard on those
+inputs. It is not conformance by itself: FIPS 204 and 205 also fix the
+parameter sets, the context string (at most 255 bytes, `noqtis sign -c`)
+and the choice between hedged signing, which NOQTIS does by default, and
+deterministic signing, which it does when asked (`noqtis-sign(1)`). Each
+command's manual page says which of these it uses.
 
 ## Other testing
 

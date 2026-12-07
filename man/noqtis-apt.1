@@ -171,16 +171,31 @@ which every source would then be checked against.
 .Cm sign
 wrote does not verify.
 .Sh EXAMPLES
-On the machine that builds the repository:
+On the machine that builds the repository, two OpenPGP keys of different
+families
+.Pq Xr noqtis-pgp 1 ,
+then the signatures and the published certificates:
 .Bd -literal
+$ mkdir -m 700 ~/keys
+$ noqtis pgp keygen -a mldsa87-ed448 --sign-only \e
+    -n 'Example Repository <apt@example.org>' -o ~/keys/mldsa
+$ noqtis pgp keygen -a slh-shake-256s --sign-only \e
+    -n 'Example Repository <apt@example.org>' -o ~/keys/slh
 $ noqtis apt sign -k ~/keys/mldsa -k ~/keys/slh repo/dists/stable
 $ cat ~/keys/mldsa.pub ~/keys/slh.pub > repo/repo.asc
 .Ed
 .Pp
+Keep the secret keys outside the folder the web server publishes: only
+.Pa repo.asc ,
+the public certificates, belongs there.
+.Xr noqtis-keygen 1
+keys are not OpenPGP keys and apt cannot use them.
+.Pp
 On each machine that uses it, with noqtis installed where only root
 writes:
 .Bd -literal
-# apt install gpgv          # Debian 13 and later
+# apt install curl ca-certificates gpgv
+# curl -fsSLO https://github.com/rootcoder007/noqtis/releases/latest/download/install.sh
 # sh install.sh --prefix /usr/local
 # noqtis apt hook install
 # curl -o /etc/apt/keyrings/repo.asc https://repo.example.org/repo.asc
@@ -189,6 +204,10 @@ writes:
     > /etc/apt/sources.list.d/repo.list
 # apt update
 .Ed
+.Pp
+Without the hook, apt stops on the source with
+.Ql Signed file isn't valid, got 'NODATA' (does the network require authentication?) :
+it cannot read these signatures, and the hook is what is missing.
 .Pp
 reprepro, whose
 .Li SignWith: ! Ns Ar script

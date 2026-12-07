@@ -328,8 +328,23 @@ $ noqtis gpgv --keyring ./repo.asc SHA256SUMS.asc SHA256SUMS &&
     sha256sum -c SHA256SUMS
 .Ed
 .Pp
-git signing commits and tags, and checking them (one key of the
-keyring is enough for git here):
+git signing commits and tags, and checking them.
+The key is one that
+.Ql noqtis pgp keygen
+wrote into the keyring folder
+.Pq Pa ~/.noqtis/pgp , No or Ev NOQTIS_PGP_HOME ;
+keys of
+.Xr noqtis-keygen 1
+are not OpenPGP keys and git cannot use them.
+git signs with one key, so a check of a keyring that holds more than one
+needs
+.Ev NOQTIS_GPG_SIGNATURES Ns =1 ;
+with a single key it changes nothing.
+Add
+.Fl -global
+to the
+.Ql git config
+lines to sign in every repository:
 .Bd -literal
 $ ln -s "$(command -v noqtis)" ~/bin/noqtis-gpg
 $ git config gpg.format openpgp
@@ -337,6 +352,7 @@ $ git config gpg.program ~/bin/noqtis-gpg
 $ git config user.signingkey <fpr1>
 $ git commit -S -m "..."; git tag -s v1.0 -m v1.0
 $ NOQTIS_GPG_SIGNATURES=1 git verify-commit HEAD
+$ NOQTIS_GPG_SIGNATURES=1 git verify-tag v1.0
 $ NOQTIS_GPG_SIGNATURES=1 git log --show-signature -1
 .Ed
 .Pp

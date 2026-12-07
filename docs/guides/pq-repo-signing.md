@@ -27,7 +27,15 @@ $ noqtis pgp keygen -a mldsa87-ed448 --sign-only \
 $ noqtis pgp keygen -a slh-shake-256s --sign-only \
     -n "Example repo <repo@example.org>" -o ~/repo-keys/slh
 $ cat ~/repo-keys/mldsa.pub ~/repo-keys/slh.pub > repo.asc
+$ KEY1=$(noqtis pgp show ~/repo-keys/mldsa.pub | sed -n 's/^fingerprint *//p')
+$ KEY2=$(noqtis pgp show ~/repo-keys/slh.pub | sed -n 's/^fingerprint *//p')
 ```
+
+`keygen` prints nothing when it succeeds; `noqtis pgp show` gives each
+key's fingerprint, which the signing commands below take as `$KEY1` and
+`$KEY2`. The SLH-DSA key takes a few minutes to make. Keep only keys in
+the keyring folder (`~/repo-keys` here): every file in it is read as a
+key.
 
 `repo.asc` holds the two certificates: publish it beside the repository
 and, better, somewhere users fetch it from independently (a project web
@@ -86,9 +94,15 @@ A release's checksum file, signed by both and checked by anyone with
 
 ```sh
 $ sha256sum *.tar.gz > SHA256SUMS
-$ noqtis gpg -u "$KEY1" -u "$KEY2" -ab SHA256SUMS
+$ noqtis gpg -u "$KEY1" -u "$KEY2" -ab SHA256SUMS    # writes SHA256SUMS.asc
 $ noqtis gpgv --keyring ./repo.asc SHA256SUMS.asc SHA256SUMS
 ```
+
+The exit status gives the result: 0 when both keys signed it, 1 when a
+signature fails or too few keys signed, 2 when there is no signature or
+a file is missing. On Fedora, `sqv --signatures 2 --keyring repo.asc
+SHA256SUMS.asc SHA256SUMS` does the same check and prints only the
+fingerprints.
 
 git signs commits and tags through `gpg.program`; see
 `noqtis-gpg(1)`.
@@ -108,7 +122,8 @@ root writes (the hook refuses one in a home folder, the default of
 `install.sh`, or in `/tmp`):
 
 ```sh
-# apt install gpgv                       # Debian 13 and later
+# apt install curl ca-certificates gpgv  # gpgv: Debian 13 and later need it
+# curl -fsSLO https://github.com/rootcoder007/noqtis/releases/latest/download/install.sh
 # sh install.sh --prefix /usr/local
 # noqtis apt hook install
 # curl -o /etc/apt/keyrings/example.asc https://repo.example.org/repo.asc
@@ -116,6 +131,28 @@ root writes (the hook refuses one in a home folder, the default of
     > /etc/apt/sources.list.d/example.list
 # apt update
 ```
+
+`install.sh` is a file of its own on the release page, not inside the
+archives. If you already have an archive (checked against the release's
+`SHA256SUMS`), unpack it into the prefix instead of running the script:
+`tar -xzf noqtis-*.tar.gz -C /usr/local --strip-components=1`.
+`dpkg -s gpgv` says whether gpgv is installed; Ubuntu 24.04 and Debian 12
+have it already.
+
+The hook changes apt's setting for every source at once. apt then
+sends every source to `noqtis gpgv`, which hands those signed with other
+keys on to `/usr/bin/gpgv`.
+
+Without the hook, apt cannot read these signatures, and `apt update`
+stops on the source with:
+
+```
+Err:1 https://repo.example.org stable InRelease
+E: GPG error: https://repo.example.org stable InRelease: Signed file isn't valid, got 'NODATA' (does the network require authentication?)
+```
+
+apt's question about the network is misleading here. Install noqtis and
+run `noqtis apt hook install`.
 
 Keep the certificates in `/etc/apt/keyrings/` and name them with
 `signed-by`; never put them in `/etc/apt/trusted.gpg.d/`, which apt

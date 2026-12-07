@@ -38,9 +38,50 @@ and X25519 or X448 with FrodoKEM. The
 [KEM guide](docs/guides/kem-choice.md) says which to pick. It has bindings
 for Python, JavaScript, R, Rust, Go and Java.
 
-> An independent audit has been applied for through OSTIF.
-> How it is tested, and the test-vector results, are on the
-> [security page](https://noqtis.dev/security/#test-vectors).
+## What is claimed, tested and audited
+
+The cryptography in NOQTIS is its own C, written for this project. It
+does not hand the work to OpenSSL, liboqs or any other library.
+
+Every push runs NIST's ACVP vectors and Project Wycheproof's against each
+algorithm; the counts are on the
+[security page](https://noqtis.dev/security/#test-vectors), and
+`ctest --test-dir build` runs the same tests on your machine (see
+[Build](#build)). Matching the vectors is not FIPS validation: NOQTIS has
+no CAVP or CMVP certificate. The same CI compares NOQTIS with OpenSSL 3.5
+on the same inputs, runs apt and dnf themselves against repositories
+NOQTIS signed (Ubuntu 24.04, Debian 12, 13 and sid, and Fedora's rpm on
+rpm-sequoia; the results are in
+[docs/guides/pq-repo-signing.md](docs/guides/pq-repo-signing.md#what-each-client-did)),
+signs and verifies git commits and tags through `noqtis gpg`, and builds
+the Linux release archives a second time on a fresh runner, failing if
+the two builds differ by a byte.
+
+Two kinds of proof cover parts of the code.
+[CBMC](proofs/cbmc/README.md) shows that the parsers of untrusted bytes
+(DER, base64, JSON) stay in bounds and never overflow, for every input
+up to a stated size. [Lean](proofs/lean/README.md) proves the arithmetic
+the C relies on: the reductions, roundings, NTT and encodings. Neither
+is a proof of the whole C program, and each README says where its proofs
+stop.
+
+Nobody outside the project has audited the code yet. An independent
+audit has been applied for through OSTIF.
+
+To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
+
+## API and ABI stability
+
+0.3.0 is the first release whose C interface is meant to last. From it
+on, the functions, types and constants of `include/noqtis.h` and
+`include/nqd.h` keep their meaning, and the shared library keeps the
+soname `libnoqtis.so.0` and the symbol version `NOQTIS_0`. A program
+built against 0.3.0 runs against every later 0.x release: later
+releases add to the interface and do not remove or change what is
+there. CI compares each build's ABI with the last release (libabigail's
+abidiff, `packaging/abi.sh`) and fails on an incompatible change. Files
+that 0.3.0 writes (capsules, key files, signatures) stay readable by
+later releases.
 
 
 ```sh
@@ -210,9 +251,12 @@ install.packages("noqtis", repos = c("https://rootcoder007.r-universe.dev",
 ```
 
 Java (JDK 22 or later) takes `io.github.rootcoder007:noqtis` from Maven
-Central; the library is inside the jar. Each release also carries archives
-with `install.sh` and `install.ps1`, and there are RPMs and debs on Fedora
-COPR and the openSUSE Build Service.
+Central; the library is inside the jar. Each release also has archives for
+Linux, macOS and Windows, with `install.sh` and `install.ps1` as separate
+files beside them: the scripts download the right archive, check it and
+install it. To install from an archive you already have, copy its `bin/`,
+`include/`, `lib/` and `share/` into a prefix such as `/usr/local`. There
+are RPMs and debs on Fedora COPR and the openSUSE Build Service.
 
 To update the command later, run `noqtis update`: it upgrades a Homebrew
 copy with brew, names the package manager that owns any other packaged copy,
