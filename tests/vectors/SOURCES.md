@@ -10,9 +10,9 @@ names the ACVP sets the conformance test fetches and converts
 - `acvp/`: NIST ACVP-Server, https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files
   (folder names unchanged; prompt.json and expectedResults.json per set).
 - `wycheproof/`: C2SP Wycheproof, https://github.com/C2SP/wycheproof/tree/main/testvectors_v1
-- `hqc/hqc-kat-digests.txt`: SHA-256 digests of the HQC v5.0.0 (2025-08-22)
-  reference KAT records, copied unchanged from rmoriebricklayer
-  (tests/testthat/hqc-kat-digests.txt, commit 6450ab1); see hqc/SOURCES.md.
+- `hqc/hqc-kat-digests.txt`: SHA-256 digests of the HQC v5.1.0 (specification
+  5.1) reference KAT records, https://gitlab.com/pqc-hqc/hqc tag v5.1.0; see
+  hqc/SOURCES.md.
 - `frodo/frodo-kat-digests.txt`: SHA-256 digests of the 1,200 FrodoKEM and
   eFrodoKEM reference KAT records (github.com/microsoft/PQCrypto-LWEKE,
   commit e1edeb3); see frodo/SOURCES.md.
