@@ -120,6 +120,11 @@ else
   NQTESTMIR=$U/mir
   NQUPDLOG=$w/inst
   export NQTESTREL NQTESTMIR NQUPDLOG
+  # the classical checks first: no post-quantum release keys (an empty
+  # file in place of those built in); they have their own cases below
+  : >"$w/nokeys"
+  NQTESTRELKEYS=$w/nokeys
+  export NQTESTRELKEYS
 
   # the release key: the test's own, given as NOQTIS_SSHKEY
   ssh-keygen -q -t ed25519 -N '' -C t -f "$w/k" || exit 2
@@ -399,6 +404,13 @@ EOF
   none "post-quantum: no SHA256SUMS.asc" "$w/inst"
   up "post-quantum: no SHA256SUMS.asc, NOQTIS_VERIFY=0" 0 "$pb" "$rk" NOQTIS_VERIFY=0
   has "post-quantum: no SHA256SUMS.asc, NOQTIS_VERIFY=0" "$w/inst" "--prefix $w/pfx"
+  # the release keys built in (packaging/release-keys.asc) are required
+  # too: this release, signed by none of them, is refused
+  if [ -s "$(dirname "$0")/../../packaging/release-keys.asc" ]; then
+    up "the release keys built in" 1 -u NQTESTRELKEYS "$pb"
+    has "the release keys built in" "$w/err" "has no post-quantum signature"
+    none "the release keys built in" "$w/inst"
+  fi
 
   : >"$w/stop"
   wait "$srv"
