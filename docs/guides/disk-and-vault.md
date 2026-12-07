@@ -275,6 +275,14 @@ descriptor but standard input from the shell, and rekey needs two.
   SIGTERM and SIGKILL and resumed.
 - Fuzz targets: `fvlt` (the vault's header and index) and `fluks` (the
   token's JSON and its record).
-- FIDO2 is built and its refusal without an authenticator tested; a real
-  authenticator's touch is not part of the tests. The combination it
-  goes through is the one the other factors test.
+- `tests/cli/fido.sh`: the FIDO2 factor against a CTAP2 authenticator
+  that libfido2 finds as a HID device. The CI's fido2 job runs it
+  against soft-fido2's virtual authenticator on Linux uhid, its PIN set
+  through clientPIN: a vault made and opened with it, a wrong PIN
+  refused and counted by the authenticator, the PIN left out refused, a
+  rekey to a new credential; LUKS2 enrolled with it, opened by `noqtis
+  luks open` and by cryptsetup through the plugin (the PIN in the
+  prompt), and `luks rekey` with it. What a virtual authenticator does
+  not show: a touch (user presence is confirmed by the authenticator
+  itself), the timing and USB behaviour of a real key, and secrets kept
+  in hardware (its credential keys are in the memory of a process).

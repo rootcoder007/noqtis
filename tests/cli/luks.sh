@@ -12,7 +12,7 @@
 # it in a privileged container (tests/cli/luks.ctr), else it exits 77
 # (skipped). rekey: a new volume key, offline, online and resumed after
 # SIGTERM and SIGKILL, the old header's key reading the data no more.
-# FIDO2 needs an authenticator and is not here. POSIX sh.
+# FIDO2 is tests/cli/fido.sh. POSIX sh.
 #   tests/cli/luks.sh <noqtis> <libcryptsetup-token-noqtis.so>
 set -u
 nq=$1

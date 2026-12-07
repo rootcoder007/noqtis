@@ -105,6 +105,18 @@ if(NQSH)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 900)
 endif()
+# the FIDO2 factor against an authenticator (tests/cli/fido.sh): exits
+# 77 (skipped) unless NQFIDODEV and NQFIDOPIN name one; the fido2 job of
+# the CI runs it against a virtual authenticator on uhid
+if(NOT WIN32)
+  set(NQFPLUG "")
+  if(NQLUKSON)
+    set(NQFPLUG $<TARGET_FILE:nqluks>)
+  endif()
+  add_test(NAME tfido COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/fido.sh
+           $<TARGET_FILE:nqcli> ${NQFPLUG})
+  set_tests_properties(tfido PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+endif()
 # noqtis luks and the token plugin end to end on LUKS2 volumes in files
 # (tests/cli/luks.sh): root, cryptsetup and the device mapper, so it
 # exits 77 (skipped) elsewhere; tests/cli/luks.ctr runs it in a

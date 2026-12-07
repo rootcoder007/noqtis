@@ -76,6 +76,74 @@ jobs:
           cmake --install build --prefix "$RUNNER_TEMP/nq"
           CC=${{ matrix.cc }} NQNEEDPC=1 tests/consumer/run.sh "$RUNNER_TEMP/nq"
 
+  fido2:
+    # The FIDO2 factor against a CTAP2 authenticator that libfido2 finds
+    # as a HID device: soft-fido2's virtual authenticator (AGPL-3.0, a
+    # test tool built here and run beside noqtis, never linked or
+    # shipped) on Linux uhid, at a pinned commit, made to answer as a USB
+    # key does (a clientPIN to set, no built-in user verification); its
+    # PIN is set through clientPIN by fido2-token. tests/cli/fido.sh then
+    # runs the vault and, as root, LUKS2 through noqtis luks and through
+    # cryptsetup's token plugin. User presence is confirmed by the
+    # authenticator itself: no touch is tested.
+    name: fido2 (virtual CTAP2 authenticator on uhid)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SF2: https://github.com/pando85/soft-fido2
+      SF2SHA: 2e73fc48612ad01826e9789c7d1f58a808bdd42d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: libfido2, fido2-tools, cryptsetup
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libfido2-dev fido2-tools cryptsetup \
+            libcryptsetup-dev pkg-config ninja-build
+      - name: noqtis with FIDO2 and LUKS2
+        run: |
+          cmake -S . -B build -G Ninja -DNQTLS=OFF -DNQOSSL=OFF -DNQTESTS=OFF \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target nqcli nqluks
+      - name: soft-fido2's virtual authenticator, at a pinned commit
+        run: |
+          git init -q sf2
+          cd sf2
+          git fetch -q --depth 1 "$SF2" "$SF2SHA"
+          git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SF2SHA"
+          f=soft-fido2/examples/virtual_authenticator.rs
+          sed -i -e 's/\.with_user_verification(Some(true))/.with_user_verification(None)/' \
+            -e 's/\.with_client_pin(None)/.with_client_pin(Some(false))/' "$f"
+          grep -q 'with_user_verification(None)' "$f"
+          grep -q 'with_client_pin(Some(false))' "$f"
+          # soft-fido2 keeps no Cargo.lock: tests/cli/sf2.lock (its crates
+          # as cargo resolved them for that commit on 2026-12-07) pins them
+          cp ../tests/cli/sf2.lock Cargo.lock
+          cargo build --locked --release --example virtual_authenticator
+      - name: the authenticator up, its PIN set
+        run: |
+          sudo modprobe uhid
+          sudo modprobe dm_crypt
+          sudo sh -c 'sf2/target/release/examples/virtual_authenticator > va.log 2>&1 &'
+          # its USB ids (the example's; libfido2 1.14 shows no product name)
+          for i in $(seq 100); do
+            sudo fido2-token -L | grep -q 'vendor=0x1234, product=0x5678' && break
+            sleep 0.2
+          done
+          dev=$(sudo fido2-token -L | grep 'vendor=0x1234, product=0x5678' | cut -d: -f1)
+          if [ -z "$dev" ]; then
+            cat va.log; ls -la /dev/hidraw* /dev/uhid; sudo fido2-token -L
+            sudo dmesg | tail -20
+            exit 1
+          fi
+          printf '%s\n%s\n' 4242 4242 | sudo setsid fido2-token -S "$dev"
+          sudo fido2-token -I "$dev"
+          echo "NQFIDODEV=$dev" >> "$GITHUB_ENV"
+      - name: tests/cli/fido.sh
+        run: |
+          sudo env NQFIDODEV="$NQFIDODEV" NQFIDOPIN=4242 \
+            sh tests/cli/fido.sh build/bin/noqtis build/libcryptsetup-token-noqtis.so
+
   tsan:
     # the hooks under threads (tests/tthr.c) with ThreadSanitizer: one
     # thread sets them while four call through them, and no read races a
