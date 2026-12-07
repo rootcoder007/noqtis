@@ -97,6 +97,7 @@ complete -c noqtis -n "__fish_seen_subcommand_from apt" -l link -r -F -d 'where 
 complete -c noqtis -n "__fish_seen_subcommand_from apt" -l conf -r -F -d 'the apt configuration file'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a rpm -d "sign rpm packages and repositories"
 complete -c noqtis -n "__fish_seen_subcommand_from rpm" -a "sign"
+complete -c noqtis -n "__fish_seen_subcommand_from rpm" -l keep-signatures -d 'keep the signatures already on the packages'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a pgp -d "OpenPGP keys, signatures and encrypted messages"
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -a "keygen show sign verify encrypt decrypt"
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s k -l key -r -F -d 'secret key'

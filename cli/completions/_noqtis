@@ -116,6 +116,7 @@ _noqtis_cmd() {
         '--passphrase-fd=[read the passphrase from descriptor]:fd:' \
         '--link=[where the gpgv link goes]:path:_files' \
         '--conf=[the apt configuration file]:file:_files' \
+        '--keep-signatures[keep the signatures already on rpm packages]' \
         '1:command:(sign hook)' \
         '*:file:_files' ;;
     smime)

@@ -78,7 +78,7 @@ _noqtis() {
     token) opts="list keys keygen pub sign dec -m --module --slot -n --label --id -a --alg -c --ctx -o --out --pin-fd --pin-env -f --force" ;;
     gpg | gpgv) opts="-u --local-user --default-key -b --detach-sign -s --sign --clearsign --clear-sign -a --armor --no-armor --verify -o --output --status-fd --keyid-format --pinentry-mode --passphrase-fd --passphrase-file --homedir --keyring --trust-model --digest-algo --signatures --yes -q --quiet -v --verbose --batch --no-tty --no-verbose --no-secmem-warning --no-permission-warning --no-greeting --no-auto-check-trustdb --no-default-keyring --ignore-time-conflict --version --dump-options" ;;
     apt) opts="sign hook install remove -k --key --homedir --passphrase-fd --link --conf" ;;
-    rpm) opts="sign -k --key --homedir --passphrase-fd" ;;
+    rpm) opts="sign -k --key --homedir --passphrase-fd --keep-signatures" ;;
     pgp) opts="keygen show sign verify encrypt decrypt -k --key -n --name -a --alg --cert --to --content --detached --clear --binary --symmetric --sign-only --profile -o --out --pass-fd --pass-env -f --force" ;;
     smime) opts="sign verify encrypt decrypt -k --key --cert --anchor --to --content --detached --der --text --entity -o --out --pass-fd --pass-env -f --force" ;;
     armor) opts="-l --label -o --out -f --force" ;;
