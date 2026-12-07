@@ -70,6 +70,16 @@ option(NQFREE "Build the freestanding, algorithms-only library" OFF)
 # target that provides __stack_chk_fail (and __stack_chk_guard where the
 # CPU keeps the canary in memory), as the Linux kernel and many RTOSes do
 option(NQFREESSP "Freestanding build with stack protection" OFF)
+# NQKERN: the freestanding build for an operating system's kernel (Linux,
+# Windows, the BSDs): the working memory of every algorithm comes from the
+# allocator the caller gives with nqsetal (kmalloc, ExAllocatePool2), none
+# of it from the stack, and no function's frame exceeds NQKERNFRAME bytes,
+# which the compiler checks (kernel stacks are 8 to 16 KiB)
+option(NQKERN "Freestanding build for kernels: small stack frames" OFF)
+set(NQKERNFRAME 1024 CACHE STRING "NQKERN: the largest stack frame allowed, in bytes")
+if(NQKERN)
+  set(NQFREE ON CACHE BOOL "" FORCE)
+endif()
 # nqd, the data layer (nqd/, include/nqd.h): data records, CSV schemas,
 # drift; a separate library on the public API, outside the core
 option(NQDATA "Build the data layer nqd" ON)
@@ -123,6 +133,9 @@ if(NQTLS)
 endif()
 if(NQFREE)
   add_compile_definitions(NQFREE)
+  if(NQKERN)
+    add_compile_definitions(NQKERN)
+  endif()
   # no libc hardening the target may not have: compilers that turn on
   # stack protection or _FORTIFY_SOURCE by default (Ubuntu, Debian) would
   # make the library call __stack_chk_fail and __memcpy_chk. _FORTIFY_SOURCE
