@@ -132,6 +132,15 @@ key tools already read:
 - **Keys on a token**: `noqtis token` signs and decapsulates with keys
   that stay on a PKCS #11 token (a smart card or a hardware security
   module), and `noqtis seal --token` seals a folder with one.
+- **Disks and vaults without a hardware counter to reset**:
+  `noqtis vault` keeps folders in one encrypted file that every system
+  opens without a driver, and `noqtis luks` unlocks LUKS2 volumes through
+  a cryptsetup token plugin. Both open with a passphrase through Argon2id
+  at 1 GiB and every factor enrolled (FIDO2 hmac-secret, a PKCS #11 key,
+  a key file), never through a lockout counter alone, with a
+  post-quantum recovery key (`noqtis recovery`); new passphrases are
+  estimated and weak ones refused
+  ([guide](docs/guides/disk-and-vault.md)).
 - **Passphrase-protected keys**: Argon2id by default, or
   PBKDF2-HMAC-SHA-256 (`--kdf pbkdf2`) where rules require it;
   `noqtis passwd` changes the passphrase.
@@ -292,6 +301,9 @@ nqrepfree(rep);
 - Post-quantum signed apt and rpm repositories, for maintainers and
   users, with what each apt, rpm and dnf release does with them:
   [docs/guides/pq-repo-signing.md](docs/guides/pq-repo-signing.md).
+- Disk and vault encryption, the threat model (evil maid, bootkits,
+  rollback) and how it differs from a TPM-only BitLocker:
+  [docs/guides/disk-and-vault.md](docs/guides/disk-and-vault.md).
 - Runnable examples: [docs/examples/](docs/examples/), compiled and run in CI.
 
 ## Contributing, security, citing
