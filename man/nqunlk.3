@@ -1,0 +1,357 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NQUNLK 3
+.Os
+.Sh NAME
+.Nm nqukseal ,
+.Nm nqukopen ,
+.Nm nqukinfo ,
+.Nm nqukfac ,
+.Nm nqukcal ,
+.Nm nqukkey ,
+.Nm nqukp11 ,
+.Nm nqukp11at ,
+.Nm nqukfido
+.Nd keep a key under a passphrase and hardware factors
+.Sh LIBRARY
+libnoqtis, \-lnoqtis
+.Sh SYNOPSIS
+.In noqtis.h
+.Ft int
+.Fo nqukseal
+.Fa "const uint8_t *pw" "size_t pwlen" "uint32_t m" "uint32_t t"
+.Fa "uint32_t p" "const nqukf *f" "size_t nf" "const uint8_t *key"
+.Fa "size_t klen" "uint8_t *out" "size_t cap" "size_t *outlen"
+.Fc
+.Ft int
+.Fo nqukopen
+.Fa "const uint8_t *pw" "size_t pwlen" "const nqukf *f" "size_t nf"
+.Fa "uint32_t mfloor" "const uint8_t *rec" "size_t n" "uint8_t *key"
+.Fa "size_t cap" "size_t *klen"
+.Fc
+.Ft int
+.Fn nqukinfo "const uint8_t *rec" "size_t n" "nqukinf *i"
+.Ft int
+.Fn nqukfac "const uint8_t *rec" "size_t n" "size_t i" "nqukf *f"
+.Ft int
+.Fn nqukcal "uint32_t ms" "uint32_t m" "uint32_t *t" "uint32_t *est"
+.Ft int
+.Fn nqukkey "const uint8_t *b" "size_t n" "nqukf *f"
+.Ft int
+.Fn nqukp11 "nqp11 *p" "const nqp11k *k" "const char *module" "nqukf *f"
+.Ft int
+.Fn nqukp11at "const char *pin" "size_t pinlen" "nqukf *f"
+.Ft int
+.Fn nqukfido "const char *dev" "const char *pin" "nqukf *f"
+.Sh DESCRIPTION
+These functions keep a random key (a disk volume's, a vault's:
+.Dv NQUKKMIN
+(16) to
+.Dv NQUKKMAX
+(64) bytes) in a record, noqtis-unlock-1, that opens with a passphrase
+and every factor enrolled beside it: a FIDO2 authenticator's
+hmac-secret, a key on a PKCS #11 token, a key file.
+Every factor is needed, and none alone opens the record.
+.Pp
+The design follows from one rule: a low-entropy secret must never be
+guarded by a hardware counter alone.
+A PIN behind a TPM's or a token's lockout counter is as strong as the
+counter; when the counter can be reset (by rolling back the flash that
+holds it, as CVE-2026-43613 did to AMD fTPMs), a six-digit PIN falls to
+an exhaustive search.
+Here each guess of the passphrase costs a full Argon2id run with at
+least
+.Dv NQUKMPOL
+(1 GiB) of memory, whatever a token does; the hardware factor adds its
+secret on top, and is never the only thing that stands between a guess
+and the key.
+.Ss Notation and the record
+With
+.Sy ||
+concatenation, BE32 four bytes most significant first, pw the
+passphrase, s_i the 32-byte secret of factor i and K the key:
+.Bd -literal -offset indent
+H   = "NQUK" || 0x01 || klen || nf || BE32(m) || BE32(t) || BE32(p)
+      || salt[32]
+      || for each factor: kind || BE16(publen) || pub
+A   = Argon2id(pw, salt, secret = none, ad = H, t, m KiB, p lanes,
+               32 bytes)                         (RFC 9106, v 0x13)
+okm = HKDF-SHA-256(salt = "noqtis-unlock-1",
+                   IKM = A || s_1 || ... || s_nf,
+                   info = SHA3-256(H), L = 44)
+C   = ChaCha20-Poly1305(key = okm[0..32), nonce = okm[32..44),
+                        ad = H, K)               (RFC 8439)
+rec = H || C                                     (C ends with its tag)
+.Ed
+.Pp
+Each s_i has a fixed length and the factors keep their order, so the
+key material is unambiguous.
+The salt is drawn fresh for every record, so a ChaCha20 key and nonce
+never repeat.
+H is the Argon2id associated data and the AEAD's: no parameter, salt
+or public part changes without the tag failing.
+.Ss Factors
+An
+.Vt nqukf
+holds a factor's kind, its public part
+.Fa ( pub ,
+.Fa publen :
+what the record keeps to ask for it again) and, once asked, its secret
+.Fa ( sec ,
+.Fa has
+1).
+The caller wipes it with
+.Xr nqwipe 3 .
+.Bl -tag -width NQUKFIDO
+.It Dv NQUKKEY
+A key file:
+.Fn nqukkey
+takes its bytes (at least 32);
+s = SHA3-256("noqtis-unlock-key-1" || 0x00 || bytes); no public part.
+.It Dv NQUKP11
+A PKCS #11 token's ML-KEM or Ed25519 key
+.Pq Xr nqp11open 3 .
+To enrol,
+.Fn nqukp11
+with
+.Fa f->publen
+0 and
+.Fa module
+the module's path: for ML-KEM it encapsulates to the key's public key
+and keeps the ciphertext; for Ed25519 it draws a 32-byte challenge,
+has the token sign it twice and refuses
+.Pq Er NQENOSUP
+a token whose two signatures differ (RFC 8032 Ed25519 is
+deterministic; a token that hedges would never open the record again).
+s = SHA3-256("noqtis-unlock-p11-1" || 0x00 || the shared secret or the
+signature).
+The public part is: the type (1 ML-KEM, 2 Ed25519), the algorithm, the
+token's serial (16 bytes, blank when several tokens are present), the
+key's ID, the module's path, then the ciphertext or the challenge.
+To open,
+.Fn nqukp11
+with the public part from
+.Fn nqukfac
+asks the logged-in key
+.Fa k
+(another key is
+.Er NQEARG ) ;
+.Fn nqukp11at
+does it all from the public part: it loads the module named there,
+finds the token by its serial, logs in with
+.Fa pin
+.Pf ( Dv NULL :
+no login) and finds the key by its ID.
+.It Dv NQUKFIDO
+A FIDO2 authenticator with the hmac-secret extension (CTAP 2.1),
+through libfido2 when noqtis was built with it
+.Pf ( Er NQENOSUP
+otherwise).
+.Fn nqukfido
+with
+.Fa f->publen
+0 makes a non-resident ES256 credential for the relying party
+.Li noqtis
+(a touch), draws a 32-byte salt and asks the credential's hmac-secret
+for it (a second touch); s is that output.
+The public part is the relying party, the credential ID and the salt.
+With a public part it asks again.
+.Fa dev
+is the device's path,
+.Dv NULL
+for the first found;
+.Fa pin
+the authenticator's PIN, or
+.Dv NULL .
+.El
+.Ss Sealing and opening
+.Fn nqukseal
+writes the record of
+.Fa key
+.Pf ( Fa klen
+bytes) under
+.Fa pw
+(1 to
+.Dv NQPWLEN
+bytes) and the
+.Fa nf
+factors
+.Fa f
+(at most
+.Dv NQUKFMAX ,
+one of each kind, each with
+.Fa has
+1) to
+.Fa out :
+.Dv NQUKFIX
+(51) bytes, 3 plus
+.Fa publen
+for each factor, then
+.Fa klen
+plus 16.
+.Fa p
+0 is
+.Dv NQUKP
+(4) lanes.
+.Pp
+.Fn nqukinfo
+and
+.Fn nqukfac
+read a record without any secret: its parameters, key length, factor
+kinds, and each factor's public part, so the caller knows what to ask
+for.
+.Pp
+.Fn nqukopen
+gives the key back.
+Before Argon2id runs it checks the magic and sizes
+.Pq Er NQEDEC ,
+the limits and the caller's floor
+.Fa mfloor
+.Pq Er NQELIM ,
+and that every factor of the record is among the
+.Fa nf
+given, of the same kind, with the same public part and its secret
+.Pq Er NQEARG .
+Only then does it derive, and a wrong passphrase, a wrong factor
+secret or any changed byte is
+.Er NQEVRFY .
+The key is zeroed on every error.
+.Ss Limits and calibration
+Every record is refused with m outside
+.Dv NQUKMMIN
+(8 MiB) to
+.Dv NQUKMMAX
+(4 GiB), t outside 1 to
+.Dv NQUKTMAX
+(64), p outside 1 to 255 or under m / 8, or m times t over
+.Dv NQUKWORK
+(16 GiB of passes): a record cannot make its reader allocate or run
+without bound.
+Callers pass
+.Dv NQUKMPOL
+(1 GiB) as
+.Fa mfloor
+unless their user asked for less.
+.Pp
+.Fn nqukcal
+picks t for a derivation of
+.Fa m
+KiB (0:
+.Dv NQUKMPOL )
+that takes about
+.Fa ms
+milliseconds (0:
+.Dv NQUKMS ,
+one second) on this machine, never under one pass: it times one
+64 MiB pass of processor time and scales, as Argon2id's time is close to
+linear in m times t.
+.Pf * Fa est
+gets the expected milliseconds of one derivation at (m, t).
+The memory floor wins over the time target: on a machine where one
+1 GiB pass takes longer than
+.Fa ms ,
+t is 1.
+noqtis runs Argon2id's lanes one after another in the calling thread,
+so p does not change the time here; an attacker's implementation may
+run them at once.
+.Sh RETURN VALUES
+.Dv NQOK ,
+or
+.Bl -tag -width NQENOSUP
+.It Bq Er NQEARG
+A
+.Dv NULL
+pointer, a parameter outside the limits, two factors of one kind, a
+factor without its secret, or a factor the record needs that was not
+given.
+.It Bq Er NQEBUF
+.Fa cap
+is too small;
+.Pf * Fa outlen
+or
+.Pf * Fa klen
+gets the size.
+.It Bq Er NQEDEC
+Not a record of this version, or one whose sizes do not add up.
+.It Bq Er NQELIM
+Parameters outside the limits, or memory under
+.Fa mfloor .
+.It Bq Er NQEVRFY
+A wrong passphrase or factor, or a changed record; a wrong token PIN.
+.It Bq Er NQEMEM
+Argon2id's memory could not be allocated.
+.It Bq Er NQEIO
+A PKCS #11 module or FIDO2 authenticator refused or did not answer.
+.It Bq Er NQENOSUP
+No libfido2 in this build; a token key that is neither ML-KEM nor
+Ed25519, or that does not sign deterministically.
+.El
+.Sh EXAMPLES
+A 64-byte volume key under a passphrase and a key file, the memory at
+1 GiB and t for about a second here:
+.Bd -literal -offset indent
+uint8_t vk[64], rec[512], back[64];
+nqukf kf;
+uint32_t t, est;
+size_t n, kl;
+
+nqrand(vk, sizeof vk);
+nqukkey(keyfile, keyfilelen, &kf);
+nqukcal(0, NQUKMPOL, &t, &est);
+nqukseal(pw, pwlen, NQUKMPOL, t, 0, &kf, 1, vk, sizeof vk,
+         rec, sizeof rec, &n);
+/* later */
+nqukopen(pw, pwlen, &kf, 1, NQUKMPOL, rec, n, back, sizeof back, &kl);
+nqwipe(&kf, sizeof kf);
+.Ed
+.Sh SEE ALSO
+.Xr noqtis-luks 1 ,
+.Xr noqtis-recovery 1 ,
+.Xr noqtis-vault 1 ,
+.Xr nqa2id 3 ,
+.Xr nqkseal 3 ,
+.Xr nqp11open 3 ,
+.Xr nqpwenc 3
+.Sh STANDARDS
+.Rs
+.%A A. Biryukov
+.%A D. Dinu
+.%A D. Khovratovich
+.%A S. Josefsson
+.%T Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications
+.%R RFC 9106
+.%D September 2021
+.Re
+.Rs
+.%A H. Krawczyk
+.%A P. Eronen
+.%T HMAC-based Extract-and-Expand Key Derivation Function (HKDF)
+.%R RFC 5869
+.%D May 2010
+.Re
+.Rs
+.%A Y. Nir
+.%A A. Langley
+.%T ChaCha20 and Poly1305 for IETF Protocols
+.%R RFC 8439
+.%D June 2018
+.Re
+.Rs
+.%T Client to Authenticator Protocol (CTAP), section 12.5, hmac-secret
+.%Q FIDO Alliance
+.%D 2021
+.Re
+.Rs
+.%T PKCS #11 Specification Version 3.2
+.%Q OASIS
+.%D 2025
+.Re
+.Sh CAVEATS
+The record is only as strong as the passphrase against an attacker who
+also holds every factor: a stolen laptop with its token in the bag
+leaves the passphrase and Argon2id.
+.Xr noqtis-vault 1
+and
+.Xr noqtis-luks 1
+estimate that time when a passphrase is set.

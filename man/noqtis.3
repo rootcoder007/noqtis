@@ -263,6 +263,18 @@ Keys on a PKCS #11 token:
 .Fn nqp11dec ,
 .Fn nqp11gen ,
 .Fn nqp11seal .
+.It Xr nqunlk 3
+A key kept under a passphrase (Argon2id, 1 GiB) and hardware factors,
+every one needed: FIDO2 hmac-secret, a PKCS #11 key, a key file:
+.Fn nqukseal ,
+.Fn nqukopen ,
+.Fn nqukinfo ,
+.Fn nqukfac ,
+.Fn nqukcal ,
+.Fn nqukkey ,
+.Fn nqukp11 ,
+.Fn nqukp11at ,
+.Fn nqukfido .
 .It Xr nqtlnew 3
 A TLS 1.3 and 1.2 client over the caller's transport:
 .Fn nqtlnew ,
