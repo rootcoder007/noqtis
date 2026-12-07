@@ -59,12 +59,13 @@ static uint32_t ginv(uint32_t a) {
   return gm(t, t);
 }
 
-/* e[i] = alpha^i for i < 255, alpha = x + 1 (public) */
-static void gexp(uint32_t e[255]) {
+/* e[i] = alpha^i for i < 255, alpha = x + 1 (public); bytes, to keep
+ * the frames small */
+static void gexp(uint8_t e[255]) {
   uint32_t x = 1;
   int i;
   for (i = 0; i < 255; i++) {
-    e[i] = x;
+    e[i] = (uint8_t)x;
     x ^= x << 1;
     x ^= 0x11Bu & (0u - (x >> 8));
   }
@@ -74,7 +75,7 @@ static void gexp(uint32_t e[255]) {
 
 /* the generator polynomial, prod_{i=1}^{2 dl} (x - alpha^i) */
 static void rsgen(const nqhqp *p, uint32_t *g) {
-  uint32_t e[255];
+  uint8_t e[255];
   uint32_t i, j, deg = 0;
   gexp(e);
   g[0] = 1;
@@ -110,8 +111,8 @@ void nqhqrse(const nqhqp *p, uint8_t *cw, const uint8_t *msg) {
 }
 
 /* s[i] = c(alpha^(i+1)), i < 2 dl */
-static void rssyn(const nqhqp *p, uint32_t *s, const uint32_t *c,
-                  const uint32_t *e) {
+static void rssyn(const nqhqp *p, uint32_t *s, const uint8_t *c,
+                  const uint8_t *e) {
   size_t i, j;
   for (i = 0; i < 2 * p->dl; i++) {
     uint32_t acc = c[0];
@@ -124,7 +125,7 @@ static void rssyn(const nqhqp *p, uint32_t *s, const uint32_t *c,
 
 /* Berlekamp's error-locator polynomial sg (dl + 1 coefficients), as the
  * reference's simplified algorithm; returns its degree */
-static uint32_t rselp(const nqhqp *p, uint32_t *sg, const uint32_t *syn) {
+static NQHQNI uint32_t rselp(const nqhqp *p, uint32_t *sg, const uint32_t *syn) {
   const uint32_t dl = p->dl;
   uint32_t dsg = 0, dsgp = 0, dsgc, mu, i;
   uint32_t sgc[NQHQD + 1], xsp[NQHQD + 1];
@@ -172,7 +173,7 @@ static uint32_t rselp(const nqhqp *p, uint32_t *sg, const uint32_t *syn) {
 }
 
 /* x^-pos for the message position pos = n1 - k + i (public) */
-static uint32_t rsloc(const nqhqp *p, const uint32_t *e, size_t i) {
+static uint32_t rsloc(const nqhqp *p, const uint8_t *e, size_t i) {
   return e[(255 - (p->n1 - p->k + i)) % 255];
 }
 
@@ -188,9 +189,9 @@ static uint32_t rseval(const nqhqp *p, const uint32_t *poly, uint32_t x) {
 
 /* RS.Decode.CorrectErrors: the error evaluator z, sigma_odd, and the
  * corrected message bytes (msg[i] is codeword byte n1 - k + i) */
-static void rscor(const nqhqp *p, uint8_t *msg, const uint32_t *c,
+static NQHQNI void rscor(const nqhqp *p, uint8_t *msg, const uint8_t *c,
                   const uint32_t *sg, const uint32_t *syn,
-                  const uint32_t *e) {
+                  const uint8_t *e) {
   uint32_t z[NQHQD + 1], so[NQHQD + 1];
   size_t i, j;
   z[0] = 1;
@@ -217,18 +218,12 @@ static void rscor(const nqhqp *p, uint8_t *msg, const uint32_t *c,
 }
 
 void nqhqrsd(const nqhqp *p, uint8_t *msg, const uint8_t *cw) {
-  uint32_t e[255];
-  uint32_t c[NQHQN1];
+  uint8_t e[255];
   uint32_t syn[2 * NQHQD], sg[NQHQD + 1];
-  size_t i;
   gexp(e);
-  for (i = 0; i < p->n1; i++) {
-    c[i] = cw[i];
-  }
-  rssyn(p, syn, c, e);
+  rssyn(p, syn, cw, e);
   (void)rselp(p, sg, syn);
-  rscor(p, msg, c, sg, syn, e);
-  nqwipe(c, sizeof c);
+  rscor(p, msg, cw, sg, syn, e);
   nqwipe(syn, sizeof syn);
   nqwipe(sg, sizeof sg);
 }
@@ -275,7 +270,7 @@ void nqhqrme(const nqhqp *p, uint64_t *cw, const uint8_t *msg) {
  * 7 - k) of the specification) */
 void nqhqrmd(const nqhqp *p, uint8_t *msg, const uint64_t *cw) {
   size_t mult = p->n2 / 128, i, c;
-  int32_t h[2][128];
+  int16_t h[2][128]; /* |h| <= 128 mult = 640 */
   for (i = 0; i < p->n1; i++) {
     uint32_t bab = 0, bv = 0, bp = 0, q, pos;
     int cur = 0, pass, b;
@@ -285,20 +280,20 @@ void nqhqrmd(const nqhqp *p, uint8_t *msg, const uint64_t *cw) {
     for (c = 0; c < mult; c++) {
       size_t k = 2 * (i * mult + c);
       for (b = 0; b < 128; b++) {
-        h[0][b] +=
-            (int32_t)((cw[k + (size_t)(b >> 6)] >> ((b & 63) ^ 7)) & 1u);
+        h[0][b] = (int16_t)(h[0][b] +
+            (int32_t)((cw[k + (size_t)(b >> 6)] >> ((b & 63) ^ 7)) & 1u));
       }
     }
     for (pass = 0; pass < 7; pass++) {
-      const int32_t *s = h[cur];
-      int32_t *d = h[cur ^ 1];
+      const int16_t *s = h[cur];
+      int16_t *d = h[cur ^ 1];
       for (q = 0; q < 64; q++) {
-        d[q] = s[2 * q] + s[2 * q + 1];
-        d[q + 64] = s[2 * q] - s[2 * q + 1];
+        d[q] = (int16_t)(s[2 * q] + s[2 * q + 1]);
+        d[q + 64] = (int16_t)(s[2 * q] - s[2 * q + 1]);
       }
       cur ^= 1;
     }
-    h[cur][0] -= 64 * (int32_t)mult;
+    h[cur][0] = (int16_t)(h[cur][0] - 64 * (int32_t)mult);
     for (q = 0; q < 128; q++) {
       uint32_t v = (uint32_t)h[cur][q];
       uint32_t neg = 0u - (v >> 31);      /* v < 0 */
