@@ -333,29 +333,25 @@ static void sint(uint32_t o[2], const int16_t a0[32], const int16_t a1[32],
  * a0 = (v - a1) mod q computed in the Boolean domain, then recombined
  * (uniform whatever v is) */
 static void sb2a(int16_t a0[32], int16_t a1[32], const bsl *v, mrng *g) {
-  int16_t r[32], nr[32];
-  bsl m, y, z;
+  bsl m, y; /* m, once added, holds the reduced sum */
   int j, b;
+  /* r goes straight into a1, and q - r waits in a0 until a0 is made */
   for (j = 0; j < 32; j++) {
-    r[j] = rq(g);
-    nr[j] = (int16_t)(NQMKQ - r[j]); /* in [1, q] */
+    a1[j] = rq(g);
+    a0[j] = (int16_t)(NQMKQ - a1[j]); /* in [1, q] */
   }
-  bshare(&m, nr, g);
+  bshare(&m, a0, g);
   sadd(&y, v, &m, NB, g); /* v + q - r in [1, 2q) */
-  sredq(&z, &y, g);
+  sredq(&m, &y, g);
   for (j = 0; j < 32; j++) {
     uint32_t val = 0;
     for (b = 0; b < NB; b++) {
-      val |= (((z.w[b][0] ^ z.w[b][1]) >> j) & 1u) << b;
+      val |= (((m.w[b][0] ^ m.w[b][1]) >> j) & 1u) << b;
     }
     a0[j] = (int16_t)val;
   }
-  for (j = 0; j < 32; j++) a1[j] = r[j];
-  nqwipe(r, sizeof r);
-  nqwipe(nr, sizeof nr);
   nqwipe(&m, sizeof m);
   nqwipe(&y, sizeof y);
-  nqwipe(&z, sizeof z);
 }
 
 /* masked SamplePolyCBD_eta for coefficients l0 .. l0 + 31; b0 ^ b1 is
@@ -363,7 +359,8 @@ static void sb2a(int16_t a0[32], int16_t a1[32], const bsl *v, mrng *g) {
 static void scbd(int16_t a0[32], int16_t a1[32], const uint8_t *b0,
                  const uint8_t *b1, int l0, int eta, mrng *g) {
   int16_t c[32];
-  bsl ax, ay, bit, sum, ny, v1, v;
+  bsl ax, ay, bit, sum; /* after the loop: ~y in bit, x + ~y in sum,
+                         * the result in ax */
   int k, s, j, b;
   memset(&ax, 0, sizeof ax);
   memset(&ay, 0, sizeof ay);
@@ -387,20 +384,17 @@ static void scbd(int16_t a0[32], int16_t a1[32], const uint8_t *b0,
     }
   }
   /* x - y + eta = x + ~y + 1 + eta in 4-bit arithmetic */
-  memset(&ny, 0, sizeof ny);
-  for (b = 0; b < 4; b++) mnot(ny.w[b], ay.w[b]);
-  sadd(&v1, &ax, &ny, 4, g);
+  memset(&bit, 0, sizeof bit);
+  for (b = 0; b < 4; b++) mnot(bit.w[b], ay.w[b]);
+  sadd(&sum, &ax, &bit, 4, g);
   for (j = 0; j < 32; j++) c[j] = (int16_t)(eta + 1);
-  saddp(&v, &v1, c, 4, g); /* in [0, 2 eta] */
-  sb2a(a0, a1, &v, g);
+  saddp(&ax, &sum, c, 4, g); /* in [0, 2 eta] */
+  sb2a(a0, a1, &ax, g);
   for (j = 0; j < 32; j++) a0[j] = caddq((int32_t)a0[j] - eta);
   nqwipe(&ax, sizeof ax);
   nqwipe(&ay, sizeof ay);
   nqwipe(&bit, sizeof bit);
   nqwipe(&sum, sizeof sum);
-  nqwipe(&ny, sizeof ny);
-  nqwipe(&v1, sizeof v1);
-  nqwipe(&v, sizeof v);
 }
 
 /* ---- masked Keccak-f[1600] and sponge ---- */
@@ -542,6 +536,7 @@ typedef struct {
   int16_t lo[2048], wd[2048], l[32], wl[32], c0[32], c1[32];
   uint32_t all[2], o[2], ok[2], msk[2], kp[2], kq[2], d[2], x[2];
   bsl mb;
+  mrng g;
 } mdst;
 
 /* the cyclic interval of canonical x with Compress_d(x) == c, every c */
@@ -756,8 +751,6 @@ static void mdec(const nqmkprm *p, const uint8_t *dk, const uint8_t *ct,
 int nqmkdec(int k, const uint8_t *dk, size_t dklen, const uint8_t *ct,
             size_t ctlen, uint8_t *ss, size_t sslen) {
   nqmkprm p;
-  mdst s;
-  mrng g;
   int rc = NQOK;
   if (nqmkpar(k, &p) != NQOK || dk == NULL || ct == NULL || ss == NULL) {
     return NQEARG;
@@ -767,14 +760,15 @@ int nqmkdec(int k, const uint8_t *dk, size_t dklen, const uint8_t *ct,
   } else if (ctlen != p.ct || nqmkdkc(k, dk, dklen) != NQOK) {
     rc = NQEDEC;
   } else {
-    rc = rini(&g);
+    NQWK(mdst, s);
+    if (NQWKNO(s)) {
+      rc = NQEMEM;
+    } else {
+      rc = rini(&s->g);
+      if (rc == NQOK) mdec(&p, dk, ct, ss, s, &s->g);
+      NQWKEND(s);
+    }
   }
-  if (rc == NQOK) {
-    mdec(&p, dk, ct, ss, &s, &g);
-    nqwipe(&s, sizeof s);
-  } else {
-    memset(ss, 0, sslen);
-  }
-  nqwipe(&g, sizeof g);
+  if (rc != NQOK) memset(ss, 0, sslen);
   return rc;
 }
