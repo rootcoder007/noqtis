@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
+<!-- Imported by every project under kernel/windows: the WDK and SDK of
+     packages.config when they were restored into packages/ (else the
+     installed WDK), and NqRoot, the repository's top. -->
+<Project>
+  <PropertyGroup>
+    <NqKit>10.0.28000.3231</NqKit>
+    <NqPkg>$(MSBuildThisFileDirectory)packages\</NqPkg>
+    <NqRoot>$(MSBuildThisFileDirectory)..\..\</NqRoot>
+  </PropertyGroup>
+  <Import Project="$(NqPkg)Microsoft.Windows.WDK.x64.$(NqKit)\build\native\Microsoft.Windows.WDK.x64.props" Condition="Exists('$(NqPkg)Microsoft.Windows.WDK.x64.$(NqKit)\build\native\Microsoft.Windows.WDK.x64.props') and '$(Platform)' == 'x64'" />
+  <Import Project="$(NqPkg)Microsoft.Windows.SDK.CPP.x64.$(NqKit)\build\native\Microsoft.Windows.SDK.cpp.x64.props" Condition="Exists('$(NqPkg)Microsoft.Windows.SDK.CPP.x64.$(NqKit)\build\native\Microsoft.Windows.SDK.cpp.x64.props') and '$(Platform)' == 'x64'" />
+  <Import Project="$(NqPkg)Microsoft.Windows.SDK.CPP.$(NqKit)\build\native\Microsoft.Windows.SDK.cpp.props" Condition="Exists('$(NqPkg)Microsoft.Windows.SDK.CPP.$(NqKit)\build\native\Microsoft.Windows.SDK.cpp.props')" />
+</Project>

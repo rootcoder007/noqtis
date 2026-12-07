@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
+<!-- noqtis.lib for kernel-mode drivers: the NQKERN source set of
+     CMakeLists.txt (its "foreach(m core hash ...)" list, json.c out,
+     aead/aes.c in), compiled by the WDK's kernel-mode toolset (/kernel,
+     no C runtime, the kernel's /GS) with /W4 /WX. The modules are named
+     here, not copied; kwin.yml fails when the two lists differ. Each
+     module gets its own object folder: some file names repeat (kem.c,
+     msk.c, mdec.c). -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{6E0A7C1B-4F2D-4B8E-9C35-2A7D51E0B9F4}</ProjectGuid>
+    <RootNamespace>noqtis</RootNamespace>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <TargetVersion>Windows10</TargetVersion>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <DriverTargetPlatform>Windows Driver</DriverTargetPlatform>
+    <DriverType>WDM</DriverType>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>noqtis</TargetName>
+    <OutDir>$(MSBuildThisFileDirectory)out\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)obj\noqtis\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(NqRoot)include;$(NqRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NQFREE;NQKERN;NQBUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <LanguageStandard_C>stdc11</LanguageStandard_C>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="$(NqRoot)src\core\*.c" Exclude="$(NqRoot)src\core\json.c"><ObjectFileName>$(IntDir)core\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\hash\*.c"><ObjectFileName>$(IntDir)hash\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\drbg\*.c"><ObjectFileName>$(IntDir)drbg\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\mldsa\*.c"><ObjectFileName>$(IntDir)mldsa\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\slh\*.c"><ObjectFileName>$(IntDir)slh\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\mlkem\*.c"><ObjectFileName>$(IntDir)mlkem\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\hqc\*.c"><ObjectFileName>$(IntDir)hqc\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\frodo\*.c"><ObjectFileName>$(IntDir)frodo\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\xdh\*.c"><ObjectFileName>$(IntDir)xdh\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\ed\*.c"><ObjectFileName>$(IntDir)ed\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\msk\*.c"><ObjectFileName>$(IntDir)msk\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\api\*.c"><ObjectFileName>$(IntDir)api\</ObjectFileName></ClCompile>
+    <ClCompile Include="$(NqRoot)src\aead\aes.c"><ObjectFileName>$(IntDir)aead\</ObjectFileName></ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
