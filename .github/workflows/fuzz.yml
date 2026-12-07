@@ -36,7 +36,7 @@ jobs:
                  fsig, fcli, fproof, fcard, ftls, ftlsc, fers, fpw, fks, fkf,
                  fkm, fsym, farm, fcms, fpgp, fkst, fpq87, fgpg, fmlt, fmlw,
                  fmlm, fmls, fchat, fhttp, fpxy, ftls12, ffr, fdbnd, fdcsv,
-                 fddft, fdenv, fdrec, fdrsp, fdrx]
+                 fddft, fdenv, fdrec, fdrsp, fdrx, fvlt, fluks]
     env:
       EVENT: ${{ github.event_name }}
       TARGET: ${{ matrix.target }}

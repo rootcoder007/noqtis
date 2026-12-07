@@ -94,8 +94,10 @@ for f in "$top"/fuzz/f*.c; do
   t=$(basename "$f" .c)
   $CC $CFLAGS -std=c11 -DNQTEST -I"$top/include" -I"$top/src" -I"$top/cli" \
     -I"$top/fuzz" -c "$f" -o "$obj/$t.o"
-  # fcli, fgpg and fchat take the whole tool (fchat: its chat relay)
-  if [ "$t" = fcli ] || [ "$t" = fgpg ] || [ "$t" = fchat ]; then
+  # fcli, fgpg, fchat and fvlt take the whole tool (fchat: its chat
+  # relay; fvlt: the vault's parsers)
+  if [ "$t" = fcli ] || [ "$t" = fgpg ] || [ "$t" = fchat ] ||
+    [ "$t" = fvlt ]; then
     $LD $LDFLAGS "$obj/$t.o" "$obj"/clif/*.o "$obj/libnqd.a" "$obj/libnq.a" \
       -pthread -lm -ldl \
       $LIB_FUZZING_ENGINE -o "$out/$t"
