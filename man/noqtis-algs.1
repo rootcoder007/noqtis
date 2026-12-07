@@ -46,21 +46,23 @@ for a KEM.
 .Sh EXAMPLES
 .Bd -literal -offset indent
 $ noqtis algs
-algorithm                  type      pk      sk  sig/ct   ss
-ML-DSA-44                  sig     1312    2560    2420    -
-ML-DSA-65                  sig     1952    4032    3309    -
-ML-DSA-87                  sig     2592    4896    4627    -
-SLH-DSA-SHA2-128s          sig       32      64    7856    -
+algorithm                                    type      pk      sk  sig/ct   ss
+ML-DSA-44                                    sig     1312    2560    2420    -
+ML-DSA-65                                    sig     1952    4032    3309    -
+ML-DSA-87                                    sig     2592    4896    4627    -
+SLH-DSA-SHA2-128s                            sig       32      64    7856    -
 \&...
-ML-KEM-768                 kem     1184    2400    1088   32
+ML-KEM-768                                   kem     1184    2400    1088   32
 \&...
-HQC-256                    kem     7237      32   14421   32
+HQC-256                                      kem     7237      32   14421   32
 \&...
-FrodoKEM-976-SHAKE         kem    15632   31296   15792   24
+FrodoKEM-976-SHAKE                           kem    15632   31296   15792   24
 \&...
-X-Wing                     kem     1216      32    1120   32
+X-Wing                                       kem     1216      32    1120   32
 \&...
-X448-FrodoKEM-1344-SHAKE   kem    21576     112   21752   32
+X448-FrodoKEM-1344-SHAKE                     kem    21576     112   21752   32
+\&...
+X448+ML-KEM-1024+FrodoKEM-1344-SHAKE+HQC-256 kem    30381      64   37741   32
 .Ed
 .Sh SEE ALSO
 .Xr noqtis 1 ,
