@@ -58,21 +58,17 @@ int nqedvrfy(const uint8_t pk[NQEDPK], const uint8_t *msg, size_t msglen,
              const uint8_t *ctx, size_t ctxlen, int ph,
              const uint8_t sig[NQEDSIG]);
 
-/* ---- Ed448 (ed448.c): RFC 8032 section 5.2, pure, with a context of
- * at most 255 bytes (NULL/0 for none); not Ed448ph. pk is the 57-byte
- * encoding of A, sk the 57-byte private key, a signature R || S, 114
- * bytes. Signing is deterministic and constant time, not masked.
- * Errors as Ed25519's. */
-#define NQED4PK 57
-#define NQED4SK 57
-#define NQED4SIG 114
-
-int nqed4kg(const uint8_t sk[NQED4SK], uint8_t pk[NQED4PK]);
-int nqed4sign(const uint8_t sk[NQED4SK], const uint8_t *msg, size_t msglen,
-              const uint8_t *ctx, size_t ctxlen, uint8_t sig[NQED4SIG]);
-int nqed4vrfy(const uint8_t pk[NQED4PK], const uint8_t *msg, size_t msglen,
-              const uint8_t *ctx, size_t ctxlen,
-              const uint8_t sig[NQED4SIG]);
+/* Ed448 (RFC 8032 section 5.2, ed448.c): pk, sk 57 bytes, a signature
+ * R || S of 114; ctx (0 to 255 bytes) is the context of dom4, empty for
+ * plain Ed448. Errors as above. */
+#define NQE4PK 57
+#define NQE4SK 57
+#define NQE4SIG 114
+int nqe4kg(const uint8_t sk[NQE4SK], uint8_t pk[NQE4PK]);
+int nqe4sign(const uint8_t sk[NQE4SK], const uint8_t *msg, size_t n,
+             const uint8_t *ctx, size_t cn, uint8_t sig[NQE4SIG]);
+int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
+             const uint8_t *ctx, size_t cn, const uint8_t sig[NQE4SIG]);
 
 #ifdef NQEDTEST
 /* the curve constants, recomputed from their definitions, for tests */

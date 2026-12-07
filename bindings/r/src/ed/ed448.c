@@ -1,126 +1,89 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
-/* Ed448 (RFC 8032 section 5.2), pure, with an optional context: for the
- * composite signature SLH-DSA-SHAKE-256s+ML-DSA-87+Ed448 (api/sig.c).
- * Not Ed448ph.
+/* Ed448 (RFC 8032 section 5.2), for the ML-DSA-87+Ed448 keys of
+ * OpenPGP (RFC 9980). Internal: not part of the public API.
  *
- * The field is X448's (xdh/f448.h). Points are projective (X : Y : Z)
- * and added with the formulas of RFC 8032 section 5.2.4, which are
- * complete on edwards448 (d is not a square), so doubling is the same
- * addition and no input is an exception. Scalar multiplication is a
- * Montgomery ladder over 448 bits with masked swaps, and every scalar
- * operation (mod L, r + k s) is a fixed sequence of word operations: time
- * depends on neither the secret scalar nor the nonce. Signing is RFC
- * 8032's deterministic one and is not masked (Ed25519's is, ed.c).
+ * The field is xdh/f448.h, shared with X448: sixteen limbs of 28 bits,
+ * 2^448 = 2^224 + 1 folding a product's top half back. Points are in
+ * extended coordinates (X:Y:Z:T), added with the complete formula of
+ * Hisil et al. for a = 1 (d = -39081 is not a square, so it holds for
+ * every pair of points, doubling included). Scalar multiplication
+ * doubles and adds every bit, keeping the sum under a mask, and scalars
+ * mod L are reduced a bit at a time with a masked subtraction: time
+ * depends on neither the secret scalar nor the nonce.
  *
- * Verification is strict, as Ed25519's: A and R must be canonical
- * encodings of points, A must be of order L (not the identity, no
- * small-order part), S below L, and [S]B = R + [k]A is checked on the
- * encodings. */
+ * Signing is RFC 8032's deterministic signing; ed.c's masking of the
+ * Ed25519 scalar is not repeated here (the OpenPGP caller verifies
+ * every signature before giving it out, which stops a fault from
+ * showing the key). Verification is strict: A and R canonical points,
+ * A of order L, S below L, and [S]B = R + [k]A on the encodings. */
 #include <string.h>
 
+#include "noqtis.h"
 #include "core/int.h"
 #include "ed/ed.h"
-#include "hash/h.h"
 #include "xdh/f448.h"
 
+/* ---- points ---- */
+
 typedef struct {
-  fe x, y, z;
+  fe x, y, z, t;
 } pt;
 
-/* the base point B of RFC 8032 section 5.2, little-endian */
-static const uint8_t bx[56] = {
-    0x5e, 0xc0, 0x0c, 0xc7, 0x2b, 0xa8, 0x26, 0x26, 0x8e, 0x93, 0x00, 0x8b,
-    0xe1, 0x80, 0x3b, 0x43, 0x11, 0x65, 0xb6, 0x2a, 0xf7, 0x1a, 0xae, 0x12,
-    0x64, 0xa4, 0xd3, 0xa3, 0x24, 0xe3, 0x6d, 0xea, 0x67, 0x17, 0x0f, 0x47,
-    0x70, 0x65, 0x14, 0x9e, 0xda, 0x36, 0xbf, 0x22, 0xa6, 0x15, 0x1d, 0x22,
-    0xed, 0x0d, 0xed, 0x6b, 0xc6, 0x70, 0x19, 0x4f};
-static const uint8_t by[56] = {
-    0x14, 0xfa, 0x30, 0xf2, 0x5b, 0x79, 0x08, 0x98, 0xad, 0xc8, 0xd7, 0x4e,
-    0x2c, 0x13, 0xbd, 0xfd, 0xc4, 0x39, 0x7c, 0xe6, 0x1c, 0xff, 0xd3, 0x3a,
-    0xd7, 0xc2, 0xa0, 0x05, 0x1e, 0x9c, 0x78, 0x87, 0x40, 0x98, 0xa3, 0x6c,
-    0x73, 0x73, 0xea, 0x4b, 0x62, 0xc7, 0xc9, 0x56, 0x37, 0x20, 0x76, 0x88,
-    0x24, 0xbc, 0xb6, 0x6e, 0x71, 0x46, 0x3f, 0x69};
-/* the group order L = 2^446 - 13818066809895115352007386748515426880336692
- * 474882178609894547503885, in 32-bit words, little-endian */
-static const uint32_t lw[15] = {
-    0xab5844f3u, 0x2378c292u, 0x8dc58f55u, 0x216cc272u, 0xaed63690u,
-    0xc44edb49u, 0x7cca23e9u, 0xffffffffu, 0xffffffffu, 0xffffffffu,
-    0xffffffffu, 0xffffffffu, 0xffffffffu, 0x3fffffffu, 0x00000000u};
-
-static void ident(pt *p) {
+static void p0(pt *p) {
   memset(p, 0, sizeof *p);
   p->y[0] = 1;
   p->z[0] = 1;
 }
 
-static void base(pt *p) {
-  unpack(p->x, bx);
-  unpack(p->y, by);
-  memset(p->z, 0, sizeof p->z);
-  p->z[0] = 1;
-}
-
-/* r = p + q (r may be p or q); d = -39081 */
+/* r = p + q (r may be p or q) */
 static void padd(pt *r, const pt *p, const pt *q) {
   fe a, b, c, d, e, f, g, h;
-  mul(a, p->z, q->z);
-  mul(b, a, a);
-  mul(c, p->x, q->x);
-  mul(d, p->y, q->y);
-  mul(e, c, d);
-  mul1(e, e, 39081); /* e = -d C D */
-  add(f, b, e);      /* F = B - d C D */
-  sub(g, b, e);      /* G = B + d C D */
-  add(h, p->x, p->y);
-  add(e, q->x, q->y);
-  mul(h, h, e);
-  sub(h, h, c);
-  sub(h, h, d);
-  sub(d, d, c);
-  mul(r->x, a, f);
-  mul(r->x, r->x, h);
-  mul(r->y, a, g);
-  mul(r->y, r->y, d);
+  mul(a, p->x, q->x);
+  mul(b, p->y, q->y);
+  mul(c, p->t, q->t);
+  mul1(c, c, 39081); /* -d T1 T2 */
+  mul(d, p->z, q->z);
+  add(e, p->x, p->y);
+  add(f, q->x, q->y);
+  mul(e, e, f);
+  sub(e, e, a);
+  sub(e, e, b);
+  add(f, d, c); /* D - d T1 T2 */
+  sub(g, d, c);
+  sub(h, b, a);
+  mul(r->x, e, f);
+  mul(r->y, g, h);
+  mul(r->t, e, h);
   mul(r->z, f, g);
-  nqwipe(a, sizeof a);
-  nqwipe(b, sizeof b);
-  nqwipe(c, sizeof c);
-  nqwipe(d, sizeof d);
-  nqwipe(e, sizeof e);
-  nqwipe(f, sizeof f);
-  nqwipe(g, sizeof g);
-  nqwipe(h, sizeof h);
 }
 
-static void pswap(pt *p, pt *q, uint32_t b) {
-  cswap(p->x, q->x, b);
-  cswap(p->y, q->y, b);
-  cswap(p->z, q->z, b);
-}
-
-/* r = [s]p, s 448 bits (56 bytes), a ladder with masked swaps */
-static void smul(pt *r, const pt *p, const uint8_t s[56]) {
-  pt r0, r1;
-  uint32_t sw = 0, b;
+static void pcmov(pt *r, const pt *q, uint32_t bit) {
+  uint32_t m = nqctbar(0u - bit);
   int i;
-  ident(&r0);
-  r1 = *p;
-  for (i = 447; i >= 0; i--) {
-    b = (uint32_t)(s[i >> 3] >> (i & 7)) & 1u;
-    sw ^= b;
-    pswap(&r0, &r1, sw);
-    sw = b;
-    padd(&r1, &r0, &r1);
-    padd(&r0, &r0, &r0);
+  for (i = 0; i < 16; i++) {
+    r->x[i] ^= m & (r->x[i] ^ q->x[i]);
+    r->y[i] ^= m & (r->y[i] ^ q->y[i]);
+    r->z[i] ^= m & (r->z[i] ^ q->z[i]);
+    r->t[i] ^= m & (r->t[i] ^ q->t[i]);
   }
-  pswap(&r0, &r1, sw);
-  *r = r0;
-  nqwipe(&r0, sizeof r0);
-  nqwipe(&r1, sizeof r1);
 }
 
-/* the 57-byte encoding: y, and the low bit of x in the top bit */
+/* r = [k]p, k 57 bytes little-endian, every one of its 456 bits */
+static void smul(pt *r, const pt *p, const uint8_t k[57]) {
+  pt q, s;
+  int i;
+  p0(&s);
+  for (i = 455; i >= 0; i--) {
+    padd(&s, &s, &s);
+    padd(&q, &s, p);
+    pcmov(&s, &q, (uint32_t)(k[i >> 3] >> (i & 7)) & 1u);
+  }
+  *r = s;
+  nqwipe(&q, sizeof q);
+  nqwipe(&s, sizeof s);
+}
+
 static void enc(uint8_t o[57], const pt *p) {
   fe zi, x, y;
   uint8_t xb[56];
@@ -129,226 +92,222 @@ static void enc(uint8_t o[57], const pt *p) {
   mul(y, p->y, zi);
   pack(o, y);
   pack(xb, x);
-  o[56] = (uint8_t)((xb[0] & 1u) << 7);
-  nqwipe(zi, sizeof zi);
-  nqwipe(x, sizeof x);
-  nqwipe(y, sizeof y);
+  o[56] = (uint8_t)((xb[0] & 1) << 7);
   nqwipe(xb, sizeof xb);
 }
 
-/* r = a^((p - 3) / 4); (p - 3) / 4 = 2^446 - 2^222 - 1 has bits 445 to 0
- * set but 222, and is public */
-static void pw(fe r, const fe a) {
-  fe t;
-  int i;
-  memcpy(t, a, sizeof t);
-  for (i = 444; i >= 0; i--) {
-    mul(t, t, t);
-    if (i != 222) mul(t, t, a);
-  }
-  memcpy(r, t, sizeof t);
-}
-
-static int feeq(const fe a, const fe b) {
-  uint8_t x[56], y[56];
-  pack(x, a);
-  pack(y, b);
-  return memcmp(x, y, 56) == 0;
-}
-
-/* RFC 8032 section 5.2.3, of public data: NQEDEC when s is not the
- * canonical encoding of a point */
+/* a public encoding to a point: NQEDEC unless canonical and on the
+ * curve */
 static int dec(pt *p, const uint8_t s[57]) {
-  fe y, u, v, t, w, x, one, zero;
-  uint8_t c[56];
-  int x0 = s[56] >> 7, i, nz = 0;
+  static const fe one = {1};
+  fe y2, u, v, w, x, t;
+  uint8_t a[56], b[56];
+  int i;
   if ((s[56] & 0x7f) != 0) return NQEDEC;
-  unpack(y, s);
-  pack(c, y);
-  if (memcmp(c, s, 56) != 0) return NQEDEC; /* y >= p */
-  memset(one, 0, sizeof one);
-  memset(zero, 0, sizeof zero);
-  one[0] = 1;
-  mul(u, y, y);
-  mul1(v, u, 39081);
-  sub(v, zero, v); /* d y^2 */
-  sub(u, u, one);  /* u = y^2 - 1 */
-  sub(v, v, one);  /* v = d y^2 - 1 */
-  /* x = u^3 v (u^5 v^3)^((p - 3) / 4) */
-  mul(t, u, u);
-  mul(t, t, t);
-  mul(t, t, u);
-  mul(w, v, v);
-  mul(w, w, v);
-  mul(t, t, w);
-  pw(t, t);
-  mul(w, u, u);
-  mul(w, w, u);
-  mul(w, w, v);
-  mul(x, w, t);
-  /* v x^2 = u, or there is no square root */
-  mul(w, x, x);
-  mul(w, w, v);
-  if (!feeq(w, u)) return NQEDEC;
-  pack(c, x);
-  for (i = 0; i < 56; i++) nz |= c[i];
-  if (nz == 0 && x0 == 1) return NQEDEC;
-  if ((c[0] & 1) != x0) sub(x, zero, x);
+  unpack(p->y, s);
+  pack(a, p->y);
+  if (memcmp(a, s, 56) != 0) return NQEDEC; /* y >= p */
+  /* x^2 = (y^2 - 1) / (d y^2 - 1) = (1 - y^2) / (39081 y^2 + 1) */
+  mul(y2, p->y, p->y);
+  sub(u, one, y2);
+  mul1(v, y2, 39081);
+  add(v, v, one);
+  inv(v, v);
+  mul(w, u, v);
+  /* x = w^((p + 1) / 4) = (w^(2^224 - 1))^(2^222) */
+  memcpy(x, w, sizeof x);
+  for (i = 1; i < 224; i++) {
+    mul(x, x, x);
+    mul(x, x, w);
+  }
+  for (i = 0; i < 222; i++) mul(x, x, x);
+  mul(t, x, x);
+  pack(a, t);
+  pack(b, w);
+  if (memcmp(a, b, 56) != 0) return NQEDEC; /* not a square */
+  pack(a, x);
+  for (i = 0, b[0] = 0; i < 56; i++) b[0] |= a[i];
+  if (b[0] == 0 && (s[56] >> 7) != 0) return NQEDEC;
+  if ((a[0] & 1) != (s[56] >> 7)) {
+    static const fe zero = {0};
+    sub(x, zero, x);
+  }
   memcpy(p->x, x, sizeof x);
-  memcpy(p->y, y, sizeof y);
-  memcpy(p->z, one, sizeof one);
+  memset(p->z, 0, sizeof p->z);
+  p->z[0] = 1;
+  mul(p->t, p->x, p->y);
   return NQOK;
 }
 
-/* r = x mod L, x of n bytes, little-endian: a bit at a time from the
- * top, r = 2 r + bit, then L off under a mask when r >= L */
-static void modl(uint8_t r[57], const uint8_t *x, size_t n) {
-  uint32_t a[15], t[15], m, c, nc;
-  uint64_t d, b;
-  int i, j;
+/* ---- scalars mod L ---- */
+
+static const uint8_t lb[57] = {
+    0xf3, 0x44, 0x58, 0xab, 0x92, 0xc2, 0x78, 0x23, 0x55, 0x8f, 0xc5, 0x8d,
+    0x72, 0xc2, 0x6c, 0x21, 0x90, 0x36, 0xd6, 0xae, 0x49, 0xdb, 0x4e, 0xc4,
+    0xe9, 0x23, 0xca, 0x7c, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x3f, 0x00};
+
+static const uint8_t bb[57] = {
+    0x14, 0xfa, 0x30, 0xf2, 0x5b, 0x79, 0x08, 0x98, 0xad, 0xc8, 0xd7, 0x4e,
+    0x2c, 0x13, 0xbd, 0xfd, 0xc4, 0x39, 0x7c, 0xe6, 0x1c, 0xff, 0xd3, 0x3a,
+    0xd7, 0xc2, 0xa0, 0x05, 0x1e, 0x9c, 0x78, 0x87, 0x40, 0x98, 0xa3, 0x6c,
+    0x73, 0x73, 0xea, 0x4b, 0x62, 0xc7, 0xc9, 0x56, 0x37, 0x20, 0x76, 0x88,
+    0x24, 0xbc, 0xb6, 0x6e, 0x71, 0x46, 0x3f, 0x69, 0x00};
+
+/* o = in mod L, in n bytes little-endian (n at most 128): a bit at a
+ * time from the top, a = 2a + bit, then a - L kept when it does not
+ * borrow */
+static void modl(uint8_t o[57], const uint8_t *in, size_t n) {
+  uint32_t a[15], t[15], l[15], c, bit, m;
+  uint64_t d;
+  size_t i;
+  int j;
   memset(a, 0, sizeof a);
-  for (i = (int)(n * 8) - 1; i >= 0; i--) {
-    c = (uint32_t)(x[i >> 3] >> (i & 7)) & 1u;
+  memset(l, 0, sizeof l);
+  for (j = 0; j < 57; j++) l[j / 4] |= (uint32_t)lb[j] << (8 * (j % 4));
+  for (i = 8 * n; i-- > 0;) {
+    bit = (uint32_t)(in[i >> 3] >> (i & 7)) & 1u;
+    for (j = 14; j > 0; j--) a[j] = (a[j] << 1) | (a[j - 1] >> 31);
+    a[0] = (a[0] << 1) | bit;
+    c = 0;
     for (j = 0; j < 15; j++) {
-      nc = a[j] >> 31;
-      a[j] = (a[j] << 1) | c;
-      c = nc;
-    }
-    b = 0;
-    for (j = 0; j < 15; j++) {
-      d = (uint64_t)a[j] - lw[j] - b;
+      d = (uint64_t)a[j] - l[j] - c;
       t[j] = (uint32_t)d;
-      b = d >> 63;
+      c = (uint32_t)(d >> 63);
     }
-    m = nqctbar(0u - (uint32_t)b); /* all ones when a < L: keep a */
-    for (j = 0; j < 15; j++) a[j] = (a[j] & m) | (t[j] & ~m);
+    m = nqctbar(c - 1u); /* all ones when there was no borrow */
+    for (j = 0; j < 15; j++) a[j] ^= m & (a[j] ^ t[j]);
   }
-  for (i = 0; i < 57; i++) r[i] = (uint8_t)(a[i >> 2] >> (8 * (i & 3)));
+  for (j = 0; j < 57; j++) o[j] = (uint8_t)(a[j / 4] >> (8 * (j % 4)));
   nqwipe(a, sizeof a);
   nqwipe(t, sizeof t);
 }
 
-/* s = (r + k a) mod L; k, r below L, a the clamped scalar */
-static void muladd(uint8_t s[57], const uint8_t k[57], const uint8_t a[57],
-                   const uint8_t r[57]) {
-  uint64_t c[114];
-  uint8_t x[114];
+/* o = (r + k s) mod L, all 57 bytes little-endian */
+static void muladd(uint8_t o[57], const uint8_t r[57], const uint8_t k[57],
+                   const uint8_t s[57]) {
+  uint32_t c[115];
+  uint8_t p[115];
   int i, j;
   memset(c, 0, sizeof c);
   for (i = 0; i < 57; i++) {
-    for (j = 0; j < 57; j++) c[i + j] += (uint64_t)k[i] * a[j];
+    c[i] += r[i];
+    for (j = 0; j < 57; j++) c[i + j] += (uint32_t)k[i] * s[j];
   }
-  for (i = 0; i < 57; i++) c[i] += r[i];
-  for (i = 0; i < 113; i++) {
+  for (i = 0; i < 114; i++) {
     c[i + 1] += c[i] >> 8;
-    x[i] = (uint8_t)c[i];
+    p[i] = (uint8_t)c[i];
   }
-  x[113] = (uint8_t)c[113];
-  modl(s, x, sizeof x);
+  p[114] = (uint8_t)c[114];
+  modl(o, p, sizeof p);
   nqwipe(c, sizeof c);
-  nqwipe(x, sizeof x);
+  nqwipe(p, sizeof p);
 }
 
-/* SHAKE256(dom4(0, ctx) || a || b || c || msg, 114) mod L */
-static void hdom(uint8_t out[57], const uint8_t *ctx, size_t ctxlen,
-                 const uint8_t *a, size_t an, const uint8_t *b, size_t bn,
-                 const uint8_t *msg, size_t msglen) {
-  static const uint8_t sig[8] = {'S', 'i', 'g', 'E', 'd', '4', '4', '8'};
-  uint8_t h[114], f[2];
-  nqkctx k;
-  f[0] = 0;
-  f[1] = (uint8_t)ctxlen;
-  nqshkini(&k, 256);
-  nqkabs(&k, sig, sizeof sig);
-  nqkabs(&k, f, 2);
-  if (ctxlen > 0) nqkabs(&k, ctx, ctxlen);
-  nqkabs(&k, a, an);
-  if (bn > 0) nqkabs(&k, b, bn);
-  if (msglen > 0) nqkabs(&k, msg, msglen);
-  nqksqz(&k, h, sizeof h);
-  modl(out, h, sizeof h);
-  nqwipe(&k, sizeof k);
-  nqwipe(h, sizeof h);
+/* SHAKE256(dom4(0, ctx) || a || b || msg, 114) mod L */
+static int hdom(uint8_t o[57], const uint8_t *ctx, size_t cn,
+                const uint8_t *a, size_t an, const uint8_t *b, size_t bn,
+                const uint8_t *msg, size_t n) {
+  nqhctx h;
+  uint8_t d[114], pre[10] = {'S', 'i', 'g', 'E', 'd', '4', '4', '8', 0, 0};
+  int rc;
+  pre[9] = (uint8_t)cn;
+  rc = nqhini(&h, NQSHK256);
+  if (rc == NQOK) rc = nqhupd(&h, pre, sizeof pre);
+  if (rc == NQOK && cn > 0) rc = nqhupd(&h, ctx, cn);
+  if (rc == NQOK && an > 0) rc = nqhupd(&h, a, an);
+  if (rc == NQOK && bn > 0) rc = nqhupd(&h, b, bn);
+  if (rc == NQOK && n > 0) rc = nqhupd(&h, msg, n);
+  if (rc == NQOK) rc = nqhfin(&h, d, sizeof d);
+  if (rc == NQOK) modl(o, d, sizeof d);
+  nqwipe(d, sizeof d);
+  nqwipe(&h, sizeof h);
+  return rc;
 }
 
-/* h = SHAKE256(sk, 114), its first half clamped into s */
-static void expand(const uint8_t sk[NQED4SK], uint8_t h[114]) {
-  nqshk(256, sk, NQED4SK, h, 114);
-  h[0] &= 0xfc;
-  h[55] |= 0x80;
-  h[56] = 0;
-}
-
-int nqed4kg(const uint8_t sk[NQED4SK], uint8_t pk[NQED4PK]) {
+/* the clamped scalar and the prefix of sk */
+static int expand(const uint8_t sk[NQE4SK], uint8_t s[57],
+                  uint8_t pre[57]) {
   uint8_t h[114];
-  pt b, a;
-  if (sk == NULL || pk == NULL) return NQEARG;
-  expand(sk, h);
-  base(&b);
-  smul(&a, &b, h);
-  enc(pk, &a);
+  int rc = nqhash(NQSHK256, sk, NQE4SK, h, sizeof h);
+  if (rc == NQOK) {
+    memcpy(s, h, 57);
+    s[0] &= 0xfc;
+    s[55] |= 0x80;
+    s[56] = 0;
+    memcpy(pre, h + 57, 57);
+  }
   nqwipe(h, sizeof h);
-  nqwipe(&a, sizeof a);
-  return NQOK;
+  return rc;
 }
 
-int nqed4sign(const uint8_t sk[NQED4SK], const uint8_t *msg, size_t msglen,
-              const uint8_t *ctx, size_t ctxlen, uint8_t sig[NQED4SIG]) {
-  uint8_t h[114], pk[NQED4PK], r[57], k[57], rb[57];
-  pt b, p;
-  if (sk == NULL || sig == NULL || (msg == NULL && msglen > 0) ||
-      (ctx == NULL && ctxlen > 0) || ctxlen > 255) {
-    return NQEARG;
+int nqe4kg(const uint8_t sk[NQE4SK], uint8_t pk[NQE4PK]) {
+  uint8_t s[57], pre[57];
+  pt b, a;
+  int rc;
+  if (sk == NULL || pk == NULL) return NQEARG;
+  rc = expand(sk, s, pre);
+  if (rc == NQOK) rc = dec(&b, bb);
+  if (rc == NQOK) {
+    smul(&a, &b, s);
+    enc(pk, &a);
   }
-  expand(sk, h);
-  base(&b);
-  smul(&p, &b, h);
-  enc(pk, &p);
-  hdom(r, ctx, ctxlen, h + 57, 57, NULL, 0, msg, msglen);
-  smul(&p, &b, r);
-  enc(rb, &p);
-  hdom(k, ctx, ctxlen, rb, 57, pk, 57, msg, msglen);
-  muladd(sig + 57, k, h, r);
-  memcpy(sig, rb, 57);
-  nqwipe(h, sizeof h);
+  nqwipe(s, sizeof s);
+  nqwipe(pre, sizeof pre);
+  nqwipe(&a, sizeof a);
+  return rc;
+}
+
+int nqe4sign(const uint8_t sk[NQE4SK], const uint8_t *msg, size_t n,
+             const uint8_t *ctx, size_t cn, uint8_t sig[NQE4SIG]) {
+  uint8_t s[57], pre[57], pk[57], r[57], k[57];
+  pt b, p;
+  int rc;
+  if (sk == NULL || sig == NULL || (msg == NULL && n != 0) ||
+      (ctx == NULL && cn != 0) || cn > 255)
+    return NQEARG;
+  rc = expand(sk, s, pre);
+  if (rc == NQOK) rc = dec(&b, bb);
+  if (rc == NQOK) {
+    smul(&p, &b, s);
+    enc(pk, &p);
+    rc = hdom(r, ctx, cn, pre, 57, NULL, 0, msg, n);
+  }
+  if (rc == NQOK) {
+    smul(&p, &b, r);
+    enc(sig, &p);
+    rc = hdom(k, ctx, cn, sig, 57, pk, 57, msg, n);
+  }
+  if (rc == NQOK) muladd(sig + 57, r, k, s);
+  nqwipe(s, sizeof s);
+  nqwipe(pre, sizeof pre);
   nqwipe(r, sizeof r);
   nqwipe(&p, sizeof p);
-  return NQOK;
+  return rc;
 }
 
-/* whether S (57 bytes) is below L; public */
-static int below(const uint8_t s[57]) {
-  int i;
-  for (i = 56; i >= 0; i--) {
-    uint8_t l = (uint8_t)(lw[i >> 2] >> (8 * (i & 3)));
-    if (s[i] != l) return s[i] < l;
-  }
-  return 0;
-}
-
-int nqed4vrfy(const uint8_t pk[NQED4PK], const uint8_t *msg, size_t msglen,
-              const uint8_t *ctx, size_t ctxlen,
-              const uint8_t sig[NQED4SIG]) {
-  uint8_t k[57], e1[57], e2[57], l[57];
+int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
+             const uint8_t *ctx, size_t cn, const uint8_t sig[NQE4SIG]) {
+  static const uint8_t id[57] = {1};
+  uint8_t k[57], e1[57], e2[57];
   pt a, r, b, p, q;
   int i;
-  if (pk == NULL || sig == NULL || (msg == NULL && msglen > 0) ||
-      (ctx == NULL && ctxlen > 0) || ctxlen > 255) {
+  if (pk == NULL || sig == NULL || (msg == NULL && n != 0) ||
+      (ctx == NULL && cn != 0) || cn > 255)
     return NQEARG;
+  if (memcmp(pk, id, 57) == 0 || dec(&a, pk) != NQOK) return NQEDEC;
+  /* A of order L: [L]A is the identity (no small-order part) */
+  smul(&p, &a, lb);
+  enc(e1, &p);
+  if (memcmp(e1, id, 57) != 0) return NQEDEC;
+  if (dec(&r, sig) != NQOK) return NQEVRFY;
+  /* S < L, compared from the top */
+  for (i = 56; i >= 0 && sig[57 + i] == lb[i]; i--) {
   }
-  if (dec(&a, pk) != NQOK) return NQEDEC;
-  /* A of order L: [L]A is the identity, and A is not */
-  for (i = 0; i < 57; i++) l[i] = (uint8_t)(lw[i >> 2] >> (8 * (i & 3)));
-  smul(&p, &a, l);
-  {
-    fe z;
-    memset(z, 0, sizeof z);
-    if (!feeq(p.x, z) || !feeq(p.y, p.z)) return NQEDEC;
-    if (feeq(a.x, z)) return NQEDEC;
-  }
-  if (dec(&r, sig) != NQOK || !below(sig + 57)) return NQEVRFY;
-  hdom(k, ctx, ctxlen, sig, 57, pk, 57, msg, msglen);
-  base(&b);
+  if (i < 0 || sig[57 + i] > lb[i]) return NQEVRFY;
+  if (hdom(k, ctx, cn, sig, 57, pk, 57, msg, n) != NQOK) return NQEVRFY;
+  if (dec(&b, bb) != NQOK) return NQEVRFY;
   smul(&p, &b, sig + 57);
   smul(&q, &a, k);
   padd(&q, &q, &r);

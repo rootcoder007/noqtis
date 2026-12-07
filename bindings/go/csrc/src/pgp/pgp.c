@@ -3,7 +3,8 @@
 /*
  * OpenPGP (RFC 9580), version 6, with the algorithms noqtis has: Ed25519
  * (27) and X25519 (25) of the RFC, and the post-quantum ones of
- * RFC 9980: ML-DSA-65+Ed25519 (30), ML-KEM-768+X25519 (35)
+ * RFC 9980: ML-DSA-65+Ed25519 (30), ML-DSA-87+Ed448 (31),
+ * ML-KEM-768+X25519 (35)
  * and SLH-DSA-SHAKE-128s, -128f and -256s (32, 33, 34).
  *
  * Written: version 6 keys (a primary signing key, a user ID, an
@@ -16,7 +17,8 @@
  *
  * Not here: version 3 and 4 keys and signatures, RSA, DSA, Elgamal and
  * the NIST and Brainpool curves, CFB encryption, compressed data (this
- * library has no inflate), X448 and Ed448. What is not here is reported
+ * library has no inflate), X448, and Ed448 but as the half of
+ * ML-DSA-87+Ed448. What is not here is reported
  * as NQENOSUP, never guessed at.
  */
 #include <string.h>
@@ -25,6 +27,7 @@
 #include "cap/cap.h"
 #include "core/int.h"
 #include "der/der.h"
+#include "ed/ed.h"
 #include "hash/h.h"
 #include "pgp/pgp.h"
 #include "xdh/xdh.h"
@@ -54,6 +57,7 @@
 #define AX25519 25
 #define AED25519 27
 #define AMLDSA65 30
+#define AMLDSA87 31
 #define ASLH128S 32
 #define ASLH128F 33
 #define ASLH256S 34
@@ -72,6 +76,8 @@ static size_t pubsz(int a) {
     return 64;
   case AMLDSA65:
     return 32 + 1952;
+  case AMLDSA87:
+    return 57 + 2592;
   case AMLKEM768:
     return 32 + 1184;
   default:
@@ -90,6 +96,8 @@ static size_t secsz(int a) {
     return 64;
   case ASLH256S:
     return 128;
+  case AMLDSA87:
+    return 57 + 32;
   case AMLKEM768:
     return 32 + 64;
   default:
@@ -103,6 +111,8 @@ static size_t sigsz(int a) {
     return 64;
   case AMLDSA65:
     return 64 + 3309;
+  case AMLDSA87:
+    return 114 + 4627;
   case ASLH128S:
     return 7856;
   case ASLH128F:
@@ -584,6 +594,24 @@ static int rawsign(int alg, const uint8_t *sec, const uint8_t *dig, size_t dn,
     if (mp != NULL) nqfree(mp, z.pk);
     return rc;
   }
+  if (alg == AMLDSA87) {
+    /* Ed448 (empty context), then ML-DSA-87 over the same digest */
+    rc = nqe4sign(sec, dig, dn, NULL, 0, sig);
+    if (rc != NQOK) return rc;
+    rc = nqssize(NQMLDSA87, &z);
+    if (rc != NQOK) return rc;
+    sk = (uint8_t *)nqmal(z.sk);
+    mp = (uint8_t *)nqmal(z.pk);
+    rc = sk == NULL || mp == NULL ? NQEMEM
+                                  : nqskgd(NQMLDSA87, sec + 57, 32, mp, z.pk,
+                                           sk, z.sk);
+    if (rc == NQOK)
+      rc = nqsign(NQMLDSA87, sk, z.sk, dig, dn, NULL, 0, 0, sig + 114, z.sig,
+                  &n);
+    if (sk != NULL) nqfree(sk, z.sk);
+    if (mp != NULL) nqfree(mp, z.pk);
+    return rc;
+  }
   if (alg == ASLH128S || alg == ASLH128F || alg == ASLH256S) {
     return nqsign(slhalg(alg), sec, secsz(alg), dig, dn, NULL, 0, 0, sig,
                   sigsz(alg), &n);
@@ -604,6 +632,11 @@ static int rawvrfy(int alg, const uint8_t *pub, const uint8_t *dig,
     if (rc != NQOK) return rc;
     return nqvrfy(NQMLDSA65, pub + 32, 1952, dig, dn, NULL, 0, 0, sig + 64,
                   3309);
+  case AMLDSA87:
+    /* both parts must verify */
+    if (nqe4vrfy(pub, dig, dn, NULL, 0, sig) != NQOK) return NQEVRFY;
+    return nqvrfy(NQMLDSA87, pub + 57, 2592, dig, dn, NULL, 0, 0, sig + 114,
+                  4627);
   case ASLH128S:
   case ASLH128F:
   case ASLH256S:
@@ -1058,6 +1091,18 @@ static int newkey(int alg, uint8_t *sec, uint8_t *pub) {
     rc = nqskgd(NQMLDSA65, sec + 32, 32, pub + 32, z.pk, sk, z.sk);
     nqfree(sk, z.sk);
     return rc;
+  case AMLDSA87:
+    /* the Ed448 secret key, then the ML-DSA-87 seed */
+    rc = nqrand(sec, 57 + 32);
+    if (rc == NQOK) rc = nqe4kg(sec, pub);
+    if (rc != NQOK) return rc;
+    rc = nqssize(NQMLDSA87, &z);
+    if (rc != NQOK) return rc;
+    sk = (uint8_t *)nqmal(z.sk);
+    if (sk == NULL) return NQEMEM;
+    rc = nqskgd(NQMLDSA87, sec + 57, 32, pub + 57, z.pk, sk, z.sk);
+    nqfree(sk, z.sk);
+    return rc;
   case ASLH128S:
   case ASLH128F:
   case ASLH256S:
@@ -1176,7 +1221,7 @@ int nqpgpgen(int sigalg, int encalg, const char *uid, int64_t created,
   pkey pk, ek;
   ppkt k;
   parts x;
-  uint8_t psec[128], ppub[1984], esec[96], epub[1216], salt[32];
+  uint8_t psec[128], ppub[57 + 2592], esec[96], epub[1216], salt[32];
   size_t un;
   int rc;
   if (slen != NULL) *slen = 0;

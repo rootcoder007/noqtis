@@ -71,6 +71,12 @@ OBJECTS = \
   mldsa/sign.o \
   mlkem/kem.o \
   mlkem/mdec.o \
+  mls/cod.o \
+  mls/cs.o \
+  mls/grp.o \
+  mls/ks.o \
+  mls/mk.o \
+  mls/tree.o \
   msk/msk.o \
   p11/p11.o \
   pgp/pgp.o \
