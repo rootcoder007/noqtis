@@ -7,6 +7,7 @@
 .onLoad <- function(libname, pkgname) {
   e <- Sys.getenv("NOQTIS_PROGRESS")
   on <- e == "1" || (e != "0" && interactive())
-  .Call(Cbar, on, isTRUE(l10n_info()[["UTF-8"]]) || .Platform$OS.type == "windows")
+  utf8 <- isTRUE(l10n_info()[["UTF-8"]]) || .Platform$OS.type == "windows"
+  .Call(Cbar, on, utf8)
   invisible()
 }
