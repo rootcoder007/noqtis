@@ -174,8 +174,8 @@ int nqukseal(const uint8_t *pw, size_t pwlen, uint32_t m, uint32_t t,
   int rc;
   if (outlen != NULL) *outlen = 0;
   if (pw == NULL || pwlen < 1 || pwlen > NQPWLEN || key == NULL ||
-      out == NULL || klen < NQUKKMIN || klen > NQUKKMAX || nf > NQUKFMAX ||
-      (f == NULL && nf > 0)) {
+      (out == NULL && cap > 0) || klen < NQUKKMIN || klen > NQUKKMAX ||
+      nf > NQUKFMAX || (f == NULL && nf > 0)) {
     return NQEARG;
   }
   if (p == 0) p = NQUKP;
