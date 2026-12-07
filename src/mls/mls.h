@@ -72,7 +72,7 @@ int nqlrend(const nqlr *r);
 /* ---- the multi-KEM (mk.c) ----
  *
  * The interface the hybrid cipher suites see. The combiner behind it is
- * replaceable (a later one, the pqenc work, plugs in here): sizes, a
+ * src/xdh/kc.c's max profile KEM (NQKCMAX): sizes, a
  * public key from a secret-key seed, encapsulation and decapsulation. */
 typedef struct {
   size_t npk, nsk, nct, nss;

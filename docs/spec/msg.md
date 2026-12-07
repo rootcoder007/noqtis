@@ -5,8 +5,8 @@ noqtis: the library functions `nqid*` and `nqgr*` of `noqtis.h`
 (`nqgr(3)`), the reference client `noqtis chat` and its relay
 (`noqtis-chat(1)`). The protocol is Messaging Layer Security, MLS 1.0
 (RFC 9420), profiled as section 3 says, with the cipher suites of
-section 4. Nothing here is new cryptography except the interim
-three-way KEM combiner of section 4.2, which is marked as such.
+section 4. Nothing here is new cryptography except the three-part KEM
+combiner of section 4.2, noqtis's max profile KEM.
 
 **Status.** An implementation for review, not a reviewed product.
 Section 10 lists what must be examined by people outside this project
@@ -92,7 +92,7 @@ techniques) and is not attempted.
 - **Side channels** beyond what the primitives guarantee: the
   primitives are constant time and ML-KEM decapsulation is masked, but
   the group code (parsing, tree handling) is not designed against
-  power or electromagnetic analysis, and the interim combiner's
+  power or electromagnetic analysis, and the multi-KEM's
   FrodoKEM key generation runs at every decapsulation.
 
 ## 3. Protocol profile (RFC 9420)
@@ -184,38 +184,44 @@ schedule). DHKEM(X25519) and DHKEM(X448) are RFC 9180 section 4.1. For
 ML-KEM and the multi-KEM, Encap's ciphertext is HPKE's enc and the
 KEM's shared secret is HPKE's shared_secret.
 
-### 4.2 The interim multi-KEM (X448 + ML-KEM-1024 + FrodoKEM-1344-SHAKE)
+### 4.2 The multi-KEM (X448 + ML-KEM-1024 + FrodoKEM-1344-SHAKE)
 
-**Interim, to be replaced**: the combiner written on the `pqenc` branch
-takes its place behind the internal interface `nqlmk` (src/mls/mls.h),
-which the cipher suites alone use. Until then (src/mls/mk.c):
+The multi-KEM is the max profile KEM of src/xdh/kc.c (`NQKCMAX`, the
+one `noqtis keygen --profile max` makes), behind the internal
+interface `nqlmk` (src/mls/mls.h), which the cipher suites alone use
+(src/mls/mk.c). It replaced an interim three-way combiner of the same
+components before any release; their public keys and ciphertexts have
+the same layout and sizes, but the secret key and the shared secret
+differ, so groups made with the interim one cannot be read by this
+one, and none were ever published.
 
 ```text
-sk     = 32-byte seed (HPKE DeriveKeyPair: SHAKE256.LabeledDerive(ikm,
-         "DeriveKeyPair", "", 32), suite_id "KEM" || 0xFF5A)
-e      = SHAKE256(sk, 232 bytes)
+label  = "noqtis-KC-1 max X448+ML-KEM-1024+FrodoKEM-1344-SHAKE"
+sk     = 64-byte seed (HPKE DeriveKeyPair: SHAKE256.LabeledDerive(ikm,
+         "DeriveKeyPair", "", 64), suite_id "KEM" || 0xFF5A)
+e      = SHAKE256(sk || label, 232 bytes)
          = d || z (64, ML-KEM)  ||  s || seedSE || z (112, FrodoKEM)
            || x (56, X448 scalar)
 ek     = ek_M (1568) || ek_F (21520) || X448(x, 5) (56)
 Encap  : m (32), u || salt (96), x_e (56) fresh;
          ct = ct_M (1568) || ct_F (21696) || X448(x_e, 5) (56)
-ss     = SHA3-256(ss_M || ss_F || ss_X || ct || ek ||
-                  "noqtis-UG3-MLKEM1024-FrodoKEM1344SHAKE-X448")
+ss     = SHAKE256(ss_M || ss_F || ss_X || ct || ek || label, 32)
 ```
 
-This extends to three parts the universal combiner of
-draft-irtf-cfrg-hybrid-kems-12 that noqtis already uses for its
-two-part FrodoKEM hybrids (src/xdh/hk.c): every shared secret,
-ciphertext and public key enters the hash, so the result stays secret
-while any one component KEM is IND-CCA secure and SHA3-256 behaves as a
-random oracle; no claim beyond that is made, and no proof for the
-three-way form has been written down. An X448 point of small order is
-not refused (that part's secret is then all zero, as in X-Wing). Sizes:
-public key 23,144 bytes, ciphertext 23,320 bytes, secret key 32 bytes.
+This is the universal combiner of draft-irtf-cfrg-hybrid-kems that
+noqtis uses for its two-part FrodoKEM hybrids (src/xdh/hk.c), taken to
+three parts: every shared secret, ciphertext and public key enters the
+hash, so the result stays secret while any one component KEM is
+IND-CCA secure and SHAKE256 behaves as a random oracle; no claim beyond
+that is made. An X448 point of small order is not refused (that part's
+secret is then all zero, as in X-Wing). Sizes: public key 23,144
+bytes, ciphertext 23,320 bytes, secret key 64 bytes. `tests/tkc.c`
+pins its known answers (`tests/vectors/kc/kc.txt`).
 
-A review of the construction (December 2026) found it sound under the
-stated assumption, and found nothing that must change before the
-`pqenc` combiner replaces it. It has the form of the hash-based
+A review of the interim construction (December 2026) found it sound
+under the stated assumption; the same holds for this one, which differs
+only in the hash (SHAKE256 for SHA3-256) and in deriving the component
+seeds with the label. It has the form of the hash-based
 combiners of Giacon, Heuer and Poettering ("KEM Combiners", PKC 2018,
 ePrint 2018/024), which give a KEM that is CCA secure as long as one of
 its ingredient KEMs is, the hash modelled as a random oracle: every
@@ -225,7 +231,7 @@ hashed as well) is part of item 1 of section 10. Hashing the public
 keys, as the UG combiner of draft-irtf-cfrg-hybrid-kems does for two
 parts, also binds the secret to the recipient's key. Every input has a fixed length, so the
 concatenation is unambiguous, and the label separates it from every
-other use of SHA3-256 here (HPKE's suite_id separates it again). The
+other use of SHAKE256 here (HPKE's suite_id separates it again). The
 X448 part is a Diffie-Hellman KEM whose ciphertext and public key are
 hashed, as in X-Wing and DHKEM, so it adds security under the gap
 Diffie-Hellman assumption in the random oracle model and costs nothing
@@ -456,8 +462,8 @@ rollback; that needs storage the attacker cannot roll back (section 10).
 
 ## 10. Before high-stakes use: what needs outside review
 
-1. **The interim three-way combiner** (4.2): a proof, or its
-   replacement by the reviewed `pqenc` combiner.
+1. **The three-part combiner** (4.2): a written or machine-checked
+   proof for this instance.
 2. **The private-use suites**: the choice to pair a PQ/T hybrid KEM
    with a PQ-only signature (ML-DSA-87; SLH-DSA in 0xF0A2), and
    interoperation, since no other implementation knows them.

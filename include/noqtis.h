@@ -1654,8 +1654,8 @@ NQAPI void nqhfree(nqhres *r);
  *
  * The cipher suites (RFC 9420 section 5.1):
  *   NQGRPQ   0xF0A1, private use: KEM X448 + ML-KEM-1024 +
- *            FrodoKEM-1344-SHAKE (an interim combiner, docs/spec/msg.md
- *            section 4), HKDF-SHA384, AES-256-GCM, ML-DSA-87; the
+ *            FrodoKEM-1344-SHAKE (the max profile KEM, docs/spec/msg.md
+ *            section 4.2), HKDF-SHA384, AES-256-GCM, ML-DSA-87; the
  *            default;
  *   NQGRPQS  0xF0A2, private use: the same with SLH-DSA-SHAKE-256s,
  *            whose signatures take about 20 s each here (every message
