@@ -64,12 +64,12 @@ _noqtis() {
       return ;;
   esac
   case $cmd in
-    keygen) opts="-a --alg -o --out --profile --with-hqc --seed --pass-fd --pass-env --kdf -f --force" ;;
+    keygen) opts="-a --alg -o --out --profile --with-hqc --seed --pass-fd --pass-env --kdf -f --force --json" ;;
     passwd) opts="-k --key --pass-fd --pass-env --new-pass-fd --new-pass-env --no-pass --kdf" ;;
     sign) opts="-k --key -o --out -a --armor -c --ctx -d --det --ph --profile --pass-fd --pass-env
       -f --force" ;;
     verify) opts="-p --pub -s --sig -c --ctx --ph -q --quiet --dsse -o
-      --out" ;;
+      --out --json" ;;
     export) opts="--as -k --key -p --pub --pass-fd --pass-env -o --out -f --force
       --no-files" ;;
     enc) opts="-p --pub -o --out --profile --stdout -f --force" ;;
@@ -86,7 +86,7 @@ _noqtis() {
     box) opts="-p --pub -o --out -a --armor -c --ctx --profile --chunk -s --sign --pass-fd --pass-env -f --force" ;;
     unbox) opts="-k --key -o --out -c --ctx -s --sender --any-sender --pass-fd --pass-env -f --force" ;;
     dec) opts="-k --key -o --out --stdout --pass-fd --pass-env -f --force" ;;
-    hash) opts="-a --alg -c --check" ;;
+    hash) opts="-a --alg -c --check --json" ;;
     seal) opts="-k --key -p --pub --profile --pass-fd --pass-env -m --meta --format --salt-key --input
       --tsa --anchor -r --recursive --token --module --slot --label --id
       --pin-fd --pin-env --env --env-config --env-with" ;;
@@ -128,7 +128,8 @@ _noqtis() {
       -o --out -f --force" ;;
     prove) opts="-p --pub -o --out -f --force" ;;
     inspect) opts="-j --json" ;;
-    version) opts="--check" ;;
+    version) opts="--check --json" ;;
+    algs | help) opts="--json" ;;
     timestamp) opts="--tsa --anchor --force" ;;
     ers) opts="--tsa --anchor --hash" ;;
     data)

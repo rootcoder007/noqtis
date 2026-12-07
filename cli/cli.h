@@ -57,6 +57,11 @@ int nchget(int argc, char **argv);
 /* ---- messages ---- */
 
 void ncmsg(const char *cmd, const char *fmt, ...);
+/* 1 when NOQTIS_ERRORS=json: messages are then lines of JSON */
+int ncjerr(void);
+/* writes s (n bytes; ncjs: up to its NUL) to f as a JSON string */
+void ncjsn(FILE *f, const char *s, size_t n);
+void ncjs(FILE *f, const char *s);
 
 /* ---- a newer release (upd.c) ---- */
 /* `noqtis version --check`: asks now and prints the answer. NCOK, or

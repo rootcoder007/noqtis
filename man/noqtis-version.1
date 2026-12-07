@@ -8,7 +8,7 @@
 .Nd print the version of noqtis
 .Sh SYNOPSIS
 .Nm noqtis version
-.Op Fl -check
+.Op Fl -check | Fl -json
 .Nm noqtis
 .Fl V | Fl -version
 .Sh DESCRIPTION
@@ -19,6 +19,11 @@ the version of the library the tool runs on, as
 .Fn nqver
 returns it
 .Pq Xr nqerr 3 .
+With
+.Fl -json
+it prints
+.Dl {"version":"<major>.<minor>.<patch>"}
+instead.
 .Pp
 With
 .Fl -check

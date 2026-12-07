@@ -17,6 +17,7 @@
 .Fl V | Fl -version
 .Nm
 .Cm help
+.Op Fl -json
 .Op Ar command
 .Sh DESCRIPTION
 .Nm
@@ -247,8 +248,43 @@ See
 Print the version.
 See
 .Xr noqtis-version 1 .
-.It Cm help Op Ar command
+.It Cm help Oo Fl -json Oc Op Ar command
 Print the list of commands, or the options of one command.
+With
+.Fl -json ,
+print them as one line of JSON, for programs that drive the tool:
+the version, the exit statuses, and per command its
+.Ql name ,
+.Ql summary ,
+.Ql usage
+text,
+.Ql json
+.Pq whether it takes Fl -json
+and
+.Ql forms ,
+one per form of its usage, each with its
+.Ql subcommand
+.Pq or null ,
+its
+.Ql options
+.Po
+.Ql names ,
+.Ql value
+or
+.Ql choices ,
+.Ql required ,
+.Ql repeat
+.Pc
+and its
+.Ql args
+.Po
+.Ql name ,
+.Ql required ,
+.Ql repeat
+.Pc .
+They are read from the usage texts, so they say what
+.Cm help Ar command
+says.
 .El
 .Pp
 Options follow the command.
@@ -562,6 +598,30 @@ or a TSA of
 the roots to trust in place of the system's, and the Certificate
 Transparency log list; see
 .Xr noqtis-check 1 .
+.It Ev NOQTIS_ERRORS
+.Ql json
+writes each error and warning on standard error as one line of JSON,
+.Dl {"command":"sign","level":"error","message":"cannot read f: No such file or directory"}
+.Ql ( level
+is
+.Ql error
+or
+.Ql warning ,
+.Ql command
+null before a command is known; a usage error's message is the command's
+usage), and a command that does not succeed ends with
+.Dl {"command":"sign","exit":2,"status":"error"}
+where
+.Ql status
+is
+.Ql failed
+for exit status 1,
+.Ql error
+for 2 and
+.Ql warning
+for 3.
+Unset, or any other value: messages are lines of text,
+.Ql noqtis <command>: <message> .
 .It Ev NOQTIS_PROGRESS
 .Cm seal ,
 .Cm check

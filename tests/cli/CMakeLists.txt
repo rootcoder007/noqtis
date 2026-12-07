@@ -82,6 +82,16 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 900)
 endif()
+# the tool driven by a program: help --json, --json and NOQTIS_ERRORS
+# (tests/cli/json.sh, POSIX sh)
+if(NOT WIN32)
+  add_test(NAME tjsoncli COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/json.sh
+           $<TARGET_FILE:nqcli>)
+  set_tests_properties(tjsoncli PROPERTIES
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
+    TIMEOUT 120)
+endif()
 # version --check, whose question may not be answered (tests/cli/upd.sh,
 # POSIX sh)
 if(NOT WIN32)

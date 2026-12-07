@@ -31,7 +31,8 @@ _noqtis_cmd() {
         '--pass-fd=[read the passphrase from descriptor]:fd:' \
         '--pass-env=[read the passphrase from variable]:name:_parameters' \
         '--kdf=[how the passphrase protects the key]:kdf:(argon2id pbkdf2)' \
-        '(-f --force)'{-f,--force}'[replace existing files]' ;;
+        '(-f --force)'{-f,--force}'[replace existing files]' \
+        '--json[say what was written as JSON]' ;;
     keys)
       _arguments \
         '--store=[folder of the key store]:dir:_files -/' \
@@ -174,6 +175,7 @@ _noqtis_cmd() {
         '(-c --ctx)'{-c,--ctx=}'[context string]:ctx:' \
         '--ph[pre-hash with]:hash:($hashes)' \
         '(-q --quiet)'{-q,--quiet}'[print nothing]' \
+        '--json[print the result as JSON]' \
         ':file:_files' ;;
     enc)
       _arguments \
@@ -220,6 +222,7 @@ _noqtis_cmd() {
       _arguments \
         '(-a --alg)'{-a,--alg=}'[hash]:hash:($hashes kt128 kt256)' \
         '(-c --check)'{-c,--check}'[check a list of sums]' \
+        '--json[one line of JSON per file]' \
         '*:file:_files' ;;
     seal)
       _arguments \
@@ -329,7 +332,10 @@ _noqtis_cmd() {
     inspect)
       _arguments '(-j --json)'{-j,--json}'[JSON report]' ':dir:_files -/' ;;
     version)
-      _arguments '--check[ask whether a newer release exists]' ;;
+      _arguments '--check[ask whether a newer release exists]' \
+        '--json[print the version as JSON]' ;;
+    algs | help)
+      _arguments '--json[print as JSON]' '*:command:' ;;
     timestamp)
       _arguments \
         '*--tsa[RFC 3161 timestamp authority]:url:_urls' \

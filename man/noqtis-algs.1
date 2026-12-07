@@ -8,6 +8,7 @@
 .Nd list the algorithms noqtis provides and their sizes
 .Sh SYNOPSIS
 .Nm noqtis algs
+.Op Fl -json
 .Sh DESCRIPTION
 .Nm noqtis algs
 prints a table with one row per signature algorithm
@@ -23,6 +24,23 @@ accepts and key files carry; the sizes are those of
 and
 .Fn nqksize
 .Pq Xr nqsign 3 , Xr nqenc 3 .
+.Pp
+With
+.Fl -json
+it prints one line of JSON instead,
+.Ql {"algorithms":[...]} ,
+an object per algorithm with its
+.Ql name ,
+.Ql type
+and sizes:
+.Ql pk , sk
+and
+.Ql sig
+for a signature,
+.Ql pk , sk , ct
+and
+.Ql ss
+for a KEM.
 .Sh EXIT STATUS
 0, or 2 on a usage error.
 .Sh EXAMPLES

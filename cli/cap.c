@@ -825,21 +825,7 @@ out:
 }
 
 static void jstr(const char *s) {
-  putchar('"');
-  for (; s != NULL && *s != '\0'; s++) {
-    unsigned char c = (unsigned char)*s;
-    if (c == '"' || c == '\\')
-      printf("\\%c", c);
-    else if (c == '\n')
-      fputs("\\n", stdout);
-    else if (c == '\t')
-      fputs("\\t", stdout);
-    else if (c < 0x20)
-      printf("\\u%04x", c);
-    else
-      putchar(c);
-  }
-  putchar('"');
+  ncjs(stdout, s);
 }
 
 /* ---- what to do about each failed check ----

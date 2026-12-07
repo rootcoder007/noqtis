@@ -367,3 +367,4 @@ complete -c noqtis -n "__fish_seen_subcommand_from chain" -F
 complete -c noqtis -n "__fish_seen_subcommand_from chain" -s p -l pub -r -F -d 'the key of every link'
 complete -c noqtis -n "__fish_seen_subcommand_from chain" -l anchor -r -F -d 'trusted root certificate'
 complete -c noqtis -n "__fish_seen_subcommand_from chain" -s j -l json -d 'JSON output'
+complete -c noqtis -n "__fish_seen_subcommand_from keygen verify hash algs version help" -l json -d 'print as JSON'

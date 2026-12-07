@@ -16,6 +16,7 @@
 .Op Fl -kdf Cm argon2id | pbkdf2
 .Oc
 .Op Fl f | Fl -force
+.Op Fl -json
 .Sh DESCRIPTION
 .Nm noqtis keygen
 makes a key pair for
@@ -124,6 +125,9 @@ option.
 Replace existing files.
 Nothing is removed first: the new files replace the old ones only once
 both are written.
+.It Fl -json
+Say what was written as one line of JSON, for programs:
+.Dl {"alg":"ML-DSA-65","kem":false,"secret":"me","public":"me.pub","passphrase":false}
 .El
 .Pp
 Both keys are written under temporary names in their folders and kept

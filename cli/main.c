@@ -42,7 +42,7 @@ static const nccmd cmds[] = {
    "usage: noqtis keygen -a <alg> -o <key> [--seed <hex|file>]\n"
    "                     [--profile max|standard [--with-hqc]]\n"
    "                     [--pass-fd <n> | --pass-env <name>\n"
-   "                      [--kdf argon2id|pbkdf2]] [--force]\n"
+   "                      [--kdf argon2id|pbkdf2]] [--force] [--json]\n"
    "  Writes the secret key to <key> (owner-only) and the public key to\n"
    "  <key>.pub. <alg> is a signature or KEM name from `noqtis algs`.\n"
    "  --profile  -a sig or -a kem is then the profile's signature or KEM\n"
@@ -57,7 +57,9 @@ static const nccmd cmds[] = {
    "  --kdf   how the passphrase becomes the key's key: argon2id (the\n"
    "          default) or pbkdf2 (PBKDF2-HMAC-SHA-256, 600000 iterations,\n"
    "          for places whose rules ask for it); reading needs nothing\n"
-   "  --force replace existing files\n"},
+   "  --force replace existing files\n"
+   "  --json  print what was written as one line of JSON: alg, kem,\n"
+   "          secret, public, passphrase\n"},
   {"passwd", ncpasswd, "change or remove a secret key's passphrase",
    "usage: noqtis passwd -k <key> [--pass-fd <n> | --pass-env <name>]\n"
    "                     (--new-pass-fd <n> | --new-pass-env <name> |\n"
@@ -93,12 +95,14 @@ static const nccmd cmds[] = {
    "          signature key (also NOQTIS_PROFILE; noqtis-profiles(7))\n"},
   {"verify", ncvrfy, "check a signature",
    "usage: noqtis verify -p <key.pub> -s <sig> [-c <ctx>] [--ph <hash>]\n"
-   "                     [-q] <file>\n"
+   "                     [-q | --json] <file>\n"
    "       noqtis verify -p <key.pub> --dsse [-o <payload>] [-q] <env>\n"
    "  Exit 0 when the signature is valid, 1 when it is not, 2 on a usage\n"
    "  or file error. <sig> is the raw signature or an armored one (sign\n"
    "  -a). --dsse checks a DSSE envelope (from `noqtis export --as\n"
-   "  dsse`); -o writes its payload.\n"},
+   "  dsse`); -o writes its payload.\n"
+   "  --json  print the result as one line of JSON: file, alg, valid,\n"
+   "          and why when it is not (exit 0 or 1 as without it)\n"},
   {"enc", ncenc, "encapsulate a shared secret (KEM)",
    "usage: noqtis enc -p <key.pub> -o <ct> [--profile max|standard]\n"
    "                  [--force] (<ss> | --stdout)\n"
@@ -360,10 +364,12 @@ static const nccmd cmds[] = {
    "  is removed, when the text is not one whole armor.\n"
    "  --force replace an existing <out>\n"},
   {"hash", nchash, "print or check file digests",
-   "usage: noqtis hash [-a <hash>] [-c|--check] [<file>...]\n"
+   "usage: noqtis hash [-a <hash>] [-c|--check] [--json] [<file>...]\n"
    "  Prints `<hex>  <file>` lines like sha256sum (- or no file: stdin).\n"
    "  --check reads such lines from the files and checks each digest;\n"
    "  exit 1 if any differs or cannot be read.\n"
+   "  --json  one line of JSON per file instead: file, alg and digest,\n"
+   "          or with --check file, ok and why it failed\n"
    "  <hash>: sha224 sha256 (default) sha384 sha512 sha512-224\n"
    "          sha512-256 sha3-224 sha3-256 sha3-384 sha3-512\n"
    "          shake128 shake256 kt128 kt256\n"},
@@ -820,7 +826,9 @@ static const nccmd cmds[] = {
    "          addresses, CIDR blocks, comma-separated, or \"*\"; without\n"
    "          it no_proxy or NO_PROXY\n"},
   {"algs", ncalgs, "list algorithms and sizes",
-   "usage: noqtis algs\n"},
+   "usage: noqtis algs [--json]\n"
+   "  --json  one line of JSON: each algorithm's name, type (sig or\n"
+   "          kem) and sizes in bytes (pk, sk, sig or ct, ss)\n"},
   {"selftest", ncself, "run the known-answer self-test",
    "usage: noqtis selftest\n"
    "  Runs nqselftest: known answers for every algorithm family (SLH-DSA\n"
@@ -838,11 +846,17 @@ static const nccmd cmds[] = {
    "  SHA256SUMS matches its SSH signature (NOQTIS_VERIFY=0 skips that).\n"
    "  Exit 0 when up to date or updated, 1 otherwise.\n"},
   {"version", ncver, "print the version",
-   "usage: noqtis version [--check]\n"
+   "usage: noqtis version [--check | --json]\n"
    "  --check asks whether a newer release exists and says so. Exit 0,\n"
-   "  1 when that cannot be asked, 2 on a usage error.\n"},
+   "  1 when that cannot be asked, 2 on a usage error.\n"
+   "  --json  print {\"version\": ...} instead\n"},
   {"help", nchelp, "show help for a command",
-   "usage: noqtis help [<command>]\n"}
+   "usage: noqtis help [--json] [<command>]\n"
+   "  --json  every command (or <command>) as JSON, for programs: its\n"
+   "          name, summary, usage text, and for each form of its\n"
+   "          usage the subcommand, the options (names, value or\n"
+   "          choices, required, repeat) and the arguments; with the\n"
+   "          exit statuses and the variable NOQTIS_ERRORS\n"}
 };
 
 #define NCNCMD (sizeof cmds / sizeof cmds[0])
@@ -894,15 +908,56 @@ const char *ncesc(const char *s) {
   return b[k];
 }
 
+void ncjsn(FILE *f, const char *s, size_t n) {
+  size_t i;
+  fputc('"', f);
+  for (i = 0; i < n; i++) {
+    unsigned char c = (unsigned char)s[i];
+    if (c == '"' || c == '\\')
+      fprintf(f, "\\%c", c);
+    else if (c == '\n')
+      fputs("\\n", f);
+    else if (c == '\t')
+      fputs("\\t", f);
+    else if (c < 0x20 || c == 0x7f)
+      fprintf(f, "\\u%04x", c);
+    else
+      fputc(c, f);
+  }
+  fputc('"', f);
+}
+
+void ncjs(FILE *f, const char *s) {
+  ncjsn(f, s != NULL ? s : "", s != NULL ? strlen(s) : 0);
+}
+
+int ncjerr(void) {
+  static int on = -1;
+  if (on < 0) {
+    const char *e = getenv("NOQTIS_ERRORS");
+    on = e != NULL && strcmp(e, "json") == 0;
+  }
+  return on;
+}
+
+/* NOQTIS_ERRORS=json: a message as one line of JSON on stderr */
+static void jline(const char *cmd, const char *m) {
+  int warn = strncmp(m, "warning: ", 9) == 0;
+  fputs("{\"command\":", stderr);
+  if (cmd != NULL)
+    ncjs(stderr, cmd);
+  else
+    fputs("null", stderr);
+  fprintf(stderr, ",\"level\":\"%s\",\"message\":", warn ? "warning" : "error");
+  ncjs(stderr, warn ? m + 9 : m);
+  fputs("}\n", stderr);
+}
+
 void ncmsg(const char *cmd, const char *fmt, ...) {
   va_list ap;
   char sb[1024], *b = sb;
   int n;
   fflush(stdout);
-  if (cmd != NULL)
-    fprintf(stderr, "noqtis %s: ", cmd);
-  else
-    fputs("noqtis: ", stderr);
   va_start(ap, fmt);
   n = vsnprintf(sb, sizeof sb, fmt, ap);
   va_end(ap);
@@ -913,11 +968,19 @@ void ncmsg(const char *cmd, const char *fmt, ...) {
   } else if (b == NULL) {
     b = sb;
   }
-  /* one line, whatever the arguments held */
-  fputs(ncesc(n < 0 ? "" : b), stderr);
+  if (ncjerr()) {
+    jline(cmd, n < 0 ? "" : b);
+  } else {
+    if (cmd != NULL)
+      fprintf(stderr, "noqtis %s: ", cmd);
+    else
+      fputs("noqtis: ", stderr);
+    /* one line, whatever the arguments held */
+    fputs(ncesc(n < 0 ? "" : b), stderr);
+    fputc('\n', stderr);
+  }
   if (b != sb)
     free(b);
-  fputc('\n', stderr);
 }
 
 int nclib(const char *cmd, const char *what, int rc) {
@@ -935,7 +998,11 @@ int ncuse(FILE *f, const char *cmd) {
   size_t i;
   for (i = 0; i < NCNCMD; i++) {
     if (strcmp(cmds[i].name, cmd) == 0) {
-      fputs(cmds[i].use, f);
+      /* a usage error: the usage as the message */
+      if (f == stderr && ncjerr())
+        jline(cmd, cmds[i].use);
+      else
+        fputs(cmds[i].use, f);
       return 1;
     }
   }
@@ -944,6 +1011,10 @@ int ncuse(FILE *f, const char *cmd) {
 
 static void ncall(FILE *f) {
   size_t i;
+  if (f == stderr && ncjerr()) {
+    jline(NULL, "no command given (see `noqtis help`)");
+    return;
+  }
   fputs("usage: noqtis <command> [options] [args]\n\ncommands:\n", f);
   for (i = 0; i < NCNCMD; i++)
     fprintf(f, "  %-8s %s\n", cmds[i].name, cmds[i].brief);
@@ -1043,8 +1114,11 @@ int ncargs(const char *cmd, int argc, char **argv, const ncopt *o,
   return NCOK;
 }
 
-static int noargs(const char *cmd, int argc, char **argv) {
-  int np, help, rc = ncargs(cmd, argc, argv, NULL, 0, &np, &help);
+/* json: where --json is noted (NULL: the command takes no option) */
+static int noargs(const char *cmd, int argc, char **argv, int *json) {
+  ncopt o[] = {{'\0', "json", 0, NULL, json}};
+  int np, help,
+      rc = ncargs(cmd, argc, argv, o, json != NULL ? 1 : 0, &np, &help);
   if (rc != NCOK)
     return rc;
   if (help) {
@@ -1066,18 +1140,24 @@ static int ncupd(int argc, char **argv) {
 }
 
 static int ncver(int argc, char **argv) {
-  int rc;
+  int rc, json = 0;
   if (argc == 2 && strcmp(argv[1], "--check") == 0)
     return ncupdnow();
-  rc = noargs("version", argc, argv);
+  rc = noargs("version", argc, argv, &json);
   if (rc != NCOK)
     return rc < 0 ? NCOK : rc;
+  if (json) {
+    fputs("{\"version\":", stdout);
+    ncjs(stdout, nqver());
+    fputs("}\n", stdout);
+    return NCOK;
+  }
   printf("noqtis %s\n", nqver());
   return NCOK;
 }
 
 static int ncself(int argc, char **argv) {
-  int rc = noargs("selftest", argc, argv);
+  int rc = noargs("selftest", argc, argv, NULL);
   if (rc != NCOK)
     return rc < 0 ? NCOK : rc;
   if (nqselftest() != NQOK) {
@@ -1089,44 +1169,346 @@ static int ncself(int argc, char **argv) {
 }
 
 static int ncalgs(int argc, char **argv) {
-  int i, rc = noargs("algs", argc, argv);
+  int i, n = 0, json = 0, rc = noargs("algs", argc, argv, &json);
   if (rc != NCOK)
     return rc < 0 ? NCOK : rc;
-  printf("%-26s %-4s %7s %7s %7s %4s\n", "algorithm", "type", "pk", "sk",
-         "sig/ct", "ss");
+  if (json)
+    fputs("{\"algorithms\":[", stdout);
+  else
+    printf("%-26s %-4s %7s %7s %7s %4s\n", "algorithm", "type", "pk", "sk",
+           "sig/ct", "ss");
   for (i = 1; i <= 64; i++) {
     nqssz s;
     const char *nm = nqsname((nqsalg)i);
     if (nm == NULL || nqssize((nqsalg)i, &s) != NQOK)
       break;
-    printf("%-26s %-4s %7lu %7lu %7lu %4s\n", nm, "sig",
-           (unsigned long)s.pk, (unsigned long)s.sk, (unsigned long)s.sig,
-           "-");
+    if (json)
+      printf("%s{\"name\":\"%s\",\"type\":\"sig\",\"pk\":%lu,\"sk\":%lu,"
+             "\"sig\":%lu}", n++ ? "," : "", nm, (unsigned long)s.pk,
+             (unsigned long)s.sk, (unsigned long)s.sig);
+    else
+      printf("%-26s %-4s %7lu %7lu %7lu %4s\n", nm, "sig",
+             (unsigned long)s.pk, (unsigned long)s.sk, (unsigned long)s.sig,
+             "-");
   }
   for (i = 1; i <= 64; i++) {
     nqksz k;
     const char *nm = nqkname((nqkalg)i);
     if (nm == NULL || nqksize((nqkalg)i, &k) != NQOK)
       break;
-    printf("%-26s %-4s %7lu %7lu %7lu %4lu\n", nm, "kem",
-           (unsigned long)k.pk, (unsigned long)k.sk, (unsigned long)k.ct,
-           (unsigned long)k.ss);
+    if (json)
+      printf("%s{\"name\":\"%s\",\"type\":\"kem\",\"pk\":%lu,\"sk\":%lu,"
+             "\"ct\":%lu,\"ss\":%lu}", n++ ? "," : "", nm,
+             (unsigned long)k.pk, (unsigned long)k.sk, (unsigned long)k.ct,
+             (unsigned long)k.ss);
+    else
+      printf("%-26s %-4s %7lu %7lu %7lu %4lu\n", nm, "kem",
+             (unsigned long)k.pk, (unsigned long)k.sk, (unsigned long)k.ct,
+             (unsigned long)k.ss);
   }
+  if (json)
+    fputs("]}\n", stdout);
   return NCOK;
 }
 
-static int nchelp(int argc, char **argv) {
-  int i;
-  for (i = 1; i < argc; i++) {
-    if (argv[i][0] == '-')
+/* ---- help --json: the commands as data ----
+ *
+ * Read from the usage texts above, so the two cannot differ. A form is
+ * a line that starts "usage: noqtis" or "noqtis", with the lines indented
+ * deeper that follow it; the synopsis ends at the first line indented by
+ * two spaces, but for a "  common:" line (token's options). In a form a
+ * word starting with - is an option (-a|--long: two names of one), the
+ * word after it its value (<name>) or its choices (a|b) unless the
+ * option's group closed first, a <name> no option takes an argument, and
+ * the first plain word after the command name, past [...] groups, the
+ * subcommand. Inside [ ] or ( ) is not required; "..." repeats. */
+#define NCJT 64
+typedef struct {
+  const char *p;
+  size_t n;
+} ncsl;
+typedef struct {
+  ncsl nm, val;
+  int req, rep;
+} ncjo;
+
+/* the value: the slice without its brackets and parentheses */
+static void jval(FILE *f, ncsl v) {
+  char b[128];
+  size_t i, o = 0;
+  for (i = 0; i < v.n && o < sizeof b; i++)
+    if (strchr("[]()", v.p[i]) == NULL)
+      b[o++] = v.p[i];
+  ncjsn(f, b, o);
+}
+
+/* a word's core: without leading [ ( and trailing ] ) , and "..." */
+static ncsl jcore(const char *p, size_t n, int *rep) {
+  ncsl c;
+  *rep = 0;
+  while (n > 0 && (*p == '[' || *p == '(')) {
+    p++;
+    n--;
+  }
+  for (;;) {
+    if (n >= 3 && memcmp(p + n - 3, "...", 3) == 0) {
+      *rep = 1;
+      n -= 3;
+    } else if (n > 0 && strchr("]),", p[n - 1]) != NULL) {
+      n--;
+    } else {
+      break;
+    }
+  }
+  c.p = p;
+  c.n = n;
+  return c;
+}
+
+static int jsame(ncsl a, ncsl b) {
+  return a.n == b.n && memcmp(a.p, b.p, a.n) == 0;
+}
+
+static void jform(FILE *f, const char *cmd, const char *s, const char *e) {
+  ncsl w[NCJT], sub = {NULL, 0};
+  ncjo opt[NCJT], arg[NCJT];
+  int dep[NCJT], nw = 0, no = 0, na = 0, i, j, d = 0, past = 0, hard = 0;
+  int *last = NULL;
+  const char *q;
+  /* the words, a <...> whole even with blanks in it, and the depth of
+   * [ ] and ( ) each starts at */
+  while (s < e && nw < NCJT) {
+    const char *b;
+    int lt = 0;
+    while (s < e && (*s == ' ' || *s == '\n'))
+      s++;
+    if (s >= e)
+      break;
+    b = s;
+    while (s < e && (lt || (*s != ' ' && *s != '\n'))) {
+      if (*s == '<')
+        lt = 1;
+      else if (*s == '>')
+        lt = 0;
+      s++;
+    }
+    w[nw].p = b;
+    w[nw].n = (size_t)(s - b);
+    dep[nw] = d;
+    for (q = b; q < s && (*q == '[' || *q == '('); q++)
+      dep[nw]++;
+    for (q = b; q < s; q++) {
+      if (*q == '[' || *q == '(')
+        d++;
+      else if (*q == ']' || *q == ')')
+        d--;
+    }
+    nw++;
+  }
+  for (i = 0; i < nw; i++) {
+    int rep;
+    ncsl c = jcore(w[i].p, w[i].n, &rep);
+    /* a "..." of its own repeats what came before it */
+    if (c.n == 0 && rep && last != NULL)
+      *last = 1;
+    if (c.n == 0 || (c.n == 1 && c.p[0] == '|'))
       continue;
-    if (!ncuse(stdout, argv[i])) {
-      ncmsg("help", "unknown command %s", argv[i]);
+    if ((c.n == 6 && memcmp(c.p, "usage:", 6) == 0) ||
+        (c.n == 7 && memcmp(c.p, "common:", 7) == 0) ||
+        (c.n == 6 && memcmp(c.p, "noqtis", 6) == 0))
+      continue;
+    if (!past && c.n == strlen(cmd) && memcmp(c.p, cmd, c.n) == 0) {
+      past = 1;
+      continue;
+    }
+    /* "[the options above but -k, -p and --pass-*]": no options */
+    if (c.n == 3 && memcmp(c.p, "but", 3) == 0) {
+      while (i + 1 < nw && dep[i + 1] >= dep[i])
+        i++;
+      continue;
+    }
+    if (c.p[0] == '-' && c.n > 1) {
+      int k = -1;
+      hard |= dep[i] == 0;
+      for (j = 0; j < no; j++)
+        if (jsame(opt[j].nm, c))
+          k = j;
+      if (k < 0 && no < NCJT) {
+        k = no++;
+        opt[k].nm = c;
+        opt[k].val.p = NULL;
+        opt[k].val.n = 0;
+        opt[k].req = dep[i] == 0;
+        opt[k].rep = 0;
+      }
+      if (k < 0)
+        continue;
+      opt[k].rep |= rep;
+      last = &opt[k].rep;
+      /* a value, unless the option's group closed on it */
+      if (i + 1 < nw && strchr("])", w[i].p[w[i].n - 1]) == NULL) {
+        int r2;
+        ncsl v = jcore(w[i + 1].p, w[i + 1].n, &r2);
+        if (v.n > 1 && (v.p[0] == '<' ||
+                        (v.p[0] != '-' && memchr(v.p, '|', v.n) != NULL))) {
+          opt[k].val = v;
+          opt[k].rep |= r2;
+          i++;
+        }
+      }
+      continue;
+    }
+    if (c.p[0] == '<') {
+      if (na < NCJT) {
+        arg[na].nm = c;
+        arg[na].req = dep[i] == 0;
+        arg[na].rep = rep;
+        last = &arg[na++].rep;
+      }
+      continue;
+    }
+    /* the subcommand: the first plain word, before any option outside
+     * a [ ] group */
+    if (past && sub.p == NULL && !hard && na == 0 && dep[i] == 0) {
+      size_t x;
+      for (x = 0; x < c.n && c.p[x] >= 'a' && c.p[x] <= 'z'; x++)
+        ;
+      if (x == c.n)
+        sub = c;
+    }
+  }
+  fputs("{\"subcommand\":", f);
+  if (sub.p != NULL)
+    ncjsn(f, sub.p, sub.n);
+  else
+    fputs("null", f);
+  fputs(",\"options\":[", f);
+  for (i = 0; i < no; i++) {
+    const char *p = opt[i].nm.p, *z = p + opt[i].nm.n;
+    fputs(i ? ",{\"names\":[" : "{\"names\":[", f);
+    for (q = p; q <= z; q++) {
+      if (q == z || *q == '|') {
+        if (p != opt[i].nm.p)
+          fputc(',', f);
+        ncjsn(f, p, (size_t)(q - p));
+        p = q + 1;
+      }
+    }
+    fputc(']', f);
+    if (opt[i].val.n > 0) {
+      ncsl v = opt[i].val;
+      if (v.p[0] == '<' || v.p[0] == '[') {
+        fputs(",\"value\":", f);
+        jval(f, v);
+      } else {
+        fputs(",\"choices\":[", f);
+        for (p = q = v.p; q <= v.p + v.n; q++) {
+          if (q == v.p + v.n || *q == '|') {
+            if (p != v.p)
+              fputc(',', f);
+            ncjsn(f, p, (size_t)(q - p));
+            p = q + 1;
+          }
+        }
+        fputc(']', f);
+      }
+    }
+    fprintf(f, ",\"required\":%s,\"repeat\":%s}", opt[i].req ? "true" : "false",
+            opt[i].rep ? "true" : "false");
+  }
+  fputs("],\"args\":[", f);
+  for (i = 0; i < na; i++) {
+    fputs(i ? ",{\"name\":" : "{\"name\":", f);
+    jval(f, arg[i].nm);
+    fprintf(f, ",\"required\":%s,\"repeat\":%s}", arg[i].req ? "true" : "false",
+            arg[i].rep ? "true" : "false");
+  }
+  fputs("]}", f);
+}
+
+static void jcmd(FILE *f, const nccmd *c) {
+  const char *s = c->use, *b = NULL;
+  int nf = 0;
+  fputs("{\"name\":", f);
+  ncjs(f, c->name);
+  fputs(",\"summary\":", f);
+  ncjs(f, c->brief);
+  fprintf(f, ",\"json\":%s,\"forms\":[",
+          strstr(c->use, "--json") != NULL ? "true" : "false");
+  /* each line: a new form, a part of the one open, or the end */
+  for (;;) {
+    const char *e = strchr(s, '\n'), *t = s;
+    size_t ind;
+    int start, more;
+    if (e == NULL)
+      e = s + strlen(s);
+    while (*t == ' ')
+      t++;
+    ind = (size_t)(t - s);
+    start = strncmp(t, "usage: noqtis", 13) == 0 ||
+            strncmp(t, "noqtis ", 7) == 0 || strncmp(t, "common:", 7) == 0;
+    more = !start && ind > 2 && t < e;
+    if (b != NULL && !more) {
+      fputs(nf++ ? "," : "", f);
+      jform(f, c->name, b, s);
+      b = NULL;
+    }
+    if (start)
+      b = s;
+    if (*e == '\0')
+      break;
+    s = e + 1;
+  }
+  fputs("],\"usage\":", f);
+  ncjs(f, c->use);
+  fputc('}', f);
+}
+
+static int nchelp(int argc, char **argv) {
+  int i, json = 0;
+  size_t k;
+  const char *one = NULL;
+  for (i = 1; i < argc; i++) {
+    if (strcmp(argv[i], "--json") == 0)
+      json = 1;
+    else if (argv[i][0] != '-' && one == NULL)
+      one = argv[i];
+  }
+  if (one != NULL) {
+    for (k = 0; k < NCNCMD && strcmp(cmds[k].name, one) != 0; k++)
+      ;
+    if (k == NCNCMD) {
+      ncmsg("help", "unknown command %s", one);
       return NCUSE;
     }
+    if (!json) {
+      fputs(cmds[k].use, stdout);
+      return NCOK;
+    }
+    jcmd(stdout, &cmds[k]);
+    putchar('\n');
     return NCOK;
   }
-  ncall(stdout);
+  if (!json) {
+    ncall(stdout);
+    return NCOK;
+  }
+  fputs("{\"program\":\"noqtis\",\"version\":", stdout);
+  ncjs(stdout, nqver());
+  fputs(",\"exit\":{\"0\":\"success; a signature or capsule verified\","
+        "\"1\":\"verification failed, a digest or check differs\","
+        "\"2\":\"usage, file or library error, or standard output not "
+        "written\",\"3\":\"a warning (drift check, src refresh)\"},"
+        "\"errors\":\"set NOQTIS_ERRORS=json: each message on stderr is "
+        "then one line of JSON {command, level, message}, and a failed "
+        "command ends with {command, exit, status}\",\"commands\":[",
+        stdout);
+  for (k = 0; k < NCNCMD; k++) {
+    if (k)
+      putchar(',');
+    jcmd(stdout, &cmds[k]);
+  }
+  fputs("]}\n", stdout);
   return NCOK;
 }
 
@@ -1141,6 +1523,23 @@ static int outend(const char *cmd, int rc) {
   if (rc != NCUSE)
     ncmsg(cmd, "cannot write to stdout");
   return NCUSE;
+}
+
+/* NOQTIS_ERRORS=json: a command that did not succeed ends with one line
+ * of JSON on stderr, its exit status and what that status means */
+static int jend(const char *cmd, int rc) {
+  static const char *const st[] = {"ok", "failed", "error", "warning"};
+  if (rc == NCOK || !ncjerr())
+    return rc;
+  fflush(stdout);
+  fputs("{\"command\":", stderr);
+  if (cmd != NULL)
+    ncjs(stderr, cmd);
+  else
+    fputs("null", stderr);
+  fprintf(stderr, ",\"exit\":%d,\"status\":\"%s\"}\n", rc,
+          rc >= 0 && rc <= 3 ? st[rc] : "error");
+  return rc;
 }
 
 static int run(int argc, char **argv) {
@@ -1160,7 +1559,7 @@ static int run(int argc, char **argv) {
   }
   if (argc < 2) {
     ncall(stderr);
-    return NCUSE;
+    return jend(NULL, NCUSE);
   }
   if (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0) {
     ncall(stdout);
@@ -1175,10 +1574,11 @@ static int run(int argc, char **argv) {
   nqdsettmp(nctmpev, NULL);
   for (i = 0; i < NCNCMD; i++) {
     if (strcmp(cmds[i].name, argv[1]) == 0)
-      return outend(cmds[i].name, cmds[i].run(argc - 1, argv + 1));
+      return jend(cmds[i].name,
+                  outend(cmds[i].name, cmds[i].run(argc - 1, argv + 1)));
   }
   ncmsg(NULL, "unknown command %s (see `noqtis help`)", argv[1]);
-  return NCUSE;
+  return jend(NULL, NCUSE);
 }
 
 #ifdef _WIN32

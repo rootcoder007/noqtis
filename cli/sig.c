@@ -162,7 +162,7 @@ static int feed(const char *cmd, const char *path, nqsctx *s, nqsctx *v) {
 
 int nckeygen(int argc, char **argv) {
   const char *an = NULL, *out = NULL, *sd = NULL, *kv = NULL, *pf = NULL;
-  int force = 0, help = 0, np, rc, wrc, kdf, prof, hqc = 0;
+  int force = 0, help = 0, np, rc, wrc, kdf, prof, hqc = 0, json = 0;
   ncpw pwo = {NULL, NULL};
   ncopt o[] = {
     {'a', "alg", 1, &an, NULL},
@@ -173,7 +173,8 @@ int nckeygen(int argc, char **argv) {
     {'\0', "pass-fd", 1, &pwo.fd, NULL},
     {'\0', "pass-env", 1, &pwo.env, NULL},
     {'\0', "kdf", 1, &kv, NULL},
-    {'f', "force", 0, NULL, &force}
+    {'f', "force", 0, NULL, &force},
+    {'\0', "json", 0, NULL, &json}
   };
   ncalg a = {0, 0, NULL};
   uint8_t seed[NCSEEDX], *pk = NULL, *sk = NULL, *pw = NULL;
@@ -315,8 +316,17 @@ int nckeygen(int argc, char **argv) {
           "not a pair; run keygen again", out, pp);
     goto done;
   }
-  printf("%s key pair: %s (secret%s), %s (public)\n", a.name, out,
-         pw != NULL ? ", under the passphrase" : "", pp);
+  if (json) {
+    printf("{\"alg\":\"%s\",\"kem\":%s,\"secret\":", a.name,
+           a.kem ? "true" : "false");
+    ncjs(stdout, out);
+    fputs(",\"public\":", stdout);
+    ncjs(stdout, pp);
+    printf(",\"passphrase\":%s}\n", pw != NULL ? "true" : "false");
+  } else {
+    printf("%s key pair: %s (secret%s), %s (public)\n", a.name, out,
+           pw != NULL ? ", under the passphrase" : "", pp);
+  }
   ret = NCOK;
 done:
   nqwipe(seed, sizeof seed);
@@ -709,9 +719,24 @@ done:
   return ret;
 }
 
+/* verify --json: the result as one line */
+static void jvrfy(const char *file, const char *alg, const char *why) {
+  fputs("{\"file\":", stdout);
+  ncjs(stdout, file);
+  fputs(",\"alg\":", stdout);
+  ncjs(stdout, alg);
+  if (why == NULL) {
+    fputs(",\"valid\":true}\n", stdout);
+    return;
+  }
+  fputs(",\"valid\":false,\"why\":", stdout);
+  ncjs(stdout, why);
+  fputs("}\n", stdout);
+}
+
 int ncvrfy(int argc, char **argv) {
   const char *kp = NULL, *sp = NULL, *ctx = NULL, *ph = NULL, *op = NULL;
-  int quiet = 0, help = 0, np, rc, phv, ret = NCUSE, dsse = 0;
+  int quiet = 0, help = 0, np, rc, phv, ret = NCUSE, dsse = 0, json = 0;
   ncopt o[] = {
     {'p', "pub", 1, &kp, NULL},
     {'s', "sig", 1, &sp, NULL},
@@ -719,7 +744,8 @@ int ncvrfy(int argc, char **argv) {
     {'\0', "ph", 1, &ph, NULL},
     {'q', "quiet", 0, NULL, &quiet},
     {'\0', "dsse", 0, NULL, &dsse},
-    {'o', "out", 1, &op, NULL}
+    {'o', "out", 1, &op, NULL},
+    {'\0', "json", 0, NULL, &json}
   };
   nckey k = {{0, 0, NULL}, 0, NULL, 0};
   nqssz z = {0, 0, 0};
@@ -734,7 +760,8 @@ int ncvrfy(int argc, char **argv) {
     return NCOK;
   }
   if (dsse) {
-    if (kp == NULL || sp != NULL || ctx != NULL || ph != NULL || np != 1) {
+    if (kp == NULL || sp != NULL || ctx != NULL || ph != NULL || np != 1 ||
+        json) {
       ncuse(stderr, "verify");
       return NCUSE;
     }
@@ -776,6 +803,8 @@ int ncvrfy(int argc, char **argv) {
     ncmsg("verify", "%s: FAILED: the signature is %lu bytes; %s "
           "signatures are %lu", argv[0], (unsigned long)sn, k.a.name,
           (unsigned long)z.sig);
+    if (json)
+      jvrfy(argv[0], k.a.name, "the signature has the wrong length");
     ret = NCBAD;
     goto done;
   }
@@ -799,11 +828,15 @@ int ncvrfy(int argc, char **argv) {
                 cn, phv, sig, sn);
   }
   if (rc == NQOK) {
-    if (!quiet)
+    if (json)
+      jvrfy(argv[0], k.a.name, NULL);
+    else if (!quiet)
       printf("%s: OK (%s)\n", ncesc(argv[0]), k.a.name);
     ret = NCOK;
   } else if (rc == NQEVRFY || rc == NQEDEC) {
     ncmsg("verify", "%s: FAILED: the signature does not verify", argv[0]);
+    if (json)
+      jvrfy(argv[0], k.a.name, "the signature does not verify");
     ret = NCBAD;
   } else {
     nclib("verify", "verification", rc);

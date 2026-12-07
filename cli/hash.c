@@ -111,8 +111,21 @@ static int unesc(char *s) {
   return 1;
 }
 
+/* --json: one line for a file checked; why is NULL when it is OK */
+static void jchk(const char *nm, const char *why) {
+  fputs("{\"file\":", stdout);
+  ncjs(stdout, nm);
+  if (why == NULL) {
+    fputs(",\"ok\":true}\n", stdout);
+    return;
+  }
+  fputs(",\"ok\":false,\"why\":", stdout);
+  ncjs(stdout, why);
+  fputs("}\n", stdout);
+}
+
 static int check(const char *cmd, nqhalg h, size_t dn, const char *list,
-                 size_t *nbad, size_t *nok) {
+                 int json, size_t *nbad, size_t *nok) {
   uint8_t *t, want[NCDX], got[NCDX];
   size_t tn, i = 0, w, line = 0;
   if (ncrd(list, 0, &t, &tn) != NQOK) {
@@ -171,16 +184,28 @@ static int check(const char *cmd, nqhalg h, size_t dn, const char *list,
     /* a list may name anything: a folder, FIFO or device fails unread
      * (opening a FIFO, or reading /dev/zero, would never end) */
     if (strcmp(nm, "-") != 0 && !ncisreg(nm)) {
-      printf("%s: FAILED not a regular file\n", ncesc(nm));
+      if (json)
+        jchk(nm, "not a regular file");
+      else
+        printf("%s: FAILED not a regular file\n", ncesc(nm));
       (*nbad)++;
     } else if (digest(h, nm, got, dn) != NQOK) {
-      printf("%s: FAILED open or read\n", ncesc(nm));
+      if (json)
+        jchk(nm, "open or read");
+      else
+        printf("%s: FAILED open or read\n", ncesc(nm));
       (*nbad)++;
     } else if (memcmp(got, want, dn) != 0) {
-      printf("%s: FAILED\n", ncesc(nm));
+      if (json)
+        jchk(nm, "differs");
+      else
+        printf("%s: FAILED\n", ncesc(nm));
       (*nbad)++;
     } else {
-      printf("%s: OK\n", ncesc(nm));
+      if (json)
+        jchk(nm, NULL);
+      else
+        printf("%s: OK\n", ncesc(nm));
       (*nok)++;
     }
   }
@@ -190,10 +215,11 @@ static int check(const char *cmd, nqhalg h, size_t dn, const char *list,
 
 int nchash(int argc, char **argv) {
   const char *an = "sha256";
-  int chk = 0, help = 0, np, i, ret = NCOK;
+  int chk = 0, json = 0, help = 0, np, i, ret = NCOK;
   ncopt o[] = {
     {'a', "alg", 1, &an, NULL},
-    {'c', "check", 0, NULL, &chk}
+    {'c', "check", 0, NULL, &chk},
+    {'\0', "json", 0, NULL, &json}
   };
   nqhalg h = NQS256;
   size_t dn, nbad = 0, nok = 0;
@@ -225,7 +251,7 @@ int nchash(int argc, char **argv) {
   }
   for (i = 0; i < np; i++) {
     if (chk) {
-      if (check("hash", h, dn, argv[i], &nbad, &nok) != NCOK)
+      if (check("hash", h, dn, argv[i], json, &nbad, &nok) != NCOK)
         ret = NCUSE;
       continue;
     }
@@ -236,6 +262,14 @@ int nchash(int argc, char **argv) {
     }
     nchexe(d, dn, hex);
     hex[2 * dn] = '\0';
+    if (json) {
+      fputs("{\"file\":", stdout);
+      ncjs(stdout, argv[i]);
+      fputs(",\"alg\":", stdout);
+      ncjs(stdout, an);
+      printf(",\"digest\":\"%s\"}\n", hex);
+      continue;
+    }
     if (esc(argv[i]))
       putchar('\\');
     fputs(hex, stdout);
