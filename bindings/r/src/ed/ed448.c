@@ -106,7 +106,7 @@ static int dec(pt *p, const uint8_t s[57]) {
   if ((s[56] & 0x7f) != 0) return NQEDEC;
   unpack(p->y, s);
   pack(a, p->y);
-  if (memcmp(a, s, 56) != 0) return NQEDEC; /* y >= p */
+  if (!nqcteq(a, s, 56)) return NQEDEC; /* y >= p */
   /* x^2 = (y^2 - 1) / (d y^2 - 1) = (1 - y^2) / (39081 y^2 + 1) */
   mul(y2, p->y, p->y);
   sub(u, one, y2);
@@ -124,7 +124,7 @@ static int dec(pt *p, const uint8_t s[57]) {
   mul(t, x, x);
   pack(a, t);
   pack(b, w);
-  if (memcmp(a, b, 56) != 0) return NQEDEC; /* not a square */
+  if (!nqcteq(a, b, 56)) return NQEDEC; /* not a square */
   pack(a, x);
   for (i = 0, b[0] = 0; i < 56; i++) b[0] |= a[i];
   if (b[0] == 0 && (s[56] >> 7) != 0) return NQEDEC;
@@ -296,11 +296,11 @@ int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
   if (pk == NULL || sig == NULL || (msg == NULL && n != 0) ||
       (ctx == NULL && cn != 0) || cn > 255)
     return NQEARG;
-  if (memcmp(pk, id, 57) == 0 || dec(&a, pk) != NQOK) return NQEDEC;
+  if (nqcteq(pk, id, 57) || dec(&a, pk) != NQOK) return NQEDEC;
   /* A of order L: [L]A is the identity (no small-order part) */
   smul(&p, &a, lb);
   enc(e1, &p);
-  if (memcmp(e1, id, 57) != 0) return NQEDEC;
+  if (!nqcteq(e1, id, 57)) return NQEDEC;
   if (dec(&r, sig) != NQOK) return NQEVRFY;
   /* S < L, compared from the top */
   for (i = 56; i >= 0 && sig[57 + i] == lb[i]; i--) {
@@ -313,5 +313,5 @@ int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
   padd(&q, &q, &r);
   enc(e1, &p);
   enc(e2, &q);
-  return memcmp(e1, e2, 57) == 0 ? NQOK : NQEVRFY;
+  return nqcteq(e1, e2, 57) ? NQOK : NQEVRFY;
 }
