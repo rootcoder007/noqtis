@@ -98,7 +98,7 @@ static int kdf(const uint8_t vk[32], const char *lab, const uint8_t *id,
   return rc;
 }
 
-static int hmac(const uint8_t vk[32], const uint8_t *b, size_t n,
+static int hdrmac(const uint8_t vk[32], const uint8_t *b, size_t n,
                 uint8_t mac[32]) {
   uint8_t hk[32];
   int rc = kdf(vk, "noqtis-vault-1 header", NULL, NULL, 0, hk);
@@ -596,7 +596,7 @@ static int vunlock(const char *cmd, const char *path, const vopen *o,
     ncmsg(cmd, "%s: the vault key is not 32 bytes", ncesc(path));
     return NCBAD;
   }
-  if (hmac(v->vk, v->hdr, v->hn - 32, mac) != NQOK ||
+  if (hdrmac(v->vk, v->hdr, v->hn - 32, mac) != NQOK ||
       !nqcteq(mac, v->hdr + v->hn - 32, 32)) {
     ncmsg(cmd, "%s: the vault's header was changed (its MAC fails)",
           ncesc(path));
@@ -643,7 +643,7 @@ static int vwrite(const char *cmd, const char *path, int force, vlt *v,
   /* one write more: the version in the header, under its MAC */
   v->ver++;
   for (j = 0; j < 8; j++) v->hdr[21 + j] = (uint8_t)(v->ver >> (56 - 8 * j));
-  if (hmac(v->vk, v->hdr, v->hn - 32, v->hdr + v->hn - 32) != NQOK)
+  if (hdrmac(v->vk, v->hdr, v->hn - 32, v->hdr + v->hn - 32) != NQOK)
     return nclib(cmd, "the header's MAC", NQEARG);
   if (mkidx(v->e, v->ne, &ib, &bn) != NCOK) {
     ncmsg(cmd, "too many files, or names too long, for one vault");
@@ -755,7 +755,7 @@ static int mkhdr(const char *cmd, vlt *v, const uint8_t *rec, size_t rn,
   h[VFIX + 3 + rn] = (uint8_t)cn;
   if (cn > 0) memcpy(h + VFIX + 4 + rn, rcv, cn);
   for (j = 0; j < 8; j++) h[21 + j] = (uint8_t)(v->ver >> (56 - 8 * j));
-  if (hmac(v->vk, h, n - 32, h + n - 32) != NQOK) {
+  if (hdrmac(v->vk, h, n - 32, h + n - 32) != NQOK) {
     free(h);
     return nclib(cmd, "the header's MAC", NQEARG);
   }
