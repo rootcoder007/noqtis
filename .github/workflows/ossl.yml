@@ -75,6 +75,43 @@ jobs:
           # s_server must really have run: a skip (77) is a failure here
           ctest --test-dir build -R '^tlsrv$' -V | tee srv.log
           ! grep -q "skipped" srv.log
+          # and the ML-DSA certificates were served and taken
+          grep -q "ok   ML-DSA-65 certificate, ML-DSA-87 root" srv.log
+          grep -q "ok   ML-DSA-44 certificate" srv.log
+
+  libressl:
+    # the same client against LibreSSL's s_server, built from the release
+    # tarball whose SHA-256 OpenBSD publishes; the cases its s_server has
+    # no options for are skipped by name (tests/tls/srv.sh)
+    name: TLS client against LibreSSL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      LV: 4.4.1
+      LSHA: 290cdf1b53c086255dc302f118b98602a444e9ae6d11e9bfdd8c9b1b60aa3a22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: LibreSSL
+        run: |
+          curl -fsSLO "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-$LV.tar.gz"
+          echo "$LSHA  libressl-$LV.tar.gz" | sha256sum -c
+          tar xzf "libressl-$LV.tar.gz"
+          cd "libressl-$LV"
+          ./configure --prefix="$RUNNER_TEMP/lssl" --disable-shared > /dev/null
+          make -j4 > /dev/null
+          make install > /dev/null
+          "$RUNNER_TEMP/lssl/bin/openssl" version
+      - name: build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNQWERROR=ON \
+            -DNQTLS=ON -DNQOSSL=OFF
+          cmake --build build -j4 --target tlcli
+      - name: test
+        run: |
+          OPENSSL="$RUNNER_TEMP/lssl/bin/openssl" sh tests/tls/srv.sh \
+            build/tlcli | tee srv.log
+          grep -q "the peer is LibreSSL $LV" srv.log
+          grep -q ", 0 failed," srv.log
 
   fdiff:
     name: differential fuzzing

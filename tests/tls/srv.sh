@@ -26,17 +26,61 @@ trap 'rm -rf "$tmp"' EXIT
 # noqtis get follows these: none from the caller's environment here
 unset https_proxy HTTPS_PROXY http_proxy no_proxy NO_PROXY
 
-# X25519MLKEM768 came in OpenSSL 3.5; ctest counts 77 as skipped
-v=$("$o" version 2>/dev/null | sed -n 's/^OpenSSL \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
-set -- x $v
-if [ $# -lt 3 ] || [ "$2" -lt 3 ] || { [ "$2" -eq 3 ] && [ "$3" -lt 5 ]; }; then
-  echo "srv.sh: needs OpenSSL 3.5 or later as the peer; skipped"
-  exit 77
-fi
+# the peer: OpenSSL 3.5 or later (X25519MLKEM768 came in 3.5), or
+# LibreSSL (OPENSSL=.../bin/openssl of a LibreSSL build), which serves
+# the cases it has the options for; ctest counts 77 as skipped
+lib=openssl
+case $("$o" version 2>/dev/null) in
+LibreSSL*) lib=libressl ;;
+*)
+  v=$("$o" version 2>/dev/null | sed -n 's/^OpenSSL \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
+  set -- x $v
+  if [ $# -lt 3 ] || [ "$2" -lt 3 ] || { [ "$2" -eq 3 ] && [ "$3" -lt 5 ]; }; then
+    echo "srv.sh: needs OpenSSL 3.5 or later, or LibreSSL, as the peer; skipped"
+    exit 77
+  fi
+  ;;
+esac
+echo "srv.sh: the peer is $("$o" version)"
+
+# LibreSSL's s_server has no -cert_chain: it sends the chain it builds
+# from -CAfile. A case that needs an option it does not
+# have (TLS 1.3 cipher suites, signature schemes, record size, EMS off,
+# a stapled response from a file, -6) is skipped and counted, never
+# dropped without a word.
+skips=0
+lsargs() {
+  crt=
+  ch=
+  out=
+  while [ $# -gt 0 ]; do
+    case $1 in
+    -cert) crt=$2; shift 2 ;;
+    -cert_chain) ch=$2; shift 2 ;;
+    -ciphersuites | -sigalgs | -max_send_frag | -no_ems | -status_file | -6)
+      echo "skip (LibreSSL's s_server has no $1)"
+      return 1
+      ;;
+    *) out="$out $1"; shift ;;
+    esac
+  done
+  [ -n "$crt" ] && out="-cert $crt$out"
+  [ -n "$ch" ] && out="$out -CAfile $ch"
+  echo "$out"
+}
 
 # serve ARGS...: an s_server on a fresh port; sets pid and port
 serve() {
   port=$((port + 1))
+  if [ $lib = libressl ]; then
+    a=$(lsargs "$@") || {
+      echo "$a: $*" | sed "s|$pki/||g"
+      skips=$((skips + 1))
+      return 1
+    }
+    # shellcheck disable=SC2086 # the words lsargs wrote, none with spaces
+    set -- $a
+  fi
   # the last server's log says ACCEPT too: gone before the wait reads
   rm -f "$tmp/log"
   ( cd "$tmp" && exec "$o" s_server -accept "$port" "$@" ) \
@@ -75,6 +119,15 @@ check() {
   done
   kill $pid 2>/dev/null
   wait $pid 2>/dev/null
+  if [ $lib = libressl ]; then
+    # what LibreSSL does otherwise: its -www server closes without a
+    # close_notify (which the client reports), it has no extended master
+    # secret in TLS 1.2, and it will not serve a certificate whose
+    # keyUsage lacks digitalSignature at all
+    out=${out% (no close_notify)}
+    case $pat in *" 0303 1") pat="${pat%1}0" ;; esac
+    [ "$name" = "no digitalSignature" ] && pat="fail: *handshake_failure*"
+  fi
   case $out in
   $pat) echo "ok   $name: $out" ;;
   *)
@@ -99,7 +152,7 @@ if serve $c -www -groups X25519MLKEM768 > /dev/null 2>&1; then
   kill $pid 2>/dev/null
   wait $pid 2>/dev/null
 else
-  echo "note: this OpenSSL does not serve X25519MLKEM768; X25519 expected"
+  echo "note: the peer does not serve X25519MLKEM768; X25519 expected"
   hy=001d
   hg=""
 fi
@@ -157,6 +210,36 @@ serve $c -www -status_file $pki/ocsp-oth.der && check "OCSP staple, wrong respon
 m="-cert $pki/ms.pem -key $pki/ec.key -cert_chain $pki/inter.pem"
 serve $m -www && check "must-staple, no staple" "fail: *must-staple*" localhost $port $r
 serve $m -www -status_file $pki/ocsp-ms.der && check "must-staple, stapled" "ok 1301 *" localhost $port $r
+# ML-DSA certificates and CertificateVerify (draft-ietf-tls-mldsa-06):
+# an ML-DSA-87 root issues ML-DSA-65 and ML-DSA-44 server certificates,
+# made here with OpenSSL for each run
+mlpki() {
+  d=$tmp/ml
+  mkdir -p "$d" || return 1
+  printf '%s\n' "basicConstraints=critical,CA:FALSE" \
+    "keyUsage=critical,digitalSignature" "extendedKeyUsage=serverAuth" \
+    "subjectAltName=DNS:localhost" > "$d/leaf.ext"
+  "$o" req -x509 -newkey ML-DSA-87 -nodes -keyout "$d/root.key" \
+    -out "$d/root.pem" -subj /CN=ml-root -days 2 \
+    -addext "basicConstraints=critical,CA:TRUE" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" > /dev/null 2>&1 &&
+  for a in 65 44; do
+    "$o" req -newkey ML-DSA-$a -nodes -keyout "$d/l$a.key" \
+      -out "$d/l$a.csr" -subj /CN=localhost > /dev/null 2>&1 &&
+    "$o" x509 -req -in "$d/l$a.csr" -CA "$d/root.pem" \
+      -CAkey "$d/root.key" -out "$d/l$a.pem" -days 2 \
+      -extfile "$d/leaf.ext" > /dev/null 2>&1 || return 1
+  done
+}
+if mlpki; then
+  ml=$tmp/ml
+  serve -cert $ml/l65.pem -key $ml/l65.key -www $hg && check "ML-DSA-65 certificate, ML-DSA-87 root" "ok 1301 $hy 0 *" localhost $port $ml/root.pem
+  serve -cert $ml/l44.pem -key $ml/l44.key -www $hg && check "ML-DSA-44 certificate" "ok 1301 $hy 0 *" localhost $port $ml/root.pem
+  serve -cert $ml/l65.pem -key $ml/l65.key -www && check "ML-DSA, wrong root" "fail: *no valid path*" localhost $port $r
+  serve $c -www && check "RSA server, ML-DSA root" "fail: *no valid path*" localhost $port $ml/root.pem
+else
+  echo "note: the peer cannot make ML-DSA certificates; ML-DSA cases skipped"
+fi
 dd if=/dev/zero bs=1000 count=300 2>/dev/null | tr '\0' 'x' > "$tmp/big.txt"
 serve $c -WWW -tls1_2 && check "TLS 1.2, a 300 kB reply" "ok c02f 001d 0 3000[0-9][0-9] 0303 1" localhost $port $r /big.txt
 serve $c -WWW $hg && check "a 300 kB reply" "ok 1301 $hy 0 3000[0-9][0-9] 0304 1" localhost $port $r /big.txt
@@ -388,5 +471,5 @@ if [ -n "$nq" ] && [ "$tlson" = on ]; then
   cli=$tcli
 fi
 
-echo "srv.sh: $n cases, $fails failed"
+echo "srv.sh: $n cases, $fails failed, $skips skipped for the peer ($lib)"
 [ $fails -eq 0 ]

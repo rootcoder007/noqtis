@@ -326,6 +326,21 @@ int nqtlcv(nqtls *t, uint16_t scheme, const uint8_t *th, const uint8_t *sig,
   memset(m, 0x20, 64);
   memcpy(m + 64, ctx, sizeof ctx); /* with its 0 byte */
   memcpy(m + 64 + sizeof ctx, th, t->hl);
+  if (scheme >= 0x0904 && scheme <= 0x0906) {
+    /* ML-DSA (draft-ietf-tls-mldsa-06 section 3.2): pure ML-DSA over
+     * the usual content, FIPS 204's context empty, and the leaf's key
+     * of that parameter set */
+    nqsalg a = (nqsalg)(NQMLDSA44 + (scheme - 0x0904));
+    if (leaf->key.type != NQXKPQ || leaf->key.pq != a) {
+      return nqtlfail(t, NQEVRFY, 47, "the CertificateVerify scheme does "
+                      "not fit the server's key");
+    }
+    rc = nqvrfy(a, leaf->key.key.p, leaf->key.key.n, m, mn, NULL, 0, 0, sig,
+                sn);
+    return rc == NQOK ? NQOK
+                      : nqtlfail(t, NQEVRFY, 51, "the server's "
+                                 "CertificateVerify does not verify");
+  }
   rc = nqckey(&k, leaf->key.spki.p, leaf->key.spki.n);
   if (rc != NQOK) {
     return nqtlfail(t, rc == NQENOSUP ? NQENOSUP : NQEVRFY, 43,

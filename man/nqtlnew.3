@@ -152,6 +152,7 @@ and X25519 with a key share for each, then secp256r1 and secp384r1
 (P-256 and P-384) without one, the suites
 TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384 and
 TLS_CHACHA20_POLY1305_SHA256, and the signature schemes
+mldsa44, mldsa65 and mldsa87 (ML-DSA, draft-ietf-tls-mldsa-06),
 ecdsa_secp256r1_sha256, ecdsa_secp384r1_sha384,
 rsa_pss_rsae_sha256/384/512 and, for certificates only, rsa_pkcs1;
 at most one HelloRetryRequest (with a fresh key share for the group it
@@ -162,6 +163,10 @@ on DNS names, addresses, directory names and mail addresses), the host
 name
 (subjectAltName only; a wildcard only as the whole leftmost label), the
 CertificateVerify signature and the Finished MAC.
+Certificates in the path may be signed with RSA, ECDSA, Ed25519,
+ML-DSA, SLH-DSA or composite ML-DSA (RFC 10073, except its brainpool
+and P-521 forms); the server's own handshake signature may be RSA,
+ECDSA or ML-DSA.
 A CertificateRequest is answered with an empty Certificate.
 .Pp
 Unless

@@ -9,7 +9,8 @@ has it. [Security](../security.md#the-tls-and-https-client) says what it
 checks and what it does not.
 
 What it does: TLS 1.3 (X25519MLKEM768, X25519, P-256, P-384; AES-GCM,
-ChaCha20-Poly1305), TLS 1.2 with ECDHE and those AEADs only, SNI for
+ChaCha20-Poly1305; server certificates signed with RSA, ECDSA, ML-DSA,
+SLH-DSA or composite ML-DSA), TLS 1.2 with ECDHE and those AEADs only, SNI for
 host names, ALPN `http/1.1`, IPv4 and IPv6, the system's trust anchors
 or a bundle, stapled OCSP, optional Certificate Transparency, one
 HTTP/1.1 request per connection, redirects on the same server, one
