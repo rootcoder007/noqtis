@@ -46,6 +46,8 @@ jobs:
           - { os: ubuntu-24.04, cc: clang, kind: shared }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: every binding, recipe and test names the same version
         run: sh packaging/vercheck.sh
       - name: the installers carry the release keys of packaging/release-keys.asc
@@ -96,6 +98,8 @@ jobs:
       SF2SHA: 2e73fc48612ad01826e9789c7d1f58a808bdd42d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: libfido2, fido2-tools, cryptsetup
         run: |
           sudo apt-get update -q
@@ -154,6 +158,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: tthr under ThreadSanitizer
         # the whole library under TSan: tthr also runs nqselftest, which
         # needs every algorithm, from several threads at once
@@ -163,6 +169,24 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread
           cmake --build build -j4 --target tthr
           build/tthr
+
+  msan:
+    # MemorySanitizer: no read of memory the library never wrote. The
+    # tests that finish in minutes under it; tpgp's SLH-DSA work takes too
+    # long here and runs under ASan, UBSan and Valgrind instead
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the tests under MemorySanitizer
+        run: |
+          CC=clang cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DNQCLI=OFF \
+            -DCMAKE_C_FLAGS="-O1 -g -fsanitize=memory -fsanitize-memory-track-origins -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=memory
+          cmake --build build -j4 --target tprog tapi tlen thash tkf tcap
+          for t in tprog tapi tlen thash tkf tcap; do NQFAST=1 build/$t || exit 1; done
 
   freestanding:
     # -DNQFREE=ON: the algorithms alone; the library may need nothing of
@@ -177,6 +201,8 @@ jobs:
         cc: [gcc, clang]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: CC=${{ matrix.cc }} cmake -S . -B build -DNQFREE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build -j4
       - name: only memcpy, memmove, memset and strcmp from outside
@@ -213,6 +239,8 @@ jobs:
         cc: [gcc, clang]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: CC=${{ matrix.cc }} cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build -j4
       # Debug builds sample the slow SLH-DSA sets, as the x86-64 Debug jobs
@@ -239,6 +267,8 @@ jobs:
       NQFAST: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y valgrind
       - run: CC=gcc cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
       - run: cmake --build build -j4
@@ -274,6 +304,8 @@ jobs:
           done
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build -j4
       - run: ctest --test-dir build
@@ -283,6 +315,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y gcc-multilib
       - run: CC=gcc CFLAGS=-m32 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build -j4
@@ -296,6 +330,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
       - name: configure
         # NODERAWFS lets the tests read tests/vectors through node
@@ -318,6 +354,8 @@ jobs:
       WTSUM: f533a0fb3eca20aee34d69192f214839c5227a507fff2ecb3070ae1a37f0c40d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: wasi-sdk and wasmtime
         run: |
           t=$RUNNER_TEMP
@@ -345,6 +383,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm
@@ -365,6 +405,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: s390x
@@ -391,6 +433,8 @@ jobs:
         os: [macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build -j4
       - run: ctest --test-dir build -j4
@@ -417,6 +461,8 @@ jobs:
           - { toolset: msvc-dll, gen: "-A x64 -DNQSHARED=ON" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cmake -S . -B build ${{ matrix.gen }}
       - run: cmake --build build --config Debug
       - name: test
@@ -448,6 +494,8 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           msystem: UCRT64
@@ -478,6 +526,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
           prepare: pkg install -y cmake
@@ -578,6 +628,8 @@ jobs:
           done
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: cc --version && cmake --version
       - run: packaging/check.sh /tmp/nqchk
 
@@ -589,6 +641,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         with:
           prepare: pkg_add cmake
@@ -606,6 +660,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
         with:
           prepare: /usr/sbin/pkg_add cmake
@@ -626,6 +682,8 @@ jobs:
       - name: deps
         run: dnf -y install gcc cmake make binutils
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: configure as C23
         run: |
           cmake -S . -B build -DCMAKE_C_STANDARD=23 -DCMAKE_BUILD_TYPE=Release
@@ -650,6 +708,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: abidiff against the last release
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -662,6 +721,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: nix build, then the consumer against it
         # nixos/nix:latest
         run: >
@@ -677,6 +738,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build --target build -t noqtis-build .
       - name: the tests again, inside the built image
         run: docker run --rm noqtis-build ctest --test-dir /b --output-on-failure
@@ -729,6 +792,8 @@ jobs:
             image: gentoo/stage3@sha256:1ca7647d1ce968d02c2858ee4201e2173675fd3fc0754a8acd583d9288b75478
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: packaging/pkgtest.sh ${{ matrix.kind }}
 
   melange:
@@ -737,6 +802,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: packaging/pkgtest.sh wolfi
         env:
           # cgr.dev/chainguard/melange:latest
@@ -748,6 +815,8 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: install from the formula, brew test
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
@@ -761,4 +830,6 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: NQWORK="$RUNNER_TEMP/nqpkg" packaging/pkgtest.sh brew

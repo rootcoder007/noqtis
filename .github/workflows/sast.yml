@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# Static analysis besides CodeQL (codeql.yml) and Coverity (coverity.yml):
+#   zizmor     the workflows themselves (.github/zizmor.yml)
+#   semgrep    the C sources with the registry's C rules, and the project's
+#              own rules in tools/semgrep, whose tests run first
+#   cppcheck   the C sources; .github/cppcheck.supp lists each false
+#              positive with the reason it is one
+#   scan-build clang's static analyser over the library, tool and data layer
+# Each fails on any finding.
+name: sast
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sast-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  zizmor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: zizmor over .github/workflows
+        run: pipx run zizmor==1.33.1 --offline --config .github/zizmor.yml .github/workflows
+
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SEMGREP_SEND_METRICS: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the project's rules, against their tests
+        run: pipx run semgrep==1.188.0 --metrics=off --test --config tools/semgrep/oqslen.yml tools/semgrep/oqslen.c
+      - name: the sources
+        run: |
+          pipx run semgrep==1.188.0 scan --metrics=off --error \
+            --config p/c --config tools/semgrep/oqslen.yml src cli nqd
+
+  cppcheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -y -q cppcheck
+      - name: cppcheck
+        run: |
+          cppcheck --version
+          cppcheck --enable=warning,portability --inline-suppr --error-exitcode=1 \
+            -q -j4 --max-configs=1 --std=c11 -I include -I src \
+            --suppress=missingIncludeSystem --suppressions-list=.github/cppcheck.supp \
+            src nqd cli
+
+  scan-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -y -q clang clang-tools
+      - name: scan-build
+        run: |
+          scan-build --status-bugs -o "$RUNNER_TEMP/sb" \
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang
+          scan-build --status-bugs -o "$RUNNER_TEMP/sb" cmake --build build -j4

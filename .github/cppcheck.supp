@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# cppcheck's false positives in the sast workflow, each with why it is one.
+# A new finding fails the job; it is fixed, or added here with its reason.
+
+# (x >> 31) as the sign mask of an int32_t in constant time: C leaves the
+# right shift of a negative value to the implementation, and
+# src/core/int.h asserts at compile time that it is arithmetic, so a
+# compiler where it is not builds nothing
+shiftTooManyBitsSigned:src/mldsa/*
+shiftNegativeLHS:src/core/int.h
+
+# n is the length of the last partial block, 1..15 inside "if (n > 0)",
+# so t[n] is at most t[15]
+arrayIndexOutOfBoundsCond:src/aead/ocb.c
+
+# cur is written by hsort() at the end of every list, and read (v[k++] =
+# cur) only from the second list on
+uninitvar:src/cap/ers.c
+
+# m < 0 is tested before md[m - 1] in the same ||, and digits() returns
+# -1 or 1..12
+negativeIndex:nqd/rec.c
+
+# res[0 .. rn) is written by resx() before the loop reads res[k], k < rn
+legacyUninitvar:src/mls/grp.c
+
+# the loops read opt[0 .. no) and arg[0 .. na), the entries filled above
+uninitvar:cli/main.c
+
+# path is ncpend()'s argument; every caller passes a string
+uninitvar:cli/io.c

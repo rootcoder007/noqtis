@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# Coverity Scan (https://scan.coverity.com/projects/rootcoder007-noqtis):
+# the library, the tool and the data layer built under Coverity's build
+# tool and uploaded for analysis, once a week (the free tier takes a few
+# uploads a week) and on request. The results are on Coverity's site,
+# for the project's members. Secrets COVERITY_SCAN_TOKEN and
+# COVERITY_SCAN_EMAIL; without them the job says so and does nothing.
+name: coverity
+
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    if: github.repository == 'rootcoder007/noqtis'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}
+      EMAIL: ${{ secrets.COVERITY_SCAN_EMAIL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the Coverity build tool
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$EMAIL" ]; then
+            echo "::notice::COVERITY_SCAN_TOKEN or COVERITY_SCAN_EMAIL is not set: no scan"
+            exit 0
+          fi
+          curl -fsS --form-string "token=$TOKEN" \
+            --form-string "project=rootcoder007/noqtis" \
+            -o "$RUNNER_TEMP/cov.tgz" https://scan.coverity.com/download/cxx/linux64
+          mkdir "$RUNNER_TEMP/cov"
+          tar -xzf "$RUNNER_TEMP/cov.tgz" -C "$RUNNER_TEMP/cov" --strip-components=1
+      - name: build under cov-build
+        run: |
+          [ -n "$TOKEN" ] && [ -n "$EMAIL" ] || exit 0
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DNQTESTS=OFF
+          "$RUNNER_TEMP/cov/bin/cov-build" --dir cov-int cmake --build build -j4
+          tail -3 cov-int/build-log.txt
+          tar -czf "$RUNNER_TEMP/noqtis.tgz" cov-int
+      - name: upload
+        run: |
+          [ -n "$TOKEN" ] && [ -n "$EMAIL" ] || exit 0
+          curl -fsS --form-string "token=$TOKEN" --form-string "email=$EMAIL" \
+            --form "file=@$RUNNER_TEMP/noqtis.tgz" \
+            --form-string "version=$GITHUB_SHA" \
+            --form-string "description=noqtis $GITHUB_SHA" \
+            "https://scan.coverity.com/builds?project=rootcoder007%2Fnoqtis"
