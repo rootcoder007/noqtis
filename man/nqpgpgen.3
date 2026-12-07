@@ -11,7 +11,9 @@
 .Nm nqpgpenc ,
 .Nm nqpgpdec ,
 .Nm nqpgparm ,
-.Nm nqpgpdearm
+.Nm nqpgpdearm ,
+.Nm nqpgpstrip ,
+.Nm nqpgpjoin
 .Nd OpenPGP keys, signatures and encrypted messages
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
@@ -33,6 +35,10 @@ libnoqtis, \-lnoqtis
 .Fn nqpgparm "int kind" "const uint8_t *in" "size_t n" "char *out" "size_t cap" "size_t *outlen"
 .Ft int
 .Fn nqpgpdearm "const char *in" "size_t n" "int *kind" "uint8_t *out" "size_t cap" "size_t *outlen"
+.Ft int
+.Fn nqpgpstrip "const uint8_t *key" "size_t kn" "uint8_t *out" "size_t cap" "size_t *outlen"
+.Ft int
+.Fn nqpgpjoin "const uint8_t *sec" "size_t sn" "const uint8_t *cert" "size_t cn" "uint8_t *out" "size_t cap" "size_t *outlen"
 .Sh DESCRIPTION
 These functions write and read OpenPGP (RFC 9580) in its version 6
 forms.
@@ -180,6 +186,23 @@ with
 it gives the size alone.
 .Fn nqpgpdearm
 reads one armor back, and its kind.
+.Ss The secret part alone
+A secret key holds its certificate too: the user ID and the
+self-signatures, which for an SLH-DSA key are most of its size (an
+SLH-DSA-SHAKE-256s key is about 81 KB, its secret part about 400 bytes).
+.Fn nqpgpstrip
+keeps only the Secret Key and Secret Subkey packets of the secret key
+.Fa key ,
+still under the passphrase they were under (none is asked for), small
+enough for any store of secrets, such as a CI secret.
+.Fn nqpgpjoin
+puts those packets back into the certificate
+.Fa cert
+in place of its public key packets, matched by their public fields, and
+reads the result as any secret key is read: its self-signatures must
+verify.
+The result is the key as it was before
+.Fn nqpgpstrip .
 .Ss Key encapsulation
 The 32-byte session key of an encrypted message reaches each recipient
 in a version 6 PKESK packet.
@@ -225,7 +248,11 @@ on success.
 when a signature, a key or a message does not check out, and for a
 wrong passphrase;
 .Dv NQEARG
-for a bad argument and for a key that cannot do what is asked;
+for a bad argument and for a key that cannot do what is asked (for
+.Fn nqpgpstrip ,
+one that is not secret; for
+.Fn nqpgpjoin ,
+a secret part of another certificate);
 .Dv NQEDEC
 for what is not OpenPGP;
 .Dv NQENOSUP

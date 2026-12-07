@@ -274,6 +274,28 @@ static void talg(int sa, int ea, const char *pw) {
   NQTCHK(strcmp(k.uid, "Ada Example <ada@example.org>") == 0);
   NQTEQI(nqpgpinfo(sec, sn, &k), NQOK);
   NQTCHK(k.secret && k.locked == (pw != NULL));
+  /* the secret part alone, and back: the same key, byte for byte */
+  {
+    static uint8_t so[1 << 16], jo[1 << 17];
+    size_t son = 0, jn = 0;
+    NQTEQI(nqpgpstrip(sec, sn, NULL, 0, &son), NQOK);
+    NQTEQI(nqpgpstrip(sec, sn, so, sizeof so, &son), NQOK);
+    NQTCHK(son < sn);
+    /* an SLH-DSA key without a subkey: its secret part is a few hundred
+     * bytes, its certificate kilobytes */
+    if (ea == 0 && sa >= NQPGPSLH128S) NQTCHK(son < 2048);
+    NQTCHK(nqpgpinfo(so, son, &k) != NQOK); /* not a whole key */
+    NQTEQI(nqpgpjoin(so, son, pub, pn, jo, sizeof jo, &jn), NQOK);
+    NQTCHK(jn == sn);
+    NQTEQM(jo, sec, sn);
+    NQTEQI(nqpgpinfo(jo, jn, &k), NQOK);
+    NQTCHK(k.secret && k.locked == (pw != NULL));
+    /* another key's certificate; a certificate to strip; too small */
+    NQTEQI(nqpgpjoin(so, son, pub2, p2n, jo, sizeof jo, &jn), NQEARG);
+    NQTEQI(nqpgpstrip(pub, pn, so, sizeof so, &jn), NQEARG);
+    NQTEQI(nqpgpstrip(sec, sn, so, 8, &jn), NQEBUF);
+    NQTEQI(nqpgpinfo(sec, sn, &k), NQOK);
+  }
   /* signed three ways */
   for (mode = NQPGPINLINE; mode <= NQPGPCLEAR; mode++) {
     const uint8_t *m = mode == NQPGPCLEAR

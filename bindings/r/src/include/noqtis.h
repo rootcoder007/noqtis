@@ -1425,6 +1425,20 @@ NQAPI int nqpgpdec(const uint8_t *key, size_t kn, const uint8_t *pw,
                    size_t pwlen, const uint8_t *signer, size_t signerlen,
                    const uint8_t *msg, size_t n, uint8_t *out, size_t cap,
                    size_t *outlen, int *signedby, int64_t *at);
+/* The secret part of a secret key alone, and the whole again. A secret
+ * key holds its certificate (user ID, self-signatures), which for an
+ * SLH-DSA key is most of its size: nqpgpstrip keeps only its Secret Key
+ * and Secret Subkey packets, still under the passphrase they were (none
+ * is asked), small enough for any store of secrets (a CI secret).
+ * nqpgpjoin puts them back into the certificate cert in place of its
+ * public key packets, matched by their public fields, and checks the
+ * result as any secret key: the same key as before it was stripped.
+ * NQEARG for a key that is not secret, or a secret part of another
+ * certificate; out NULL gives the size alone, too small a cap NQEBUF. */
+NQAPI int nqpgpstrip(const uint8_t *key, size_t kn, uint8_t *out,
+                     size_t cap, size_t *outlen);
+NQAPI int nqpgpjoin(const uint8_t *sec, size_t sn, const uint8_t *cert,
+                    size_t cn, uint8_t *out, size_t cap, size_t *outlen);
 NQAPI int nqpgparm(int kind, const uint8_t *in, size_t n, char *out,
                    size_t cap, size_t *outlen);
 NQAPI int nqpgpdearm(const char *in, size_t n, int *kind, uint8_t *out,

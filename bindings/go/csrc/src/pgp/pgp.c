@@ -1362,6 +1362,125 @@ int nqpgpinfo(const uint8_t *key, size_t n, nqpgpk *o) {
   return NQOK;
 }
 
+/* ---- the secret part alone, and back (nqpgpstrip, nqpgpjoin) ---- */
+
+int nqpgpstrip(const uint8_t *key, size_t kn, uint8_t *out, size_t cap,
+               size_t *outlen) {
+  pcert c;
+  ppkt k;
+  pkey pk;
+  nqdw w;
+  size_t at = 0;
+  int rc, nsec = 0;
+  if (outlen != NULL) *outlen = 0;
+  if (key == NULL || outlen == NULL || (out == NULL && cap != 0))
+    return NQEARG;
+  if (kn > PGPMAX) return NQELIM;
+  /* a whole secret key, its self-signatures good, and nothing else */
+  rc = certread(key, kn, 0, &c);
+  if (rc != NQOK) return rc;
+  if (!c.prim.sec) {
+    certfree(&c);
+    return NQEARG;
+  }
+  certfree(&c);
+  nqdwini(&w);
+  while (at < kn) {
+    rc = rdpkt(key, kn, &at, &k);
+    if (rc != NQOK) break;
+    if (k.type == TSECKEY || k.type == TSECSUB) {
+      rc = keyread(&k, &pk);
+      if (rc == NQOK) {
+        pkt(&w, k.type, k.b, k.n);
+        nsec++;
+      }
+    }
+    pktfree(&k);
+    if (rc != NQOK) break;
+  }
+  if (rc == NQOK && (nsec == 0 || w.err != NQOK)) rc = w.err ? w.err : NQEDEC;
+  if (rc == NQOK) rc = giveout(&w, out, cap, outlen);
+  if (w.p != NULL) nqwipe(w.p, w.n);
+  nqdwfree(&w);
+  return rc;
+}
+
+/* the packet of the secret-only key s whose public fields are those of
+ * the public packet pub, or NULL */
+static const uint8_t *secfor(const uint8_t *s, size_t sn, const pkey *pub,
+                             int type, size_t *bn) {
+  ppkt k;
+  pkey pk;
+  size_t at = 0;
+  while (at < sn && rdpkt(s, sn, &at, &k) == NQOK) {
+    int hit = k.type == type && keyread(&k, &pk) == NQOK &&
+              pk.bodylen == pub->bodylen &&
+              memcmp(pk.body, pub->body, pub->bodylen) == 0;
+    if (hit && k.own == NULL) {
+      /* a packet read in place: its bytes are s's own */
+      *bn = k.n;
+      return k.b;
+    }
+    pktfree(&k);
+  }
+  return NULL;
+}
+
+int nqpgpjoin(const uint8_t *sec, size_t sn, const uint8_t *cert,
+              size_t cn, uint8_t *out, size_t cap, size_t *outlen) {
+  pcert c;
+  ppkt k;
+  pkey pk;
+  nqdw w;
+  size_t at = 0, bn = 0;
+  const uint8_t *b;
+  int rc = NQOK, joined = 0;
+  if (outlen != NULL) *outlen = 0;
+  if (sec == NULL || cert == NULL || outlen == NULL ||
+      (out == NULL && cap != 0))
+    return NQEARG;
+  if (sn > PGPMAX || cn > PGPMAX) return NQELIM;
+  nqdwini(&w);
+  /* the certificate's packets, each public key packet replaced by the
+   * secret one of the same public fields */
+  while (at < cn) {
+    rc = rdpkt(cert, cn, &at, &k);
+    if (rc != NQOK) break;
+    if (k.type == TPUBKEY || k.type == TPUBSUB) {
+      rc = keyread(&k, &pk);
+      b = rc == NQOK ? secfor(sec, sn, &pk,
+                              k.type == TPUBKEY ? TSECKEY : TSECSUB, &bn)
+                     : NULL;
+      if (b != NULL) {
+        pkt(&w, k.type == TPUBKEY ? TSECKEY : TSECSUB, b, bn);
+        joined += k.type == TPUBKEY;
+      } else if (rc == NQOK && k.type == TPUBKEY) {
+        rc = NQEARG; /* the secret part is of another key */
+      } else if (rc == NQOK) {
+        pkt(&w, k.type, k.b, k.n); /* a subkey with no secret given */
+      }
+    } else if (k.type != TTRUST) {
+      pkt(&w, k.type, k.b, k.n);
+    }
+    pktfree(&k);
+    if (rc != NQOK) break;
+  }
+  if (rc == NQOK && (joined != 1 || w.err != NQOK))
+    rc = w.err ? w.err : NQEARG;
+  /* the whole, read as any secret key is: self-signatures, expiry */
+  if (rc == NQOK) {
+    rc = certread(w.p, w.n, 0, &c);
+    if (rc == NQOK) {
+      if (!c.prim.sec) rc = NQEARG;
+      certfree(&c);
+    }
+  }
+  if (rc == NQOK) rc = giveout(&w, out, cap, outlen);
+  if (w.p != NULL) nqwipe(w.p, w.n);
+  nqdwfree(&w);
+  return rc;
+}
+
 /* ---- armor (section 6.2) ---- */
 
 static const char *const armlab[] = {"PGP MESSAGE", "PGP PUBLIC KEY BLOCK",

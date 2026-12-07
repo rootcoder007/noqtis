@@ -173,6 +173,31 @@ done:
   return ret;
 }
 
+/* pgp export --secret-only: the secret part of a secret key alone
+ * (nqpgpstrip), still under its passphrase, armored, owner-only */
+static int pgpexport(const char *path, const char *out, int force) {
+  uint8_t *k = NULL, *o = NULL;
+  size_t kn = 0, on = 0;
+  int rc, ret = NCUSE;
+  if (rdkey(path, 1, &k, &kn) != NCOK) return NCUSE;
+  rc = nqpgpstrip(k, kn, NULL, 0, &on);
+  if (rc == NQOK) {
+    o = (uint8_t *)malloc(on);
+    rc = o == NULL ? NQEMEM : nqpgpstrip(k, kn, o, on, &on);
+  }
+  if (rc == NQOK) {
+    ret = wrout(out, NQPGPSEC, o, on, force, 1);
+  } else if (rc == NQEARG) {
+    ncmsg("pgp", "%s is not a secret key", ncesc(path));
+  } else {
+    keywhy(path, rc, 0);
+    ret = rc == NQEVRFY ? NCBAD : NCUSE;
+  }
+  if (o != NULL) ncfree(o, on, 1);
+  ncfree(k, KEYMAX, 1);
+  return ret;
+}
+
 static int pgpshow(const char *path) {
   uint8_t *k = NULL;
   size_t kn = 0;
@@ -181,6 +206,14 @@ static int pgpshow(const char *path) {
   int rc;
   if (rdkey(path, 1, &k, &kn) != NCOK) return NCUSE;
   rc = nqpgpinfo(k, kn, &f);
+  /* a Secret Key packet (new format, type 5) that reads as no whole key:
+   * the secret part alone, from pgp export --secret-only */
+  if (rc == NQEVRFY && kn > 0 && k[0] == 0xC5) {
+    ncfree(k, KEYMAX, 1);
+    printf("kind         secret part alone (pgp export --secret-only); "
+           "noqtis gpg signs with it when its certificate is beside it\n");
+    return NCOK;
+  }
   ncfree(k, KEYMAX, 1);
   if (rc != NQOK) {
     keywhy(path, rc, 0);
@@ -419,7 +452,7 @@ int ncpgp(int argc, char **argv) {
   const char *uid = NULL, *alg = NULL, *to[NCMAXV], *sub, *pf = NULL;
   int prof = 0;
   int force = 0, help = 0, np, nto = 0, det = 0, clear = 0, binary = 0;
-  int sym = 0, so = 0;
+  int sym = 0, so = 0, seconly = 0;
   ncpw pwo = {NULL, NULL};
   ncopt o[] = {
     {'k', "key", 1, &kp, NULL},
@@ -435,6 +468,7 @@ int ncpgp(int argc, char **argv) {
     {'\0', "binary", 0, NULL, &binary},
     {'\0', "symmetric", 0, NULL, &sym},
     {'\0', "sign-only", 0, NULL, &so},
+    {'\0', "secret-only", 0, NULL, &seconly},
     {'\0', "pass-fd", 1, &pwo.fd, NULL},
     {'\0', "pass-env", 1, &pwo.env, NULL},
     {'f', "force", 0, NULL, &force}
@@ -485,6 +519,10 @@ int ncpgp(int argc, char **argv) {
     }
     return pgpgen(uid, alg, out, so, &pwo, force);
   }
+  if (strcmp(sub, "export") == 0 && np == 2 && seconly && plain &&
+      kp == NULL && cp == NULL && nto == 0 && content == NULL && !det &&
+      !clear && !binary && !sym)
+    return pgpexport(argv[1], out, force);
   if (strcmp(sub, "show") == 0 && np == 2 && plain && kp == NULL &&
       cp == NULL && nto == 0 && content == NULL && out == NULL && !det &&
       !clear && !binary && !sym)

@@ -20,6 +20,12 @@
 .Cm show
 .Ar key
 .Nm noqtis pgp
+.Cm export
+.Fl -secret-only
+.Op Fl o Ar out
+.Op Fl -force
+.Ar key
+.Nm noqtis pgp
 .Cm sign
 .Fl k Ar key
 .Op Fl -detached | Fl -clear
@@ -115,9 +121,24 @@ with OCB).
 An OpenPGP key is made here: the key files of
 .Xr noqtis-keygen 1
 are of another form and cannot be turned into one.
+.It Cm export Fl -secret-only
+Write the secret part of the secret key
+.Ar key
+alone
+.Pq Xr nqpgpstrip 3 :
+its secret packets, still under the passphrase they were under, without
+the certificate a secret key also holds.
+For an SLH-DSA key that is about 400 bytes instead of about 81 KB, small
+enough for a CI secret.
+.Xr noqtis-gpg 1
+signs with it when the key's certificate is in the same place: the
+keyring folder, or the files given with
+.Fl -keyring .
+The output is owner-only.
 .It Cm show
 Print what a key or a certificate says: its user ID, algorithms,
 fingerprints and times.
+A secret part alone is named as such.
 .It Cm sign
 Sign
 .Ar file

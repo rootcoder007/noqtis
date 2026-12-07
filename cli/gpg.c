@@ -164,19 +164,26 @@ typedef struct {
   gkey k[GMAXK];
   int n;
   int other; /* keys read that are not of a kind taken here */
+  /* secret parts alone (pgp export --secret-only), joined to their
+   * certificates once the keyring is read (ringjoin) */
+  uint8_t *so[GMAXK];
+  size_t son[GMAXK];
+  int nso;
 } gring;
 
 static void ringfree(gring *r) {
   int i;
   for (i = 0; i < r->n; i++) ncfree(r->k[i].b, r->k[i].n, r->k[i].f.secret);
+  for (i = 0; i < r->nso; i++) ncfree(r->so[i], r->son[i], 1);
   r->n = 0;
+  r->nso = 0;
 }
 
 /* the transferable keys in the binary b, one from each Public-Key or
  * Secret-Key packet to the next */
 static int ringbin(gring *r, const uint8_t *b, size_t n, const char *src) {
   size_t at = 0, st = 0, hl = 0, bl = 0;
-  int tag = 0, have = 0;
+  int tag = 0, have = 0, sttag = 0;
   for (;;) {
     int end = at >= n;
     if (!end && pkthdr(b, n, at, &tag, &hl, &bl) != NQOK) {
@@ -200,17 +207,60 @@ static int ringbin(gring *r, const uint8_t *b, size_t n, const char *src) {
           k->f = f;
           k->used = 0;
           r->n++;
+        } else if (sttag == 5 && r->nso < GMAXK &&
+                   (r->so[r->nso] = (uint8_t *)malloc(at - st)) != NULL) {
+          /* a secret part alone, maybe: kept for ringjoin */
+          memcpy(r->so[r->nso], b + st, at - st);
+          r->son[r->nso++] = at - st;
         } else {
           r->other++;
         }
       }
       if (end) break;
       st = at;
+      sttag = tag;
       have = 1;
     }
     at += hl + bl;
   }
   return NCOK;
+}
+
+/* each secret part alone joined to the certificate it belongs to
+ * (nqpgpjoin), which it then replaces: the whole secret key again */
+static void ringjoin(gring *r) {
+  int i, j;
+  for (i = 0; i < r->nso; i++) {
+    int done = 0;
+    for (j = 0; j < r->n && !done; j++) {
+      uint8_t *o;
+      size_t on = 0;
+      nqpgpk f;
+      if (r->k[j].f.secret ||
+          nqpgpjoin(r->so[i], r->son[i], r->k[j].b, r->k[j].n, NULL, 0,
+                    &on) != NQOK)
+        continue;
+      o = (uint8_t *)malloc(on);
+      if (o == NULL) continue;
+      if (nqpgpjoin(r->so[i], r->son[i], r->k[j].b, r->k[j].n, o, on,
+                    &on) != NQOK ||
+          nqpgpinfo(o, on, &f) != NQOK) {
+        ncfree(o, on, 1);
+        continue;
+      }
+      ncfree(r->k[j].b, r->k[j].n, 0);
+      r->k[j].b = o;
+      r->k[j].n = on;
+      r->k[j].f = f;
+      done = 1;
+    }
+    if (!done) {
+      ncmsg(gme, "a secret key there was exported with --secret-only, and "
+            "its certificate is not beside it: put the certificate (its "
+            ".pub, or the keyring it is in) in the same place");
+      r->other++;
+    }
+  }
 }
 
 static int ringfile(gring *r, const char *path) {
@@ -1387,6 +1437,7 @@ int ncgpgrun(int argc, char **argv, int isv) {
   } else if (ringdir(r) != NCOK) {
     goto done;
   }
+  ringjoin(r);
   if (s.vrfy) {
     if (np < 1 || np > 2) {
       ncmsg(s.me, "--verify takes a signature and, for a detached one, the "

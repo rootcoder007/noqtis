@@ -401,6 +401,26 @@ ok 1 "the temporary folder removed after a failure" test -e \
   "$(cat rpmlog.dir)"
 unset RPMLOG
 
+# the secret part alone (pgp export --secret-only): small, joined to its
+# certificate in the keyring folder, refused without it
+mkdir -p so so2
+chmod 700 so so2
+ok 0 "pgp export --secret-only" "$nq" pgp export --secret-only home/b -o so/b
+ok 0 "pgp show, a secret part alone" "$nq" pgp show so/b
+has "$w/out" "secret part alone" "pgp show names a secret part alone"
+[ "$(wc -c < so/b)" -lt 2048 ] || { bad=$((bad + 1)); echo "FAIL secret part: $(wc -c < so/b) bytes" >&2; }
+n=$((n + 1))
+cp home/b.pub so/b.pub
+ok 0 "gpg, a secret part and its certificate" "$nq" gpg --homedir "$w/so" \
+  -u "$fb" -ab -o so.asc Release
+ok 0 "gpgv of what it signed" "$nq" gpgv --keyring home/b.pub so.asc Release
+cp so/b so2/b
+ok 2 "gpg, a secret part alone" "$nq" gpg --homedir "$w/so2" -u "$fb" -ab \
+  -o so2.asc Release
+has "$w/err" "its certificate is not beside it" "the missing certificate is named"
+ok 2 "pgp export --secret-only of a certificate" "$nq" pgp export \
+  --secret-only home/b.pub -o so/x
+
 # git, through gpg.program
 if command -v git >/dev/null 2>&1; then
   git init -q g && cd g || exit 2
