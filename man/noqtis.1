@@ -77,6 +77,19 @@ See
 OpenPGP keys, signatures and encrypted messages.
 See
 .Xr noqtis-pgp 1 .
+.It Cm gpg , Cm gpgv
+gpg's and gpgv's command line, for git, apt and rpm, over the keys of
+.Cm pgp .
+See
+.Xr noqtis-gpg 1 .
+.It Cm apt
+Sign an apt repository with several keys; make apt check it.
+See
+.Xr noqtis-apt 1 .
+.It Cm rpm
+Sign rpm packages and a repository's repomd.xml.
+See
+.Xr noqtis-rpm 1 .
 .It Cm token
 Keys on a PKCS #11 token: list, make, sign, decapsulate.
 See
@@ -623,6 +636,7 @@ results: FAILED (1 of 23 checks failed)
 .Ed
 .Sh SEE ALSO
 .Xr noqtis-algs 1 ,
+.Xr noqtis-apt 1 ,
 .Xr noqtis-armor 1 ,
 .Xr noqtis-box 1 ,
 .Xr noqtis-cert 1 ,
@@ -642,6 +656,7 @@ results: FAILED (1 of 23 checks failed)
 .Xr noqtis-expire 1 ,
 .Xr noqtis-export 1 ,
 .Xr noqtis-get 1 ,
+.Xr noqtis-gpg 1 ,
 .Xr noqtis-hash 1 ,
 .Xr noqtis-idcard 1 ,
 .Xr noqtis-inspect 1 ,
@@ -655,6 +670,7 @@ results: FAILED (1 of 23 checks failed)
 .Xr noqtis-reveal 1 ,
 .Xr noqtis-revoke 1 ,
 .Xr noqtis-rotate 1 ,
+.Xr noqtis-rpm 1 ,
 .Xr noqtis-schema 1 ,
 .Xr noqtis-seal 1 ,
 .Xr noqtis-selftest 1 ,

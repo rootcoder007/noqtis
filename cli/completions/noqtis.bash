@@ -23,7 +23,7 @@ _noqtis() {
   cur=${COMP_WORDS[COMP_CWORD]}
   prev=${COMP_WORDS[COMP_CWORD-1]}
   if [ "$COMP_CWORD" -eq 1 ]; then
-    COMPREPLY=($(compgen -W "keygen passwd sign verify enc dec box unbox keys cert smime pgp token armor dearmor hash seal check
+    COMPREPLY=($(compgen -W "keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token armor dearmor hash seal check
       prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest update version -V
       --version" -- "$cur"))
     return
@@ -76,6 +76,9 @@ _noqtis() {
     keys) opts="list find add certify addcert trust export bundle import fetch rm path --store --url -n --name -e --email --card -k --key -o --out --pass-fd --pass-env -f --force" ;;
     cert) opts="-k --key -n --name -e --email --days --issuer --kem --show -o --out --pass-fd --pass-env -f --force" ;;
     token) opts="list keys keygen pub sign dec -m --module --slot -n --label --id -a --alg -c --ctx -o --out --pin-fd --pin-env -f --force" ;;
+    gpg | gpgv) opts="-u --local-user --default-key -b --detach-sign -s --sign --clearsign --clear-sign -a --armor --no-armor --verify -o --output --status-fd --keyid-format --pinentry-mode --passphrase-fd --passphrase-file --homedir --keyring --trust-model --digest-algo --signatures --yes -q --quiet -v --verbose --batch --no-tty --no-verbose --no-secmem-warning --no-permission-warning --no-greeting --no-auto-check-trustdb --no-default-keyring --ignore-time-conflict --version --dump-options" ;;
+    apt) opts="sign hook install remove -k --key --homedir --passphrase-fd --link --conf" ;;
+    rpm) opts="sign -k --key --homedir --passphrase-fd" ;;
     pgp) opts="keygen show sign verify encrypt decrypt -k --key -n --name -a --alg --cert --to --content --detached --clear --binary --symmetric --sign-only -o --out --pass-fd --pass-env -f --force" ;;
     smime) opts="sign verify encrypt decrypt -k --key --cert --anchor --to --content --detached --der --text --entity -o --out --pass-fd --pass-env -f --force" ;;
     armor) opts="-l --label -o --out -f --force" ;;

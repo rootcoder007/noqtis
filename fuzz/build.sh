@@ -30,7 +30,9 @@
 # with a piece-size byte first; fpxy from replies to CONNECT, proxy URLs
 # and no-proxy lists (fuzz/corpus/fpxy); farm, fcms, fpgp
 # and fkst from armors, certificates, messages and bundles the Python
-# package makes (fuzz/seed.py). fdiff's corpus
+# package makes (fuzz/seed.py); fpq87 and fgpg from an ML-DSA-87+Ed448
+# key of noqtis pgp, its signatures of every kind and gpg command lines.
+# fdiff's corpus
 # also keeps inputs found by fuzzing that reach new coverage; to add more,
 # fuzz with fuzz/run.sh, then keep only what is new:
 #   build-fuzz/fdiff -merge=1 fuzz/corpus/fdiff build-fuzz/run/fdiff/corpus
@@ -88,7 +90,7 @@ for f in "$top"/fuzz/f*.c; do
   t=$(basename "$f" .c)
   $CC $CFLAGS -std=c11 -DNQTEST -I"$top/include" -I"$top/src" -I"$top/cli" \
     -I"$top/fuzz" -c "$f" -o "$obj/$t.o"
-  if [ "$t" = fcli ]; then
+  if [ "$t" = fcli ] || [ "$t" = fgpg ]; then
     $LD $LDFLAGS "$obj/$t.o" "$obj"/clif/*.o "$obj/libnqd.a" "$obj/libnq.a" \
       -pthread -lm -ldl \
       $LIB_FUZZING_ENGINE -o "$out/$t"

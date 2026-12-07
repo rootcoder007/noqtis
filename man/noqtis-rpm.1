@@ -1,0 +1,136 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-RPM 1
+.Os
+.Sh NAME
+.Nm noqtis-rpm
+.Nd sign rpm packages and repositories with post-quantum keys
+.Sh SYNOPSIS
+.Nm noqtis rpm
+.Cm sign
+.Fl k Ar key
+.Op Fl k Ar key ...
+.Op Fl -homedir Ar dir
+.Op Fl -passphrase-fd Ar n
+.Ar file.rpm | repo ...
+.Sh DESCRIPTION
+.Cm sign
+adds to each
+.Ar file.rpm
+a version 6 OpenPGP signature of every
+.Fl k
+key, through
+.Ql rpmsign --rpmv6 --addsign
+with
+.Xr noqtis-gpg 1
+as rpm's
+.Li %__gpg
+(rpm 6 and later; rpmsign must be installed).
+For a folder
+.Ar repo
+it signs
+.Pa repo/repodata/repomd.xml ,
+as createrepo_c left it, into
+.Pa repomd.xml.asc :
+one armored file holding a signature of every key, then checked with
+.Ql noqtis gpgv --signatures Ar n .
+Keys are named as for
+.Xr noqtis-apt 1 :
+every
+.Fl k
+a key file of
+.Xr noqtis-pgp 1 ,
+or every one a name in the keyring folder.
+They go into rpm's macros with
+.Ql %
+doubled, so rpm expands nothing in them; a key file whose name holds
+spaces, quotes, backslashes or control characters is refused.
+The passphrase of
+.Fl -passphrase-fd
+(one for every key) reaches
+.Nm noqtis gpg
+through a pipe rpmsign passes on, never the environment.
+rpm runs
+.Nm noqtis gpg
+through a link in a private temporary folder under
+.Pa /tmp ,
+removed when the command ends, whether it succeeded or not.
+.Ss What Fedora does with them
+Tested with Fedora 45: rpm 6.1.0 on rpm-sequoia 1.10.3, dnf5 5.4.9,
+librepo 1.22.1, sqv 1.5.0
+.Pq Pa tests/interop/pqrepo.sh .
+.Bl -bullet
+.It
+rpm verifies the version 6 ML-DSA-87+Ed448 and SLH-DSA-SHAKE package
+signatures
+.Pq Ql rpm -K , No and dnf with Li gpgcheck=1
+once the certificates are imported
+.Pq Ql rpmkeys --import repo.asc ;
+it refuses a package changed after signing, one signed by other keys,
+and one not signed.
+It takes a package that one of the two keys signed: rpm asks for one
+good signature, and cannot be told to ask for two.
+.It
+dnf's
+.Li repo_gpgcheck=1
+cannot be used with these keys: librepo 1.22.1 refuses a
+.Pa repomd.xml.asc
+of more than one signature
+.Pq Dq Expected a bare OpenPGP signature, but it's followed by a Signature Packet
+and calls every version 6 signature bad, also one of an Ed25519 key
+made by Sequoia's own
+.Ql sq ,
+while version 4 RSA signatures pass.
+.It
+.Ql sqv --signatures 2
+checks
+.Pa repomd.xml.asc
+as it should: both keys' signatures taken; one missing, one bad, a
+changed
+.Pa repomd.xml
+or other keys refused.
+So does
+.Ql noqtis gpgv
+with the two certificates as its keyring.
+.El
+.Pp
+Until librepo reads version 6 signatures, a dnf repository is set with
+.Li gpgcheck=1
+and
+.Li repo_gpgcheck=0 :
+every package is checked by rpm, and
+.Pa repomd.xml.asc
+is there for mirrors and auditors to check with
+.Ql sqv --signatures 2 .
+.Sh EXIT STATUS
+0 on success; 2 on a usage, file or key error, when rpmsign fails, and
+when a written
+.Pa repomd.xml.asc
+does not verify.
+.Sh EXAMPLES
+.Bd -literal
+$ noqtis rpm sign -k ~/keys/mldsa -k ~/keys/slh *.rpm
+$ createrepo_c repo && noqtis rpm sign -k ~/keys/mldsa -k ~/keys/slh repo
+$ cat ~/keys/mldsa.pub ~/keys/slh.pub > repo/repo.asc
+.Ed
+.Pp
+On a Fedora machine:
+.Bd -literal
+# cat > /etc/yum.repos.d/repo.repo <<EOF
+[repo]
+name=repo
+baseurl=https://repo.example.org/repo/
+gpgcheck=1
+repo_gpgcheck=0
+gpgkey=https://repo.example.org/repo/repo.asc
+EOF
+# dnf install foo
+$ sqv --signatures 2 --keyring repo.asc repomd.xml.asc repomd.xml
+.Ed
+.Sh SEE ALSO
+.Xr noqtis 1 ,
+.Xr noqtis-apt 1 ,
+.Xr noqtis-gpg 1 ,
+.Xr noqtis-pgp 1 ,
+.Xr rpmsign 8

@@ -1,0 +1,1517 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
+/*
+ * noqtis gpg and noqtis gpgv: the part of gpg's and gpgv's command line
+ * that git, apt, apt-ftparchive and reprepro scripts, rpm and people at
+ * a shell use, over the version 6 OpenPGP keys of `noqtis pgp`. Run as
+ * gpg or gpgv (a link of that name) it takes the same arguments. Every
+ * option it does not know is refused by name, never passed over.
+ *
+ * Keys come from a keyring folder (--homedir, $NOQTIS_PGP_HOME or
+ * ~/.noqtis/pgp: every file in it, armored or binary, each holding one
+ * or more keys or certificates) or from --keyring files. Signing with
+ * several -u keys writes every signature into one output. A
+ * verification passes when the signatures of at least --signatures
+ * keys of the keyring verify (by default all of them) and none of the
+ * keyring's keys has a signature that does not; the [GNUPG:] status
+ * lines are gpg's (doc/DETAILS of GnuPG).
+ */
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L /* setenv */
+#endif
+#include "cli.h"
+
+#include <ctype.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <dirent.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
+
+#define KMAX ((size_t)1 << 18) /* one key or certificate */
+#define GMAXK 64               /* keys in a keyring */
+#define GMAXS 32               /* signatures in one file */
+
+static const char *gme = "gpg"; /* the name messages go under */
+
+/* No core file, and on Linux no reading of this process's memory by
+ * another of the same user (/proc/<pid>/mem, environ, a debugger): it
+ * holds secret keys and passphrases. A program it runs starts afresh. */
+void ncnocore(void) {
+#ifndef _WIN32
+  struct rlimit l;
+  l.rlim_cur = 0;
+  l.rlim_max = 0;
+  (void)setrlimit(RLIMIT_CORE, &l);
+#endif
+#ifdef __linux__
+  (void)prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+#endif
+}
+
+/* ---- packets ---- */
+
+/* the header of the packet at p[at]: its tag, the header's length and
+ * the body's; NQEDEC when it is not a packet whole within n (partial
+ * lengths are not taken: no key or signature has them) */
+static int pkthdr(const uint8_t *p, size_t n, size_t at, int *tag,
+                  size_t *hl, size_t *bl) {
+  uint8_t c;
+  size_t r = n - at;
+  if (at >= n || (p[at] & 0x80) == 0) return NQEDEC;
+  c = p[at];
+  if (c & 0x40) { /* new format */
+    *tag = c & 0x3f;
+    if (r < 2) return NQEDEC;
+    if (p[at + 1] < 192) {
+      *hl = 2;
+      *bl = p[at + 1];
+    } else if (p[at + 1] < 224) {
+      if (r < 3) return NQEDEC;
+      *hl = 3;
+      *bl = (((size_t)p[at + 1] - 192) << 8) + p[at + 2] + 192;
+    } else if (p[at + 1] == 255) {
+      if (r < 6) return NQEDEC;
+      *hl = 6;
+      *bl = ((size_t)p[at + 2] << 24) | ((size_t)p[at + 3] << 16) |
+            ((size_t)p[at + 4] << 8) | p[at + 5];
+    } else {
+      return NQEDEC; /* partial */
+    }
+  } else { /* old format */
+    int lt = c & 3, i, k = lt == 0 ? 1 : lt == 1 ? 2 : 4;
+    *tag = (c >> 2) & 0x0f;
+    if (lt == 3 || r < (size_t)k + 1) return NQEDEC;
+    *hl = (size_t)k + 1;
+    *bl = 0;
+    for (i = 0; i < k; i++) *bl = (*bl << 8) | p[at + 1 + (size_t)i];
+  }
+  if (*bl > r - *hl) return NQEDEC;
+  return NQOK;
+}
+
+/* the armor blocks labelled "-----BEGIN PGP <label>" in t (n bytes)
+ * turned to binary and appended to *o (a buffer of cap, grown); the
+ * count of blocks, or -1 on a block that does not decode */
+static int dearmall(const char *t, size_t n, const char *label,
+                    uint8_t **o, size_t *on, size_t *cap) {
+  char beg[64], end[64];
+  size_t bl, i = 0;
+  int cnt = 0, kind;
+  snprintf(beg, sizeof beg, "-----BEGIN PGP %s-----", label);
+  snprintf(end, sizeof end, "-----END PGP %s-----", label);
+  bl = strlen(beg);
+  while (i + bl <= n) {
+    const char *b = NULL, *e = NULL;
+    size_t j, en = strlen(end), len, got = 0;
+    for (j = i; j + bl <= n; j++)
+      if ((j == 0 || t[j - 1] == '\n') && memcmp(t + j, beg, bl) == 0) {
+        b = t + j;
+        break;
+      }
+    if (b == NULL) break;
+    for (j = (size_t)(b - t) + bl; j + en <= n; j++)
+      if (t[j - 1] == '\n' && memcmp(t + j, end, en) == 0) {
+        e = t + j + en;
+        break;
+      }
+    if (e == NULL) return -1;
+    len = (size_t)(e - b);
+    if (*on + len > *cap) {
+      /* grown by a fresh buffer, the old one wiped: a private key block
+       * decodes to secret key material, which realloc would leave
+       * behind in the heap */
+      size_t nc = *on + len + 4096;
+      uint8_t *nb = (uint8_t *)malloc(nc);
+      if (nb == NULL) return -1;
+      if (*o != NULL) {
+        memcpy(nb, *o, *on);
+        ncfree(*o, *cap, 1);
+      }
+      *o = nb;
+      *cap = nc;
+    }
+    if (nqpgpdearm(b, len, &kind, *o + *on, *cap - *on, &got) != NQOK)
+      return -1;
+    *on += got;
+    cnt++;
+    i = (size_t)(e - t);
+  }
+  return cnt;
+}
+
+/* ---- keyrings ---- */
+
+typedef struct {
+  uint8_t *b; /* the transferable key, binary */
+  size_t n;
+  nqpgpk f;
+  int used; /* signed (verify) */
+} gkey;
+
+typedef struct {
+  gkey k[GMAXK];
+  int n;
+  int other; /* keys read that are not of a kind taken here */
+} gring;
+
+static void ringfree(gring *r) {
+  int i;
+  for (i = 0; i < r->n; i++) ncfree(r->k[i].b, r->k[i].n, r->k[i].f.secret);
+  r->n = 0;
+}
+
+/* the transferable keys in the binary b, one from each Public-Key or
+ * Secret-Key packet to the next */
+static int ringbin(gring *r, const uint8_t *b, size_t n, const char *src) {
+  size_t at = 0, st = 0, hl, bl;
+  int tag, have = 0;
+  for (;;) {
+    int end = at >= n;
+    if (!end && pkthdr(b, n, at, &tag, &hl, &bl) != NQOK) {
+      ncmsg(gme, "%s: not OpenPGP keys", ncesc(src));
+      return NCUSE;
+    }
+    if (end || tag == 5 || tag == 6) {
+      if (have) {
+        nqpgpk f;
+        if (nqpgpinfo(b + st, at - st, &f) == NQOK) {
+          gkey *k;
+          if (r->n == GMAXK) {
+            ncmsg(gme, "more than %d keys in the keyring", GMAXK);
+            return NCUSE;
+          }
+          k = &r->k[r->n];
+          k->b = (uint8_t *)malloc(at - st);
+          if (k->b == NULL) return nclib(gme, "memory", NQEMEM);
+          memcpy(k->b, b + st, at - st);
+          k->n = at - st;
+          k->f = f;
+          k->used = 0;
+          r->n++;
+        } else {
+          r->other++;
+        }
+      }
+      if (end) break;
+      st = at;
+      have = 1;
+    }
+    at += hl + bl;
+  }
+  return NCOK;
+}
+
+static int ringfile(gring *r, const char *path) {
+  uint8_t *b = NULL, *o = NULL;
+  size_t bn = 0, on = 0, cap = 0;
+  int rc, c1, c2;
+  if (ncrdx(path, 1, NCRDMAX, &b, &bn) != NQOK) {
+    ncmsg(gme, "cannot read the keyring %s%s", ncesc(path), ncwhy());
+    return NCUSE;
+  }
+  c1 = dearmall((const char *)b, bn, "PUBLIC KEY BLOCK", &o, &on, &cap);
+  c2 = c1 < 0 ? -1
+              : dearmall((const char *)b, bn, "PRIVATE KEY BLOCK", &o, &on,
+                         &cap);
+  if (c1 < 0 || c2 < 0) {
+    ncmsg(gme, "%s: an armored key there does not decode", ncesc(path));
+    rc = NCUSE;
+  } else if (c1 + c2 > 0) {
+    rc = ringbin(r, o, on, path);
+  } else {
+    rc = bn == 0 ? NCOK : ringbin(r, b, bn, path);
+  }
+  ncfree(b, bn, 1);
+  if (o != NULL) ncfree(o, cap, 1);
+  return rc;
+}
+
+/* a/b into o: 0, or -1 when it does not fit */
+static int join(char *o, size_t cap, const char *a, const char *b) {
+  size_t x = strlen(a), y = strlen(b);
+  if (x + y + 2 > cap) return -1;
+  memcpy(o, a, x);
+  o[x] = '/';
+  memcpy(o + x + 1, b, y + 1);
+  return 0;
+}
+
+static const char *homeopt;
+static char homebuf[4200];
+
+static const char *home(void) {
+  const char *h;
+  if (homeopt != NULL) return homeopt;
+  h = getenv("NOQTIS_PGP_HOME");
+  if (h != NULL && *h != '\0') return h;
+#ifdef _WIN32
+  h = getenv("USERPROFILE");
+#else
+  h = getenv("HOME");
+#endif
+  if (h == NULL) return NULL;
+  return join(homebuf, sizeof homebuf, h, ".noqtis/pgp") == 0 ? homebuf
+                                                               : NULL;
+}
+
+/* every file in the keyring folder */
+static int ringdir(gring *r) {
+  const char *d = home();
+#ifdef _WIN32
+  (void)r;
+  ncmsg(gme, "on Windows give the keys with --keyring <file>; the "
+        "keyring folder %s is not read", d != NULL ? d : "");
+  return NCUSE;
+#else
+  DIR *dp;
+  struct dirent *e;
+  char p[4400];
+  struct stat st;
+  int rc = NCOK;
+  if (d == NULL) {
+    ncmsg(gme, "no keyring: set --homedir, NOQTIS_PGP_HOME or HOME");
+    return NCUSE;
+  }
+  dp = opendir(d);
+  if (dp == NULL) return NCOK; /* no folder: no keys */
+  while (rc == NCOK && (e = readdir(dp)) != NULL) {
+    if (e->d_name[0] == '.') continue;
+    if (join(p, sizeof p, d, e->d_name) != 0) continue;
+    if (stat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+    rc = ringfile(r, p);
+  }
+  closedir(dp);
+  return rc;
+#endif
+}
+
+/* --keyring f: a name without a slash is in the keyring folder, as gpg
+ * has it */
+static int ringopt(gring *r, const char *f) {
+  char p[4400];
+  const char *d;
+  if (strchr(f, '/') != NULL
+#ifdef _WIN32
+      || strchr(f, '\\') != NULL
+#endif
+      || (d = home()) == NULL)
+    return ringfile(r, f);
+  if (join(p, sizeof p, d, f) != 0) return ringfile(r, f);
+  return ringfile(r, p);
+}
+
+/* ---- names of keys ---- */
+
+static void hex(const uint8_t *b, size_t n, char *o) {
+  nchexe(b, n, o);
+  o[2 * n] = '\0';
+}
+
+/* the key ID of a status line: RFC 9580's (the first 8 bytes of the
+ * version 6 fingerprint), but in gpgv mode bytes 13 to 20, the 16 hex
+ * digits apt compares a long key ID with (it reads a fingerprint as a
+ * 40-digit version 4 one) */
+static int gpgvmode;
+static void keyid(const uint8_t fp[32], char o[17]) {
+  hex(fp + (gpgvmode ? 12 : 0), 8, o);
+}
+
+static int same(const char *a, const char *b) {
+  for (; *a != '\0' && *b != '\0'; a++, b++)
+    if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+  return *a == *b;
+}
+
+static const char *algn(int a) {
+  switch (a) {
+  case NQPGPED25519:
+    return "Ed25519";
+  case NQPGPMLDSA65:
+    return "ML-DSA-65+Ed25519";
+  case NQPGPMLDSA87:
+    return "ML-DSA-87+Ed448";
+  case NQPGPSLH128S:
+    return "SLH-DSA-SHAKE-128s";
+  case NQPGPSLH128F:
+    return "SLH-DSA-SHAKE-128f";
+  case NQPGPSLH256S:
+    return "SLH-DSA-SHAKE-256s";
+  default:
+    return "an algorithm not taken here";
+  }
+}
+
+/* the key spec names k: a fingerprint or a key ID in hex (0x and a
+ * trailing ! allowed), else a part of the user ID, case ignored */
+static int named(const gkey *k, const char *spec) {
+  char fp[65], s[80];
+  size_t n, i;
+  if (spec[0] == '0' && (spec[1] == 'x' || spec[1] == 'X')) spec += 2;
+  n = strlen(spec);
+  if (n > 0 && spec[n - 1] == '!') n--;
+  if (n < sizeof s && (n == 16 || n == 64)) {
+    for (i = 0; i < n && isxdigit((unsigned char)spec[i]); i++)
+      s[i] = (char)tolower((unsigned char)spec[i]);
+    if (i == n) {
+      hex(k->f.fp, 32, fp);
+      return memcmp(fp, s, n) == 0;
+    }
+  }
+  for (i = 0; k->f.uid[i] != '\0'; i++) {
+    size_t j;
+    for (j = 0; spec[j] != '\0' && k->f.uid[i + j] != '\0' &&
+                tolower((unsigned char)k->f.uid[i + j]) ==
+                    tolower((unsigned char)spec[j]);
+         j++)
+      ;
+    if (spec[j] == '\0' && j > 0) return 1;
+  }
+  return 0;
+}
+
+/* the one secret key spec names */
+static int findsec(const gring *r, const char *spec) {
+  int i, at = -1;
+  for (i = 0; i < r->n; i++) {
+    if (!r->k[i].f.secret || !named(&r->k[i], spec)) continue;
+    if (at >= 0 && memcmp(r->k[at].f.fp, r->k[i].f.fp, 32) != 0) {
+      ncmsg(gme, "\"%s\" names more than one secret key: give its "
+            "fingerprint", ncesc(spec));
+      return -2;
+    }
+    at = i;
+  }
+  if (at < 0)
+    ncmsg(gme, "no secret key \"%s\" in the keyring%s", ncesc(spec),
+          r->other > 0 ? " (keys of versions or algorithms not taken here "
+                         "were passed over)" : "");
+  return at;
+}
+
+/* ---- status lines ---- */
+
+static int sfd = -1;
+
+static void st(const char *fmt, ...) {
+  char b[1024];
+  int n;
+  va_list ap;
+  if (sfd < 0) return;
+  memcpy(b, "[GNUPG:] ", 9);
+  va_start(ap, fmt);
+  n = vsnprintf(b + 9, sizeof b - 10, fmt, ap);
+  va_end(ap);
+  if (n < 0) return;
+  n += 9;
+  if (n > (int)sizeof b - 2) n = (int)sizeof b - 2;
+  b[n++] = '\n';
+  fflush(stdout);
+  fflush(stderr);
+#ifdef _WIN32
+  (void)_write(sfd, b, (unsigned)n);
+#else
+  {
+    int w = 0;
+    while (w < n) {
+      ssize_t k = write(sfd, b + w, (size_t)(n - w));
+      if (k <= 0) break;
+      w += (int)k;
+    }
+  }
+#endif
+}
+
+/* a user ID for a status line: % and control characters escaped as gpg
+ * does (%XX) */
+static void stuid(const char *u, char *o, size_t cap) {
+  size_t j = 0;
+  for (; *u != '\0' && j + 4 < cap; u++) {
+    unsigned char c = (unsigned char)*u;
+    if (c < 0x20 || c == '%' || c == 0x7f) {
+      snprintf(o + j, cap - j, "%%%02X", c);
+      j += 3;
+    } else {
+      o[j++] = (char)c;
+    }
+  }
+  o[j] = '\0';
+}
+
+/* ---- signing ---- */
+
+/* the signatures of the nk keys over msg in one output: detached (the
+ * signature packets one after the other), cleartext (the text and one
+ * armor holding them all) or, of one key, a signed message */
+static int gsign(const gring *r, const int *ks, int nk, const uint8_t *pw,
+                 size_t pn, const uint8_t *msg, size_t n, int mode,
+                 int armor, uint8_t **out, size_t *outn) {
+  uint8_t *all = NULL, *o = NULL;
+  /* one signature (SLH-DSA-SHAKE-256s, the largest, is under 30 KB) and
+   * for a cleartext or signed message the text, every line of it at
+   * most doubled by its dash escape */
+  size_t an = 0, acap = 0, on = 0,
+         cap = (mode == NQPGPDETACHED ? 0 : 2 * n) + ((size_t)1 << 17);
+  char *text = NULL;
+  size_t tn = 0;
+  int i, rc, ret = NCUSE, kind = 0;
+  o = (uint8_t *)malloc(cap);
+  if (o == NULL) return nclib(gme, "memory", NQEMEM);
+  for (i = 0; i < nk; i++) {
+    const gkey *k = &r->k[ks[i]];
+    char fp[65];
+    hex(k->f.fp, 32, fp);
+    st("KEY_CONSIDERED %s 0", fp);
+    st("BEGIN_SIGNING H10");
+    rc = nqpgpsign(k->b, k->n, pw, pn, msg, n, mode, ncnow(), o, cap, &on);
+    if (rc != NQOK) {
+      if (rc == NQEARG && k->f.locked && pw == NULL)
+        ncmsg(gme, "the key %s is under a passphrase: give it with "
+              "--passphrase-fd, --passphrase-file or NOQTIS_PGP_PASS", fp);
+      else if (rc == NQEVRFY && k->f.locked)
+        ncmsg(gme, "the passphrase does not open the key %s", fp);
+      else if (rc == NQEARG && mode == NQPGPCLEAR)
+        ncmsg(gme, "--clearsign signs UTF-8 text; this is not");
+      else
+        nclib(gme, "signing", rc);
+      goto done;
+    }
+    st("SIG_CREATED %c %d 10 %02x %lld %s",
+       mode == NQPGPDETACHED ? 'D' : mode == NQPGPCLEAR ? 'C' : 'S',
+       k->f.alg, mode == NQPGPCLEAR ? 1 : 0, (long long)ncnow(), fp);
+    if (mode == NQPGPINLINE) break;
+    if (mode == NQPGPCLEAR) {
+      /* the text up to the armored signature, the same every time */
+      static const char sb[] = "-----BEGIN PGP SIGNATURE-----";
+      size_t j;
+      for (j = 0; j + sizeof sb - 1 <= on; j++)
+        if ((j == 0 || o[j - 1] == '\n') &&
+            memcmp(o + j, sb, sizeof sb - 1) == 0)
+          break;
+      if (text == NULL) {
+        text = (char *)malloc(j + 1);
+        if (text == NULL) {
+          nclib(gme, "memory", NQEMEM);
+          goto done;
+        }
+        memcpy(text, o, j);
+        tn = j;
+      }
+      if (dearmall((const char *)o + j, on - j, "SIGNATURE", &all, &an,
+                   &acap) != 1) {
+        nclib(gme, "signing", NQEDEC);
+        goto done;
+      }
+    } else {
+      if (an + on > acap) {
+        uint8_t *nb = (uint8_t *)realloc(all, an + on);
+        if (nb == NULL) {
+          nclib(gme, "memory", NQEMEM);
+          goto done;
+        }
+        all = nb;
+        acap = an + on;
+      }
+      memcpy(all + an, o, on);
+      an += on;
+    }
+  }
+  if (mode == NQPGPINLINE) {
+    all = o;
+    an = on;
+    o = NULL;
+    kind = armor ? NQPGPMSG : 0;
+  } else {
+    kind = mode == NQPGPCLEAR || armor ? NQPGPSIG : 0;
+  }
+  if (kind != 0) {
+    size_t arn = 0;
+    char *a;
+    if (nqpgparm(kind, all, an, NULL, 0, &arn) != NQOK) goto done;
+    a = (char *)malloc(tn + arn);
+    if (a == NULL) {
+      nclib(gme, "memory", NQEMEM);
+      goto done;
+    }
+    if (tn > 0) memcpy(a, text, tn);
+    if (nqpgparm(kind, all, an, a + tn, arn, &arn) != NQOK) {
+      free(a);
+      goto done;
+    }
+    *out = (uint8_t *)a;
+    *outn = tn + arn;
+  } else {
+    *out = all;
+    *outn = an;
+    all = NULL;
+  }
+  ret = NCOK;
+done:
+  free(all);
+  free(o);
+  free(text);
+  return ret;
+}
+
+/* ---- verifying ---- */
+
+/* what a signature packet says of itself (version 4 or 6) */
+typedef struct {
+  int ver, type, pk, h;
+  uint32_t created;
+  int hasfp, haskid;
+  uint8_t fp[32], kid[8];
+} gsig;
+
+static void subs(const uint8_t *p, size_t n, gsig *s) {
+  size_t i = 0;
+  while (i < n) {
+    size_t l;
+    int t;
+    if (p[i] < 192) {
+      l = p[i];
+      i += 1;
+    } else if (p[i] < 255) {
+      if (i + 1 >= n) return;
+      l = (((size_t)p[i] - 192) << 8) + p[i + 1] + 192;
+      i += 2;
+    } else {
+      if (i + 4 >= n) return;
+      l = ((size_t)p[i + 1] << 24) | ((size_t)p[i + 2] << 16) |
+          ((size_t)p[i + 3] << 8) | p[i + 4];
+      i += 5;
+    }
+    if (l == 0 || l > n - i) return;
+    t = p[i] & 0x7f;
+    if (t == 2 && l == 5)
+      s->created = ((uint32_t)p[i + 1] << 24) | ((uint32_t)p[i + 2] << 16) |
+                   ((uint32_t)p[i + 3] << 8) | p[i + 4];
+    if (t == 16 && l == 9) {
+      memcpy(s->kid, p + i + 1, 8);
+      s->haskid = 1;
+    }
+    if (t == 33 && l >= 2 && (p[i + 1] == 6 ? l == 34 : l == 22)) {
+      memset(s->fp, 0, sizeof s->fp);
+      memcpy(s->fp, p + i + 2, l - 2);
+      s->hasfp = p[i + 1];
+    }
+    i += l;
+  }
+}
+
+static int sigparse(const uint8_t *b, size_t n, gsig *s) {
+  size_t hn, un, at;
+  memset(s, 0, sizeof *s);
+  if (n < 4) return NQEDEC;
+  s->ver = b[0];
+  s->type = b[1];
+  s->pk = b[2];
+  s->h = b[3];
+  if (s->ver == 6) {
+    if (n < 8) return NQEDEC;
+    hn = ((size_t)b[4] << 24) | ((size_t)b[5] << 16) | ((size_t)b[6] << 8) |
+         b[7];
+    at = 8;
+  } else if (s->ver == 4) {
+    if (n < 6) return NQEDEC;
+    hn = ((size_t)b[4] << 8) | b[5];
+    at = 6;
+  } else {
+    return NQENOSUP;
+  }
+  if (hn > n - at) return NQEDEC;
+  subs(b + at, hn, s);
+  at += hn;
+  if (s->ver == 6) {
+    if (n - at < 4) return NQEDEC;
+    un = ((size_t)b[at] << 24) | ((size_t)b[at + 1] << 16) |
+         ((size_t)b[at + 2] << 8) | b[at + 3];
+    at += 4;
+  } else {
+    if (n - at < 2) return NQEDEC;
+    un = ((size_t)b[at] << 8) | b[at + 1];
+    at += 2;
+  }
+  if (un > n - at) return NQEDEC;
+  subs(b + at, un, s);
+  if (s->ver == 6 && s->hasfp == 6) {
+    memcpy(s->kid, s->fp, 8);
+    s->haskid = 1;
+  }
+  if (s->ver == 4 && s->hasfp == 4 && !s->haskid) {
+    memcpy(s->kid, s->fp + 12, 8);
+    s->haskid = 1;
+  }
+  return NQOK;
+}
+
+/* the result of one signature */
+enum { RGOOD, RBAD, RNOKEY, RNOSUP, REXP };
+typedef struct {
+  int res, key;
+  gsig s;
+  int64_t at;
+} gres;
+
+static int minsig; /* --signatures, 0: every key of the keyring */
+static int quiet;
+
+/* a key past the expiry its self-signature states: its signatures no
+ * longer count (EXPKEYSIG, which apt refuses) */
+static int expired(const gkey *k) {
+  return k->f.expires != 0 && ncnow() >= k->f.expires;
+}
+
+/* the keys of the keyring, each once (a key and its certificate may
+ * both be there) */
+static int distinct(const gring *r) {
+  int i, j, n = 0;
+  for (i = 0; i < r->n; i++) {
+    for (j = 0; j < i && memcmp(r->k[j].f.fp, r->k[i].f.fp, 32) != 0; j++)
+      ;
+    if (j == i) n++;
+  }
+  return n;
+}
+
+/* how a signature that cannot be checked here is shown */
+static void errsig(const gres *g, int rc) {
+  char kid[17] = "0000000000000000", fp[65];
+  if (g->s.haskid) {
+    if (g->s.ver == 6 && g->s.hasfp == 6)
+      keyid(g->s.fp, kid);
+    else
+      hex(g->s.kid, 8, kid);
+  }
+  if (g->s.hasfp)
+    hex(g->s.fp, g->s.hasfp == 6 ? 32 : 20, fp);
+  else
+    strcpy(fp, "-");
+  st("NEWSIG");
+  st("ERRSIG %s %d %d %02x %lu %d %s", kid, g->s.pk, g->s.h, g->s.type,
+     (unsigned long)g->s.created, rc, fp);
+  if (rc == 9) st("NO_PUBKEY %s", kid);
+}
+
+/* checks the signature packets in sig (binary) over data under the
+ * keyring: the exit status, with the status lines and a line on
+ * standard error for each signature. textsig: the data is the text of
+ * a cleartext signature, whose signatures must be text ones. */
+static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
+                 const uint8_t *data, size_t dn, int textsig) {
+  static const uint8_t none[1] = {0};
+  gres g[GMAXS];
+  size_t at = 0, hl, bl;
+  int ng = 0, i, j, tag, good = 0, bad = 0, keys = 0, need;
+  for (i = 0; i < r->n; i++) r->k[i].used = 0;
+  while (at < sn) {
+    if (pkthdr(sig, sn, at, &tag, &hl, &bl) != NQOK) {
+      ncmsg(gme, "the signature is not OpenPGP");
+      st("NODATA 3");
+      return NCUSE;
+    }
+    if (tag == 2) {
+      gres *x;
+      if (ng == GMAXS) {
+        ncmsg(gme, "more than %d signatures", GMAXS);
+        return NCUSE;
+      }
+      x = &g[ng++];
+      x->key = -1;
+      x->at = 0;
+      if (sigparse(sig + at + hl, bl, &x->s) != NQOK || x->s.ver != 6) {
+        x->res = RNOSUP;
+      } else {
+        x->res = RNOKEY;
+        for (i = 0; i < r->n; i++) {
+          int rc;
+          if (x->s.hasfp == 6 && memcmp(x->s.fp, r->k[i].f.fp, 32) != 0)
+            continue;
+          if (textsig && x->s.type != 0x01) {
+            rc = NQEVRFY;
+          } else {
+            rc = nqpgpvrfy(r->k[i].b, r->k[i].n, sig + at, hl + bl,
+                           dn > 0 ? data : none, dn, NULL, 0, NULL, &x->at);
+          }
+          if (rc == NQOK) {
+            x->res = expired(&r->k[i]) ? REXP : RGOOD;
+            x->key = i;
+            break;
+          }
+          if (x->s.hasfp == 6) {
+            x->res = rc == NQEVRFY ? RBAD : RNOSUP;
+            x->key = i;
+            break;
+          }
+        }
+      }
+    } else if (tag != 10 && tag != 21) { /* marker, padding */
+      ncmsg(gme, "the signature holds a packet of type %d, not a "
+            "signature", tag);
+      st("NODATA 3");
+      return NCUSE;
+    }
+    at += hl + bl;
+  }
+  if (ng == 0) {
+    ncmsg(gme, "no signature found");
+    st("NODATA 1");
+    return NCUSE;
+  }
+  for (i = 0; i < ng; i++) {
+    if (g[i].res == RGOOD && !r->k[g[i].key].used) {
+      /* one key once, however often it signed */
+      for (j = 0; j < r->n; j++)
+        if (memcmp(r->k[j].f.fp, r->k[g[i].key].f.fp, 32) == 0)
+          r->k[j].used = 1;
+      good++;
+    }
+    if (g[i].res == RBAD) bad++;
+  }
+  keys = distinct(r);
+  need = minsig > 0 ? minsig : keys;
+  for (i = 0; i < ng; i++) {
+    const gres *x = &g[i];
+    char fp[65], kid[17], uid[800], ts[32];
+    struct tm tm;
+    if (x->res == RNOKEY || x->res == RNOSUP) {
+      errsig(x, x->res == RNOKEY ? 9 : 4);
+      if (!quiet) {
+        if (x->s.hasfp)
+          hex(x->s.fp, x->s.hasfp == 6 ? 32 : 20, fp);
+        else
+          strcpy(fp, "(no issuer fingerprint)");
+        ncmsg(gme, "%s %s", x->res == RNOKEY ? "no key in the keyring for "
+                                                 "the signature of"
+                                               : "cannot check the "
+                                                 "signature (a version or "
+                                                 "an algorithm not taken "
+                                                 "here) of",
+              fp);
+      }
+      continue;
+    }
+    hex(r->k[x->key].f.fp, 32, fp);
+    keyid(r->k[x->key].f.fp, kid);
+    stuid(r->k[x->key].f.uid, uid, sizeof uid);
+    st("NEWSIG");
+    st("KEY_CONSIDERED %s 0", fp);
+    if (x->res == RBAD) {
+      st("BADSIG %s %s", kid, uid);
+      ncmsg(gme, "BAD signature from \"%s\" (%s)",
+            ncesc(r->k[x->key].f.uid), fp);
+      continue;
+    }
+    if (x->res == REXP) {
+      st("EXPKEYSIG %s %s", kid, uid);
+      ncmsg(gme, "the key %s (\"%s\") has expired: its signature does "
+            "not count", fp, ncesc(r->k[x->key].f.uid));
+      continue;
+    }
+    ts[0] = '\0';
+    if (ncgmtime(x->at, &tm) == NCOK)
+      strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &tm);
+    if (good >= need && bad == 0) {
+      st("GOODSIG %s %s", kid, uid);
+      st("VALIDSIG %s %.10s %lld 0 6 0 %d %d %02x %s", fp, ts,
+         (long long)x->at, x->s.pk, x->s.h, x->s.type, fp);
+      st("TRUST_FULLY 0 pgp");
+    }
+    if (!quiet)
+      ncmsg(gme, "good signature from \"%s\" (%s, %s), made %s",
+            ncesc(r->k[x->key].f.uid), algn(r->k[x->key].f.alg), fp, ts);
+  }
+  if (bad > 0) return NCBAD;
+  /* no key of the keyring signed (or the keyring has none): never a
+   * pass, whatever was asked */
+  if (good < need || good == 0) {
+    st("ERROR noqtis-gpg-signatures %d/%d", good, need);
+    ncmsg(gme, "%d of the %d keys %s signed: refused", good, need,
+          minsig > 0 ? "asked for" : "of the keyring");
+    return good == 0 && keys == 0 ? NCUSE : NCBAD;
+  }
+  return NCOK;
+}
+
+/* a cleartext signature: its text (the lines with the dash escape and
+ * the space at their ends taken off, joined by LF) into *txt and its
+ * signatures (binary) into *sig; as apt reads it, nothing may come
+ * before or after, and only an escaped line may start with a dash */
+static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
+                      uint8_t **sig, size_t *sn) {
+  static const char hd[] = "-----BEGIN PGP SIGNED MESSAGE-----";
+  static const char sb[] = "-----BEGIN PGP SIGNATURE-----";
+  size_t i = 0, e, scap = 0;
+  char *t;
+  int first = 1;
+  *tn = 0;
+  *sn = 0;
+  *sig = NULL;
+  t = (char *)malloc(n + 1);
+  if (t == NULL) return NQEMEM;
+  *txt = t;
+  e = 0;
+  while (e < n && in[e] != '\n') e++;
+  if (e - i < sizeof hd - 1 || memcmp(in, hd, sizeof hd - 1) != 0)
+    return NQEDEC;
+  /* armor headers up to an empty line */
+  for (;;) {
+    size_t b;
+    i = e + 1;
+    if (i >= n) return NQEDEC;
+    for (e = i; e < n && in[e] != '\n'; e++)
+      ;
+    b = e;
+    while (b > i && (in[b - 1] == '\r' || in[b - 1] == ' ')) b--;
+    if (b == i) break;
+    if (in[i] == '-') return NQEDEC;
+  }
+  for (;;) {
+    size_t b, a;
+    i = e + 1;
+    if (i >= n) return NQEDEC;
+    for (e = i; e < n && in[e] != '\n'; e++)
+      ;
+    if (e - i >= sizeof sb - 1 && memcmp(in + i, sb, sizeof sb - 1) == 0)
+      break;
+    a = i;
+    if (in[i] == '-') {
+      if (e - i < 2 || in[i + 1] != ' ') return NQEDEC;
+      a += 2;
+    }
+    b = e;
+    while (b > a && (in[b - 1] == '\r' || in[b - 1] == ' ' ||
+                     in[b - 1] == '\t'))
+      b--;
+    if (!first) t[(*tn)++] = '\n';
+    memcpy(t + *tn, in + a, b - a);
+    *tn += b - a;
+    first = 0;
+  }
+  /* the signature armors, and nothing after them */
+  if (dearmall(in + i, n - i, "SIGNATURE", sig, sn, &scap) < 1)
+    return NQEDEC;
+  {
+    size_t j = n;
+    static const char se[] = "-----END PGP SIGNATURE-----";
+    while (j > i && (in[j - 1] == '\n' || in[j - 1] == '\r' ||
+                     in[j - 1] == ' '))
+      j--;
+    if (j - i < sizeof se - 1 || memcmp(in + j - (sizeof se - 1), se,
+                                        sizeof se - 1) != 0)
+      return NQEDEC;
+  }
+  return NQOK;
+}
+
+/* gpg --verify / gpgv: sig alone (a cleartext signature, a signed
+ * message, or a detached signature of the file of its name without
+ * .sig, .asc or .gpg), or sig and the data */
+static int verify(gring *r, const char *sp, const char *dp, const char *out,
+                  int force) {
+  uint8_t *s = NULL, *d = NULL, *bin = NULL;
+  size_t sn = 0, dn = 0, bn = 0, bcap = 0;
+  char alt[4200];
+  int ret = NCUSE;
+  if (ncrdx(sp, 0, NCRDMAX, &s, &sn) != NQOK) {
+    ncmsg(gme, "cannot read %s%s", ncesc(sp), ncwhy());
+    st("NODATA 1");
+    return NCUSE;
+  }
+  if (dp == NULL && sn >= 34 &&
+      memcmp(s, "-----BEGIN PGP SIGNED MESSAGE-----", 34) == 0) {
+    char *t = NULL;
+    size_t tn = 0;
+    int rc = clearsplit((const char *)s, sn, &t, &tn, &bin, &bn);
+    if (rc != NQOK) {
+      ncmsg(gme, "%s is not a cleartext signature as apt and RFC 9580 "
+            "section 7 have it (text before or after it, an unescaped "
+            "line starting with a dash, or a broken armor)", ncesc(sp));
+      st("NODATA 3");
+    } else {
+      ret = gvrfy(r, bin, bn, (const uint8_t *)t, tn, 1);
+      if (ret == NCOK && out != NULL) {
+        if (strcmp(out, "-") == 0) {
+          ncbin();
+          if (fwrite(t, 1, tn, stdout) != tn) ret = NCUSE;
+        } else if (ncwr(out, (const uint8_t *)t, tn, force, 0) != NQOK) {
+          ret = ncwfail("gpg", out, force);
+        }
+      }
+    }
+    free(t);
+    goto done;
+  }
+  if (dp == NULL && sn >= 27 &&
+      memcmp(s, "-----BEGIN PGP MESSAGE-----", 27) == 0) {
+    /* a signed message: one signature, by any key of the keyring */
+    uint8_t *o = (uint8_t *)malloc(sn + 1);
+    size_t on = 0;
+    int i, rc = NQEDEC;
+    int64_t at = 0;
+    if (o == NULL) {
+      nclib(gme, "memory", NQEMEM);
+      goto done;
+    }
+    for (i = 0; i < r->n && rc != NQOK; i++)
+      rc = nqpgpvrfy(r->k[i].b, r->k[i].n, s, sn, NULL, 0, o, sn + 1, &on,
+                     &at);
+    if (rc == NQOK) {
+      i--;
+      {
+        char fp[65], kid[17], uid[800];
+        hex(r->k[i].f.fp, 32, fp);
+        keyid(r->k[i].f.fp, kid);
+        stuid(r->k[i].f.uid, uid, sizeof uid);
+        int nk = distinct(r);
+        if (expired(&r->k[i])) {
+          st("NEWSIG");
+          st("EXPKEYSIG %s %s", kid, uid);
+          ncmsg(gme, "the key %s has expired: its signature does not "
+                "count", fp);
+          ret = NCBAD;
+        } else if (minsig > 1 || (minsig == 0 && nk > 1)) {
+          ncmsg(gme, "a signed message carries one signature; %d keys "
+                "are asked for", minsig > 0 ? minsig : nk);
+          st("ERROR noqtis-gpg-signatures 1/%d", minsig > 0 ? minsig : nk);
+          ret = NCBAD;
+        } else {
+          st("NEWSIG");
+          st("GOODSIG %s %s", kid, uid);
+          st("VALIDSIG %s - %lld 0 6 0 %d 10 00 %s", fp, (long long)at,
+             r->k[i].f.alg, fp);
+          st("TRUST_FULLY 0 pgp");
+          ncmsg(gme, "good signature from \"%s\" (%s)",
+                ncesc(r->k[i].f.uid), fp);
+          ret = NCOK;
+          if (out != NULL) {
+            if (strcmp(out, "-") == 0) {
+              ncbin();
+              if (fwrite(o, 1, on, stdout) != on) ret = NCUSE;
+            } else if (ncwr(out, o, on, force, 0) != NQOK) {
+              ret = ncwfail("gpg", out, force);
+            }
+          }
+        }
+      }
+    } else {
+      ncmsg(gme, "%s does not verify under any key of the keyring",
+            ncesc(sp));
+      st("NEWSIG");
+      st("ERRSIG 0000000000000000 0 0 00 0 9 -");
+      ret = NCBAD;
+    }
+    free(o);
+    goto done;
+  }
+  /* a detached signature: armored (one block or more) or binary */
+  if (dp == NULL) {
+    size_t l = strlen(sp);
+    if (l > 4 && l < sizeof alt &&
+        (strcmp(sp + l - 4, ".sig") == 0 || strcmp(sp + l - 4, ".asc") == 0 ||
+         strcmp(sp + l - 4, ".gpg") == 0)) {
+      memcpy(alt, sp, l - 4);
+      alt[l - 4] = '\0';
+      dp = alt;
+      if (!quiet) ncmsg(gme, "the signed data is taken to be in %s",
+                        ncesc(dp));
+    } else {
+      ncmsg(gme, "%s is a detached signature: give the file it signs",
+            ncesc(sp));
+      st("NODATA 2");
+      goto done;
+    }
+  }
+  if (ncrdx(dp, 0, NCRDMAX, &d, &dn) != NQOK) {
+    ncmsg(gme, "cannot read %s%s", ncesc(dp), ncwhy());
+    goto done;
+  }
+  if (sn >= 5 && memcmp(s, "-----", 5) == 0) {
+    if (dearmall((const char *)s, sn, "SIGNATURE", &bin, &bn, &bcap) < 1) {
+      ncmsg(gme, "%s is not an armored OpenPGP signature", ncesc(sp));
+      st("NODATA 1");
+      goto done;
+    }
+    ret = gvrfy(r, bin, bn, d, dn, 0);
+  } else {
+    ret = gvrfy(r, s, sn, d, dn, 0);
+  }
+done:
+  if (s != NULL) ncfree(s, sn, 0);
+  if (d != NULL) ncfree(d, dn, 0);
+  free(bin);
+  return ret;
+}
+
+/* ---- gpgv: a keyring with no key of noqtis's goes to the system's
+ * gpgv, so one setting can serve every repository of apt ---- */
+
+#ifndef _WIN32
+static int delegate(int argc, char **argv) {
+  static char g1[] = "/usr/bin/gpgv", g2[] = "/usr/bin/gpgv-sq";
+  char *sys[2];
+  int i, k, j = 1;
+  sys[0] = g1;
+  sys[1] = g2;
+  /* a system gpgv that is a link back to this program must not run it
+   * again */
+  if (getenv("NOQTIS_GPGV_SYSTEM") != NULL) {
+    ncmsg("gpgv", "the system's gpgv is noqtis itself");
+    return NCUSE;
+  }
+  /* --signatures is noqtis's own */
+  for (k = 1; k < argc; k++) {
+    if (strcmp(argv[k], "--signatures") == 0 && k + 1 < argc) {
+      k++;
+      continue;
+    }
+    if (strncmp(argv[k], "--signatures=", 13) == 0) continue;
+    argv[j++] = argv[k];
+  }
+  argv[j] = NULL;
+  for (i = 0; i < 2; i++) {
+    if (access(sys[i], X_OK) != 0) continue;
+    argv[0] = sys[i];
+    fflush(NULL);
+    if (setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0) execv(sys[i], argv);
+    break;
+  }
+  ncmsg("gpgv", "the keyring holds no key of noqtis, and there is no "
+        "gpgv of the system to check it (install the gpgv package)");
+  return NCUSE;
+}
+#endif
+
+/* ---- the command line ---- */
+
+typedef struct {
+  const char *l;
+  char s;
+  int arg; /* 1: takes a value */
+  int id;
+} gopt;
+
+enum {
+  OSIGN = 1, ODET, OCLEAR, OARMOR, ONOARMOR, OVERIFY, OUSER, ODEFKEY, OOUT,
+  OSTATUS, OKIDFMT, OPIN, OPWFD, OPWFILE, OHOME, OKEYRING, OTRUST, ODIGEST,
+  OSIGS, OYES, OQUIET, OVERB, OVERSION, ODUMP, OHELP, OIGN
+};
+
+/* the options taken; IGN: has no effect here, as gpg is told nothing
+ * a key of noqtis needs (each one's line in noqtis-gpg(1) says why) */
+static const gopt opts[] = {
+    {"sign", 's', 0, OSIGN},
+    {"detach-sign", 'b', 0, ODET},
+    {"clearsign", '\0', 0, OCLEAR},
+    {"clear-sign", '\0', 0, OCLEAR},
+    {"armor", 'a', 0, OARMOR},
+    {"armour", '\0', 0, OARMOR},
+    {"no-armor", '\0', 0, ONOARMOR},
+    {"no-armour", '\0', 0, ONOARMOR},
+    {"verify", '\0', 0, OVERIFY},
+    {"local-user", 'u', 1, OUSER},
+    {"default-key", '\0', 1, ODEFKEY},
+    {"output", 'o', 1, OOUT},
+    {"status-fd", '\0', 1, OSTATUS},
+    {"keyid-format", '\0', 1, OKIDFMT},
+    {"pinentry-mode", '\0', 1, OPIN},
+    {"passphrase-fd", '\0', 1, OPWFD},
+    {"passphrase-file", '\0', 1, OPWFILE},
+    {"homedir", '\0', 1, OHOME},
+    {"keyring", '\0', 1, OKEYRING},
+    {"trust-model", '\0', 1, OTRUST},
+    {"digest-algo", '\0', 1, ODIGEST},
+    {"signatures", '\0', 1, OSIGS},
+    {"yes", '\0', 0, OYES},
+    {"quiet", 'q', 0, OQUIET},
+    {"verbose", 'v', 0, OVERB},
+    {"version", '\0', 0, OVERSION},
+    {"dump-options", '\0', 0, ODUMP},
+    {"help", 'h', 0, OHELP},
+    /* no effect: batch mode is the only mode, nothing is asked */
+    {"batch", '\0', 0, OIGN},
+    {"no-tty", '\0', 0, OIGN},
+    {"no-verbose", '\0', 0, OIGN},
+    {"no-secmem-warning", '\0', 0, OIGN},
+    {"no-permission-warning", '\0', 0, OIGN},
+    {"no-greeting", '\0', 0, OIGN},
+    {"no-auto-check-trustdb", '\0', 0, OIGN},
+    /* the keys used are those given; nothing else is looked in */
+    {"no-default-keyring", '\0', 0, OIGN},
+    /* a signature is judged at the time it states (noqtis-gpg(1)) */
+    {"ignore-time-conflict", '\0', 0, OIGN},
+};
+
+static const gopt *optfind(const char *l, char s) {
+  size_t i;
+  for (i = 0; i < sizeof opts / sizeof opts[0]; i++)
+    if (l != NULL ? strcmp(opts[i].l, l) == 0 : opts[i].s == s && s != '\0')
+      return &opts[i];
+  return NULL;
+}
+
+static int bad(const char *me, const char *what) {
+  /* as gpg words it, which apt-key looks for */
+  ncmsg(me, "invalid option \"%s\": not taken by noqtis %s "
+        "(noqtis-gpg(1) lists what is)", ncesc(what), me);
+  return NCUSE;
+}
+
+/* what the command line asked */
+typedef struct {
+  const char *me, *user[NCMAXV], *out, *pwfd, *pwfile, *kr[NCMAXV];
+  int nu, nk, sign, det, clear, armor, vrfy, yes;
+} gst;
+
+/* one option: NCOK, NCUSE, or -1 when the command is done (--version,
+ * --dump-options, --help) */
+static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
+  const char *me = s->me;
+  /* never so: the reader gives every option that takes a value one */
+  if (g->arg && val == NULL) return bad(me, a);
+  switch (g->id) {
+  case OSIGN: s->sign = 1; break;
+  case ODET: s->det = 1; break;
+  case OCLEAR: s->clear = 1; break;
+  case OARMOR: s->armor = 1; break;
+  case ONOARMOR: s->armor = 0; break;
+  case OVERIFY: s->vrfy = 1; break;
+  case OUSER:
+  case ODEFKEY:
+    if (s->nu == NCMAXV) return bad(me, a);
+    s->user[s->nu++] = val;
+    break;
+  case OOUT: s->out = val; break;
+  case OSTATUS: {
+    char *e;
+    long v = strtol(val, &e, 10);
+    if (*val == '\0' || *e != '\0' || v < 0 || v > 1000000) {
+      ncmsg(me, "--status-fd wants a descriptor number, not %s", ncesc(val));
+      return NCUSE;
+    }
+    sfd = (int)v;
+    break;
+  }
+  case OKIDFMT:
+    if (strcmp(val, "long") != 0 && strcmp(val, "0xlong") != 0 &&
+        strcmp(val, "none") != 0) {
+      ncmsg(me, "--keyid-format %s: only long, 0xlong and none (short key "
+            "IDs collide)", ncesc(val));
+      return NCUSE;
+    }
+    break;
+  case OPIN:
+    if (strcmp(val, "loopback") != 0 && strcmp(val, "default") != 0) {
+      ncmsg(me, "--pinentry-mode %s: no pinentry is ever asked here; "
+            "loopback and default are taken", ncesc(val));
+      return NCUSE;
+    }
+    break;
+  case OPWFD: s->pwfd = val; break;
+  case OPWFILE: s->pwfile = val; break;
+  case OHOME: homeopt = val; break;
+  case OKEYRING:
+    if (s->nk == NCMAXV) return bad(me, a);
+    s->kr[s->nk++] = val;
+    break;
+  case OTRUST:
+    if (strcmp(val, "always") != 0 && strcmp(val, "direct") != 0 &&
+        strcmp(val, "pgp") != 0 && strcmp(val, "auto") != 0) {
+      ncmsg(me, "--trust-model %s is not taken: every key of the keyring is "
+            "trusted, as gpgv trusts its keyring", ncesc(val));
+      return NCUSE;
+    }
+    break;
+  case ODIGEST:
+    if (!same(val, "SHA512") && !same(val, "SHA-512")) {
+      ncmsg(me, "--digest-algo %s: noqtis signs over SHA-512 (RFC 9980 "
+            "asks for a digest of at least 256 bits); only SHA512 is "
+            "taken", ncesc(val));
+      return NCUSE;
+    }
+    break;
+  case OSIGS: {
+    char *e;
+    long v = strtol(val, &e, 10);
+    if (*val == '\0' || *e != '\0' || v < 1 || v > GMAXK) {
+      ncmsg(me, "--signatures wants a number of keys, 1 to %d", GMAXK);
+      return NCUSE;
+    }
+    minsig = (int)v;
+    break;
+  }
+  case OYES: s->yes = 1; break;
+  case OQUIET: quiet = 1; break;
+  case OVERSION:
+    printf("%s (noqtis) %s\nOpenPGP version 6 keys and signatures "
+           "(RFC 9580, RFC 9980)\n", me, nqver());
+    return -1;
+  case ODUMP: {
+    size_t k;
+    for (k = 0; k < sizeof opts / sizeof opts[0]; k++)
+      printf("--%s\n", opts[k].l);
+    return -1;
+  }
+  case OHELP:
+    ncuse(stdout, me);
+    return -1;
+  default: /* OVERB, OIGN */
+    break;
+  }
+  return NCOK;
+}
+
+int ncgpgrun(int argc, char **argv, int isv) {
+  const char *pos[NCMAXV];
+  int np = 0, i, ret = NCUSE, ki[NCMAXV], only = 0, rc;
+  gst s;
+  gring *r = NULL;
+  uint8_t *pw = NULL, *msg = NULL, *o = NULL;
+  size_t pn = 0, pcap = 0, mn = 0, on = 0;
+  ncnocore();
+  memset(&s, 0, sizeof s);
+  s.me = isv ? "gpgv" : "gpg";
+  s.vrfy = isv;
+  gpgvmode = isv;
+  gme = s.me;
+  sfd = -1;
+  homeopt = NULL;
+  minsig = 0;
+  quiet = 0;
+  {
+    /* as --signatures takes it: a number of keys, 1 to GMAXK */
+    const char *e = getenv("NOQTIS_GPG_SIGNATURES");
+    if (e != NULL && *e != '\0') {
+      char *x;
+      long v = strtol(e, &x, 10);
+      if (*x != '\0' || v < 1 || v > GMAXK) {
+        ncmsg(s.me, "NOQTIS_GPG_SIGNATURES wants a number of keys, 1 to "
+              "%d, not %s", GMAXK, ncesc(e));
+        return NCUSE;
+      }
+      minsig = (int)v;
+    }
+  }
+  for (i = 1; i < argc; i++) {
+    const char *a = argv[i], *val = NULL;
+    const gopt *g;
+    char lb[64];
+    if (only || a[0] != '-' || a[1] == '\0') {
+      if (np == NCMAXV) return bad(s.me, a);
+      pos[np++] = a;
+      continue;
+    }
+    if (strcmp(a, "--") == 0) {
+      only = 1;
+      continue;
+    }
+    if (a[1] == '-') {
+      const char *eq = strchr(a + 2, '=');
+      size_t l = eq != NULL ? (size_t)(eq - a - 2) : strlen(a + 2);
+      if (l >= sizeof lb) return bad(s.me, a);
+      memcpy(lb, a + 2, l);
+      lb[l] = '\0';
+      g = optfind(lb, 0);
+      if (g == NULL || (!g->arg && eq != NULL)) return bad(s.me, a);
+      if (g->arg) {
+        if (eq != NULL) {
+          val = eq + 1;
+        } else if (i + 1 < argc) {
+          val = argv[++i];
+        } else {
+          ncmsg(s.me, "missing argument for option \"%s\"", a);
+          return NCUSE;
+        }
+      }
+      rc = setopt(&s, g, val, a);
+      if (rc != NCOK) return rc < 0 ? NCOK : rc;
+      continue;
+    }
+    /* -bsau key: short options run together; one that takes a value
+     * takes the rest of the word, or the next argument */
+    {
+      const char *c;
+      for (c = a + 1; *c != '\0'; c++) {
+        char sb[3];
+        sb[0] = '-';
+        sb[1] = *c;
+        sb[2] = '\0';
+        g = optfind(NULL, *c);
+        if (g == NULL) return bad(s.me, sb);
+        val = NULL;
+        if (g->arg) {
+          if (c[1] != '\0') {
+            val = c + 1;
+          } else if (i + 1 < argc) {
+            val = argv[++i];
+          } else {
+            ncmsg(s.me, "missing argument for option \"%s\"", sb);
+            return NCUSE;
+          }
+        }
+        rc = setopt(&s, g, val, sb);
+        if (rc != NCOK) return rc < 0 ? NCOK : rc;
+        if (g->arg) break;
+      }
+    }
+  }
+  if (isv && (s.sign || s.det || s.clear || s.nu > 0 || s.out != NULL)) {
+    ncmsg(s.me, "gpgv only verifies");
+    return NCUSE;
+  }
+  if ((s.det || s.clear || s.sign) && s.vrfy) {
+    ncmsg(s.me, "sign or verify, not both");
+    return NCUSE;
+  }
+  if (!s.det && !s.clear && !s.sign && !s.vrfy) {
+    ncmsg(s.me, "give --detach-sign, --clearsign, --sign or --verify (the "
+          "commands of gpg taken here)");
+    return NCUSE;
+  }
+  r = (gring *)calloc(1, sizeof *r);
+  if (r == NULL) return nclib(s.me, "memory", NQEMEM);
+  if (s.nk > 0) {
+    for (i = 0; i < s.nk; i++)
+      if (ringopt(r, s.kr[i]) != NCOK) goto done;
+  } else if (ringdir(r) != NCOK) {
+    goto done;
+  }
+  if (s.vrfy) {
+    if (np < 1 || np > 2) {
+      ncmsg(s.me, "--verify takes a signature and, for a detached one, the "
+            "file it signs (- for standard input)");
+      goto done;
+    }
+#ifndef _WIN32
+    if (isv && r->n == 0) {
+      ringfree(r);
+      free(r);
+      return delegate(argc, argv);
+    }
+#endif
+    /* the secret keys count as their certificates */
+    ret = verify(r, pos[0], np == 2 ? pos[1] : NULL, s.out, s.yes);
+    goto done;
+  }
+  /* signing */
+  if (np > 1) {
+    ncmsg(s.me, "one file to sign (or none: standard input)");
+    goto done;
+  }
+  if (s.sign && s.nu > 1 && !s.det && !s.clear) {
+    ncmsg(s.me, "a signed message (--sign) is signed by one key; give one "
+          "-u, or sign --detach-sign or --clearsign with several");
+    goto done;
+  }
+  if (s.nu == 0) {
+    int c = 0;
+    for (i = 0; i < r->n; i++)
+      if (r->k[i].f.secret) ki[c++] = i;
+    if (c != 1) {
+      ncmsg(s.me, "%s secret key in the keyring %s: name the key with -u",
+            c == 0 ? "no" : "more than one", home() != NULL ? home() : "");
+      goto done;
+    }
+    s.nu = 1;
+  } else {
+    for (i = 0; i < s.nu; i++)
+      if ((ki[i] = findsec(r, s.user[i])) < 0) goto done;
+  }
+  {
+    ncpw pwo = {NULL, NULL};
+    if (s.pwfd != NULL && s.pwfile != NULL) {
+      ncmsg(s.me, "give --passphrase-fd or --passphrase-file, not both");
+      goto done;
+    }
+    if (s.pwfile != NULL) {
+      uint8_t *b = NULL;
+      size_t bn = 0;
+      if (ncrdx(s.pwfile, 1, NQPWLEN, &b, &bn) != NQOK) {
+        ncmsg(s.me, "cannot read %s%s", ncesc(s.pwfile), ncwhy());
+        goto done;
+      }
+      pw = b;
+      pcap = bn;
+      /* the first line, as gpg takes it */
+      for (pn = 0; pn < bn && b[pn] != '\n'; pn++)
+        ;
+      if (pn > 0 && b[pn - 1] == '\r') pn--;
+    } else {
+      pwo.fd = s.pwfd;
+      if (s.pwfd == NULL && getenv("NOQTIS_PGP_PASS") != NULL)
+        pwo.env = "NOQTIS_PGP_PASS";
+      if (ncpwget(s.me, &pwo, &pw, &pn) != NCOK) goto done;
+      pcap = NQPWLEN;
+    }
+  }
+  if (ncrdx(np == 1 ? pos[0] : "-", 0, NCRDMAX, &msg, &mn) != NQOK) {
+    ncmsg(s.me, "cannot read %s%s", np == 1 ? ncesc(pos[0]) : "stdin",
+          ncwhy());
+    goto done;
+  }
+  if (gsign(r, ki, s.nu, pw, pn, msg, mn,
+            s.clear ? NQPGPCLEAR : s.det ? NQPGPDETACHED : NQPGPINLINE, s.armor,
+            &o, &on) != NCOK)
+    goto done;
+  {
+    char dflt[4200];
+    const char *out = s.out;
+    if (out == NULL && np == 1 && strcmp(pos[0], "-") != 0) {
+      snprintf(dflt, sizeof dflt, "%s.%s", pos[0],
+               s.clear || s.armor ? "asc" : s.det ? "sig" : "gpg");
+      out = dflt;
+    }
+    if (out == NULL || strcmp(out, "-") == 0) {
+      ncbin();
+      ret = fwrite(o, 1, on, stdout) == on && fflush(stdout) == 0 ? NCOK
+                                                                   : NCUSE;
+    } else if (ncwr(out, o, on, s.yes, 0) != NQOK) {
+      if (!s.yes && ncexist(out))
+        ncmsg(s.me, "%s exists: --yes replaces it", ncesc(out));
+      else
+        ncwfail(s.me, out, s.yes);
+    } else {
+      ret = NCOK;
+    }
+  }
+done:
+  if (pw != NULL) ncfree(pw, pcap, 1);
+  if (msg != NULL) ncfree(msg, mn, 0);
+  free(o);
+  if (r != NULL) {
+    ringfree(r);
+    free(r);
+  }
+  return ret;
+}
+
+int ncgpgfp(const char *cmd, const char *path, char *fp) {
+  gring *r = (gring *)calloc(1, sizeof *r);
+  int rc = NCUSE;
+  if (r == NULL) return nclib(cmd, "memory", NQEMEM);
+  if (ringfile(r, path) == NCOK) {
+    if (r->n == 0) {
+      ncmsg(cmd, "%s holds no OpenPGP key of noqtis pgp", ncesc(path));
+    } else {
+      hex(r->k[0].f.fp, 32, fp);
+      rc = NCOK;
+    }
+  }
+  ringfree(r);
+  free(r);
+  return rc;
+}
+
+int ncgpg(int argc, char **argv) { return ncgpgrun(argc, argv, 0); }
+int ncgpgv(int argc, char **argv) { return ncgpgrun(argc, argv, 1); }

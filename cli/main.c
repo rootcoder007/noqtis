@@ -212,6 +212,39 @@ static const nccmd cmds[] = {
    "           name to search for\n"
    "  --slot   the token, when more than one is present\n"
    "  The PIN is read from --pin-fd or --pin-env, never the command line.\n"},
+  {"gpg", ncgpg, "gpg's command line for git, apt, rpm: OpenPGP v6",
+   "usage: noqtis gpg [-u <key> ...] (--detach-sign | --clearsign | --sign)\n"
+   "                  [--armor] [-o <out>] [--status-fd <n>] [<file>]\n"
+   "       noqtis gpg [--keyring <file> ...] [--signatures <n>]\n"
+   "                  [--status-fd <n>] --verify <sig> [<file> | -]\n"
+   "  The options of gpg that git, apt, apt-ftparchive and rpm give, over\n"
+   "  the keys of `noqtis pgp` in the keyring folder (--homedir,\n"
+   "  NOQTIS_PGP_HOME, else ~/.noqtis/pgp) or --keyring files. Several -u\n"
+   "  sign into one output; a verification needs good signatures of\n"
+   "  --signatures keys (default: every key of the keyring) and no bad\n"
+   "  one. Run as a link named gpg it is the same. Any other option is\n"
+   "  refused. See noqtis-gpg(1).\n"},
+  {"gpgv", ncgpgv, "gpgv's command line, for apt",
+   "usage: noqtis gpgv [--keyring <file> ...] [--signatures <n>]\n"
+   "                   [--status-fd <n>] <sig> [<file>]\n"
+   "  gpg --verify alone, as apt calls gpgv; with no key of noqtis in the\n"
+   "  keyring it runs the system's gpgv instead. See noqtis-gpg(1).\n"},
+  {"apt", ncapt, "sign an apt repository; make apt check it",
+   "usage: noqtis apt sign -k <key> [-k <key> ...] [--homedir <dir>]\n"
+   "                       [--passphrase-fd <n>] <dists/suite>\n"
+   "       noqtis apt hook install|remove [--link <path>] [--conf <file>]\n"
+   "  sign     writes InRelease and Release.gpg from Release, signed by\n"
+   "           every key in one file, and checks them\n"
+   "  hook     sets APT::Key::GPGVCommand to noqtis gpgv (a link at\n"
+   "           /usr/lib/noqtis/gpgv), so apt itself refuses a source\n"
+   "           whose signatures fail; sources signed by other keys go\n"
+   "           to the system's gpgv. See noqtis-apt(1).\n"},
+  {"rpm", ncrpm, "sign rpm packages and repositories",
+   "usage: noqtis rpm sign -k <key> [-k <key> ...] [--homedir <dir>]\n"
+   "                       [--passphrase-fd <n>] (<file.rpm> | <repo>) ...\n"
+   "  Adds a version 6 signature of every key to each package (through\n"
+   "  rpmsign --rpmv6), and signs a repository's repodata/repomd.xml\n"
+   "  into repomd.xml.asc. See noqtis-rpm(1).\n"},
   {"pgp", ncpgp, "OpenPGP keys, signatures and encrypted messages",
    "usage: noqtis pgp keygen -n <user ID> [-a <alg>] [--sign-only]\n"
    "                         [--pass-fd <n> | --pass-env <name>] -o <key>\n"
@@ -231,8 +264,8 @@ static const nccmd cmds[] = {
    "  OpenPGP (RFC 9580) in its version 6 forms, armored unless --binary.\n"
    "  keygen   a secret key in <key> and its certificate in <key>.pub,\n"
    "           for <user ID> (\"Name <address>\"); -a mldsa65-ed25519\n"
-   "           (default), ed25519, slh-shake-128s, slh-shake-128f or\n"
-   "           slh-shake-256s, with an encryption subkey (ML-KEM-768 with\n"
+   "           (default), mldsa87-ed448, ed25519, slh-shake-128s,\n"
+   "           slh-shake-128f or slh-shake-256s, with an encryption subkey (ML-KEM-768 with\n"
    "           X25519; X25519 for ed25519) unless --sign-only; under a\n"
    "           passphrase when one is given\n"
    "  show     what a key or a certificate says\n"
@@ -1078,6 +1111,18 @@ static int outend(const char *cmd, int rc) {
 static int run(int argc, char **argv) {
   size_t i;
   ncbin();
+  /* a link named gpg or gpgv (noqtis-gpg(1)) */
+  if (argc >= 1 && argv[0] != NULL) {
+    const char *b = argv[0], *p;
+    for (p = argv[0]; *p != '\0'; p++)
+      if (*p == '/' || *p == '\\') b = p + 1;
+    if (strcmp(b, "gpg") == 0 || strcmp(b, "gpg2") == 0 ||
+        strcmp(b, "noqtis-gpg") == 0)
+      return outend("gpg", ncgpgrun(argc, argv, 0));
+    if (strcmp(b, "gpgv") == 0 || strcmp(b, "gpgv2") == 0 ||
+        strcmp(b, "noqtis-gpgv") == 0)
+      return outend("gpgv", ncgpgrun(argc, argv, 1));
+  }
   if (argc < 2) {
     ncall(stderr);
     return NCUSE;

@@ -124,6 +124,12 @@ key tools already read:
 - **OpenPGP**: `noqtis pgp` makes version 6 keys (RFC 9580) with the
   post-quantum algorithms of RFC 9980, and
   signs, verifies, encrypts and decrypts with them.
+- **Signed repositories, commits and releases**: `noqtis gpg` and
+  `noqtis gpgv` take the command lines git, apt and rpm give gpg, with
+  those keys; `noqtis apt sign` and `noqtis rpm sign` sign a repository
+  with two keys of different families (ML-DSA-87+Ed448 and SLH-DSA),
+  and `noqtis apt hook install` makes apt check them
+  ([guide](docs/guides/pq-repo-signing.md)).
 - **Keys on a token**: `noqtis token` signs and decapsulates with keys
   that stay on a PKCS #11 token (a smart card or a hardware security
   module), and `noqtis seal --token` seals a folder with one.
@@ -284,6 +290,9 @@ nqrepfree(rep);
 - Which key encapsulation to choose (structured or unstructured lattices,
   codes, hybrids), and how to change it later:
   [docs/guides/kem-choice.md](docs/guides/kem-choice.md).
+- Post-quantum signed apt and rpm repositories, for maintainers and
+  users, with what each apt, rpm and dnf release does with them:
+  [docs/guides/pq-repo-signing.md](docs/guides/pq-repo-signing.md).
 - Runnable examples: [docs/examples/](docs/examples/), compiled and run in CI.
 
 ## Contributing, security, citing

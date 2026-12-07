@@ -520,6 +520,8 @@ int main(void) {
   talg(NQPGPED25519, NQPGPX25519, NULL);
   talg(NQPGPMLDSA65, NQPGPMLKEM768, NULL);
   talg(NQPGPMLDSA65, NQPGPMLKEM768, "a passphrase for the key");
+  talg(NQPGPMLDSA87, NQPGPMLKEM768, NULL);
+  talg(NQPGPMLDSA87, 0, "a passphrase for the key");
   talg(NQPGPSLH128F, 0, NULL);
   talg(NQPGPSLH128S, NQPGPMLKEM768, NULL);
   targs();

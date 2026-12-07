@@ -50,6 +50,28 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 300)
 endif()
+# noqtis gpg, gpgv and apt sign as git, apt and rpm call them
+# (tests/cli/gpg.sh, POSIX sh); the same against apt and dnf themselves
+# is tests/interop/pqrepo.sh, which needs podman and a network
+if(NOT WIN32)
+  add_test(NAME tgpg COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/gpg.sh
+           $<TARGET_FILE:nqcli>)
+  set_tests_properties(tgpg PROPERTIES
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
+    TIMEOUT 600)
+endif()
+# the same against apt (Ubuntu 24.04, Debian 12, 13, sid) and dnf and
+# rpm (Fedora) in podman containers, with a network: minutes, so only
+# when asked for (-DNQPQREPO=ON); it exits 77 (skipped) without podman
+option(NQPQREPO "Test noqtis apt and rpm against apt and dnf in podman" OFF)
+if(NQPQREPO AND NOT WIN32)
+  add_test(NAME tpqrepo COMMAND sh
+           ${PROJECT_SOURCE_DIR}/tests/interop/pqrepo.sh
+           $<TARGET_FILE:nqcli>)
+  set_tests_properties(tpqrepo PROPERTIES SKIP_RETURN_CODE 77
+                       TIMEOUT 3600)
+endif()
 # version --check, whose question may not be answered (tests/cli/upd.sh,
 # POSIX sh)
 if(NOT WIN32)

@@ -493,6 +493,19 @@ int nckeys(int argc, char **argv);
 int nccert(int argc, char **argv);
 int ncsmime(int argc, char **argv);
 int ncpgp(int argc, char **argv);
+/* gpg.c: gpg and gpgv over noqtis pgp keys; ncgpgrun is either, by
+ * isv, for main's run as a link named gpg or gpgv */
+int ncgpg(int argc, char **argv);
+int ncgpgv(int argc, char **argv);
+int ncgpgrun(int argc, char **argv, int isv);
+/* the fingerprint (64 hex digits) of the first key in the file path */
+int ncgpgfp(const char *cmd, const char *path, char *fp);
+/* no core file, and on Linux no memory readable by other processes of
+ * the user, for a command that holds secrets */
+void ncnocore(void);
+/* repo.c: noqtis apt, noqtis rpm */
+int ncapt(int argc, char **argv);
+int ncrpm(int argc, char **argv);
 int nctoken(int argc, char **argv);
 /* A key on a PKCS #11 token for another command: the module loaded
  * (mod, else $NOQTIS_PKCS11), the token of slot (NULL: the only one)

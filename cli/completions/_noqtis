@@ -74,7 +74,7 @@ _noqtis_cmd() {
       _arguments \
         '(-k --key)'{-k,--key=}'[secret key]:key:_files' \
         '(-n --name)'{-n,--name=}'[user ID of a new key]:user ID:' \
-        '(-a --alg)'{-a,--alg=}'[algorithm of a new key]:alg:(mldsa65-ed25519 ed25519 slh-shake-128s slh-shake-128f slh-shake-256s)' \
+        '(-a --alg)'{-a,--alg=}'[algorithm of a new key]:alg:(mldsa65-ed25519 mldsa87-ed448 ed25519 slh-shake-128s slh-shake-128f slh-shake-256s)' \
         '--cert=[certificate of the signer]:cert:_files' \
         '*--to=[certificate of a recipient]:cert:_files' \
         '--content=[what a detached signature signs]:file:_files' \
@@ -89,6 +89,32 @@ _noqtis_cmd() {
         '(-f --force)'{-f,--force}'[replace an existing output]' \
         '1:command:(keygen show sign verify encrypt decrypt)' \
         '2:file:_files' ;;
+    gpg|gpgv)
+      _arguments \
+        '*'{-u,--local-user=}'[secret key to sign with]:key:' \
+        '(-b --detach-sign)'{-b,--detach-sign}'[the signature alone]' \
+        '--clearsign[the text with the signatures under it]' \
+        '(-s --sign)'{-s,--sign}'[a signed message]' \
+        '(-a --armor)'{-a,--armor}'[ASCII armor]' \
+        '--verify[check signatures]' \
+        '(-o --output)'{-o,--output=}'[output]:out:_files' \
+        '*--keyring=[a keyring file]:file:_files' \
+        '--homedir=[the keyring folder]:dir:_files -/' \
+        '--signatures=[keys that must have signed]:n:' \
+        '--status-fd=[descriptor for status lines]:fd:' \
+        '--passphrase-fd=[read the passphrase from descriptor]:fd:' \
+        '--passphrase-file=[read the passphrase from a file]:file:_files' \
+        '--yes[replace an existing output]' \
+        '*:file:_files' ;;
+    apt|rpm)
+      _arguments \
+        '*'{-k,--key=}'[a signing key]:key:_files' \
+        '--homedir=[the keyring folder]:dir:_files -/' \
+        '--passphrase-fd=[read the passphrase from descriptor]:fd:' \
+        '--link=[where the gpgv link goes]:path:_files' \
+        '--conf=[the apt configuration file]:file:_files' \
+        '1:command:(sign hook)' \
+        '*:file:_files' ;;
     smime)
       _arguments \
         '(-k --key)'{-k,--key=}'[secret key]:key:_files' \
@@ -412,7 +438,7 @@ _noqtis_cmd() {
 
 _arguments -C \
   '(- :)'{-V,--version}'[print the version]' \
-  '1:command:((keygen\:"make a key pair" passwd\:"change a secret key'"'"'s passphrase" keys\:"the key store" cert\:"make or show a certificate" pgp\:"OpenPGP keys, signatures and messages" token\:"keys on a PKCS #11 token" smime\:"sign or encrypt mail" armor\:"write a file as text" dearmor\:"read the bytes an armored file holds" sign\:"sign a file" box\:"seal a file to an ML-KEM key" unbox\:"open a boxed file"
+  '1:command:((keygen\:"make a key pair" passwd\:"change a secret key'"'"'s passphrase" keys\:"the key store" cert\:"make or show a certificate" pgp\:"OpenPGP keys, signatures and messages" gpg\:"gpg for git, apt and rpm" gpgv\:"gpgv for apt" apt\:"sign an apt repository" rpm\:"sign rpm packages and repositories" token\:"keys on a PKCS #11 token" smime\:"sign or encrypt mail" armor\:"write a file as text" dearmor\:"read the bytes an armored file holds" sign\:"sign a file" box\:"seal a file to an ML-KEM key" unbox\:"open a boxed file"
     verify\:"verify a signature" enc\:"encapsulate a shared secret"
     dec\:"decapsulate a shared secret" hash\:"print or check digests"
     seal\:"seal a folder" check\:"check a sealed folder"

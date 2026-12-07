@@ -1,0 +1,392 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# noqtis gpg, gpgv and apt sign as their callers use them, without
+# containers or a network: two keys of different families (ML-DSA-87
+# with Ed448, SLH-DSA-SHAKE-128f) sign detached, cleartext and checksum
+# files into one output; a file both signed is taken, and one signed by
+# one of them, with one signature broken, changed after signing, or
+# signed by other keys is refused, with the exit status and the
+# [GNUPG:] lines gpgv gives. git (when installed) signs and verifies a
+# commit and a tag through gpg.program. An option gpg has and noqtis
+# does not is refused. POSIX sh only.
+#   tests/cli/gpg.sh <noqtis>
+set -u
+nq=$1
+case $nq in /*) ;; *) nq=$(pwd)/$nq ;; esac
+# the OpenPGP samples: RFC 9980 appendix A.4, and a key past its expiry
+v=$(cd "$(dirname "$0")/../vectors/pgp" && pwd) || exit 2
+w=${TMPDIR:-/tmp}/nqgpg.$$
+rm -rf "$w"
+mkdir -p "$w/home" "$w/other" "$w/bin" || exit 2
+trap 'rm -rf "$w"' EXIT INT TERM
+cd "$w" || exit 2
+n=0
+bad=0
+
+# ok <want-exit> <what> <command...>: stdout and stderr in out, err
+ok() {
+  want=$1
+  what=$2
+  shift 2
+  n=$((n + 1))
+  "$@" >"$w/out" 2>"$w/err"
+  got=$?
+  if [ "$got" != "$want" ]; then
+    bad=$((bad + 1))
+    echo "FAIL $what: exit $got, expected $want" >&2
+    sed 's/^/  out: /' "$w/out" >&2
+    sed 's/^/  err: /' "$w/err" >&2
+  fi
+}
+
+# has <file> <pattern> <what>: a line of file matches
+has() {
+  n=$((n + 1))
+  grep -q -- "$2" "$1" || {
+    bad=$((bad + 1))
+    echo "FAIL $3: no line matching $2 in" >&2
+    sed 's/^/  /' "$1" >&2
+  }
+}
+
+# hasnt <file> <pattern> <what>
+hasnt() {
+  n=$((n + 1))
+  if grep -q -- "$2" "$1"; then
+    bad=$((bad + 1))
+    echo "FAIL $3: a line matches $2" >&2
+  fi
+}
+
+export NOQTIS_PGP_HOME="$w/home"
+unset NOQTIS_GPG_SIGNATURES NOQTIS_PGP_PASS || true
+"$nq" pgp keygen -a mldsa87-ed448 --sign-only -n "Repo A <a@example.org>" \
+  -o home/a >/dev/null || exit 2
+"$nq" pgp keygen -a slh-shake-128f --sign-only -n "Repo B <b@example.org>" \
+  -o home/b >/dev/null || exit 2
+"$nq" pgp keygen -a mldsa65-ed25519 --sign-only -n "Other <o@example.org>" \
+  -o other/c >/dev/null || exit 2
+cat home/a.pub home/b.pub > ring.asc
+fa=$("$nq" pgp show home/a.pub | sed -n 's/^fingerprint  //p')
+fb=$("$nq" pgp show home/b.pub | sed -n 's/^fingerprint  //p')
+printf 'Origin: test\nSuite: stable\nDate: Sun, 06 Dec 2026 00:00:00 UTC\n' \
+  > Release
+printf -- '- a line with a dash\ntrailing space   \nend\n' > text
+
+# signing: two keys, one output each way; git's status lines
+ok 0 "detach-sign, two keys" "$nq" gpg -u "$fa" -u "$fb" --status-fd 2 \
+  -bsa -o Release.gpg Release
+has err "^\[GNUPG:\] SIG_CREATED D 31 10 00 [0-9]* $fa\$" "SIG_CREATED a"
+has err "^\[GNUPG:\] SIG_CREATED D 33 10 00 [0-9]* $fb\$" "SIG_CREATED b"
+has Release.gpg "^-----BEGIN PGP SIGNATURE-----" "armored"
+ok 0 "clearsign, two keys" "$nq" gpg -u "Repo A" -u "repo b" --clearsign \
+  -o InRelease Release
+ok 2 "an existing output without --yes" "$nq" gpg -u "$fa" --clearsign \
+  -o InRelease Release
+ok 0 "clearsign of dashes and trailing space" "$nq" gpg -u "$fa" -u "$fb" \
+  --clearsign text
+has text.asc "^- - a line with a dash" "dash escaped"
+
+# verifying as apt runs gpgv
+ok 0 "gpgv detached, both" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
+  Release.gpg Release
+has out "^\[GNUPG:\] GOODSIG [0-9a-f]\{16\} Repo A <a@example.org>\$" "GOODSIG"
+has out "^\[GNUPG:\] VALIDSIG $fa [0-9-]* [0-9]* 0 6 0 31 10 00 $fa\$" \
+  "VALIDSIG a"
+has out "^\[GNUPG:\] VALIDSIG $fb [0-9-]* [0-9]* 0 6 0 33 10 00 $fb\$" \
+  "VALIDSIG b"
+# the key ID apt matches: digits 25 to 40 of the fingerprint
+kid=$(printf '%s' "$fa" | cut -c25-40)
+has out "^\[GNUPG:\] GOODSIG $kid " "apt's key ID in gpgv mode"
+ok 0 "gpgv cleartext, both" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
+  InRelease
+has out "VALIDSIG $fa .* 01 $fa\$" "text signature"
+ok 0 "gpgv cleartext with dashes" "$nq" gpgv --keyring ./ring.asc text.asc
+ok 0 "gpg --verify, data on stdin" sh -c \
+  "'$nq' gpg --keyring ./ring.asc --verify Release.gpg - < Release"
+ok 0 "gpg --verify, the data by the signature's name" "$nq" gpg \
+  --keyring ./ring.asc --verify Release.gpg
+ok 0 "gpg --verify -o writes the text" "$nq" gpg --keyring ./ring.asc \
+  --verify -o text.out text.asc
+printf -- '- a line with a dash\ntrailing space\nend' > text.want
+ok 0 "the text as signed" cmp text.out text.want
+
+# one of the two keys
+ok 0 "sign with a alone" "$nq" gpg -u "$fa" -ab -o one.asc Release
+ok 1 "one signature of two" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
+  one.asc Release
+hasnt out "GOODSIG" "no GOODSIG when too few keys signed"
+has out "^\[GNUPG:\] ERROR noqtis-gpg-signatures 1/2\$" "the count"
+ok 0 "--signatures 1 takes one" "$nq" gpgv --signatures 1 \
+  --keyring ./ring.asc one.asc Release
+ok 0 "NOQTIS_GPG_SIGNATURES=1 takes one" env NOQTIS_GPG_SIGNATURES=1 \
+  "$nq" gpgv --keyring ./ring.asc one.asc Release
+ok 2 "NOQTIS_GPG_SIGNATURES not a number" env NOQTIS_GPG_SIGNATURES=1x \
+  "$nq" gpgv --keyring ./ring.asc one.asc Release
+ok 2 "NOQTIS_GPG_SIGNATURES=0" env NOQTIS_GPG_SIGNATURES=0 \
+  "$nq" gpgv --keyring ./ring.asc one.asc Release
+ok 0 "clearsign with a alone" "$nq" gpg -u "$fa" --clearsign -o one.in \
+  Release
+ok 1 "one cleartext signature of two" "$nq" gpgv --keyring ./ring.asc one.in
+
+# one signature broken: a's good one, and b's over other text
+printf 'Origin: other\n' > Other
+ok 0 "b signs another file" "$nq" gpg -u "$fb" -ab -o other.asc Other
+cat one.asc other.asc > badone.asc
+ok 1 "one signature bad" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
+  badone.asc Release
+has out "^\[GNUPG:\] BADSIG [0-9a-f]\{16\} Repo B" "BADSIG"
+hasnt out "GOODSIG" "no GOODSIG beside a bad one"
+ok 0 "b clearsigns the other" "$nq" gpg -u "$fb" --clearsign -o other.in \
+  Other
+{
+  cat one.in
+  sed -n '/^-----BEGIN PGP SIGNATURE-----/,/^-----END PGP SIGNATURE-----/p' \
+    other.in
+} > badone.in
+ok 1 "one cleartext signature bad" "$nq" gpgv --keyring ./ring.asc badone.in
+
+# changed after signing
+sed 's/stable/unstable/' Release > Changed
+ok 1 "detached over a changed file" "$nq" gpgv --keyring ./ring.asc \
+  Release.gpg Changed
+sed 's/^Suite: stable/Suite: unstable/' InRelease > changed.in
+ok 1 "changed cleartext" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
+  changed.in
+has out "BADSIG" "BADSIG for the change"
+{
+  echo "Origin: injected"
+  cat InRelease
+} > before.in
+ok 2 "text before the cleartext signature" "$nq" gpgv --keyring ./ring.asc \
+  before.in
+{
+  cat InRelease
+  echo "Suite: injected"
+} > after.in
+ok 2 "text after the cleartext signature" "$nq" gpgv --keyring ./ring.asc \
+  after.in
+
+# signed by keys not in the keyring
+ok 0 "other key signs" "$nq" gpg --homedir other -u Other -ab -o wrong.asc \
+  Release
+ok 1 "a key not in the keyring" "$nq" gpgv --status-fd 1 \
+  --keyring ./ring.asc wrong.asc Release
+has out "^\[GNUPG:\] NO_PUBKEY " "NO_PUBKEY"
+has out "^\[GNUPG:\] ERRSIG [0-9a-f]\{16\} 30 10 00 [0-9]* 9 " "ERRSIG"
+
+# a keyring that holds none of the keys, or no key at all, is never a
+# pass (gpg --verify once exited 0 with an empty keyring)
+: > empty.asc
+mkdir -p emptyhome
+ok 2 "gpg --verify, an empty keyring" "$nq" gpg --status-fd 1 \
+  --keyring ./empty.asc --verify Release.gpg Release
+hasnt out "GOODSIG" "no GOODSIG from an empty keyring"
+ok 2 "gpg --verify, an empty keyring folder" "$nq" gpg --homedir emptyhome \
+  --verify Release.gpg Release
+ok 2 "gpg --verify --signatures 1, an empty keyring" "$nq" gpg \
+  --signatures 1 --keyring ./empty.asc --verify Release.gpg Release
+
+# RFC 9980 appendix A.4: the ML-DSA-87+Ed448 sample's detached signature
+# of "Testing\n" (SHA3-512) verifies, a changed message does not, and its
+# secret key signs what its certificate verifies
+fa4=0d7a8be1410cd68eed4845ab487b4b4cfaecd8ebad1a1166a84230499200ee20
+printf 'Testing\n' > testing
+printf 'Testing!\n' > testing2
+ok 0 "RFC 9980 A.4 detached signature" "$nq" gpgv --status-fd 1 \
+  --keyring "$v/rfc9980-a4.pub.asc" "$v/rfc9980-a4.sig.asc" testing
+has out "^\[GNUPG:\] VALIDSIG $fa4 2025-04-30 1746003636 0 6 0 31 14 01 $fa4\$" \
+  "A.4: algorithm 31, SHA3-512"
+ok 1 "RFC 9980 A.4 over a changed message" "$nq" gpgv \
+  --keyring "$v/rfc9980-a4.pub.asc" "$v/rfc9980-a4.sig.asc" testing2
+ok 0 "RFC 9980 A.4 secret key signs" "$nq" gpg \
+  --keyring "$v/rfc9980-a4.sec.asc" -u "$fa4" -ab -o a4.asc testing
+ok 0 "and its certificate verifies that" "$nq" gpgv \
+  --keyring "$v/rfc9980-a4.pub.asc" a4.asc testing
+
+# a key past its expiry (made here, its expiry of 2025-01-02T00:30:00Z
+# set by sq 1.5): its signature of 2025-01-01T01:00:00Z counts while the
+# key lives, never after (it once gave GOODSIG)
+ok 0 "a key before its expiry" env SOURCE_DATE_EPOCH=1735700000 "$nq" \
+  gpgv --keyring "$v/exp87.pub.asc" "$v/exp87.sig.asc" testing
+ok 1 "a key past its expiry" "$nq" gpgv --status-fd 1 \
+  --keyring "$v/exp87.pub.asc" "$v/exp87.sig.asc" testing
+has out "^\[GNUPG:\] EXPKEYSIG [0-9a-f]\{16\} Expired <e@example.org>\$" \
+  "EXPKEYSIG"
+hasnt out "GOODSIG" "no GOODSIG from an expired key"
+ok 1 "gpg --verify --signatures 1, a key past its expiry" "$nq" gpg \
+  --signatures 1 --keyring "$v/exp87.pub.asc" --verify "$v/exp87.sig.asc" \
+  testing
+
+# what is refused by name
+ok 2 "an option of gpg noqtis does not have" "$nq" gpg --encrypt Release
+has err 'invalid option "--encrypt"' "named"
+ok 2 "gpgv --assert-pubkey-algo, as apt-key asks" "$nq" gpgv \
+  --assert-pubkey-algo
+has err 'invalid option.*assert-pubkey-algo' "the words apt-key looks for"
+ok 2 "--digest-algo SHA256" "$nq" gpg --digest-algo SHA256 -u A -b Release
+ok 2 "gpgv does not sign" "$nq" gpgv -u A Release
+ok 0 "--dump-options, as apt asks" "$nq" gpgv --dump-options
+has out "^--status-fd\$" "an option listed"
+
+# run as gpg and gpgv by name; rpm's command line
+ln -s "$nq" bin/gpg
+ln -s "$nq" bin/gpgv
+ok 0 "a link named gpg, rpm's options" "$w/bin/gpg" --no-verbose --no-armor \
+  --no-secmem-warning -u "$fa" -sbo rpm.sig -- Release
+ok 0 "a link named gpgv" "$w/bin/gpgv" --signatures 1 --keyring ./ring.asc \
+  rpm.sig Release
+
+# a checksum file, as release scripts sign one
+printf 'abc  x.tar.gz\n' > SHA256SUMS
+ok 0 "SHA256SUMS signed by both" "$nq" gpg -u "$fa" -u "$fb" -ab SHA256SUMS
+ok 0 "SHA256SUMS.asc verifies" "$nq" gpgv --keyring ./ring.asc \
+  SHA256SUMS.asc SHA256SUMS
+
+# apt sign: InRelease and Release.gpg of a suite folder
+mkdir -p dists/stable
+cp Release dists/stable/
+ok 0 "apt sign with two key files" "$nq" apt sign -k home/a -k home/b \
+  dists/stable
+ok 0 "its InRelease" "$nq" gpgv --keyring ./ring.asc dists/stable/InRelease
+ok 0 "its Release.gpg" "$nq" gpgv --keyring ./ring.asc \
+  dists/stable/Release.gpg dists/stable/Release
+ok 2 "apt sign without keys" "$nq" apt sign dists/stable
+# as many keys as -k takes (32), named without a slash: their arguments
+# once overran the list they were put in, and a bare name was looked
+# for in the keyring folder
+mkdir -p many/dists/s
+cp Release many/dists/s/
+i=0
+ks=
+while [ $i -lt 32 ]; do
+  "$nq" pgp keygen -a ed25519 --sign-only -n "K$i <k$i@example.org>" \
+    -o many/k$i >/dev/null || exit 2
+  ks="$ks -k k$i"
+  i=$((i + 1))
+done
+ok 0 "apt sign with 32 key files" sh -c "cd many && '$nq' apt sign $ks dists/s"
+ok 2 "apt sign with one key file twice" "$nq" apt sign -k home/a -k home/a \
+  dists/stable
+has err "is the key of -k home/a again" "the repeated key named"
+
+# apt hook: the link goes between quotes into apt.conf, so one that
+# would end them is refused (it once wrote any text there)
+if [ -x /usr/bin/gpgv ]; then
+  ok 2 "apt hook install, a link with a quote" "$nq" apt hook install \
+    --link "$w/l\";APT::Get::AllowUnauthenticated \"true" --conf "$w/hook.conf"
+  ok 1 "nothing written for it" test -e "$w/hook.conf"
+  ok 2 "apt hook install, a relative link" "$nq" apt hook install \
+    --link gpgv-link --conf "$w/hook.conf"
+  ok 0 "apt hook install, a link and a conf of the test's" "$nq" apt hook \
+    install --link "$w/hl/gpgv" --conf "$w/hook.conf"
+  has hook.conf "^APT::Key::GPGVCommand \"$w/hl/gpgv\";\$" "the conf line"
+  ok 0 "apt hook install again" "$nq" apt hook install --link "$w/hl/gpgv" \
+    --conf "$w/hook.conf"
+  ok 0 "apt hook remove" "$nq" apt hook remove --link "$w/hl/gpgv" \
+    --conf "$w/hook.conf"
+  ok 1 "the conf removed" test -e "$w/hook.conf"
+  ok 0 "apt hook remove again" "$nq" apt hook remove --link "$w/hl/gpgv" \
+    --conf "$w/hook.conf"
+fi
+
+# rpm sign through a stand-in rpmsign that records what it is given:
+# the passphrase reaches noqtis gpg through a pipe, never the
+# environment (rpmsign and all it runs once saw NOQTIS_PGP_PASS); key
+# names reach rpm's macros with % doubled; the temporary folder goes
+# even when a later argument fails
+mkdir -p locked rb
+printf 'a passphrase for rpm\n' > pw
+"$nq" pgp keygen -a mldsa87-ed448 --sign-only -n "Locked <l@example.org>" \
+  --pass-fd 3 -o locked/l 3<pw >/dev/null || exit 2
+cat > rb/rpmsign <<'EOF'
+#!/bin/sh
+env > "$RPMLOG.env"
+: > "$RPMLOG.args"
+for a in "$@"; do
+  printf '%s\n' "$a" >> "$RPMLOG.args"
+  case $a in
+  "__gpg "*) dirname "${a#__gpg }" > "$RPMLOG.dir" ;;
+  _gpg_sign_cmd_extra_args*--passphrase-fd*)
+    fd=${a##*--passphrase-fd }
+    eval "cat <&$fd" > "$RPMLOG.pw" ;;
+  esac
+done
+exit 0
+EOF
+chmod +x rb/rpmsign
+: > pkg.rpm
+export RPMLOG="$w/rpmlog"
+ok 0 "rpm sign, a key under a passphrase" env PATH="$w/rb:$PATH" "$nq" rpm \
+  sign -k locked/l --passphrase-fd 3 pkg.rpm 3<pw
+hasnt rpmlog.env "NOQTIS_PGP_PASS" "no passphrase in rpmsign's environment"
+hasnt rpmlog.env "a passphrase for rpm" "no passphrase in the environment"
+has rpmlog.pw "^a passphrase for rpm\$" "the passphrase through a pipe"
+ok 1 "the temporary folder removed" test -e "$(cat rpmlog.dir)"
+# --passphrase-file: its first line, as gpg reads it
+printf 'a passphrase for rpm\nanother line\n' > pw2
+ok 0 "--passphrase-file, the first line" "$nq" gpg --keyring locked/l \
+  --passphrase-file pw2 -u Locked -ab -o pw2.asc Release
+# while it holds a key and its passphrase, no core file, and on Linux
+# no other process of the user reads its memory or environment: the
+# passphrase file is a FIFO, so the run waits there to be looked at
+if [ -r /proc/self/limits ] && command -v mkfifo >/dev/null 2>&1; then
+  mkfifo pwfifo
+  "$nq" gpg --keyring locked/l --passphrase-file pwfifo -u Locked -ab \
+    -o fifo.asc Release >/dev/null 2>&1 &
+  pid=$!
+  i=0
+  while [ $i -lt 100 ]; do
+    grep -q '^Max core file size  *0  *0 ' "/proc/$pid/limits" 2>/dev/null &&
+      break
+    sleep 0.1 2>/dev/null || sleep 1
+    i=$((i + 1))
+  done
+  ok 0 "no core file while it waits" grep -q \
+    '^Max core file size  *0  *0 ' "/proc/$pid/limits"
+  ok 1 "its environment not readable" sh -c "cat /proc/$pid/environ"
+  printf 'a passphrase for rpm\n' > pwfifo
+  wait "$pid"
+  ok 0 "and it signed" "$nq" gpgv --keyring locked/l.pub fifo.asc Release
+fi
+cp locked/l 'locked/l%{lua:x}'
+ok 0 "rpm sign, a % in the key file's name" env PATH="$w/rb:$PATH" "$nq" \
+  rpm sign -k 'locked/l%{lua:x}' --passphrase-fd 3 pkg.rpm 3<pw
+has rpmlog.args "^_gpg_sign_cmd_extra_args --keyring locked/l%%{lua:x} " \
+  "% doubled for rpm"
+cp locked/l 'locked/l x'
+ok 2 "rpm sign, a space in the key file's name" env PATH="$w/rb:$PATH" \
+  "$nq" rpm sign -k 'locked/l x' --passphrase-fd 3 pkg.rpm 3<pw
+rm -f rpmlog.dir
+ok 2 "rpm sign, a later argument not a package" env PATH="$w/rb:$PATH" \
+  "$nq" rpm sign -k locked/l --passphrase-fd 3 pkg.rpm nothing.txt 3<pw
+ok 1 "the temporary folder removed after a failure" test -e \
+  "$(cat rpmlog.dir)"
+unset RPMLOG
+
+# git, through gpg.program
+if command -v git >/dev/null 2>&1; then
+  git init -q g && cd g || exit 2
+  git config user.name T
+  git config user.email t@example.org
+  git config gpg.format openpgp
+  git config gpg.program "$w/bin/gpg"
+  git config user.signingkey "$fa"
+  echo x > x
+  git add x
+  ok 0 "git commit -S" git commit -q -S -m one
+  ok 0 "git tag -s" git tag -s -m v1 v1
+  ok 0 "git verify-commit" env NOQTIS_GPG_SIGNATURES=1 git verify-commit HEAD
+  ok 0 "git verify-tag" env NOQTIS_GPG_SIGNATURES=1 git verify-tag v1
+  ok 0 "git log %G?" env NOQTIS_GPG_SIGNATURES=1 git log -1 \
+    --format='%G? %GF %GT'
+  has "$w/out" "^G $fa fully\$" "git reads G, the fingerprint and the trust"
+  ok 1 "git verify-commit, both keys asked" git verify-commit HEAD
+  cd "$w" || exit 2
+else
+  echo "gpg.sh: no git; its checks skipped"
+fi
+
+echo "gpg.sh: $n checks, $bad failed"
+[ "$bad" = 0 ]

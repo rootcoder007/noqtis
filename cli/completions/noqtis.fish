@@ -2,7 +2,7 @@
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # fish completion for noqtis(1).
 
-set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest update version
+set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest update version
 set -l algs ML-DSA-44 ML-DSA-65 ML-DSA-87 SLH-DSA-SHA2-128s SLH-DSA-SHA2-128f \
     SLH-DSA-SHA2-192s SLH-DSA-SHA2-192f SLH-DSA-SHA2-256s SLH-DSA-SHA2-256f \
     SLH-DSA-SHAKE-128s SLH-DSA-SHAKE-128f SLH-DSA-SHAKE-192s \
@@ -70,11 +70,36 @@ complete -c noqtis -n "__fish_seen_subcommand_from token" -l pin-fd -x -d 'read 
 complete -c noqtis -n "__fish_seen_subcommand_from token" -l pin-env -x -d 'read the PIN from variable'
 complete -c noqtis -n "__fish_seen_subcommand_from token" -s o -l out -r -F -d 'output file'
 complete -c noqtis -n "__fish_seen_subcommand_from token" -s f -l force -d 'replace an existing output'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a gpg -d "gpg's command line for git, apt, rpm: OpenPGP v6"
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a gpgv -d "gpgv's command line, for apt"
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -s u -l local-user -x -d 'secret key to sign with'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -s b -l detach-sign -d 'the signature alone'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l clearsign -d 'the text with the signatures under it'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -s s -l sign -d 'a signed message'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -s a -l armor -d 'ASCII armor'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l verify -d 'check signatures'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -s o -l output -r -F -d 'output'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l keyring -r -F -d 'a keyring file'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l homedir -r -a "(__fish_complete_directories)" -d 'the keyring folder'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l signatures -x -d 'keys that must have signed'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l status-fd -x -d 'descriptor for status lines'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l passphrase-fd -x -d 'read the passphrase from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l passphrase-file -r -F -d 'read the passphrase from a file'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l yes -d 'replace an existing output'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a apt -d "sign an apt repository; make apt check it"
+complete -c noqtis -n "__fish_seen_subcommand_from apt" -a "sign hook install remove"
+complete -c noqtis -n "__fish_seen_subcommand_from apt rpm" -s k -l key -r -F -d 'a signing key'
+complete -c noqtis -n "__fish_seen_subcommand_from apt rpm" -l homedir -r -a "(__fish_complete_directories)" -d 'the keyring folder'
+complete -c noqtis -n "__fish_seen_subcommand_from apt rpm" -l passphrase-fd -x -d 'read the passphrase from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from apt" -l link -r -F -d 'where the gpgv link goes'
+complete -c noqtis -n "__fish_seen_subcommand_from apt" -l conf -r -F -d 'the apt configuration file'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a rpm -d "sign rpm packages and repositories"
+complete -c noqtis -n "__fish_seen_subcommand_from rpm" -a "sign"
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a pgp -d "OpenPGP keys, signatures and encrypted messages"
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -a "keygen show sign verify encrypt decrypt"
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s k -l key -r -F -d 'secret key'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s n -l name -x -d 'user ID of a new key'
-complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s a -l alg -x -a "mldsa65-ed25519 ed25519 slh-shake-128s slh-shake-128f slh-shake-256s" -d 'algorithm of a new key'
+complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s a -l alg -x -a "mldsa65-ed25519 mldsa87-ed448 ed25519 slh-shake-128s slh-shake-128f slh-shake-256s" -d 'algorithm of a new key'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l cert -r -F -d 'certificate of the signer'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l to -r -F -d 'certificate of a recipient'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l content -r -F -d 'what a detached signature signs'

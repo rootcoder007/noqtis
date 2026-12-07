@@ -254,5 +254,38 @@ mkdir -p envcap && echo 1 > envcap/a.txt
 code 0 noqtis seal -k me --env --env-config env.json envcap
 same "env: " "$(noqtis check -p me.pub envcap | grep -o '^env: ')"
 
+# ---- noqtis-gpg(1), noqtis-apt(1), docs/guides/pq-repo-signing.md:
+# two keys of different families sign a suite's Release, a checksum
+# file; noqtis gpgv takes them with both certificates
+export NOQTIS_PGP_HOME="$T/repo-keys"
+mkdir -m 700 "$T/repo-keys"
+code 0 noqtis pgp keygen -a mldsa87-ed448 --sign-only \
+  -n "Repo <repo@example.org>" -o "$T/repo-keys/mldsa"
+code 0 noqtis pgp keygen -a slh-shake-256s --sign-only \
+  -n "Repo <repo@example.org>" -o "$T/repo-keys/slh"
+f1=$(noqtis pgp show repo-keys/mldsa.pub | sed -n 's/^fingerprint  //p')
+f2=$(noqtis pgp show repo-keys/slh.pub | sed -n 's/^fingerprint  //p')
+cat repo-keys/mldsa.pub repo-keys/slh.pub > repo.asc
+mkdir -p repo/dists/stable
+printf 'Origin: example\nSuite: stable\n' > repo/dists/stable/Release
+cp repo/dists/stable/Release Release
+code 0 noqtis gpg -u "$f1" -u "$f2" --clearsign -o InRelease Release
+code 0 noqtis gpg -u "$f1" -u "$f2" -abs -o Release.gpg Release
+code 0 noqtis gpgv --keyring ./repo.asc InRelease
+code 0 noqtis gpgv --keyring ./repo.asc Release.gpg Release
+same "repo/dists/stable/InRelease and repo/dists/stable/Release.gpg: signed by 2 keys, verified" \
+  "$(noqtis apt sign -k repo-keys/mldsa -k repo-keys/slh repo/dists/stable)"
+printf 'x\n' > x.tar.gz
+if command -v sha256sum > /dev/null 2>&1; then
+  sha256sum x.tar.gz > SHA256SUMS
+else
+  shasum -a 256 x.tar.gz > SHA256SUMS
+fi
+code 0 noqtis gpg -u "$f1" -u "$f2" -ab SHA256SUMS
+code 0 noqtis gpgv --keyring ./repo.asc SHA256SUMS.asc SHA256SUMS
+code 0 noqtis gpg -u "$f1" -ab -o one.asc SHA256SUMS
+code 1 noqtis gpgv --keyring ./repo.asc one.asc SHA256SUMS
+unset NOQTIS_PGP_HOME
+
 echo "cli examples: $n checked, $fails failed"
 [ "$fails" -eq 0 ]

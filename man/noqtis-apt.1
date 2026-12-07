@@ -1,0 +1,213 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-APT 1
+.Os
+.Sh NAME
+.Nm noqtis-apt
+.Nd sign an apt repository with post-quantum keys, and make apt check it
+.Sh SYNOPSIS
+.Nm noqtis apt
+.Cm sign
+.Fl k Ar key
+.Op Fl k Ar key ...
+.Op Fl -homedir Ar dir
+.Op Fl -passphrase-fd Ar n
+.Ar suite-dir
+.Nm noqtis apt
+.Cm hook
+.Cm install | remove
+.Op Fl -link Ar path
+.Op Fl -conf Ar file
+.Sh DESCRIPTION
+.Bl -tag -width "hook install"
+.It Cm sign
+Signs
+.Ar suite-dir Ns Pa /Release ,
+as apt-ftparchive and reprepro leave it in
+.Pa dists/ Ns Ar suite ,
+with every
+.Fl k
+key: a cleartext
+.Pa InRelease
+and a detached, armored
+.Pa Release.gpg ,
+each holding one signature of every key, written whole or not at all.
+Both are then checked with
+.Ql noqtis gpgv --signatures Ar n
+for the
+.Ar n
+keys given; a file that does not check out is reported, and the exit
+status is 2.
+Every
+.Fl k
+is a key file of
+.Xr noqtis-pgp 1 ,
+or every one is a name of a key in the keyring folder
+.Pq Fl -homedir , Ev NOQTIS_PGP_HOME , Pa ~/.noqtis/pgp ,
+as
+.Xr noqtis-gpg 1
+names keys.
+Keys under a passphrase take the one passphrase from
+.Fl -passphrase-fd
+or
+.Ev NOQTIS_PGP_PASS .
+Two keys of different families
+.Pq Cm mldsa87-ed448 No and Cm slh-shake-256s
+keep the repository safe while either holds.
+.It Cm hook install
+Makes apt check every repository with
+.Ql noqtis gpgv :
+a link
+.Pa /usr/lib/noqtis/gpgv
+.Pq Fl -link
+to this program, and
+.Pa /etc/apt/apt.conf.d/50noqtis-gpgv
+.Pq Fl -conf
+holding
+.Bd -literal -offset indent
+APT::Key::GPGVCommand "/usr/lib/noqtis/gpgv";
+.Ed
+.Pp
+apt then refuses a repository whose signatures fail when it fetches
+.Pa InRelease
+or
+.Pa Release ,
+before it reads anything the file lists (a hook that ran after
+.Ql apt update ,
+such as
+.Li APT::Update::Post-Invoke-Success ,
+would run after the lists were taken).
+A source whose
+.Li Signed-By
+keyring holds no key of noqtis (the archive of the distribution, signed
+with RSA or Ed25519) is handed with the same arguments to
+.Pa /usr/bin/gpgv ,
+so it is checked as before; that is why the hook asks for the
+.Sy gpgv
+package, which the apt of Debian 13 no longer depends on (it depends on
+sqv).
+Needs root.
+apt runs the link as root, so the hook is refused when this program, or
+a folder above it, is owned by a user other than root or writable by a
+group or by others (a noqtis installed into a home folder, as
+.Pa install.sh
+does by default, or into
+.Pa /tmp ) :
+install it where only root writes first.
+.Fl -link
+must be an absolute path without quotes, backslashes or control
+characters, as it goes between quotes into the configuration file.
+Installing again replaces the link and the file; removing what is not
+there is not an error.
+.It Cm hook remove
+Removes the configuration file and the link; apt checks as it did
+before.
+.El
+.Ss What apt does with it
+apt 2.6 (Debian 12) and 2.8 (Ubuntu 24.04) check a signature through
+.Xr apt-key 8 ,
+which reads
+.Li APT::Key::GPGVCommand
+and runs it as
+.Ql gpgv --homedir Ar tmp Fl -keyring Ar signed-by Fl -ignore-time-conflict Fl -status-fd 3 Ar sig data .
+apt 3 (Debian 13, sid) runs sqv unless
+.Li APT::Key::GPGVCommand
+is set; when it is, apt asks the program for
+.Fl -dump-options
+and runs it as
+.Ql gpgv --ignore-time-conflict --keyring Ar merged Fl -status-fd Ar n sig data ,
+the keyring being the
+.Li Signed-By
+files made binary and joined by apt.
+Every version splits
+.Pa InRelease
+itself and hands the verifier a detached text signature and the text.
+apt takes a repository when a
+.Li GOODSIG
+and a
+.Li VALIDSIG
+of the same key come, with no
+.Li BADSIG ;
+.Ql noqtis gpgv
+gives those lines only when every key of the
+.Li Signed-By
+keyring signed (or as many as
+.Fl -signatures
+in
+.Li Acquire::gpgv::Options
+asks for), so apt refuses a file one of the two keys did not sign.
+.Pp
+As shipped, none of these apt versions reads these signatures: gpgv
+2.2 and 2.4 find no signature they know
+.Pq Dq NODATA ,
+and sqv 1.3 and 1.5 of Debian (on Nettle, which has no ML-DSA) fail.
+With the hook, each refuses a repository signed by one of the two
+keys, with one signature that does not verify, changed after signing,
+or signed by other keys, and takes one signed by both (with
+.Pa InRelease ,
+or
+.Pa Release
+and
+.Pa Release.gpg
+alone), as
+.Pa tests/interop/pqrepo.sh
+shows.
+.Sh FILES
+.Bl -tag -width /etc/apt/apt.conf.d/50noqtis-gpgv -compact
+.It Pa /etc/apt/apt.conf.d/50noqtis-gpgv
+The setting the hook writes.
+.It Pa /usr/lib/noqtis/gpgv
+The link apt runs.
+.It Pa /etc/apt/keyrings/ Ns Ar repo Ns Pa .asc
+Where the certificates of the repository go, named by
+.Li Signed-By ;
+never
+.Pa /etc/apt/trusted.gpg.d ,
+which every source would then be checked against.
+.El
+.Sh EXIT STATUS
+0 on success; 2 on a usage, file or key error, and when what
+.Cm sign
+wrote does not verify.
+.Sh EXAMPLES
+On the machine that builds the repository:
+.Bd -literal
+$ noqtis apt sign -k ~/keys/mldsa -k ~/keys/slh repo/dists/stable
+$ cat ~/keys/mldsa.pub ~/keys/slh.pub > repo/repo.asc
+.Ed
+.Pp
+On each machine that uses it, with noqtis installed where only root
+writes:
+.Bd -literal
+# apt install gpgv          # Debian 13 and later
+# sh install.sh --prefix /usr/local
+# noqtis apt hook install
+# curl -o /etc/apt/keyrings/repo.asc https://repo.example.org/repo.asc
+# echo "deb [signed-by=/etc/apt/keyrings/repo.asc] \e
+    https://repo.example.org stable main" \e
+    > /etc/apt/sources.list.d/repo.list
+# apt update
+.Ed
+.Pp
+reprepro, whose
+.Li SignWith: ! Ns Ar script
+runs the script with the file to sign, the
+.Pa InRelease
+to make (or an empty argument) and the
+.Pa Release.gpg
+to make:
+.Bd -literal
+#!/bin/sh
+set -e
+k="-u $KEY1 -u $KEY2"
+[ -z "$2" ] || noqtis gpg $k --yes --clearsign -o "$2" "$1"
+noqtis gpg $k --yes -abs -o "$3" "$1"
+.Ed
+.Sh SEE ALSO
+.Xr noqtis 1 ,
+.Xr noqtis-gpg 1 ,
+.Xr noqtis-pgp 1 ,
+.Xr noqtis-rpm 1 ,
+.Xr sources.list 5 ,
+.Xr apt-secure 8

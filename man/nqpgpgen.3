@@ -43,6 +43,8 @@ and
 of the RFC, and of RFC 9980 (published from draft-ietf-openpgp-pqc)
 .Dv NQPGPMLDSA65
 (ML-DSA-65 with Ed25519),
+.Dv NQPGPMLDSA87
+(ML-DSA-87 with Ed448),
 .Dv NQPGPMLKEM768
 (ML-KEM-768 with X25519),
 .Dv NQPGPSLH128S ,
@@ -210,6 +212,12 @@ An ML-DSA-65+Ed25519 signature (30) is an Ed25519 signature (RFC 8032)
 followed by an ML-DSA-65 signature (FIPS 204, empty context) of the same
 version 6 digest of RFC 9580 section 5.2.4; both must verify
 (RFC 9980 section 5.2).
+An ML-DSA-87+Ed448 signature (31) is likewise an Ed448 signature
+(RFC 8032, empty context, 114 bytes) followed by an ML-DSA-87 one
+(4627 bytes); its key is the Ed448 public key (57 bytes) and the
+ML-DSA-87 one (2592), its secret the Ed448 secret key (57 bytes) and the
+ML-DSA-87 seed (32). The digest is SHA-512, the 512 bits RFC 9980 asks
+of this algorithm.
 .Sh RETURN VALUES
 .Dv NQOK
 on success.

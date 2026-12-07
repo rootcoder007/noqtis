@@ -1,0 +1,393 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-GPG 1
+.Os
+.Sh NAME
+.Nm noqtis-gpg
+.Nd gpg and gpgv for git, apt and rpm, with post-quantum OpenPGP keys
+.Sh SYNOPSIS
+.Nm noqtis gpg
+.Op Fl u Ar key ...
+.Fl -detach-sign | Fl -clearsign | Fl -sign
+.Op Fl -armor
+.Op Fl o Ar out
+.Op Fl -status-fd Ar n
+.Op Fl -homedir Ar dir
+.Op Fl -passphrase-fd Ar n | Fl -passphrase-file Ar file
+.Op Fl -yes
+.Op Ar file
+.Nm noqtis gpg
+.Op Fl -keyring Ar file ...
+.Op Fl -signatures Ar n
+.Op Fl -status-fd Ar n
+.Fl -verify
+.Ar sig
+.Op Ar file | Fl
+.Nm noqtis gpgv
+.Op Fl -keyring Ar file ...
+.Op Fl -signatures Ar n
+.Op Fl -status-fd Ar n
+.Ar sig
+.Op Ar file
+.Sh DESCRIPTION
+The tools that sign and check software call
+.Xr gpg 1
+or
+.Xr gpgv 1 :
+git for signed commits and tags, apt for repositories, apt-ftparchive
+and repository scripts for
+.Pa InRelease ,
+rpm for packages.
+.Nm noqtis gpg
+and
+.Nm noqtis gpgv
+take the part of their command lines those callers give, and answer
+with the same exit status and the same
+.Li [GNUPG:]
+status lines, but sign and verify with the version 6 OpenPGP keys of
+.Xr noqtis-pgp 1 :
+ML-DSA-87 with Ed448, ML-DSA-65 with Ed25519, SLH-DSA-SHAKE and
+Ed25519 (RFC 9580, RFC 9980).
+Run through a link named
+.Pa gpg ,
+.Pa gpg2
+or
+.Pa noqtis-gpg
+the program is
+.Nm noqtis gpg ;
+through one named
+.Pa gpgv ,
+.Pa gpgv2
+or
+.Pa noqtis-gpgv
+it is
+.Nm noqtis gpgv .
+.Pp
+An option that is not listed here is refused with the words
+.Dq invalid option ,
+as gpg says it, and exit status 2: nothing is passed over in silence.
+Keys of versions 3 and 4, RSA, DSA and the NIST curves are not read.
+.Ss Keys
+The keys are the files of the keyring folder: the
+.Fl -homedir
+given, else
+.Ev NOQTIS_PGP_HOME ,
+else
+.Pa ~/.noqtis/pgp .
+Every file there is read, armored or binary, each holding one key or
+certificate or several (as
+.Nm noqtis pgp keygen
+writes them, or concatenated); keys of another kind are passed over,
+and a file that is not OpenPGP at all is an error, so keep nothing else
+in the folder.
+With
+.Fl -keyring
+only the files given are read; a name without a slash is one in the
+keyring folder, as gpg has it.
+.Fl u
+names a secret key by its fingerprint (64 hex digits), its key ID (the
+first 16) or a part of its user ID (case ignored); a name that fits
+two keys is refused.
+Without
+.Fl u
+the one secret key of the keyring is used.
+.Ss Signing
+.Bl -tag -width "--detach-sign, -b"
+.It Fl -detach-sign , Fl b
+The signature alone, binary unless
+.Fl -armor .
+Given
+.Fl u
+more than once, every key signs, and the signatures go into the one
+output, one after the other: what
+.Ql sqv --signatures 2
+and
+.Nm noqtis gpgv
+read.
+.It Fl -clearsign , Fl -clear-sign
+The text with the signatures of every key in one armor under it (RFC
+9580 section 7), as an apt
+.Pa InRelease
+is.
+No
+.Dq Hash:
+header is written (version 6 signatures carry their hash).
+.It Fl -sign , Fl s
+A signed message, of one key.
+With
+.Fl b
+it is
+.Fl -detach-sign ,
+as gpg reads
+.Fl bs .
+.It Fl -armor , Fl a
+ASCII armor;
+.Fl -no-armor
+takes it back.
+.It Fl o Ar out , Fl -output Ar out
+Where the output goes,
+.Fl
+for standard output.
+Without it a file is signed into
+.Ar file Ns Pa .sig
+(detached),
+.Pa .asc
+(armored or cleartext) or
+.Pa .gpg ,
+and standard input to standard output.
+An existing file is replaced only with
+.Fl -yes .
+.It Fl -passphrase-fd Ar n , Fl -passphrase-file Ar file
+The passphrase of keys under one, from the descriptor (up to a newline)
+or the first line of the file (a carriage return before its end taken
+off); else from the variable
+.Ev NOQTIS_PGP_PASS .
+Every key given takes the same one.
+.It Fl -digest-algo Ar SHA512
+Only SHA512 is taken: noqtis signs over SHA-512 (RFC 9980 asks for a
+digest of at least 256 bits).
+.El
+.Pp
+For each key the status descriptor gets
+.Li KEY_CONSIDERED ,
+.Li BEGIN_SIGNING
+and
+.Li SIG_CREATED
+.Ar type algorithm 10 class time fingerprint ,
+which git waits for.
+.Ss Verifying
+.Fl -verify
+(and
+.Nm noqtis gpgv ,
+which does nothing else) reads
+.Ar sig :
+a cleartext signature, a signed message, or a detached signature,
+armored (one block or more) or binary, of
+.Ar file
+.Pf ( Fl
+for standard input) or, when no file is given and the name ends in
+.Pa .sig ,
+.Pa .asc
+or
+.Pa .gpg ,
+of the file of the name without it.
+A cleartext signature is read as apt reads one: nothing may come before
+or after it, and a line of the text that starts with a dash must be
+escaped.
+.Pp
+The verification passes when the signatures of at least
+.Ar n
+keys of the keyring verify
+.Pq Fl -signatures Ar n , No or the variable Ev NOQTIS_GPG_SIGNATURES ;
+by default every key of the keyring, so a keyring of two keys asks for
+both, and a file signed by only one of them is refused.
+A signature that does not verify under the key of the keyring it names
+.Pq Li BADSIG
+refuses the file whatever else signed it; a signature by a key that is
+not in the keyring
+.Pq Li ERRSIG , NO_PUBKEY
+is passed over.
+A key signs a file once however many signatures it put there.
+A keyring that holds no key, or none that signed, never passes, also
+with
+.Fl -signatures .
+A key past the expiry its self-signature gives, at the time of the
+check, signs nothing: its signatures get
+.Li EXPKEYSIG
+and do not count, as gpgv's do not for apt.
+A revoked key is not read, so its signatures get
+.Li NO_PUBKEY .
+.Fl -ignore-time-conflict
+is taken and has no further effect.
+.Pp
+For every signature the status descriptor gets
+.Li NEWSIG ,
+then
+.Li KEY_CONSIDERED ,
+.Li GOODSIG Ar keyid uid ,
+.Li VALIDSIG Ar fingerprint date time 0 6 0 algorithm hash class fingerprint
+and
+.Li TRUST_FULLY 0 pgp
+(every key of the keyring is trusted, as gpgv trusts its keyring) when
+the verification passes;
+.Li BADSIG
+for a signature that does not verify;
+.Li EXPKEYSIG Ar keyid uid
+for one of a key past its expiry;
+.Li ERRSIG
+and
+.Li NO_PUBKEY
+for one whose key is not in the keyring, or
+.Li ERRSIG
+with code 4 for one of a version or an algorithm not taken here.
+When too few keys signed, no
+.Li GOODSIG
+is written, and
+.Li ERROR noqtis-gpg-signatures Ar good Ns / Ns Ar needed
+is: apt and git then refuse the file as they refuse one that is not
+signed.
+.Pp
+The
+.Ar keyid
+of the status lines is, under
+.Nm noqtis gpg ,
+the key ID of RFC 9580 (the first 8 bytes of the version 6
+fingerprint). Under
+.Nm noqtis gpgv
+it is bytes 13 to 20 of the fingerprint instead: apt (1.x to 3.x)
+matches a
+.Li GOODSIG
+key ID against digits 25 to 40 of the
+.Li VALIDSIG
+fingerprint, as for a 40-digit version 4 one, and accepts nothing
+else.
+.Ss gpgv and the system's gpgv
+When the keyring holds no key that noqtis reads (an apt source signed
+with the RSA or Ed25519 keys of a distribution),
+.Nm noqtis gpgv
+runs
+.Pa /usr/bin/gpgv
+(or
+.Pa /usr/bin/gpgv-sq )
+with the same arguments, less
+.Fl -signatures .
+So one apt setting serves every source:
+.Xr noqtis-apt 1
+installs it.
+A keyring that holds a key of noqtis is checked here alone; keep the
+keys of noqtis out of
+.Pa /etc/apt/trusted.gpg.d
+and name them with
+.Li Signed-By .
+.Ss Other options
+.Bl -tag -width "--keyid-format long"
+.It Fl -status-fd Ar n
+Where the status lines go.
+.It Fl -keyid-format Ar long | 0xlong | none
+Taken; short key IDs are refused.
+.It Fl -pinentry-mode Ar loopback | default
+Taken: no pinentry is ever asked.
+.It Fl -trust-model Ar always | direct | pgp | auto
+Taken: every key of the keyring is trusted.
+.It Fl -batch , Fl -no-tty , Fl -no-verbose , Fl -no-secmem-warning , \
+Fl -no-permission-warning , Fl -no-greeting , Fl -no-auto-check-trustdb , \
+Fl -no-default-keyring , Fl -ignore-time-conflict , Fl v , Fl q
+Taken; nothing is ever asked, and
+.Fl q
+leaves out the lines on standard error.
+.It Fl -version , Fl -dump-options , Fl -help
+What they say; apt reads
+.Fl -dump-options
+to know the program.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width NOQTIS_GPG_SIGNATURES
+.It Ev NOQTIS_PGP_HOME
+The keyring folder.
+.It Ev NOQTIS_GPG_SIGNATURES
+The default of
+.Fl -signatures ,
+for callers that cannot pass it (git).
+.It Ev NOQTIS_PGP_PASS
+A passphrase, when no option gives one.
+Every program started from that environment sees it; prefer
+.Fl -passphrase-fd .
+.El
+.Sh EXIT STATUS
+0 when the file is signed, or verifies as asked; 1 when a signature
+does not verify, its key has expired, or too few keys signed; 2 on a
+usage or file error, when no signature is found, and when the keyring
+holds no key.
+.Sh EXAMPLES
+Two keys of different families for a repository, and its
+.Pa InRelease
+and
+.Pa Release.gpg
+signed by both:
+.Bd -literal
+$ mkdir -m 700 ~/repo-keys
+$ export NOQTIS_PGP_HOME=~/repo-keys
+$ noqtis pgp keygen -a mldsa87-ed448 --sign-only \e
+    -n "Repo <repo@example.org>" -o ~/repo-keys/mldsa
+$ noqtis pgp keygen -a slh-shake-256s --sign-only \e
+    -n "Repo <repo@example.org>" -o ~/repo-keys/slh
+$ noqtis gpg -u <fpr1> -u <fpr2> --clearsign -o InRelease Release
+$ noqtis gpg -u <fpr1> -u <fpr2> -abs -o Release.gpg Release
+.Ed
+.Pp
+A checksum file, signed by both, and checked by anyone with the two
+certificates (or by
+.Ql sqv --signatures 2 --keyring repo.asc SHA256SUMS.asc SHA256SUMS
+on Fedora):
+.Bd -literal
+$ sha256sum *.tar.gz > SHA256SUMS
+$ noqtis gpg -u <fpr1> -u <fpr2> -ab SHA256SUMS
+$ cat mldsa.pub slh.pub > repo.asc
+$ noqtis gpgv --keyring ./repo.asc SHA256SUMS.asc SHA256SUMS &&
+    sha256sum -c SHA256SUMS
+.Ed
+.Pp
+git signing commits and tags, and checking them (one key of the
+keyring is enough for git here):
+.Bd -literal
+$ ln -s "$(command -v noqtis)" ~/bin/noqtis-gpg
+$ git config gpg.format openpgp
+$ git config gpg.program ~/bin/noqtis-gpg
+$ git config user.signingkey <fpr1>
+$ git commit -S -m "..."; git tag -s v1.0 -m v1.0
+$ NOQTIS_GPG_SIGNATURES=1 git verify-commit HEAD
+$ NOQTIS_GPG_SIGNATURES=1 git log --show-signature -1
+.Ed
+.Pp
+Others check them with the signer's certificate in their own keyring
+folder and the same
+.Li gpg.program ,
+or with any OpenPGP implementation that reads RFC 9980 (Sequoia's
+.Ql sq verify ) .
+.Pp
+rpm (its
+.Li %__gpg_sign_cmd
+gives
+.Fl -no-verbose Fl -no-armor Fl -no-secmem-warning Fl u Ar key
+.Fl sbo Ar sig Fl - Ar file ) :
+.Bd -literal
+$ rpmsign --define "__gpg $HOME/bin/noqtis-gpg" \e
+    --define "_openpgp_sign_id <fpr1>" --addsign foo.rpm
+.Ed
+.Sh SEE ALSO
+.Xr gpg 1 ,
+.Xr gpgv 1 ,
+.Xr noqtis 1 ,
+.Xr noqtis-apt 1 ,
+.Xr noqtis-pgp 1 ,
+.Xr noqtis-rpm 1 ,
+.Xr sqv 1
+.Sh STANDARDS
+.Rs
+.%A P. Wouters
+.%A D. Huigens
+.%A J. Winter
+.%A Y. Niibe
+.%T OpenPGP
+.%R RFC 9580
+.%D July 2024
+.Re
+.Pp
+.Rs
+.%A S. Kousidis
+.%A J. Roth
+.%A F. Strenzke
+.%A A. Wussler
+.%T Post-Quantum Cryptography in OpenPGP
+.%R RFC 9980
+.%D June 2026
+.Re
+.Pp
+The status lines are those of GnuPG's
+.Pa doc/DETAILS .
+.Sh CAVEATS
+Only primary keys sign here: a certificate whose signing key is a
+subkey (as
+.Ql sq key generate
+makes) is read, but its signatures are not verified.

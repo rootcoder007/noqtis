@@ -16,6 +16,7 @@ static const struct {
   int id;
   const char *name;
 } algs[] = {{NQPGPMLDSA65, "mldsa65-ed25519"},
+            {NQPGPMLDSA87, "mldsa87-ed448"},
             {NQPGPED25519, "ed25519"},
             {NQPGPSLH128S, "slh-shake-128s"},
             {NQPGPSLH128F, "slh-shake-128f"},
@@ -128,12 +129,12 @@ static int pgpgen(const char *uid, const char *alg, const char *out,
   int sa = NQPGPMLDSA65, ea, rc, ret = NCUSE;
   if (alg != NULL) {
     sa = 0;
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < 6; i++)
       if (strcmp(alg, algs[i].name) == 0) sa = algs[i].id;
     if (sa == 0) {
       ncmsg("pgp", "%s is not a signature algorithm of OpenPGP keys here: "
-            "mldsa65-ed25519, ed25519, slh-shake-128s, slh-shake-128f, "
-            "slh-shake-256s", alg);
+            "mldsa65-ed25519, mldsa87-ed448, ed25519, slh-shake-128s, "
+            "slh-shake-128f, slh-shake-256s", alg);
       return NCUSE;
     }
   }

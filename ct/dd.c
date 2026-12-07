@@ -39,6 +39,7 @@
 #include "noqtis.h"
 #include "core/int.h"
 #include "drbg/drbg.h"
+#include "ed/ed.h"
 #include "hash/h.h"
 #include "hqc/hqc.h"
 #include "hqc/hqci.h"
@@ -197,6 +198,20 @@ static int phex(const tg *t) {
 static void rhexd(const tg *t, const uint8_t *in) {
   size_t n;
   sink += (uint32_t)nchexd((const char *)in, t->len, ob, 32, &n);
+}
+
+/* ---- Ed448 (ed/ed448.c): the secret key fixed against random ones ---- */
+
+static void re4kg(const tg *t, const uint8_t *in) {
+  (void)t;
+  nqe4kg(in, ob);
+  sink += ob[0];
+}
+
+static void re4sign(const tg *t, const uint8_t *in) {
+  (void)t;
+  nqe4sign(in, gm, sizeof gm, NULL, 0, ob);
+  sink += ob[0];
 }
 
 /* ---- hash, HMAC_DRBG ---- */
@@ -671,6 +686,11 @@ static const tg tgs[] = {
      "bytes: fixed vs random entropy", NQS256, 64, 1, 1, pfix, rdrbg, NULL},
     {"drbg512", "drbg", "HMAC_DRBG SHA-512 instantiate and generate 64 "
      "bytes: fixed vs random entropy", NQS512, 64, 1, 1, pfix, rdrbg, NULL},
+    /* Ed448 */
+    {"ed448kg", "ed", "Ed448 key generation: fixed vs random secret key",
+     0, NQE4SK, 1, 4, pfix, re4kg, NULL},
+    {"ed448", "ed", "Ed448 sign, 64-byte message: fixed vs random secret "
+     "key", 0, NQE4SK, 1, 4, pfix, re4sign, NULL},
     /* ML-KEM */
     {"mlkem512", "mlkem", "ML-KEM-512 masked decaps: one key vs other "
      "keys (same rho), valid ciphertexts", 2, MKK(2), 1, 8, pmkk, rmkd,

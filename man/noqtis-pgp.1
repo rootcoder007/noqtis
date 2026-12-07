@@ -57,7 +57,8 @@
 writes and reads OpenPGP (RFC 9580) in its version 6 forms, with
 Ed25519 and X25519 of that RFC and the post-quantum algorithms of
 RFC 9980 (published from draft-ietf-openpgp-pqc): ML-DSA-65 with
-Ed25519, ML-KEM-768 with X25519, and SLH-DSA-SHAKE.
+Ed25519, ML-DSA-87 with Ed448, ML-KEM-768 with X25519, and
+SLH-DSA-SHAKE.
 What it writes is ASCII armor unless
 .Fl -binary
 is given; what it reads may be either.
@@ -75,6 +76,7 @@ and its certificate, to give to others, in
 names the algorithm of the primary key, which certifies and signs:
 .Cm mldsa65-ed25519
 (the default),
+.Cm mldsa87-ed448 ,
 .Cm ed25519 ,
 .Cm slh-shake-128s ,
 .Cm slh-shake-128f
