@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: GPL-2.0-or-later
 .\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-.Dd December 6, 2026
+.Dd December 7, 2026
 .Dt NOQTIS-VAULT 1
 .Os
 .Sh NAME
@@ -46,6 +46,7 @@
 .Fl -new-pass-fd Ar n
 .Op Ar new-enrol
 .Op Fl -recovery-pub Ar key.pub
+.Op Fl -keep-key
 .Nm noqtis vault
 .Cm recover
 .Ar vault
@@ -53,6 +54,18 @@
 .Op Fl -pass-fd Ar n
 .Fl -new-pass-fd Ar n
 .Op Ar new-enrol
+.Op Fl -recovery-pub Ar key.pub
+.Op Fl -keep-key
+.Pp
+Each
+.Fl -pass-fd Ar n
+and
+.Fl -new-pass-fd Ar n
+may be
+.Fl -pass-env Ar name
+and
+.Fl -new-pass-env Ar name
+instead: the passphrase from that environment variable.
 .Pp
 where
 .Ar enrol
@@ -160,11 +173,23 @@ It first checks every chunk of what it will write, and writes only when
 all pass; each file is written under a temporary name and renamed when
 whole.
 .Cm rekey
-keeps the vault's key and contents and writes a new unlock record: a new
-passphrase, other factors, a new Argon2id cost.
+writes a new unlock record (a new passphrase, other factors, a new
+Argon2id cost) for a new random vault key, and seals every file again
+under it, so the old passphrase and factors with a copy of the old
+header open no later copy of the vault.
+It reads and writes the whole vault once, as a write does.
 .Cm recover
-opens the vault with the recovery key instead, and writes a new unlock
-record the same way, for when the passphrase or a factor is lost.
+opens the vault with the recovery key instead, and does the same, for
+when the passphrase or a factor is lost.
+A vault with a recovery key wants
+.Fl -recovery-pub
+then, so that the new key is sealed to it (the same recovery key's
+.Pa .pub ,
+or a new one).
+.Fl -keep-key
+keeps the vault key instead and writes the new unlock record alone,
+the files copied as they are: fast, but whoever had the old secrets and
+a copy of the old header can still open later copies.
 .Pp
 Every change writes a new file beside the vault and renames it over the
 old one, owner-only: an interrupted command leaves the vault as it was.
@@ -191,6 +216,9 @@ place of the newer, and is refused;
 .Fl -allow-rollback
 opens it, and a write of it then counts after the newest.
 A line changed is said and ignored.
+A rekey to a new vault key notes its write under the old key too (a line
+for each key the vault has had), so a copy from before the rekey is still
+an older copy.
 This tells an older copy only on a machine and account that saw the
 newer: a new machine, or the state file removed, takes the vault as it
 finds it.
@@ -232,7 +260,13 @@ and nobody else learns anything from the sealed key, also with a quantum
 computer, while any one of those parts holds.
 Keep the recovery secret key offline.
 .Cm rekey
-keeps the sealed key unless
+and
+.Cm recover
+seal the new vault key to the recovery key of
+.Fl -recovery-pub ;
+with
+.Fl -keep-key
+they keep the sealed key unless
 .Fl -recovery-pub
 gives another.
 .Sh FORMAT
@@ -276,7 +310,7 @@ $ noqtis vault extract docs.nqv --pass-fd 3 --key-file /media/usb/vault.key \e
 The USB key lost: the recovery key, and a new passphrase alone.
 .Bd -literal -offset indent
 $ noqtis vault recover docs.nqv --recovery-key rec.key --new-pass-fd 3 \e
-      3< newpass.txt
+      --recovery-pub rec.key.pub 3< newpass.txt
 .Ed
 .Sh SEE ALSO
 .Xr noqtis 1 ,
@@ -293,12 +327,8 @@ An older copy is told only where
 .Pa ~/.noqtis/vault-state
 saw the newer (see
 .Sx Rollback ) .
-.Cm rekey
-and
-.Cm recover
-keep the vault's key: whoever had the old passphrase and factors and a
-copy of the old header can still open later copies of the vault.
-When they may have, make a new vault and move the files into it.
+A copy of the vault taken before a rekey still opens with the secrets it
+had then: a rekey protects later copies, not that one.
 The total size of the body shows, and so does the time of the last
 change.
 The time a guess takes here is the wall-clock time of noqtis's own

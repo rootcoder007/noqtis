@@ -10,7 +10,9 @@
 # by open); list, remove, and the last keyslot kept. Needs root,
 # cryptsetup, the dm-crypt module, softhsm2-util and pkcs11-tool: run
 # it in a privileged container (tests/cli/luks.ctr), else it exits 77
-# (skipped). FIDO2 needs an authenticator and is not here. POSIX sh.
+# (skipped). rekey: a new volume key, offline, online and resumed after
+# SIGTERM and SIGKILL, the old header's key reading the data no more.
+# FIDO2 needs an authenticator and is not here. POSIX sh.
 #   tests/cli/luks.sh <noqtis> <libcryptsetup-token-noqtis.so>
 set -u
 nq=$1
@@ -333,6 +335,115 @@ printf %s other > old2
 cryptsetup luksAddKey -q --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file old v5.img old2 >/dev/null 2>&1
 ok 2 "--grow-header refuses a second keyslot" lk "$P" enroll v5.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --recovery-pub rk.pub --grow-header v5.bak
 has err "one keyslot" "says why"
+
+# rekey: a new volume key, the data reencrypted (LUKS2 reencryption). An
+# old header (a backup taken before) with the old passphrase opens the
+# volume, but its key decrypts the data no more; the data reads the same
+# through the new key; the noqtis token is enrolled again and the old
+# key's keyslots and token are gone
+# sumv <volume> <name>: SHA-256 of the volume's data, opened with "old"
+sumv() {
+  cryptsetup open --key-file old "$1" "$2" >/dev/null 2>&1 || { echo none; return; }
+  sha256sum < "/dev/mapper/$2" | cut -d' ' -f1
+  shut "$2"
+}
+# fill <volume> <name>: random data at the start and near the end
+fill() {
+  cryptsetup open --key-file old "$1" "$2" >/dev/null 2>&1
+  head -c 4194304 /dev/urandom | dd of="/dev/mapper/$2" bs=65536 2>/dev/null
+  sz=$(blockdev --getsize64 "/dev/mapper/$2")
+  head -c 1048576 /dev/urandom |
+    dd of="/dev/mapper/$2" bs=65536 seek=$((sz / 65536 - 32)) 2>/dev/null
+  shut "$2"
+}
+names="$names nqg nqh nqi"
+mkvol v6.img 16k
+fill v6.img nqg
+s0=$(sumv v6.img nqg)
+cryptsetup luksHeaderBackup v6.img --header-backup-file v6.hdr
+ok 0 "enroll before the rekey" lk "$P" enroll v6.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak
+ok 0 "the old header opens it now" cryptsetup open --header v6.hdr --key-file old v6.img nqg
+n=$((n + 1))
+[ "$(sha256sum < /dev/mapper/nqg | cut -d' ' -f1)" = "$s0" ] || { bad=$((bad + 1)); echo "FAIL the old header reads the data before the rekey" >&2; }
+shut nqg
+ok 2 "rekey wants --luks-pass-fd" lk "$P" rekey v6.img --pass-fd 3 --kdf-mib 8 --weak
+ok 0 "rekey" lk "$P" rekey v6.img --luks-pass-fd 4 --pass-fd 3 --kdf-mib 8 --weak
+has out "new volume key" "says so"
+has out "with a new noqtis token" "and the token"
+n=$((n + 1))
+[ "$(sumv v6.img nqg)" = "$s0" ] || { bad=$((bad + 1)); echo "FAIL the data after the rekey" >&2; }
+ok 0 "the old header and passphrase still open a mapping" cryptsetup open --header v6.hdr --key-file old v6.img nqg
+n=$((n + 1))
+[ "$(sha256sum < /dev/mapper/nqg | cut -d' ' -f1)" != "$s0" ] || { bad=$((bad + 1)); echo "FAIL the old header's key still reads the data" >&2; }
+shut nqg
+ok 0 "the new noqtis token opens it" lk "$P" open v6.img nqg --pass-fd 3 --weak
+isopen nqg yes "opened through the new token"
+shut nqg
+ok 0 "list" "$nq" luks list v6.img
+n=$((n + 1))
+[ "$(grep -c ': noqtis' out)" = 1 ] || { bad=$((bad + 1)); echo "FAIL not one noqtis token after the rekey" >&2; cat out >&2; }
+cryptsetup luksDump v6.img > dump6
+n=$((n + 1))
+[ "$(grep -c '^  [0-9]*: luks2' dump6)" = 2 ] || { bad=$((bad + 1)); echo "FAIL not two keyslots after the rekey" >&2; cat dump6 >&2; }
+n=$((n + 1))
+if grep -qi reencrypt dump6; then bad=$((bad + 1)); echo "FAIL a reencryption left in the header" >&2; fi
+ok 1 "rekey with a wrong passphrase" sh -c "printf %s wrong > wrongp; '$nq' luks rekey v6.img --luks-pass-fd 4 4<wrongp"
+# online: the volume open, its mapping named (a loop device, so that
+# cryptsetup sees the device the mapping is on)
+mkvol v8.img 16k
+fill v8.img nqh
+s8=$(sumv v8.img nqh)
+l8=$(losetup -f --show v8.img)
+cryptsetup open --key-file old "$l8" nqh
+ok 0 "a token on it" lk "$P" enroll "$l8" --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak
+ok 0 "rekey online" lk "$P" rekey "$l8" nqh --luks-pass-fd 4
+has err "noqtis luks enroll adds one" "says the old token went"
+ok 0 "list" "$nq" luks list "$l8"
+has out "no noqtis token" "no token of the old key left"
+n=$((n + 1))
+[ "$(sha256sum < /dev/mapper/nqh | cut -d' ' -f1)" = "$s8" ] || { bad=$((bad + 1)); echo "FAIL the data through the open mapping" >&2; }
+shut nqh
+losetup -d "$l8"
+n=$((n + 1))
+[ "$(sumv v8.img nqh)" = "$s8" ] || { bad=$((bad + 1)); echo "FAIL the data after an online rekey" >&2; }
+# interrupted (SIGTERM: stopped cleanly; SIGKILL: a crash) and resumed
+for sg in TERM KILL; do
+  rm -f v7.img
+  truncate -s 1G v7.img
+  cryptsetup luksFormat -q --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
+    --key-file old v7.img >/dev/null 2>&1
+  fill v7.img nqi
+  s7=$(sumv v7.img nqi)
+  t0=$(date +%s%N)
+  "$nq" luks rekey v7.img --luks-pass-fd 4 4<old >/dev/null 2>"$w/rk.err" &
+  pid=$!
+  # (luksDump waits for the rekey's lock: no way to watch it from here)
+  sleep 0.5
+  kill -$sg $pid 2>/dev/null
+  wait $pid
+  e=$?
+  n=$((n + 1))
+  if [ "$e" = 0 ]; then
+    bad=$((bad + 1)); echo "FAIL rekey not interrupted by SIG$sg (finished first)" >&2
+  fi
+  if [ $sg = TERM ]; then
+    has "$w/rk.err" "again to resume" "SIGTERM: says how to resume"
+  fi
+  ok 0 "interrupted by SIG$sg: luksDump" cryptsetup luksDump v7.img
+  has out "reencrypt" "a reencryption under way after SIG$sg"
+  n=$((n + 1))
+  [ "$(sumv v7.img nqi)" = "$s7" ] || { bad=$((bad + 1)); echo "FAIL the data mid-way (SIG$sg)" >&2; }
+  ok 0 "resumed after SIG$sg" lk "$P" rekey v7.img --luks-pass-fd 4
+  echo "luks: rekey stopped by SIG$sg and resumed, $(( ($(date +%s%N) - t0) / 1000000 )) ms in all" >&2
+  has err "resuming" "says it resumes"
+  has out "new volume key" "and ends"
+  n=$((n + 1))
+  [ "$(sumv v7.img nqi)" = "$s7" ] || { bad=$((bad + 1)); echo "FAIL the data after the resumed rekey (SIG$sg)" >&2; }
+  ok 0 "dump" cryptsetup luksDump v7.img
+  n=$((n + 1))
+  if grep -qi reencrypt out; then bad=$((bad + 1)); echo "FAIL a reencryption left after SIG$sg" >&2; fi
+done
+rm -f v7.img
 
 echo "luks: $n checks, $bad failed"
 [ "$bad" = 0 ]

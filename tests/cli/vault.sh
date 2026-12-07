@@ -10,20 +10,38 @@
 # tampering: every region of the file changed, the file cut and
 # lengthened, two files' bodies swapped; a refused extract leaves no
 # file. The Argon2id memory is 8 MiB (--kdf-mib 8 --weak) so it runs
-# fast. POSIX sh only.
-#   tests/cli/vault.sh <noqtis> [<token module>]
+# fast. Rekey to a new vault key: the old header spliced onto the new
+# file opens nothing, the contents stay whole, an older copy is still
+# refused, --keep-key keeps the key, and a rekey stopped half-way
+# (SIGTERM, SIGKILL, through the tool's test hooks) leaves the vault as
+# it was. POSIX sh; on Windows (Git's or MSYS2's sh) the passphrases go
+# through --pass-env, as no descriptor but 0-2 reaches a Windows
+# program, and the checks of file modes, /proc and signals are skipped.
+#   tests/cli/vault.sh <noqtis> [<token module> | - [<noqtis with test hooks>]]
 set -u
 nq=$1
 tok=${2:-}
-case $nq in /*) ;; *) nq=$(pwd)/$nq ;; esac
+nqt=${3:-}
+[ "$tok" = - ] && tok=
+win=
+case $(uname -s) in MINGW* | MSYS* | UCRT* | CLANG* | CYGWIN*) win=1 ;; esac
+case $nq in /* | ?:[/\\]*) ;; *) nq=$(pwd)/$nq ;; esac
+case $nqt in "" | /* | ?:[/\\]*) ;; *) nqt=$(pwd)/$nqt ;; esac
 w=${TMPDIR:-/tmp}/nqvault.$$
 rm -rf "$w"
 mkdir -p "$w" || exit 2
 trap 'rm -rf "$w"' EXIT INT TERM
 cd "$w" || exit 2
 # the versions seen (~/.noqtis/vault-state) go here, not to the user's
+# (USERPROFILE on Windows, as a Windows path)
 HOME=$w
-export HOME
+USERPROFILE=$w
+wn=$w
+if [ -n "$win" ]; then
+  USERPROFILE=$(cygpath -w "$w")
+  wn=$(cygpath -m "$w")
+fi
+export HOME USERPROFILE
 n=0
 bad=0
 W="--kdf-mib 8 --weak"
@@ -77,17 +95,56 @@ flip() {
 size() { wc -c < "$1" | tr -d ' '; }
 # hc <n> <file>: its first n bytes (OpenBSD's head has no -c)
 hc() { dd if="$2" bs="$1" count=1 2>/dev/null; }
+# skip <what>: a check that cannot run here, said
+skip() { echo "skipped on Windows: $1" >&2; }
+# run <a> <b> <args...>: the tool with a on descriptor 3 and b on 4. A
+# Windows program gets no descriptor but 0-2 from sh: there --pass-fd
+# and --new-pass-fd <n> become --pass-env and --new-pass-env, and a PIN's
+# descriptor standard input.
+run() {
+  r3=$1
+  r4=$2
+  shift 2
+  if [ -z "$win" ]; then
+    "$nq" "$@" 3<<EOF 4<<EOG
+$r3
+EOF
+$r4
+EOG
+    return
+  fi
+  NQP3=$r3
+  NQP4=$r4
+  export NQP3 NQP4
+  o=
+  in=
+  for x do
+    shift
+    case $o in
+      --pass-fd | --new-pass-fd)
+        set -- "$@" "${o%-fd}-env" "NQP$x"
+        o=
+        continue
+        ;;
+      --pin-fd | --fido2-pin-fd)
+        case $x in 3) in=$r3 ;; 4) in=$r4 ;; esac
+        set -- "$@" "$o" 0
+        o=
+        continue
+        ;;
+    esac
+    case $x in
+      --pass-fd | --new-pass-fd | --pin-fd | --fido2-pin-fd) o=$x ;;
+      *) set -- "$@" "$x" ;;
+    esac
+  done
+  printf '%s\n' "$in" | "$nq" "$@"
+}
 # a passphrase on descriptor 3
 P='correct horse battery staple vault'
 Q='another five words for rekey'
-v() { "$nq" vault "$@" 3<<EOF
-$P
-EOF
-}
-vq() { "$nq" vault "$@" 3<<EOF
-$Q
-EOF
-}
+v() { run "$P" "" vault "$@"; }
+vq() { run "$Q" "" vault "$@"; }
 
 # the folder
 mkdir -p d/sub/deep
@@ -132,8 +189,12 @@ n=$((n + 1))
 if grep -q "secret-name-marker" v.nqv || grep -q "deep/big" v.nqv; then
   bad=$((bad + 1)); echo "FAIL a file name is in the vault in clear" >&2
 fi
-n=$((n + 1))
-case $(ls -l v.nqv) in -rw-------*) ;; *) bad=$((bad + 1)); echo "FAIL the vault is not owner-only" >&2 ;; esac
+if [ -n "$win" ]; then
+  skip "the vault's mode (an ACL there, not 0600)"
+else
+  n=$((n + 1))
+  case $(ls -l v.nqv) in -rw-------*) ;; *) bad=$((bad + 1)); echo "FAIL the vault is not owner-only" >&2 ;; esac
+fi
 mkdir o1
 ok 0 "extract all" v extract v.nqv --pass-fd 3 --weak -C o1
 for f in a.txt empty sub/one.bin sub/deep/big.bin sub/secret-name-marker.txt; do
@@ -195,12 +256,10 @@ ok 1 "cut by a chunk" v extract t.nqv --pass-fd 3 --weak -C ot
 cp v.nqv t.nqv
 printf 'x' >> t.nqv
 ok 1 "a byte after the end" v extract t.nqv --pass-fd 3 --weak -C ot
-ok 1 "the header only" sh -c "dd if=v.nqv bs=60 count=1 2>/dev/null > h.nqv && '$nq' vault list h.nqv --pass-fd 3 --weak 3<<EOF
-$P
-EOF"
-ok 1 "not a vault" sh -c "echo hello > nv && '$nq' vault list nv --pass-fd 3 --weak 3<<EOF
-$P
-EOF"
+hc 60 v.nqv > h.nqv
+ok 1 "the header only" v list h.nqv --pass-fd 3 --weak
+echo hello > nv
+ok 1 "not a vault" v list nv --pass-fd 3 --weak
 # two files of one size, bodies swapped: each is under its own key
 mkdir s
 dd if=/dev/urandom of=s/1 bs=100 count=1 2>/dev/null
@@ -258,72 +317,147 @@ ok 0 "add" v add r.nqv --pass-fd 3 --weak --key-file kf d
 ok 1 "recover with another recovery key" vq recover r.nqv --recovery-key rk2 --new-pass-fd 3 --new-kdf-mib 8 --weak
 ok 1 "recover from a vault without one" vq recover v.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak
 ok 2 "recover with old factors" vq recover r.nqv --recovery-key rk --new-pass-fd 3 --key-file kf --weak
-ok 0 "recover with the recovery key" vq recover r.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak
+ok 0 "recover with the recovery key" vq recover r.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak --recovery-pub rk.pub
 ok 1 "the old passphrase and key file no longer" v list r.nqv --pass-fd 3 --weak --key-file kf
 ok 0 "the new passphrase alone" vq list r.nqv --pass-fd 3 --weak
 mkdir o4
 ok 0 "extract after recovery" vq extract r.nqv --pass-fd 3 --weak -C o4
 same d/sub/deep/big.bin o4/d/sub/deep/big.bin "the files after recovery"
-ok 0 "recovery works again (the wrapping kept)" v recover r.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak
+ok 2 "a new vault key wants --recovery-pub" v recover r.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak
+has err "recovery-pub" "says so"
+ok 0 "recovery works again (the wrapping kept, --keep-key)" v recover r.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak --keep-key
+has out "the vault key kept" "says the key is kept"
+ok 0 "and again, a new key sealed to the recovery key" v recover r.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak --recovery-pub rk.pub
+has out "a new vault key" "says the key is new"
+ok 0 "the recovery key opens the new key" vq recover r.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak --keep-key
+mkdir o4b
+ok 0 "extract after both" vq extract r.nqv --pass-fd 3 --weak -C o4b
+same d/sub/deep/big.bin o4b/d/sub/deep/big.bin "the files after a recovery to a new key"
 # the recovery wrapping changed: the header's MAC fails
 cp r.nqv rt.nqv
 flip rt.nqv 300
 ok 1 "a changed recovery wrapping" v list rt.nqv --pass-fd 3 --weak
 
 # rekey: another passphrase and a key file
-ok 0 "rekey" sh -c "'$nq' vault rekey k.nqv --pass-fd 3 --key-file kf --new-pass-fd 4 --new-key-file kf2 --new-kdf-mib 8 --weak 3<<EOF 4<<EOG
-$P
-EOF
-$Q
-EOG"
+ok 0 "rekey" run "$P" "$Q" vault rekey k.nqv --pass-fd 3 --key-file kf --new-pass-fd 4 --new-key-file kf2 --new-kdf-mib 8 --weak
 ok 1 "the old ones no longer" v list k.nqv --pass-fd 3 --weak --key-file kf
 ok 1 "the new passphrase, the old key file" vq list k.nqv --pass-fd 3 --weak --key-file kf
 ok 0 "the new ones" vq list k.nqv --pass-fd 3 --weak --key-file kf2
 ok 2 "rekey without --new-pass-fd" v rekey k.nqv --pass-fd 3 --weak
 
+# rekey to a new vault key
+# hlen <vault>: the header's length, through its MAC
+hlen() {
+  # shellcheck disable=SC2046 # the bytes, one word each
+  set -- $(od -An -tu1 -j29 -N4 "$1") "$1"
+  rl=$(($1 * 16777216 + $2 * 65536 + $3 * 256 + $4))
+  # shellcheck disable=SC2046 # the bytes, one word each
+  set -- $(od -An -tu1 -j$((33 + rl)) -N4 "$5")
+  echo $((33 + rl + 4 + $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 + 32))
+}
+# splice <old> <new> <out>: the old file's header on the new file's rest
+splice() {
+  hc "$(hlen "$1")" "$1" > "$3"
+  tail -c +$(($(hlen "$2") + 1)) "$2" >> "$3"
+}
+# wver <vault>: the write count (its low 32 bits)
+wver() {
+  # shellcheck disable=SC2046 # the bytes, one word each
+  set -- $(od -An -tu1 -j25 -N4 "$1")
+  echo $(($1 * 16777216 + $2 * 65536 + $3 * 256 + $4))
+}
+ok 0 "a vault to rekey" v create nk.nqv --pass-fd 3 $W --recovery-pub rk.pub
+ok 0 "its files" v add nk.nqv --pass-fd 3 --weak d
+cp nk.nqv nk.old
+ok 2 "a new key wants --recovery-pub" run "$P" "$Q" vault rekey nk.nqv --pass-fd 3 --new-pass-fd 4 --new-kdf-mib 8 --weak
+has err "recovery-pub" "says so"
+same nk.old nk.nqv "nothing written"
+ok 0 "rekey to a new vault key" run "$P" "$Q" vault rekey nk.nqv --pass-fd 3 --new-pass-fd 4 --new-kdf-mib 8 --weak --recovery-pub rk.pub
+has out "a new vault key" "says the key is new"
+n=$((n + 1))
+[ "$(wver nk.nqv)" = $(($(wver nk.old) + 1)) ] || { bad=$((bad + 1)); echo "FAIL the write count: $(wver nk.old) then $(wver nk.nqv)" >&2; }
+splice nk.old nk.nqv nk.spl
+n=$((n + 1))
+[ "$(size nk.spl)" -gt 1000 ] || { bad=$((bad + 1)); echo "FAIL the splice" >&2; }
+ok 1 "the old header and passphrase on the new file" v list nk.spl --pass-fd 3 --weak --allow-rollback
+has err "index" "its index does not open"
+rm -rf ot; mkdir ot
+ok 1 "nor does extract" v extract nk.spl --pass-fd 3 --weak --allow-rollback -C ot
+empty ot "nothing extracted"
+ok 1 "the old header's recovery wrapping on the new file" vq recover nk.spl --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak --keep-key --allow-rollback
+ok 1 "the old passphrase on the new file" v list nk.nqv --pass-fd 3 --weak
+ok 1 "the copy from before the rekey is older" v list nk.old --pass-fd 3 --weak
+has err "older copy" "says so"
+mkdir o5
+ok 0 "the new passphrase extracts it all" vq extract nk.nqv --pass-fd 3 --weak -C o5
+for f in a.txt empty sub/one.bin sub/deep/big.bin sub/secret-name-marker.txt; do
+  same "d/$f" "o5/d/$f" "after the rekey: $f"
+done
+ok 0 "a write after it" vq add nk.nqv --pass-fd 3 --weak --as later d/a.txt
+n=$((n + 1))
+[ "$(wver nk.nqv)" = $(($(wver nk.old) + 2)) ] || { bad=$((bad + 1)); echo "FAIL the write count after an add" >&2; }
+ok 0 "the recovery key opens the new key" vq recover nk.nqv --recovery-key rk --new-pass-fd 3 --new-kdf-mib 8 --weak --recovery-pub rk.pub
+ok 0 "and the vault after it" vq list nk.nqv --pass-fd 3 --weak
+has out "later" "the file added after the rekey"
+# --keep-key: the old header still opens the new file, which is what a
+# new key stops
+cp nk.nqv kk.old
+ok 0 "rekey --keep-key" run "$Q" "$P" vault rekey nk.nqv --pass-fd 3 --new-pass-fd 4 --new-kdf-mib 8 --weak --keep-key
+has out "the vault key kept" "says the key is kept"
+splice kk.old nk.nqv kk.spl
+ok 0 "--keep-key: the old header opens the new file" vq list kk.spl --pass-fd 3 --weak --allow-rollback
+has out "later" "lists it"
+ok 2 "--keep-key is for rekey and recover" v add nk.nqv --pass-fd 3 --weak --keep-key d/a.txt
+# a body changed: the rekey fails at it and the vault stays as it was
+cp nk.nqv nc.nqv
+flip nc.nqv $(($(size nc.nqv) - 20))
+cp nc.nqv nc.before
+ok 1 "a rekey over a changed body" run "$P" "$Q" vault rekey nc.nqv --pass-fd 3 --new-pass-fd 4 --new-kdf-mib 8 --weak --recovery-pub rk.pub
+has err "changed or cut" "names the file"
+same nc.before nc.nqv "the vault as it was"
+# stopped half-way (the test hooks): SIGTERM and SIGKILL leave the vault
+# as it was, and the old passphrase opens it
+if [ -n "$nqt" ] && [ -z "$win" ]; then
+  for sg in 15 9; do
+    cp nk.nqv ns.nqv
+    cp ns.nqv ns.before
+    env NQTESTKILL=vault:2 NQTESTSIG=$sg "$nqt" vault rekey ns.nqv --pass-fd 3 --new-pass-fd 4 --new-kdf-mib 8 --weak --recovery-pub rk.pub >/dev/null 2>&1 3<<EOF 4<<EOG
+$P
+EOF
+$Q
+EOG
+    e=$?
+    n=$((n + 1))
+    [ "$e" = $((128 + sg)) ] || { bad=$((bad + 1)); echo "FAIL the rekey stopped by signal $sg: exit $e" >&2; }
+    same ns.before ns.nqv "a rekey stopped by signal $sg: the vault as it was"
+    ok 0 "and the old passphrase opens it" v list ns.nqv --pass-fd 3 --weak
+    has out "later" "with its files"
+    ok 1 "the new one does not" vq list ns.nqv --pass-fd 3 --weak
+    find . -name '.noqtis.*' -exec rm -f {} + 2>/dev/null
+  done
+else
+  echo "vault: no tool with test hooks, or Windows: the stopped rekey skipped" >&2
+fi
+
 # a PKCS #11 token key as the factor; the module the record names is a
 # copy here, writable by no one else, as the loader wants (as root, a
 # build tree another user owns is refused, rightly)
-if [ -n "$tok" ]; then
+if [ -n "$tok" ] && [ -z "$win" ]; then
   cp "$tok" "$w/tok.so" && chmod 700 "$w/tok.so" && tok=$w/tok.so
 fi
 if [ -n "$tok" ]; then
-  export NQTOKFILE="$w/tok.keys"
+  export NQTOKFILE="$wn/tok.keys"
   ok 0 "a token key" sh -c "echo 1234 | '$nq' token keygen -m '$tok' --pin-fd 0 -a ML-KEM-768 -n vaultkey"
-  ok 0 "create with the token" sh -c "'$nq' vault create tk.nqv --pass-fd 3 $W --token-module '$tok' --token-label vaultkey --pin-fd 4 3<<EOF 4<<EOG
-$P
-EOF
-1234
-EOG"
+  ok 0 "create with the token" run "$P" 1234 vault create tk.nqv --pass-fd 3 $W --token-module "$tok" --token-label vaultkey --pin-fd 4
   has err "PKCS #11" "the factor is named"
-  ok 0 "open with the PIN" sh -c "'$nq' vault add tk.nqv --pass-fd 3 --weak --pin-fd 4 d/a.txt 3<<EOF 4<<EOG
-$P
-EOF
-1234
-EOG"
-  ok 2 "a wrong PIN" sh -c "'$nq' vault list tk.nqv --pass-fd 3 --weak --pin-fd 4 3<<EOF 4<<EOG
-$P
-EOF
-4321
-EOG"
+  ok 0 "open with the PIN" run "$P" 1234 vault add tk.nqv --pass-fd 3 --weak --pin-fd 4 d/a.txt
+  ok 2 "a wrong PIN" run "$P" 4321 vault list tk.nqv --pass-fd 3 --weak --pin-fd 4
   has err "PIN" "says the PIN"
-  ok 1 "the token, a wrong passphrase" sh -c "'$nq' vault list tk.nqv --pass-fd 3 --weak --pin-fd 4 3<<EOF 4<<EOG
-$Q
-EOF
-1234
-EOG"
-  NQTOKFILE="$w/other.keys"
-  ok 2 "the token key absent" sh -c "'$nq' vault list tk.nqv --pass-fd 3 --weak --pin-fd 4 3<<EOF 4<<EOG
-$P
-EOF
-1234
-EOG"
-  NQTOKFILE="$w/tok.keys"
-  ok 0 "the token back" sh -c "'$nq' vault list tk.nqv --pass-fd 3 --weak --pin-fd 4 3<<EOF 4<<EOG
-$P
-EOF
-1234
-EOG"
+  ok 1 "the token, a wrong passphrase" run "$Q" 1234 vault list tk.nqv --pass-fd 3 --weak --pin-fd 4
+  NQTOKFILE="$wn/other.keys"
+  ok 2 "the token key absent" run "$P" 1234 vault list tk.nqv --pass-fd 3 --weak --pin-fd 4
+  NQTOKFILE="$wn/tok.keys"
+  ok 0 "the token back" run "$P" 1234 vault list tk.nqv --pass-fd 3 --weak --pin-fd 4
   has out "a.txt" "lists"
   unset NQTOKFILE
 fi
@@ -343,39 +477,66 @@ ok 0 "a write of it with --allow-rollback" v add rb.nqv --pass-fd 3 --weak --all
 ok 0 "that write is now the newest" v list rb.nqv --pass-fd 3 --weak
 cp rb.new rb.nqv
 ok 1 "and the copy before it is older" v list rb.nqv --pass-fd 3 --weak
-n=$((n + 1))
-case $(ls -l .noqtis/vault-state) in -rw-------*) ;; *) bad=$((bad + 1)); echo "FAIL the vault state is not owner-only" >&2 ;; esac
+if [ -n "$win" ]; then
+  skip "the vault state's mode"
+else
+  n=$((n + 1))
+  case $(ls -l .noqtis/vault-state) in -rw-------*) ;; *) bad=$((bad + 1)); echo "FAIL the vault state is not owner-only" >&2 ;; esac
+fi
 sed 's/ [0-9][0-9]* / 99 /' .noqtis/vault-state > st && cp st .noqtis/vault-state
 ok 0 "a changed state line is ignored" v list rb.nqv --pass-fd 3 --weak
 has err "was changed" "and said"
 
-# two writers at once: the second waits for the first, and both files
-# are in the vault (no rename lost the other's)
-if command -v mkfifo >/dev/null 2>&1; then
-  ok 0 "a vault for two writers" v create lk.nqv --pass-fd 3 $W
-  mkfifo lkfifo
-  "$nq" vault add lk.nqv --pass-fd 3 --weak d/a.txt 3<>lkfifo >/dev/null 2>lk1.err &
-  p1=$!
-  sleep 1
-  v add lk.nqv --pass-fd 3 --weak d/empty >/dev/null 2>lk2.err &
-  p2=$!
+# two writers at once: the second waits for the first. The first holds
+# the lock while it waits for its passphrase on standard input, given
+# once the second says it waits. On POSIX both files are then in the
+# vault (no rename lost the other's); on Windows, where nothing renames
+# over a file open elsewhere, the first fails with nothing changed and
+# the second then writes (noqtis-vault(1))
+ok 0 "a vault for two writers" v create lk.nqv --pass-fd 3 $W
+{
   i=0
-  while [ $i -lt 100 ] && ! grep -q waiting lk2.err 2>/dev/null; do
+  while [ ! -e lkgo ] && [ $i -lt 600 ]; do
     sleep 0.1 2>/dev/null || sleep 1
     i=$((i + 1))
   done
-  has lk2.err "waiting" "the second writer waits"
-  printf '%s\n' "$P" > lkfifo
-  wait "$p1"
-  wait "$p2"
-  ok 0 "both writes in the vault" v list lk.nqv --pass-fd 3 --weak
+  printf '%s\n' "$P"
+} | "$nq" vault add lk.nqv --pass-fd 0 --weak d/a.txt >/dev/null 2>lk1.err &
+p1=$!
+sleep 1
+v add lk.nqv --pass-fd 3 --weak d/empty >/dev/null 2>lk2.err &
+p2=$!
+i=0
+while [ $i -lt 100 ] && ! grep -q waiting lk2.err 2>/dev/null; do
+  sleep 0.1 2>/dev/null || sleep 1
+  i=$((i + 1))
+done
+has lk2.err "waiting" "the second writer waits"
+: > lkgo
+wait "$p1"
+e1=$?
+wait "$p2"
+e2=$?
+n=$((n + 1))
+[ "$e2" = 0 ] || { bad=$((bad + 1)); echo "FAIL the second writer: exit $e2" >&2; sed 's/^/  /' lk2.err >&2; }
+ok 0 "the vault after both" v list lk.nqv --pass-fd 3 --weak
+has out "empty" "the second writer's file"
+if [ -z "$win" ]; then
+  n=$((n + 1))
+  [ "$e1" = 0 ] || { bad=$((bad + 1)); echo "FAIL the first writer: exit $e1" >&2; sed 's/^/  /' lk1.err >&2; }
   has out "a.txt" "the first writer's file"
-  has out "empty" "the second writer's file"
+else
+  n=$((n + 1))
+  if [ "$e1" = 0 ]; then
+    grep -q "a.txt" out || { bad=$((bad + 1)); echo "FAIL the first writer said done, its file is not there" >&2; }
+  elif grep -q "a.txt" out; then
+    bad=$((bad + 1)); echo "FAIL the first writer failed, its file is there" >&2
+  fi
 fi
 
 # while it waits for the passphrase: no core file, and on Linux no
 # other process of the user reads its memory or environment
-if [ -r /proc/self/limits ] && command -v mkfifo >/dev/null 2>&1; then
+if [ -z "$win" ] && [ -r /proc/self/limits ] && command -v mkfifo >/dev/null 2>&1; then
   mkfifo pwfifo
   "$nq" vault list v.nqv --pass-fd 3 --weak 3<>pwfifo >/dev/null 2>&1 &
   pid=$!

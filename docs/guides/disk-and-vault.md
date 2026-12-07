@@ -128,6 +128,29 @@ two ways:
 
 A volume formatted with `--luks2-metadata-size 128k` holds it as is.
 
+## Rekeying
+
+`vault rekey` (a new passphrase or factors) and `vault recover` (the
+recovery key, for a lost passphrase or factor) give the vault a new
+random key and seal every file again under it, into a new file renamed
+over the vault under the writer's lock: an interrupted rekey leaves the
+vault as it was. A vault with a recovery key wants `--recovery-pub`
+then, to seal the new key to it (the same recovery key's `.pub`, or a
+new one). The write is noted in `~/.noqtis/vault-state` under the old
+key too, so a copy from before the rekey is still refused as older.
+`--keep-key` writes the new unlock record alone, the files copied as
+they are.
+
+`luks rekey <device> [<name>] --luks-pass-fd <n> [--pass-fd <n> ...]`
+reencrypts a LUKS2 volume under a new volume key with cryptsetup's
+LUKS2 reencryption (offline, or online with the open mapping's name).
+The passphrase of `--luks-pass-fd` moves to a keyslot of the new key;
+`--pass-fd` and the enrolling options enrol a new noqtis token; the old
+key's keyslots and noqtis tokens go when it ends. It rewrites the whole
+device, 64 MiB at a time; SIGINT or SIGTERM stops it between stretches,
+and after that or a crash the same command with `--luks-pass-fd` alone
+resumes it. The volume opens with the kept passphrase throughout.
+
 ## Concurrent writers
 
 `vault add`, `rekey` and `recover` lock the vault file (`fcntl`, or
@@ -174,10 +197,15 @@ elsewhere, the first may fail with the vault left as it was.
   place of the newer is refused there (`--allow-rollback` opens it). A
   new machine, or the state file removed, takes the vault as it finds
   it.
-- **An old passphrase after `rekey` or `recover`.** Both keep the vault's
-  key (and `luks enroll` adds to the volume's): whoever had the old
-  passphrase and factors and a copy of the old header still opens later
-  copies. Make a new vault and move the files when that may be so.
+- **A copy taken before a rekey.** `vault rekey` and `vault recover`
+  make a new vault key and seal every file again under it (the whole
+  vault read and written once), and `luks rekey` reencrypts the volume
+  under a new volume key (the whole device rewritten, resumable): from
+  then on an old header with the old passphrase and factors opens no
+  later copy. A copy of the vault, or an image of the disk, taken before
+  still opens with the secrets of its time. `vault rekey --keep-key`
+  keeps the key (fast, without that protection), and `luks enroll` and
+  `luks remove` change only the keyslots, never the volume key.
 - **The vault's total size and the time it last changed** show.
 - **Hiding that encryption is used.** A vault and a LUKS2 header are
   recognisable as such.
@@ -221,7 +249,9 @@ cryptsetup open --token-only --token-type noqtis /dev/nvme0n1p3 data
 ```
 
 Passphrases are read from a descriptor (`--pass-fd`), never from the
-command line or the environment.
+command line. `noqtis vault` also takes them from a variable
+(`--pass-env`, `--new-pass-env`): on Windows a program gets no
+descriptor but standard input from the shell, and rekey needs two.
 
 ## What is tested, and what is not
 
@@ -229,15 +259,20 @@ command line or the environment.
   every byte changed, the limits, and a PKCS #11 ML-KEM key of the test
   token.
 - `tests/cli/vault.sh`: vaults end to end, every refusal, tampering,
-  key file and PKCS #11 factors, rekey and recovery, an older copy
-  refused, two writers at once.
+  key file and PKCS #11 factors, rekey and recovery to a new key (the
+  old header spliced onto the new file opens nothing, a rekey over a
+  changed file or stopped by SIGTERM or SIGKILL leaves the vault as it
+  was), an older copy refused, two writers at once; on Linux, macOS, the
+  BSDs and Windows (through Git's or MSYS2's sh).
 - `tests/cli/luks.sh`: LUKS2 volumes in files, as root in a privileged
   container: cryptsetup itself through the plugin (with the token PIN
   after the passphrase, and the key file from the token's path),
   `noqtis luks open`, a SoftHSM2 Ed25519 key present, absent and with a
   wrong PIN, recovery from the token, a file and a grown 16 KiB header
   (data and old passphrase kept), another enrolment's file refused, the
-  token's JSON changed.
+  token's JSON changed; `luks rekey` offline and online, the data the
+  same after it and the old header's key reading it no more, stopped by
+  SIGTERM and SIGKILL and resumed.
 - Fuzz targets: `fvlt` (the vault's header and index) and `fluks` (the
   token's JSON and its record).
 - FIDO2 is built and its refusal without an authenticator tested; a real

@@ -62,7 +62,10 @@ _noqtis_cmd() {
     vault)
       _arguments \
         '--pass-fd=[read the passphrase from descriptor]:fd:' \
+        '--pass-env=[read the passphrase from variable]:name:_parameters' \
         '--new-pass-fd=[read the new passphrase from descriptor]:fd:' \
+        '--new-pass-env=[read the new passphrase from variable]:name:_parameters' \
+        '--keep-key[rekey: keep the vault key]' \
         '--recovery-key=[recovery secret key]:key:_files' \
         '--recovery-pub=[recovery public key]:key.pub:_files' \
         '(-C --dir)'{-C,--dir=}'[folder to extract to]:dir:_files -/' \
@@ -134,7 +137,7 @@ _noqtis_cmd() {
         '--fido2-pin-fd=[fido2 pin fd]:fido2-pin-fd:' \
         '--kdf-mib=[kdf mib]:kdf-mib:' \
         '--kdf-ms=[kdf ms]:kdf-ms:' \
-        '1:command:(enroll open list remove)' \
+        '1:command:(enroll rekey open list remove)' \
         '*:device:_files' ;;
     token)
       _arguments \

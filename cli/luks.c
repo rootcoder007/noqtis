@@ -7,7 +7,11 @@
  * --recovery-pub, P sealed to a recovery key; open has cryptsetup run
  * the token plugin with the secrets of the options; list and remove.
  * Built only where libcryptsetup's header was found (NQLUKS); elsewhere
- * the command says so. */
+ * the command says so. rekey gives the volume a new volume key through
+ * LUKS2 reencryption, the noqtis token enrolled again for it. */
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L /* sigaction */
+#endif
 #include "cli.h"
 
 #ifndef NQLUKS
@@ -21,8 +25,10 @@ int ncluks(int argc, char **argv) {
 #else
 #include <errno.h>
 #include <libcryptsetup.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "nqlk.h"
 
@@ -194,89 +200,40 @@ static int list(struct crypt_device *cd, int pr, int *nt) {
   return NCOK;
 }
 
-static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
-                  const ncuo *u, const char *rpub, const char *rout,
-                  const char *gb, int kfin, int force) {
-  struct crypt_device *cd = NULL;
-  struct crypt_pbkdf_type pb = {CRYPT_KDF_PBKDF2, "sha256", 0, 1000, 0, 0,
-                                CRYPT_PBKDF_NO_BENCHMARK};
-  uint8_t p[NQLKP], *pp = NULL, *lp = NULL, *rec = NULL, *rcv = NULL;
-  size_t pn = 0, ln = 0, rn = 0, cn = 0;
-  char *e1 = NULL, *e2 = NULL, *json = NULL, *kfp = NULL, rh[65], pins[64];
-  int ret = NCUSE, slot = -1, tok;
-  if (pw->fd == NULL || lpw->fd == NULL) {
-    ncmsg("luks", "enroll needs the new passphrase (--pass-fd) and one the "
-          "volume opens with now (--luks-pass-fd)");
-    return NCUSE;
-  }
-  if (rout != NULL && rpub == NULL) {
-    ncmsg("luks", "--recovery-out goes with --recovery-pub");
-    return NCUSE;
-  }
-  if (rout != NULL && !force && ncexist(rout))
-    return ncwfail("luks", rout, force);
-  if (gb != NULL && (rpub == NULL || rout != NULL)) {
-    ncmsg("luks", "--grow-header makes room for --recovery-pub in the "
-          "token: not with --recovery-out");
-    return NCUSE;
-  }
-  if (kfin && u->kf == NULL) {
-    ncmsg("luks", "--key-file-in-token goes with --key-file");
-    return NCUSE;
-  }
-  if (kfin && ((kfp = ncabs(u->kf)) == NULL || kfp[0] != '/' ||
-               !jsafe(kfp) || strlen(kfp) >= 4096)) {
-    ncmsg("luks", "the key file's path cannot go into the token: an "
-          "absolute path with no quote, backslash or control character");
-    free(kfp);
-    return NCUSE;
-  }
-  if (dev(path, &cd) != NCOK) {
-    free(kfp);
-    return NCUSE;
-  }
-  if (ncpwgetn("luks", lpw, "luks-pass", &lp, &ln) != NCOK) goto done;
-  if (crypt_activate_by_passphrase(cd, NULL, CRYPT_ANY_SLOT, (const char *)lp,
-                                   ln, 0) < 0) {
-    ncmsg("luks", "the passphrase of --luks-pass-fd does not open %s",
-          ncesc(path));
-    ret = NCBAD;
-    goto done;
-  }
-  if (ncpwget("luks", pw, &pp, &pn) != NCOK) goto done;
-  if (nqrand(p, sizeof p) != NQOK) {
-    nclib("luks", "random", NQERNG);
-    goto done;
-  }
-  if (ncukmk("luks", u, pp, pn, p, sizeof p, &rec, &rn) != NCOK) goto done;
+/* P's unlock record from the passphrase pp and the factors of u, and,
+ * with rpub, P sealed to the recovery key, bound to cd's UUID */
+static int mkrec(struct crypt_device *cd, const char *path, const ncuo *u,
+                 const uint8_t *pp, size_t pn, const uint8_t *p,
+                 const char *rpub, uint8_t **rec, size_t *rn, uint8_t **rcv,
+                 size_t *cn) {
+  if (ncukmk("luks", u, pp, pn, p, NQLKP, rec, rn) != NCOK) return NCUSE;
   if (rpub != NULL) {
     const char *id = crypt_get_uuid(cd);
     uint8_t ctx[sizeof NQLKCTX - 1 + 64];
     size_t il = id != NULL ? strlen(id) : 0;
     if (il == 0 || il > 64) {
       ncmsg("luks", "%s has no UUID", ncesc(path));
-      goto done;
+      return NCUSE;
     }
     memcpy(ctx, NQLKCTX, sizeof NQLKCTX - 1);
     memcpy(ctx + sizeof NQLKCTX - 1, id, il);
-    if (ncrcvwrap("luks", rpub, ctx, sizeof NQLKCTX - 1 + il, p, sizeof p,
-                  &rcv, &cn) != NCOK)
-      goto done;
+    if (ncrcvwrap("luks", rpub, ctx, sizeof NQLKCTX - 1 + il, p, NQLKP, rcv,
+                  cn) != NCOK)
+      return NCUSE;
   }
-  /* the header grown only now that everything else is ready */
-  if (gb != NULL && (ret = grow(&cd, path, lp, ln, gb)) != NCOK) goto done;
-  ret = NCUSE;
-  if (crypt_set_pbkdf_type(cd, &pb) < 0) {
-    ncmsg("luks", "cannot set the keyslot's PBKDF2");
-    goto done;
-  }
-  slot = crypt_keyslot_add_by_passphrase(cd, CRYPT_ANY_SLOT, (const char *)lp,
-                                         ln, (const char *)p, sizeof p);
-  if (slot < 0) {
-    ncmsg("luks", "cannot add a keyslot to %s (%s)", ncesc(path),
-          strerror(-slot));
-    goto done;
-  }
+  return NCOK;
+}
+
+/* the noqtis token of keyslot slot: the record, the recovery wrapping
+ * (in the token, or in the file rout), the key file's path kfp, the
+ * PINs of u; *tok its number. NCOK, or NCUSE with a message (nothing
+ * left in the header). */
+static int settok(struct crypt_device *cd, const char *path, int slot,
+                  const ncuo *u, const uint8_t *rec, size_t rn,
+                  const uint8_t *rcv, size_t cn, const char *rout,
+                  const char *kfp, int force, int *tok) {
+  char *e1 = NULL, *e2 = NULL, *json = NULL, rh[65], pins[64];
+  int ret = NCUSE;
   e1 = b64(rec, rn);
   e2 = rcv != NULL && rout == NULL ? b64(rcv, cn) : NULL;
   /* a wrapping kept in a file: its hash in the token, so that no other
@@ -284,7 +241,7 @@ static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
   rh[0] = '\0';
   if (rcv != NULL && rout != NULL) {
     uint8_t h[32];
-    if (nqhash(NQS3256, rcv, cn, h, 32) != NQOK) goto undo;
+    if (nqhash(NQS3256, rcv, cn, h, 32) != NQOK) goto done;
     nchexe(h, 32, rh);
     rh[64] = '\0';
   }
@@ -303,7 +260,7 @@ static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
     if (e1 == NULL || json == NULL ||
         (rcv != NULL && rout == NULL && e2 == NULL)) {
       nclib("luks", "memory", NQEMEM);
-      goto undo;
+      goto done;
     }
     snprintf(json, jn,
              "{\"type\":\"" NQLKTYPE "\",\"keyslots\":[\"%d\"],"
@@ -320,8 +277,8 @@ static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
       snprintf(json + l - 1, jn - l + 1, "%s}", pins);
     }
   }
-  tok = crypt_token_json_set(cd, CRYPT_ANY_TOKEN, json);
-  if (tok < 0) {
+  *tok = crypt_token_json_set(cd, CRYPT_ANY_TOKEN, json);
+  if (*tok < 0) {
     if (e2 != NULL)
       ncmsg("luks", "the token does not fit in %s's LUKS2 header with the "
             "recovery wrapping (some 31 KiB of it): --grow-header <backup> "
@@ -329,32 +286,387 @@ static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
             "--recovery-out <file> keeps the wrapping apart", ncesc(path));
     else
       ncmsg("luks", "cannot write the token to %s (%s)", ncesc(path),
-            strerror(-tok));
-    goto undo;
+            strerror(-*tok));
+    goto done;
   }
   if (rout != NULL && ncwr(rout, rcv, cn, force, 0) != NQOK) {
     ncwfail("luks", rout, force);
-    crypt_token_json_set(cd, tok, NULL);
-    goto undo;
+    crypt_token_json_set(cd, *tok, NULL);
+    goto done;
+  }
+  ret = NCOK;
+done:
+  free(e1);
+  free(e2);
+  free(json);
+  return ret;
+}
+
+/* the checks of --recovery-out, --grow-header and --key-file-in-token
+ * that need no volume; *kfp the key file's absolute path for the token */
+static int encheck(const ncuo *u, const char *rpub, const char *rout,
+                   const char *gb, int kfin, int force, char **kfp) {
+  *kfp = NULL;
+  if (rout != NULL && rpub == NULL) {
+    ncmsg("luks", "--recovery-out goes with --recovery-pub");
+    return NCUSE;
+  }
+  if (rout != NULL && !force && ncexist(rout))
+    return ncwfail("luks", rout, force);
+  if (gb != NULL && (rpub == NULL || rout != NULL)) {
+    ncmsg("luks", "--grow-header makes room for --recovery-pub in the "
+          "token: not with --recovery-out");
+    return NCUSE;
+  }
+  if (kfin && u->kf == NULL) {
+    ncmsg("luks", "--key-file-in-token goes with --key-file");
+    return NCUSE;
+  }
+  if (kfin && ((*kfp = ncabs(u->kf)) == NULL || (*kfp)[0] != '/' ||
+               !jsafe(*kfp) || strlen(*kfp) >= 4096)) {
+    ncmsg("luks", "the key file's path cannot go into the token: an "
+          "absolute path with no quote, backslash or control character");
+    free(*kfp);
+    *kfp = NULL;
+    return NCUSE;
+  }
+  return NCOK;
+}
+
+static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
+                  const ncuo *u, const char *rpub, const char *rout,
+                  const char *gb, int kfin, int force) {
+  struct crypt_device *cd = NULL;
+  struct crypt_pbkdf_type pb = {CRYPT_KDF_PBKDF2, "sha256", 0, 1000, 0, 0,
+                                CRYPT_PBKDF_NO_BENCHMARK};
+  uint8_t p[NQLKP], *pp = NULL, *lp = NULL, *rec = NULL, *rcv = NULL;
+  size_t pn = 0, ln = 0, rn = 0, cn = 0;
+  char *kfp = NULL;
+  int ret = NCUSE, slot = -1, tok = -1;
+  if (pw->fd == NULL || lpw->fd == NULL) {
+    ncmsg("luks", "enroll needs the new passphrase (--pass-fd) and one the "
+          "volume opens with now (--luks-pass-fd)");
+    return NCUSE;
+  }
+  if (encheck(u, rpub, rout, gb, kfin, force, &kfp) != NCOK) return NCUSE;
+  if (dev(path, &cd) != NCOK) {
+    free(kfp);
+    return NCUSE;
+  }
+  if (ncpwgetn("luks", lpw, "luks-pass", &lp, &ln) != NCOK) goto done;
+  if (crypt_activate_by_passphrase(cd, NULL, CRYPT_ANY_SLOT, (const char *)lp,
+                                   ln, 0) < 0) {
+    ncmsg("luks", "the passphrase of --luks-pass-fd does not open %s",
+          ncesc(path));
+    ret = NCBAD;
+    goto done;
+  }
+  if (ncpwget("luks", pw, &pp, &pn) != NCOK) goto done;
+  if (nqrand(p, sizeof p) != NQOK) {
+    nclib("luks", "random", NQERNG);
+    goto done;
+  }
+  if (mkrec(cd, path, u, pp, pn, p, rpub, &rec, &rn, &rcv, &cn) != NCOK)
+    goto done;
+  /* the header grown only now that everything else is ready */
+  if (gb != NULL && (ret = grow(&cd, path, lp, ln, gb)) != NCOK) goto done;
+  ret = NCUSE;
+  if (crypt_set_pbkdf_type(cd, &pb) < 0) {
+    ncmsg("luks", "cannot set the keyslot's PBKDF2");
+    goto done;
+  }
+  slot = crypt_keyslot_add_by_passphrase(cd, CRYPT_ANY_SLOT, (const char *)lp,
+                                         ln, (const char *)p, sizeof p);
+  if (slot < 0) {
+    ncmsg("luks", "cannot add a keyslot to %s (%s)", ncesc(path),
+          strerror(-slot));
+    goto done;
+  }
+  if (settok(cd, path, slot, u, rec, rn, rcv, cn, rout, kfp, force, &tok) !=
+      NCOK) {
+    crypt_keyslot_destroy(cd, slot);
+    goto done;
   }
   printf("%s: token %d, keyslot %d%s\n", path, tok, slot,
          rcv == NULL ? "" : rout != NULL ? ", recovery wrapping in the file"
                                          : ", with a recovery key");
   ret = NCOK;
-  goto done;
-undo:
-  crypt_keyslot_destroy(cd, slot);
 done:
   nqwipe(p, sizeof p);
   ncfree(pp, NQPWLEN, 1);
   ncfree(lp, NQPWLEN, 1);
   free(rec);
   free(rcv);
-  free(e1);
-  free(e2);
-  free(json);
   free(kfp);
   if (cd != NULL) crypt_free(cd);
+  return ret;
+}
+
+/* ---- rekey: a new volume key, the data reencrypted ---- */
+
+/* 1 when no enrolling option is given */
+static int nenrol(const ncuo *u) {
+  return u->kf == NULL && u->mod == NULL && u->slot == NULL &&
+         u->label == NULL && u->id == NULL && u->pinfd == NULL && !u->fido &&
+         u->fdev == NULL && u->fpinfd == NULL && u->mib == NULL &&
+         u->ms == NULL && u->gpus == NULL;
+}
+
+static volatile sig_atomic_t stop;
+
+static void onsig(int s) {
+  (void)s;
+  stop = 1;
+}
+
+/* cryptsetup's progress: a percentage on a terminal; nonzero stops the
+ * run where it is, cleanly, to be resumed */
+static int prog(uint64_t size, uint64_t off, void *usr) {
+  int *last = (int *)usr;
+  if (size > 0 && isatty(2)) {
+    int pc = (int)(off * 100 / size);
+    if (pc != *last) {
+      fprintf(stderr, "\rnoqtis luks: reencrypting, %d%%", pc);
+      *last = pc;
+    }
+  }
+  return stop != 0;
+}
+
+/* the noqtis tokens no active keyslot is left to: removed; how many */
+static int prune(struct crypt_device *cd) {
+  int n = 0, t, k, max = crypt_token_max(CRYPT_LUKS2),
+            ks = crypt_keyslot_max(CRYPT_LUKS2);
+  for (t = 0; t < max; t++) {
+    const char *ty = NULL;
+    int live = 0;
+    crypt_token_info i = crypt_token_status(cd, t, &ty);
+    if (i == CRYPT_TOKEN_INACTIVE || ty == NULL || strcmp(ty, NQLKTYPE) != 0)
+      continue;
+    for (k = 0; k < ks; k++)
+      if (crypt_token_is_assigned(cd, t, k) == 0 &&
+          crypt_keyslot_status(cd, k) == CRYPT_SLOT_ACTIVE)
+        live = 1;
+    if (!live && crypt_token_json_set(cd, t, NULL) >= 0) n++;
+  }
+  return n;
+}
+
+/* A new random volume key and the volume reencrypted under it (LUKS2
+ * reencryption, online when name is the volume's open mapping): the
+ * passphrase of --luks-pass-fd in a keyslot of the new key, and with
+ * --pass-fd a new noqtis token and keyslot of it; the keyslots and
+ * noqtis tokens of the old key go when it ends. An interrupted run (a
+ * signal, a crash) is resumed by the same command with --luks-pass-fd
+ * alone. */
+static int rekey(const char *path, const char *name, const ncpw *pw,
+                 const ncpw *lpw, const ncuo *u, const char *rpub,
+                 const char *rout, int kfin, int force) {
+  struct crypt_device *cd = NULL;
+  struct crypt_pbkdf_type fl = {CRYPT_KDF_PBKDF2, "sha256", 0, 1000, 0, 0,
+                                CRYPT_PBKDF_NO_BENCHMARK},
+                          pb;
+  struct crypt_params_reencrypt rp;
+  struct crypt_params_luks2 l2;
+  struct crypt_params_integrity ip;
+  struct sigaction sa, oi, ot;
+  crypt_reencrypt_info st;
+  uint8_t p[NQLKP], nvk[512], *pp = NULL, *lp = NULL, *rec = NULL,
+      *rcv = NULL;
+  char ovk[512], cipher[64], mode[64], pty[32], phash[32];
+  size_t pn = 0, ln = 0, rn = 0, cn = 0, on = sizeof ovk, ks = 0;
+  char *kfp = NULL;
+  int ret = NCUSE, os = -1, ls = -1, ps = -1, tok = -1, r, last = -1;
+  memset(&rp, 0, sizeof rp);
+  memset(&l2, 0, sizeof l2);
+  /* stretches of 64 MiB at most (in sectors): with the checksum
+   * resilience a stretch may otherwise be the whole device, and a signal
+   * waits for its end */
+  rp.max_hotzone_size = (64u << 20) / 512;
+  if (lpw->fd == NULL) {
+    ncmsg("luks", "rekey needs a passphrase the volume opens with now "
+          "(--luks-pass-fd): it is kept, in a keyslot of the new key");
+    return NCUSE;
+  }
+  if (encheck(u, rpub, rout, NULL, kfin, force, &kfp) != NCOK) return NCUSE;
+  /* SIGINT and SIGTERM, from here on, stop the run at the end of a
+   * stretch (or before the first), to be resumed */
+  memset(&sa, 0, sizeof sa);
+  sa.sa_handler = onsig;
+  sigemptyset(&sa.sa_mask);
+  stop = 0;
+  sigaction(SIGINT, &sa, &oi);
+  sigaction(SIGTERM, &sa, &ot);
+  if (dev(path, &cd) != NCOK) goto done;
+  if (ncpwgetn("luks", lpw, "luks-pass", &lp, &ln) != NCOK) goto done;
+  st = crypt_reencrypt_status(cd, NULL);
+  if (st == CRYPT_REENCRYPT_INVALID) {
+    ncmsg("luks", "%s's reencryption state is damaged: see cryptsetup "
+          "repair", ncesc(path));
+    goto done;
+  }
+  if (st != CRYPT_REENCRYPT_NONE) {
+    /* resumed: the new keyslots and token are there already */
+    if (pw->fd != NULL || !nenrol(u) || rpub != NULL || kfin) {
+      ncmsg("luks", "a rekey of %s is under way: run it again with "
+            "--luks-pass-fd alone to resume it", ncesc(path));
+      goto done;
+    }
+    if (st == CRYPT_REENCRYPT_CRASH) {
+      rp.flags = CRYPT_REENCRYPT_RECOVERY;
+      r = crypt_reencrypt_init_by_passphrase(cd, name, (const char *)lp, ln,
+                                             CRYPT_ANY_SLOT, CRYPT_ANY_SLOT,
+                                             NULL, NULL, &rp);
+      if (r < 0) {
+        ncmsg("luks", "cannot recover the interrupted rekey of %s (%s)",
+              ncesc(path), strerror(-r));
+        ret = r == -EPERM ? NCBAD : NCUSE;
+        goto done;
+      }
+      crypt_free(cd);
+      cd = NULL;
+      if (dev(path, &cd) != NCOK) goto done;
+    }
+    rp.flags = CRYPT_REENCRYPT_RESUME_ONLY;
+    r = crypt_reencrypt_init_by_passphrase(cd, name, (const char *)lp, ln,
+                                           CRYPT_ANY_SLOT, CRYPT_ANY_SLOT,
+                                           NULL, NULL, &rp);
+    if (r < 0) {
+      ncmsg("luks", "cannot resume the rekey of %s (%s)", ncesc(path),
+            r == -EPERM ? "the passphrase of --luks-pass-fd does not open it"
+                        : strerror(-r));
+      ret = r == -EPERM ? NCBAD : NCUSE;
+      goto done;
+    }
+    fprintf(stderr, "noqtis luks: %s: resuming the rekey\n", path);
+  } else {
+    memset(&ip, 0, sizeof ip);
+    if (crypt_get_integrity_info(cd, &ip) < 0 || ip.integrity != NULL) {
+      ncmsg("luks", "%s has integrity protection: cryptsetup cannot "
+            "reencrypt it in place", ncesc(path));
+      goto done;
+    }
+    os = crypt_volume_key_get(cd, CRYPT_ANY_SLOT, ovk, &on, (const char *)lp,
+                              ln);
+    if (os < 0) {
+      ncmsg("luks", "the passphrase of --luks-pass-fd does not open %s",
+            ncesc(path));
+      ret = NCBAD;
+      goto done;
+    }
+    nqwipe(ovk, sizeof ovk);
+    if (pw->fd != NULL) {
+      if (ncpwget("luks", pw, &pp, &pn) != NCOK) goto done;
+      if (nqrand(p, sizeof p) != NQOK) {
+        nclib("luks", "random", NQERNG);
+        goto done;
+      }
+      if (mkrec(cd, path, u, pp, pn, p, rpub, &rec, &rn, &rcv, &cn) != NCOK)
+        goto done;
+    } else if (!nenrol(u) || rpub != NULL || kfin) {
+      ncmsg("luks", "enrolling options go with --pass-fd, the passphrase of "
+            "the new noqtis token");
+      goto done;
+    }
+    ks = on;
+    if (crypt_keyslot_get_pbkdf(cd, os, &pb) < 0 ||
+        crypt_get_cipher(cd) == NULL || crypt_get_cipher_mode(cd) == NULL ||
+        nqrand(nvk, ks) != NQOK) {
+      ncmsg("luks", "cannot read what %s's header holds", ncesc(path));
+      goto done;
+    }
+    snprintf(cipher, sizeof cipher, "%s", crypt_get_cipher(cd));
+    snprintf(mode, sizeof mode, "%s", crypt_get_cipher_mode(cd));
+    /* the passphrase's keyslot again at the cost it had */
+    snprintf(pty, sizeof pty, "%s", pb.type != NULL ? pb.type : "");
+    snprintf(phash, sizeof phash, "%s", pb.hash != NULL ? pb.hash : "");
+    pb.type = pty;
+    pb.hash = phash[0] != '\0' ? phash : NULL;
+    pb.flags |= CRYPT_PBKDF_NO_BENCHMARK;
+    if (crypt_set_pbkdf_type(cd, &pb) < 0 ||
+        (ls = crypt_keyslot_add_by_key(cd, CRYPT_ANY_SLOT, (const char *)nvk, ks,
+                                       (const char *)lp, ln,
+                                       CRYPT_VOLUME_KEY_NO_SEGMENT |
+                                           CRYPT_VOLUME_KEY_DIGEST_REUSE)) < 0) {
+      ncmsg("luks", "cannot add a keyslot of the new key to %s (%s)",
+            ncesc(path), strerror(ls < 0 ? -ls : EINVAL));
+      goto undo;
+    }
+    if (pw->fd != NULL) {
+      if (crypt_set_pbkdf_type(cd, &fl) < 0 ||
+          (ps = crypt_keyslot_add_by_key(cd, CRYPT_ANY_SLOT, (const char *)nvk, ks,
+                                         (const char *)p, sizeof p,
+                                         CRYPT_VOLUME_KEY_NO_SEGMENT |
+                                           CRYPT_VOLUME_KEY_DIGEST_REUSE)) < 0) {
+        ncmsg("luks", "cannot add the noqtis keyslot of the new key to %s",
+              ncesc(path));
+        goto undo;
+      }
+      if (settok(cd, path, ps, u, rec, rn, rcv, cn, rout, kfp, force, &tok) !=
+          NCOK)
+        goto undo;
+    }
+    l2.sector_size = (uint32_t)crypt_get_sector_size(cd);
+    rp.mode = CRYPT_REENCRYPT_REENCRYPT;
+    rp.direction = CRYPT_REENCRYPT_FORWARD;
+    rp.resilience = "checksum";
+    rp.hash = "sha256";
+    rp.luks2 = &l2;
+    r = crypt_reencrypt_init_by_passphrase(cd, name, (const char *)lp, ln, os,
+                                           ls, cipher, mode, &rp);
+    if (r < 0) {
+      ncmsg("luks", "cannot start reencrypting %s (%s)%s", ncesc(path),
+            strerror(-r),
+            name == NULL ? ": if it is open, give its mapping's name" : "");
+      goto undo;
+    }
+  }
+  r = crypt_reencrypt_run(cd, prog, &last);
+  if (last >= 0) fprintf(stderr, "\n");
+  /* a signal after the last stretch: done all the same */
+  if (crypt_reencrypt_status(cd, NULL) != CRYPT_REENCRYPT_NONE) {
+    ncmsg("luks", "the rekey of %s %s: run noqtis luks rekey %s "
+          "--luks-pass-fd <n> again to resume it (the volume opens with "
+          "its passphrase meanwhile)", ncesc(path),
+          stop ? "was interrupted" : "stopped", ncesc(path));
+    if (r < 0 && !stop) ncmsg("luks", "cryptsetup: %s", strerror(-r));
+    goto done;
+  }
+  if (r < 0) {
+    ncmsg("luks", "reencrypting %s failed (%s)", ncesc(path), strerror(-r));
+    goto done;
+  }
+  /* the old key's noqtis tokens, whose keyslots went with it */
+  crypt_free(cd);
+  cd = NULL;
+  if (dev(path, &cd) != NCOK) goto done;
+  if (prune(cd) > 0 && tok < 0)
+    fprintf(stderr, "noqtis luks: %s: the noqtis tokens of the old key went "
+            "with it: noqtis luks enroll adds one for the new key\n", path);
+  printf("%s: reencrypted under a new volume key%s\n", path,
+         tok >= 0 ? ", with a new noqtis token" : "");
+  if (tok >= 0)
+    printf("%s: token %d, keyslot %d%s\n", path, tok, ps,
+           rcv == NULL ? "" : rout != NULL ? ", recovery wrapping in the file"
+                                           : ", with a recovery key");
+  ret = NCOK;
+  goto done;
+undo:
+  if (tok >= 0) crypt_token_json_set(cd, tok, NULL);
+  if (ps >= 0) crypt_keyslot_destroy(cd, ps);
+  if (ls >= 0) crypt_keyslot_destroy(cd, ls);
+done:
+  nqwipe(p, sizeof p);
+  nqwipe(ovk, sizeof ovk);
+  nqwipe(nvk, sizeof nvk);
+  ncfree(pp, NQPWLEN, 1);
+  ncfree(lp, NQPWLEN, 1);
+  free(rec);
+  free(rcv);
+  free(kfp);
+  if (cd != NULL) crypt_free(cd);
+  sigaction(SIGINT, &oi, NULL);
+  sigaction(SIGTERM, &ot, NULL);
   return ret;
 }
 
@@ -570,6 +882,15 @@ int ncluks(int argc, char **argv) {
     }
     return enroll(argv[0], &pw, &lpw, &u, rpub, rout, gb, kfin, force);
   }
+  if (strcmp(sub, "rekey") == 0) {
+    if ((np != 1 && np != 2) || rkey != NULL || rin != NULL ||
+        tokn != NULL || gb != NULL) {
+      ncuse(stderr, "luks");
+      return NCUSE;
+    }
+    return rekey(argv[0], np == 2 ? argv[1] : NULL, &pw, &lpw, &u, rpub,
+                 rout, kfin, force);
+  }
   /* enrolling options belong to enroll */
   if (u.mod != NULL || u.slot != NULL || u.label != NULL || u.id != NULL ||
       u.fido || u.mib != NULL || u.ms != NULL || rpub != NULL ||
@@ -607,7 +928,7 @@ int ncluks(int argc, char **argv) {
     return ret;
   }
   if (strcmp(sub, "remove") == 0) return lremove(argv[0], tokn);
-  ncmsg("luks", "unknown subcommand %s (enroll, open, list, remove)",
+  ncmsg("luks", "unknown subcommand %s (enroll, rekey, open, list, remove)",
         ncesc(sub));
   return NCUSE;
 }

@@ -13,7 +13,11 @@
  * has seen of each vault id is kept in ~/.noqtis/vault-state, each line
  * "<id hex> <ver> <HMAC hex>" under HMAC(VK, "noqtis-vault-1 state" ||
  * id), so an older copy put back in its place is refused
- * (--allow-rollback opens it). A writer locks the vault file (fcntl,
+ * (--allow-rollback opens it). rekey and recover give the vault a new
+ * VK (unless --keep-key) and seal every body again under it, so an old
+ * header and the old secrets open no later copy; the write is then
+ * noted under the old VK too (a line for each key the id has had), so
+ * that a copy from before the rekey is still told older. A writer locks the vault file (fcntl,
  * LockFileEx) from reading it to renaming the new one over it, so two
  * at once wait in turn instead of the last rename losing the first.
  *
@@ -317,6 +321,43 @@ static int openfrom(FILE *in, const uint8_t key[32], uint64_t ct, FILE *out,
   return ret;
 }
 
+/* the STREAM of a file of n bytes from in under ok, sealed again to
+ * out under nk chunk by chunk (a rekey to a new vault key): NCOK, NCBAD
+ * when a tag fails or in ends */
+static int reseal(FILE *in, FILE *out, const uint8_t ok[32],
+                  const uint8_t nk[32], uint64_t n) {
+  static uint8_t buf[VCH + 16], pt[VCH], ct[VCH + 16];
+  nqkfctx d, e;
+  uint64_t left = ctlen(n);
+  size_t k = 0, m = 0;
+  int ret = NCBAD;
+  if (nqkfkini(&d, 0, ok, 32, zpre, VCH) != NQOK) return NCUSE;
+  if (nqkfkini(&e, 1, nk, 32, zpre, VCH) != NQOK) {
+    nqwipe(&d, sizeof d);
+    return NCUSE;
+  }
+  while (left > 0) {
+    int last = left <= VCH + 16;
+    size_t take = last ? (size_t)left : VCH + 16;
+    if (take < 16 || rd(in, buf, take) != NCOK) break;
+    if ((last ? nqkfdfin(&d, buf, take, pt, sizeof pt, &k)
+              : nqkfdupd(&d, buf, take, pt, sizeof pt, &k)) != NQOK)
+      break;
+    if ((last ? nqkfefin(&e, pt, k, ct, sizeof ct, &m)
+              : nqkfeupd(&e, pt, k, ct, sizeof ct, &m)) != NQOK ||
+        fwrite(ct, 1, m, out) != m) {
+      ret = NCUSE;
+      break;
+    }
+    left -= take;
+    if (last) ret = NCOK;
+  }
+  nqwipe(pt, sizeof pt);
+  nqwipe(&d, sizeof d);
+  nqwipe(&e, sizeof e);
+  return ret;
+}
+
 /* skips n bytes of in, or copies them to out */
 static int pass(FILE *in, FILE *out, uint64_t n) {
   static uint8_t b[VCH];
@@ -424,11 +465,17 @@ static int stline(const vlt *v, uint64_t ver, char *o, size_t cap) {
 }
 
 /* the highest version of v seen here (0: none), from the state file b
- * (n bytes); *at and *len where its line is (len 0: none) */
+ * (n bytes); *at and *len where its line is (len 0: none, a line is to
+ * be added). A vault id may have several lines, one under each vault
+ * key it has had (a rekey to a new key notes its write under the old
+ * key too, so that a copy from before it is still told older): only a
+ * line under v's key counts, the others are kept as they are. */
 static uint64_t stfind(const char *cmd, const vlt *v, const char *b,
                        size_t n, size_t *at, size_t *len) {
   char ih[33], want[128];
   size_t i = 0;
+  uint64_t best = 0;
+  int other = 0, mine = 0;
   *at = n;
   *len = 0;
   nchexe(v->id, 16, ih);
@@ -447,19 +494,25 @@ static uint64_t stfind(const char *cmd, const vlt *v, const char *b,
       }
       num[k] = '\0';
       ver = strtoull(num, &end, 10);
-      *at = i;
-      *len = l;
       if (k > 0 && k < 21 && stline(v, ver, want, sizeof want) == NCOK &&
-          strlen(want) == l && nqcteq((const uint8_t *)want,
-                                      (const uint8_t *)b + i, l))
-        return ver;
-      ncmsg(cmd, "the line of this vault in the vault state was changed: "
-            "ignored");
-      return 0;
+          strlen(want) == l &&
+          nqcteq((const uint8_t *)want, (const uint8_t *)b + i, l)) {
+        if (!mine || ver > best) {
+          best = ver;
+          *at = i;
+          *len = l;
+        }
+        mine = 1;
+      } else {
+        other = 1;
+      }
     }
     i += l;
   }
-  return 0;
+  if (other && !mine)
+    ncmsg(cmd, "the line of this vault in the vault state was changed, or "
+          "is under another vault key: ignored");
+  return best;
 }
 
 /* v's version, against the state: NCOK, or NCBAD for an older copy
@@ -582,8 +635,8 @@ static int vunlock(const char *cmd, const char *path, const vopen *o,
   } else {
     uint8_t *pw = NULL;
     size_t pn = 0;
-    if (o->pw.fd == NULL) {
-      ncmsg(cmd, "the vault's passphrase: give --pass-fd");
+    if (o->pw.fd == NULL && o->pw.env == NULL) {
+      ncmsg(cmd, "the vault's passphrase: give --pass-fd or --pass-env");
       return NCUSE;
     }
     if (ncpwget(cmd, &o->pw, &pw, &pn) != NCOK) return NCUSE;
@@ -633,12 +686,13 @@ bad:
 
 /* writes the vault at path: the header hdr (hn bytes, MAC included),
  * a new index of v's entries kept, then their bodies, from old (at its
- * body, entries in v's order up to nold) or from their source files */
+ * body, entries in v's order up to nold; sealed again from the key ok
+ * to v's when ok is not NULL) or from their source files */
 static int vwrite(const char *cmd, const char *path, int force, vlt *v,
-                  size_t nold, FILE *old) {
+                  size_t nold, FILE *old, const uint8_t *ok) {
   uint8_t salt[32], ik[32], l8[8], *ib = NULL;
   size_t bn = 0, i;
-  int ret = NCUSE, bad = 1, j;
+  int ret = NCUSE, bad = 1, j, chg = 0;
   FILE *f;
   /* one write more: the version in the header, under its MAC */
   v->ver++;
@@ -668,6 +722,26 @@ static int vwrite(const char *cmd, const char *path, int force, vlt *v,
     uint8_t fk[32];
     int rc;
     if (i < nold) {
+      if (ok != NULL && v->e[i].keep) {
+        uint8_t ofk[32];
+        rc = kdf(ok, "noqtis-vault-1 file", v->id, v->e[i].fid, 32, ofk);
+        if (rc == NQOK)
+          rc = kdf(v->vk, "noqtis-vault-1 file", v->id, v->e[i].fid, 32, fk);
+        rc = rc == NQOK ? reseal(old, f, ofk, fk, v->e[i].size) : NCUSE;
+        nqwipe(ofk, sizeof ofk);
+        nqwipe(fk, sizeof fk);
+        if (rc == NCBAD) {
+          ncmsg(cmd, "%s: changed or cut in the vault: refused, the vault "
+                "left as it was", ncesc(v->e[i].name));
+          chg = 1;
+        }
+        if (rc != NCOK) goto done;
+#ifdef NQTEST
+        /* tests/cli/vault.sh: a rekey stopped half-way */
+        nctkill("vault");
+#endif
+        continue;
+      }
       rc = pass(old, v->e[i].keep ? f : NULL, ctlen(v->e[i].size));
       if (rc != NCOK) {
         ncmsg(cmd, "the vault's body is cut (at %s)", ncesc(v->e[i].name));
@@ -722,7 +796,7 @@ done:
 #endif
   if (ncclose(f, path, bad) != 0 || bad) {
     if (!bad) ncmsg(cmd, "cannot write %s%s", ncesc(path), ncwhy());
-    ret = NCUSE;
+    ret = chg ? NCBAD : NCUSE;
   } else {
     ret = stcheck(cmd, path, v, 1);
   }
@@ -776,8 +850,9 @@ static int enrol(const char *cmd, vlt *v, const ncpw *pwo, const char *popt,
   uint8_t *pw = NULL, *rec = NULL, *rcv = NULL;
   size_t pn = 0, rn = 0, cn = 0;
   int ret = NCUSE;
-  if (pwo->fd == NULL) {
-    ncmsg(cmd, "the vault's passphrase: give --%s-fd", popt);
+  if (pwo->fd == NULL && pwo->env == NULL) {
+    ncmsg(cmd, "the vault's passphrase: give --%s-fd or --%s-env", popt,
+          popt);
     return NCUSE;
   }
   if (ncpwgetn(cmd, pwo, popt, &pw, &pn) != NCOK) return NCUSE;
@@ -1030,7 +1105,8 @@ static void when(int64_t t, char *o, size_t cap) {
 
 int ncvault(int argc, char **argv) {
   const char *sub, *dir = NULL, *as = NULL, *rpub = NULL;
-  int help = 0, np, force = 0, json = 0, ret = NCUSE, rc;
+  int help = 0, np, force = 0, json = 0, ret = NCUSE, rc, keep = 0;
+  uint8_t ok[32] = {0};
   vopen o;
   ncuo nu;
   ncpw npw = {NULL, NULL};
@@ -1044,7 +1120,10 @@ int ncvault(int argc, char **argv) {
   {
     ncopt op[] = {
       {'\0', "pass-fd", 1, &o.pw.fd, NULL},
+      {'\0', "pass-env", 1, &o.pw.env, NULL},
       {'\0', "new-pass-fd", 1, &npw.fd, NULL},
+      {'\0', "new-pass-env", 1, &npw.env, NULL},
+      {'\0', "keep-key", 0, NULL, &keep},
       {'\0', "recovery-key", 1, &o.rkey, NULL},
       {'\0', "recovery-pub", 1, &rpub, NULL},
       {'C', "dir", 1, &dir, NULL},
@@ -1094,9 +1173,10 @@ int ncvault(int argc, char **argv) {
     }
     bad |= !isc && enr;                        /* enrolling: create only */
     bad |= isv && !nopen(&o);                  /* recover: no old factors */
-    bad |= !(isr || isv) && (!nenrol(&nu) || npw.fd != NULL);
-    bad |= (isr || isv) && npw.fd == NULL;
-    bad |= !(isc || isr) && rpub != NULL;
+    bad |= !(isr || isv) &&
+           (!nenrol(&nu) || npw.fd != NULL || npw.env != NULL || keep);
+    bad |= (isr || isv) && npw.fd == NULL && npw.env == NULL;
+    bad |= !(isc || isr || isv) && rpub != NULL;
     bad |= isv != (o.rkey != NULL);
     bad |= !ise && dir != NULL;
     bad |= !isa && as != NULL;
@@ -1116,7 +1196,7 @@ int ncvault(int argc, char **argv) {
     if (nqrand(v.vk, 32) != NQOK || nqrand(v.id, 16) != NQOK)
       return nclib("vault", "random", NQERNG);
     if (enrol("vault", &v, &o.pw, "pass", &o.u, rpub) != NCOK) goto done;
-    if (vwrite("vault", argv[0], 1, &v, 0, NULL) != NCOK) goto done;
+    if (vwrite("vault", argv[0], 1, &v, 0, NULL, NULL) != NCOK) goto done;
     printf("vault %s: created, empty%s\n", argv[0],
            rpub != NULL ? ", with a recovery key" : "");
     ret = NCOK;
@@ -1174,20 +1254,50 @@ int ncvault(int argc, char **argv) {
       ncmsg("vault", "two files would have one name in the vault");
       goto done;
     }
+  } else if (keep) {
+    /* rekey and recover --keep-key: a new record (and wrapping) for the
+     * same key; the bodies are copied as they are */
+    if (enrol("vault", &v, &npw, "new-pass", &nu, rpub) != NCOK) goto done;
   } else {
-    /* rekey and recover: a new record (and wrapping) for the same key */
+    /* rekey and recover: a new vault key, every body sealed again under
+     * it, so that an old header and the old secrets open no later copy */
+    if (v.rcvn > 0 && rpub == NULL) {
+      ncmsg("vault", "%s has a recovery key: a new vault key must be sealed "
+            "to it again, give --recovery-pub (the same key's .pub or a "
+            "new one), or --keep-key", ncesc(argv[0]));
+      goto done;
+    }
+    memcpy(ok, v.vk, 32);
+    if (nqrand(v.vk, 32) != NQOK) {
+      nclib("vault", "random", NQERNG);
+      goto done;
+    }
     if (enrol("vault", &v, &npw, "new-pass", &nu, rpub) != NCOK) goto done;
   }
-  ret = vwrite("vault", argv[0], 1, &v, nold, v.f);
+  ret = vwrite("vault", argv[0], 1, &v, nold, v.f,
+               strcmp(sub, "add") != 0 && !keep ? ok : NULL);
+  if (ret == NCOK && strcmp(sub, "add") != 0 && !keep) {
+    /* the write noted under the old key too: a copy from before the
+     * rekey is still an older copy */
+    vlt t;
+    memset(&t, 0, sizeof t);
+    memcpy(t.id, v.id, 16);
+    memcpy(t.vk, ok, 32);
+    t.ver = v.ver;
+    (void)stcheck("vault", argv[0], &t, 1);
+    nqwipe(t.vk, sizeof t.vk);
+  }
   if (ret == NCOK) {
     if (strcmp(sub, "add") == 0)
       printf("vault %s: %lu added\n", argv[0],
              (unsigned long)(v.ne - nold));
     else
-      printf("vault %s: %s\n", argv[0],
-             strcmp(sub, "rekey") == 0 ? "rekeyed" : "recovered, rekeyed");
+      printf("vault %s: %s%s\n", argv[0],
+             strcmp(sub, "rekey") == 0 ? "rekeyed" : "recovered, rekeyed",
+             keep ? ", the vault key kept" : ", a new vault key");
   }
 done:
+  nqwipe(ok, sizeof ok);
   vfree(&v);
   return ret;
 }

@@ -64,6 +64,9 @@ complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a vault -d "an en
 complete -c noqtis -n "__fish_seen_subcommand_from vault" -a "create add list extract rekey recover"
 complete -c noqtis -n "__fish_seen_subcommand_from vault" -l pass-fd -x -d 'read the passphrase from descriptor'
 complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-pass-fd -x -d 'read the new passphrase from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l pass-env -x -d 'read the passphrase from variable'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-pass-env -x -d 'read the new passphrase from variable'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l keep-key -d 'rekey: keep the vault key'
 complete -c noqtis -n "__fish_seen_subcommand_from vault" -l recovery-key -x -d 'recovery secret key'
 complete -c noqtis -n "__fish_seen_subcommand_from vault" -l recovery-pub -x -d 'recovery public key'
 complete -c noqtis -n "__fish_seen_subcommand_from vault" -l as -x -d 'name in the vault'
@@ -107,7 +110,7 @@ complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s p -l pub -r -F -
 complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s k -l key -r -F -d 'recovery secret key'
 complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s f -l force -d 'replace an existing output'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a luks -d "unlock a LUKS2 volume with noqtis"
-complete -c noqtis -n "__fish_seen_subcommand_from luks" -a "enroll open list remove"
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -a "enroll rekey open list remove"
 complete -c noqtis -n "__fish_seen_subcommand_from luks" -l recovery-out -r -F -d 'file for the recovery wrapping'
 complete -c noqtis -n "__fish_seen_subcommand_from luks" -l recovery-in -r -F -d 'file of the recovery wrapping'
 complete -c noqtis -n "__fish_seen_subcommand_from luks" -s f -l force -d 'replace an existing file'

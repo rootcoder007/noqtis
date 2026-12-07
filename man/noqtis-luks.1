@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: GPL-2.0-or-later
 .\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-.Dd December 6, 2026
+.Dd December 7, 2026
 .Dt NOQTIS-LUKS 1
 .Os
 .Sh NAME
@@ -19,6 +19,15 @@
 .Op Fl -kdf-ms Ar ms
 .Op Fl -key-file-in-token
 .Op Fl -recovery-pub Ar key.pub Op Fl -recovery-out Ar file | Fl -grow-header Ar backup
+.Op Fl -weak
+.Op Fl -gpus Ar n
+.Op Fl -force
+.Nm noqtis luks
+.Cm rekey
+.Ar device
+.Op Ar name
+.Fl -luks-pass-fd Ar n
+.Op Fl -pass-fd Ar n Oo Ar enrol Oc Op Fl -key-file-in-token Op Fl -recovery-pub Ar key.pub Op Fl -recovery-out Ar file
 .Op Fl -weak
 .Op Fl -gpus Ar n
 .Op Fl -force
@@ -143,6 +152,44 @@ it opens with the recovery secret key instead (its passphrase from
 .Fl -pass-fd
 when it has one), from the wrapping in the token or in the file of
 .Fl -recovery-in .
+.Pp
+.Cm rekey
+gives the volume a new random volume key and reencrypts its data under
+it in place, through LUKS2 reencryption
+.Pq Xr cryptsetup-reencrypt 8 :
+afterwards a copy of the old header, with a passphrase or a noqtis
+token it held, unlocks only the old key, which decrypts the data no
+more.
+The passphrase of
+.Fl -luks-pass-fd
+is kept, in a keyslot of the new key at the cost its keyslot had; with
+.Fl -pass-fd
+(and the options of
+.Ar enrol ,
+.Fl -recovery-pub
+and
+.Fl -recovery-out
+as for
+.Cm enroll )
+a new noqtis token and keyslot of the new key are enrolled; when the
+reencryption ends, every keyslot of the old key goes, and with them the
+old noqtis tokens (a token of another type left without a keyslot stays,
+and is for its own tool to remove).
+It reads and writes the whole device, in stretches of at most 64 MiB:
+minutes to hours for a large disk.
+Offline, the volume must not be open; with
+.Ar name ,
+the volume's open mapping, it runs online while the mapping stays in
+use.
+The volume opens with the kept passphrase at any point of the run.
+SIGINT or SIGTERM stops it at the end of a stretch, and a crash or
+power loss at any point is recovered from: run
+.Cm rekey
+again with
+.Fl -luks-pass-fd
+alone and it resumes where it stopped.
+A volume with integrity protection cannot be reencrypted in place.
+.Pp
 .Cm list
 prints the noqtis tokens and their keyslots;
 .Cm remove
@@ -209,6 +256,13 @@ kept apart, then open:
 # cryptsetup open --token-only --token-type noqtis /dev/nvme0n1p3 data
 .Ed
 .Pp
+A new volume key, the noqtis token enrolled again for it (the
+passphrase of old.txt kept):
+.Bd -literal -offset indent
+# noqtis luks rekey /dev/nvme0n1p3 --luks-pass-fd 4 --pass-fd 3 --fido2 \e
+      3< new.txt 4< old.txt
+.Ed
+.Pp
 The authenticator lost:
 .Bd -literal -offset indent
 # noqtis luks open /dev/nvme0n1p3 data --recovery-key /media/safe/rec.key \e
@@ -231,3 +285,13 @@ boot partition, the initramfs or the firmware to record the passphrase
 next time, nor against malware or a cold-boot attack on a running
 machine whose key is in memory.
 Measured or secure boot, and a boot partition you check, address those.
+.Pp
+.Cm enroll
+and
+.Cm remove
+leave the volume key as it is: a copy of the header taken before
+(a backup, an image of the disk) with a passphrase or token it held
+still unlocks the data.
+.Cm rekey
+is what ends that, at the cost of rewriting the whole device; data read
+off the disk before the rekey stays readable under the old key.

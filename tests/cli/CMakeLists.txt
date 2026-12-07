@@ -83,15 +83,23 @@ if(NOT WIN32)
     TIMEOUT 900)
 endif()
 # noqtis vault and recovery: round trips, factors (a key file, the
-# software token's key), recovery, rekey and tampering
-# (tests/cli/vault.sh, POSIX sh)
-if(NOT WIN32)
-  set(NQVTOK "")
+# software token's key), recovery, rekey and tampering, two writers
+# (tests/cli/vault.sh, POSIX sh). On Windows too, through the sh of Git
+# for Windows or MSYS2 (LockFileEx, the vault state under USERPROFILE);
+# the tool with its test hooks (a rekey stopped half-way) where it is
+# built
+find_program(NQSH sh)
+if(NQSH)
+  set(NQVTOK "-")
   if(NQTOK)
     set(NQVTOK $<TARGET_FILE:nqtok>)
   endif()
-  add_test(NAME tvault COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/vault.sh
-           $<TARGET_FILE:nqcli> ${NQVTOK})
+  set(NQVHK "")
+  if(NOT WIN32)
+    set(NQVHK $<TARGET_FILE:nqclit>)
+  endif()
+  add_test(NAME tvault COMMAND ${NQSH} ${CMAKE_CURRENT_SOURCE_DIR}/vault.sh
+           $<TARGET_FILE:nqcli> ${NQVTOK} ${NQVHK})
   set_tests_properties(tvault PROPERTIES
     ENVIRONMENT
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
