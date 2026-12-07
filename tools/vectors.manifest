@@ -38,6 +38,7 @@ tree usnistgov/ACVP-Server ad33b3d9504491767f1aa76382464f3b3fa2359e gen-val/json
 tree usnistgov/ACVP-Server b121fee031dc65d32c96f4109a42a10dacbe2076 gen-val/json-files acvp/SHA3- acvp/SHAKE-
 tree usnistgov/ACVP-Server 112690e8484dba7077709a05b1f3af58ddefdd5d gen-val/json-files acvp/SLH-DSA-
 tree C2SP/wycheproof d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9 testvectors_v1 wycheproof/
+tree mlswg/mls-implementations 66e31c515528f7e69c4ad440fcedb733f4b0bf33 test-vectors mls/
 
 # --- what the conformance run fetches ---
 

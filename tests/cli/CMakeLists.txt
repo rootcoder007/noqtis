@@ -99,3 +99,24 @@ if(NOT WIN32)
            $<TARGET_FILE:nqcli> ${PROJECT_SOURCE_DIR}/tests)
   set_tests_properties(tbl PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 endif()
+# noqtis chat end to end: a local relay and three users
+# (tests/cli/chat.sh, POSIX sh; exit 77, skipped, where the tool has no
+# chat); and its relay and helpers from the inside (tchatr: cli/chat.c
+# compiled into the test). Not on Windows, where chat is not built.
+if(NOT WIN32)
+  add_test(NAME tchat COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/chat.sh
+           $<TARGET_FILE:nqcli>)
+  set_tests_properties(tchat PROPERTIES
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
+    SKIP_RETURN_CODE 77
+    TIMEOUT 1800)
+  add_executable(tchatr tchatr.c)
+  target_compile_options(tchatr PRIVATE ${NQWARN})
+  target_link_libraries(tchatr PRIVATE nqd noqtis)
+  add_test(NAME tchatr COMMAND tchatr)
+  set_tests_properties(tchatr PROPERTIES
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
+    TIMEOUT 300)
+endif()

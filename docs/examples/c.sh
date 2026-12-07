@@ -11,7 +11,7 @@ trap 'rm -rf "$T"' EXIT
 PKG_CONFIG_PATH="$P/lib/pkgconfig:$P/lib64/pkgconfig:$(ls -d "$P"/lib/*/pkgconfig 2> /dev/null | tr '\n' ':')${PKG_CONFIG_PATH:-}"
 export PKG_CONFIG_PATH
 FLAGS="-std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror"
-for e in sign kem hash seal readme; do
+for e in sign kem hash seal readme grp; do
   # --static: a static libnoqtis needs its private libraries (bcrypt on
   # Windows); with a shared one they are only extra -l flags
   # shellcheck disable=SC2046
@@ -21,6 +21,7 @@ done
 "$T/sign"
 "$T/kem"
 "$T/hash"
+"$T/grp"
 mkdir -p "$T/cap/data"
 printf 'a,b\n' > "$T/cap/data/in.csv"
 "$T/seal" "$T/cap" | tail -1

@@ -147,6 +147,26 @@ static const nccmd cmds[] = {
    "          is refused\n"
    "  --any-sender  open a signed stream without checking who sent it\n"
    "  --pass-fd, --pass-env  the passphrase of a protected <key>\n"},
+  {"chat", ncchat, "end-to-end encrypted group chat (MLS) over a relay",
+   "usage: noqtis chat relay [--listen <host:port>] [--port-file <file>]\n"
+   "       noqtis chat init <name> -d <dir> -r <host:port> [--suite <s>]\n"
+   "                        [-n <count>] (--pass-fd <n> | --pass-env <v>)\n"
+   "       noqtis chat <command> -d <dir> -r <host:port> (--pass-fd <n> |\n"
+   "                   --pass-env <v>)\n"
+   "  commands: publish [-n <count>]; create <name>; add <group> <name>...;\n"
+   "            remove <group> <name>; update <group>;\n"
+   "            send <group> <text>...; recv; fp [<group>] (no -r)\n"
+   "  A reference client of nqgr(3): Messaging Layer Security (RFC 9420)\n"
+   "  with a post-quantum cipher suite (docs/spec/msg.md). <dir> keeps the\n"
+   "  identity, KeyPackage secrets and group states under a key derived\n"
+   "  from the passphrase (Argon2id). relay: a store-and-forward server\n"
+   "  that sees ciphertext and routing ids only; no accounts: keep it on\n"
+   "  a trusted network. --suite: pq (X448+ML-KEM-1024+FrodoKEM-1344,\n"
+   "  ML-DSA-87; the default), pq-slh (SLH-DSA-SHAKE-256s, slow), mlkem\n"
+   "  (draft suite 0x0022), x25519 (classical, RFC 9420 0x0001).\n"
+   "  fp prints fingerprints and safety numbers: compare them with each\n"
+   "  person through a channel you trust. Exit 0, 1 when something did\n"
+   "  not verify, 2 on a usage or I/O error.\n"},
   {"keys", nckeys, "the key store: other people's keys by name",
    "usage: noqtis keys [--store <dir>] list [<name>]\n"
    "       noqtis keys find <name>\n"

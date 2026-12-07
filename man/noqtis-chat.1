@@ -1,0 +1,158 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-CHAT 1
+.Os
+.Sh NAME
+.Nm noqtis-chat
+.Nd end-to-end encrypted group chat on MLS, over a relay
+.Sh SYNOPSIS
+.Nm noqtis chat
+.Cm relay
+.Op Fl -listen Ar host:port
+.Op Fl -port-file Ar file
+.Nm noqtis chat
+.Cm init
+.Ar name
+.Fl d Ar dir
+.Fl r Ar host:port
+.Op Fl -suite Ar suite
+.Op Fl n Ar count
+.Fl -pass-fd Ar n | Fl -pass-env Ar var
+.Nm noqtis chat
+.Cm publish | create | add | remove | update | send | recv | fp
+.Op Ar argument ...
+.Fl d Ar dir
+.Op Fl r Ar host:port
+.Fl -pass-fd Ar n | Fl -pass-env Ar var
+.Sh DESCRIPTION
+A reference client of the group messaging functions of
+.Xr nqgr 3 :
+Messaging Layer Security (RFC 9420) with a post-quantum cipher suite.
+Two or three people on one machine or network can talk end to end
+through a relay that holds ciphertext and routing ids only.
+.Pa docs/spec/msg.md
+says what is protected, what the relay still sees, and what is not
+protected.
+.Pp
+Each person has a folder
+.Ar dir
+holding an identity, the secrets of the KeyPackages they published, and
+the state of each group, all under a key derived from the passphrase
+with Argon2id (64 MiB, 3 passes); the passphrase is read from the
+descriptor
+.Fl -pass-fd
+or the variable named by
+.Fl -pass-env ,
+never from the command line.
+.Bl -tag -width publish
+.It Cm relay
+Runs the relay until stopped: a store-and-forward server that keeps
+KeyPackages and Welcome messages filed under a name, and each group's
+messages in one order, refusing a message of an epoch the group has left.
+It has no accounts and keeps everything in memory, at most 256 MiB with
+what each message and name costs it besides its bytes; a request must
+arrive within 30 seconds.
+Run it on a network you trust, never exposed: anyone who reaches it can
+fill it, or post a Commit that moves a group's epoch on and so make
+every member's next post stale.
+.Fl -listen
+is the address (127.0.0.1:7473 by default; port 0 picks one), and
+.Fl -port-file
+receives the port it listens on.
+.It Cm init Ar name
+Makes the folder, an identity named
+.Ar name
+and
+.Ar count
+KeyPackages (3 by default) published to the relay; prints the
+identity's fingerprint.
+.Fl -suite
+is
+.Cm pq
+(the default: X448 + ML-KEM-1024 + FrodoKEM-1344, AES-256-GCM, SHA-384,
+ML-DSA-87),
+.Cm pq-slh
+(the same with SLH-DSA-SHAKE-256s, whose signatures take many seconds),
+.Cm mlkem
+(draft-ietf-mls-pq-ciphersuites suite 0x0022), or
+.Cm x25519
+(RFC 9420 suite 0x0001, classical: not post-quantum).
+All members of a group must use the same suite.
+.It Cm publish
+Publishes
+.Ar count
+more KeyPackages; each can be used to add this person to one group.
+.It Cm create Ar name
+Starts a group of one and prints its id,
+.Ar name
+and eight random hexadecimal digits.
+.It Cm add Ar group Ar name ...
+Takes a KeyPackage of each
+.Ar name
+from the relay, checks it, and adds them in one Commit; each gets a
+Welcome in their mailbox.
+The first fingerprint seen for a name is pinned in
+.Ar dir Ns Pa /pins ;
+a KeyPackage with another fingerprint under that name is refused.
+.It Cm remove Ar group Ar name
+Removes the member
+.Ar name ;
+they can read nothing sent after.
+.It Cm update Ar group
+Replaces this member's keys in a Commit: after a device or folder may
+have been copied, an update means the copy reads nothing sent after it.
+.It Cm send Ar group Op Ar text ...
+Sends the words of
+.Ar text ,
+joined by spaces; with no
+.Ar text ,
+the message read from standard input (up to 8 MiB, a final newline
+dropped).
+Other users of the machine can list a command line, so send anything
+private through standard input.
+.It Cm recv
+Joins the groups of Welcome messages in the mailbox, then reads every
+group's new messages and prints them, one line each:
+.Dl [group] name: text
+and lines starting with
+.Ql *
+for changes to the group,
+.Ql !\&
+for a message that was refused.
+.It Cm fp Op Ar group
+Prints this identity's fingerprint and, with
+.Ar group ,
+each other member's and the safety number with each.
+Compare a safety number with the other person through a channel you
+already trust (in person, or a call where you know the voice) before you
+trust the name: the relay could have handed out someone else's
+KeyPackage under it.
+.El
+.Sh EXIT STATUS
+0 on success, 1 when something did not verify (a wrong passphrase, a
+KeyPackage under the wrong name or fingerprint), 2 on a usage, relay or
+file error.
+.Sh EXAMPLES
+A relay, and Alice adding Bob:
+.Bd -literal -offset indent
+$ noqtis chat relay --listen 127.0.0.1:7473 &
+$ export P='a long passphrase'
+$ noqtis chat init alice -d alice -r 127.0.0.1:7473 --pass-env P
+$ noqtis chat init bob -d bob -r 127.0.0.1:7473 --pass-env P
+$ g=$(noqtis chat create team -d alice -r 127.0.0.1:7473 --pass-env P)
+$ noqtis chat add "$g" bob -d alice -r 127.0.0.1:7473 --pass-env P
+$ noqtis chat recv -d bob -r 127.0.0.1:7473 --pass-env P
+$ noqtis chat send "$g" hello -d alice -r 127.0.0.1:7473 --pass-env P
+$ noqtis chat recv -d bob -r 127.0.0.1:7473 --pass-env P
+$ noqtis chat fp "$g" -d bob --pass-env P
+.Ed
+.Sh SEE ALSO
+.Xr noqtis 1 ,
+.Xr nqgr 3
+.Sh CAVEATS
+A reference client, not reviewed outside this project.
+The relay is unauthenticated and unencrypted at the transport: anyone who
+reaches it can read the ciphertext queues and take published
+KeyPackages.
+Not available on Windows in this version.

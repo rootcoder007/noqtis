@@ -45,6 +45,12 @@ typedef struct {
 int ncargs(const char *cmd, int argc, char **argv, const ncopt *o,
            size_t n, int *npos, int *help);
 
+/* `noqtis chat` (chat.c); ncrone and ncrfree run the relay's request
+ * handling for fuzz/fchat.c (not on Windows) */
+int ncchat(int argc, char **argv);
+int ncrone(uint8_t op, const uint8_t *b, size_t n, size_t *alen);
+void ncrfree(void);
+
 /* `noqtis get` (get.c) */
 int nchget(int argc, char **argv);
 

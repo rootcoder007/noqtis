@@ -369,6 +369,18 @@ _noqtis_cmd() {
       _arguments ':dir:_files -/' ':file:_files' ':salt:_files' ;;
     cite)
       _arguments '--format=[the format]:format:(cff bibtex)' ':dir:_files -/' ;;
+    chat)
+      _arguments \
+        '(-d --dir)'{-d,--dir=}'[the client folder]:dir:_files -/' \
+        '(-r --relay)'{-r,--relay=}'[the relay, host\:port]:relay:' \
+        '--listen=[the relay listens on host\:port]:address:' \
+        '--port-file=[the relay writes its port here]:file:_files' \
+        '--suite=[the cipher suite]:suite:(pq pq-slh mlkem x25519)' \
+        '(-n --keypackages)'{-n,--keypackages=}'[KeyPackages to publish]:count:' \
+        '--pass-fd=[the passphrase from a descriptor]:fd:' \
+        '--pass-env=[the passphrase from a variable]:name:' \
+        ':command:(relay init publish create add remove update send recv fp)' \
+        '*:argument:' ;;
     get)
       _arguments \
         '(-o --out)'{-o,--out=}'[write the body to a file]:file:_files' \
@@ -465,6 +477,6 @@ _arguments -C \
     env\:"record the environment"
     commit\:"commit to a file, to reveal it later"
     reveal\:"check a file against a commitment"
-    cite\:"print how to cite the data" get\:"fetch a URL over HTTPS"
+    cite\:"print how to cite the data" chat\:"end-to-end encrypted group chat (MLS)" get\:"fetch a URL over HTTPS"
     algs\:"list the algorithms" version\:"print the version"))' \
   '*::arg:_noqtis_cmd'

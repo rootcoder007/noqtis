@@ -1,0 +1,318 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NQGR 3
+.Os
+.Sh NAME
+.Nm nqidkg ,
+.Nm nqidfp ,
+.Nm nqidkp ,
+.Nm nqidkpi ,
+.Nm nqgrnew ,
+.Nm nqgrjoin ,
+.Nm nqgrcmt ,
+.Nm nqgrout ,
+.Nm nqgrmerge ,
+.Nm nqgrdrop ,
+.Nm nqgrenc ,
+.Nm nqgrdec ,
+.Nm nqgrinfo ,
+.Nm nqgrmem ,
+.Nm nqgrxp ,
+.Nm nqgrsave ,
+.Nm nqgrload ,
+.Nm nqgrfree
+.Nd end-to-end encrypted group messaging on MLS
+.Sh LIBRARY
+libnoqtis, \-lnoqtis
+.Sh SYNOPSIS
+.In noqtis.h
+.Ft int
+.Fn nqidkg "uint16_t cs" "const uint8_t *name" "size_t nlen" "uint8_t *id" "size_t cap" "size_t *len"
+.Ft int
+.Fn nqidfp "const uint8_t *id" "size_t idn" "char fp[NQFPLEN]"
+.Ft int
+.Fo nqidkp
+.Fa "const uint8_t *id" "size_t idn" "uint64_t now" "uint32_t days"
+.Fa "uint8_t *kp" "size_t kpcap" "size_t *kpn"
+.Fa "uint8_t *sec" "size_t scap" "size_t *secn"
+.Fc
+.Ft int
+.Fo nqidkpi
+.Fa "const uint8_t *kp" "size_t n" "uint16_t *cs"
+.Fa "uint8_t *name" "size_t cap" "size_t *len" "char *fp"
+.Fc
+.Ft int
+.Fn nqgrnew "nqgr **g" "const uint8_t *id" "size_t idn" "const uint8_t *gid" "size_t gidn"
+.Ft int
+.Fo nqgrjoin
+.Fa "nqgr **g" "const uint8_t *id" "size_t idn"
+.Fa "const uint8_t *sec" "size_t secn" "const uint8_t *wel" "size_t wn"
+.Fc
+.Ft int
+.Fo nqgrcmt
+.Fa "nqgr *g" "const uint8_t *const *kp" "const size_t *kpn" "size_t nadd"
+.Fa "const uint32_t *rm" "size_t nrm" "uint64_t now"
+.Fc
+.Ft int
+.Fn nqgrout "const nqgr *g" "int which" "uint8_t *out" "size_t cap" "size_t *len"
+.Ft int
+.Fn nqgrmerge "nqgr *g"
+.Ft int
+.Fn nqgrdrop "nqgr *g"
+.Ft int
+.Fn nqgrenc "nqgr *g" "const uint8_t *msg" "size_t n" "uint8_t *out" "size_t cap" "size_t *len"
+.Ft int
+.Fo nqgrdec
+.Fa "nqgr *g" "const uint8_t *in" "size_t n" "int *kind" "uint32_t *sender"
+.Fa "uint8_t *out" "size_t cap" "size_t *len"
+.Fc
+.Ft int
+.Fn nqgrinfo "const nqgr *g" "nqgrinf *i"
+.Ft int
+.Fn nqgrmem "const nqgr *g" "uint32_t leaf" "uint8_t *name" "size_t cap" "size_t *len" "char *fp"
+.Ft int
+.Fn nqgrxp "const nqgr *g" "const char *label" "const uint8_t *ctx" "size_t cn" "uint8_t *out" "size_t len"
+.Ft int
+.Fn nqgrsave "const nqgr *g" "const uint8_t key[32]" "uint8_t *out" "size_t cap" "size_t *len"
+.Ft int
+.Fn nqgrload "nqgr **g" "const uint8_t key[32]" "const uint8_t *in" "size_t n"
+.Ft void
+.Fn nqgrfree "nqgr *g"
+.Sh DESCRIPTION
+These functions give an application end-to-end encrypted group
+messaging on Messaging Layer Security, MLS 1.0 (RFC 9420), with
+post-quantum cipher suites.
+The application carries the bytes they make to the other members
+through a relay of its own; the relay sees ciphertext and routing
+information only.
+.Pa docs/spec/msg.md
+is the specification: the threat model, what the relay still sees, what
+is not protected, the wire formats, and what needs outside review before
+high-stakes use.
+.Ss Cipher suites
+.Bl -tag -width NQGRX25519
+.It Dv NQGRPQ
+0xF0A1, a private-use value: the multi-KEM X448 + ML-KEM-1024 +
+FrodoKEM-1344-SHAKE (an interim combiner), HKDF-SHA384, AES-256-GCM,
+ML-DSA-87.
+The default.
+.It Dv NQGRPQS
+0xF0A2, private use: the same with SLH-DSA-SHAKE-256s, whose signatures
+take seconds each (every message is signed).
+.It Dv NQGRMLKEM
+0x0022, MLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87 of
+draft-ietf-mls-pq-ciphersuites-08.
+.It Dv NQGRX25519
+0x0001 of RFC 9420, classical, for interoperation and tests.
+.El
+.Ss Identities and KeyPackages
+.Fn nqidkg
+makes an identity for suite
+.Fa cs :
+a name of 1 to 255 bytes and a signature key pair, as secret bytes
+.Fa id
+that the caller stores encrypted
+.Pq Xr nqpwenc 3 .
+.Fn nqidfp
+gives its fingerprint, 30 digits and a NUL.
+.Pp
+.Fn nqidkp
+makes a KeyPackage of the identity:
+.Fa kp ,
+public, to publish so that others can add the identity to a group,
+and
+.Fa sec ,
+its secret keys, for
+.Fn nqgrjoin .
+It is valid from an hour before
+.Fa now
+(seconds since 1970) for
+.Fa days
+days (1 to 365).
+Each KeyPackage is for one group: delete its secret once used.
+.Fn nqidkpi
+gives the suite, name and fingerprint of a KeyPackage once its
+signatures verify.
+A KeyPackage proves only that its maker holds its key: compare
+fingerprints through a channel you trust before you believe the name.
+.Ss Groups
+.Fn nqgrnew
+starts a group of one with group id
+.Fa gid
+(1 to 255 bytes, to be unique).
+.Fn nqgrjoin
+joins from a Welcome with the KeyPackage secret it was made for.
+.Pp
+.Fn nqgrcmt
+starts a Commit that adds the
+.Fa nadd
+KeyPackages
+.Fa kp ,
+removes the members at the
+.Fa nrm
+leaf indices
+.Fa rm ,
+and always replaces the committer's own keys: with nothing to add or
+remove it is the update that heals the group after a member's state was
+stolen (post-compromise security).
+.Fn nqgrout
+copies out the Commit
+.Pq Dv NQGRCOMMIT ,
+for every member, and the Welcome
+.Pq Dv NQGRWELCOME ,
+for those added (length 0 when none).
+The group stays in its epoch until
+.Fn nqgrmerge ,
+to be called once the relay accepted the Commit, or
+.Fn nqgrdrop
+when it did not.
+.Pp
+.Fn nqgrenc
+encrypts and signs an application message.
+.Fn nqgrdec
+opens any message of the group and says in
+.Fa *kind
+what it was:
+.Bl -tag -width NQGREPOCH
+.It Dv NQGRAPP
+an application message, in
+.Fa out ;
+.It Dv NQGREPOCH
+a Commit of another member: the group moved to its next epoch;
+.It Dv NQGRGONE
+a Commit that removed this member; the handle then answers
+.Fn nqgrinfo
+only;
+.It Dv NQGROWN
+this member's own message, back from the relay; nothing was done.
+.El
+.Pp
+.Fa *sender
+is the sender's leaf index;
+.Fn nqgrmem
+gives the name and fingerprint at a leaf index.
+.Fa cap
+must be at least
+.Fa n .
+Messages of an epoch must be opened in the order they were sent: a
+message below one already opened from the same sender is refused, its
+key having been deleted.
+.Pp
+.Fn nqgrinfo
+fills
+.Vt nqgrinf :
+the suite, epoch, own leaf index, leaves and members, whether a Commit
+is pending, whether this member was removed, the epoch authenticator
+(the same for every member of an epoch) and the group id.
+.Fn nqgrxp
+is the MLS exporter: secrets for the application from the epoch.
+.Pp
+.Fn nqgrsave
+writes the group's state under a 32-byte key with AES-256-GCM, and
+.Fn nqgrload
+reads it back.
+Keep only the newest copy: an older one brings back keys deleted since.
+.Fn nqgrfree
+wipes and frees a handle.
+.Sh RETURN VALUES
+.Dv NQOK
+on success, or:
+.Bl -tag -width NQENOSUP
+.It Dv NQEARG
+a NULL pointer, a length out of range; from
+.Fn nqgrjoin ,
+a Welcome not for this KeyPackage.
+.It Dv NQEBUF
+an output buffer too small;
+.Fa *len
+(or
+.Fa *kpn
+and
+.Fa *secn )
+gives the size, before anything is signed or drawn.
+.It Dv NQEVRFY
+anything that does not verify: a changed byte, a replay, a message older
+than one opened, a signature, tree, path secret or confirmation tag,
+a KeyPackage out of its lifetime, a wrong key in
+.Fn nqgrload .
+The group's state is unchanged.
+.It Dv NQESTATE
+a message of another epoch; a call while a Commit is pending or after
+removal.
+.It Dv NQEDEC
+input not in the form the format defines.
+.It Dv NQELIM
+past a limit: a group of more than 1024 leaves, more than 256 members
+added or removed in one Commit, a message over 16 MiB, a sender more
+than 1024 messages ahead, or a ratchet's last generation.
+.It Dv NQENOSUP
+a suite or an MLS feature this library does not support (proposals on
+their own or by reference, PSKs, ReInit, external joins, group context
+extensions).
+.It Dv NQEMEM , Dv NQERNG
+memory or the random source failed.
+.El
+.Sh EXAMPLES
+Alice adds Bob; the relay carries
+.Va commit
+to the group and
+.Va welcome
+to Bob (error handling left out):
+.Bd -literal -offset indent
+uint8_t a[40000], b[40000], kp[60000], sec[60000], c[200000],
+        w[200000], m[8000], o[8000];
+size_t an, bn, kpn, secn, cn, wn, mn, on;
+nqgr *ga, *gb;
+int kind;
+uint32_t from;
+
+nqidkg(NQGRPQ, (const uint8_t *)"alice", 5, a, sizeof a, &an);
+nqidkg(NQGRPQ, (const uint8_t *)"bob", 3, b, sizeof b, &bn);
+nqidkp(b, bn, time(NULL), 28, kp, sizeof kp, &kpn, sec, sizeof sec,
+       &secn);
+nqgrnew(&ga, a, an, (const uint8_t *)"team-1", 6);
+const uint8_t *kps[1] = {kp};
+nqgrcmt(ga, kps, &kpn, 1, NULL, 0, time(NULL));
+nqgrout(ga, NQGRCOMMIT, c, sizeof c, &cn);
+nqgrout(ga, NQGRWELCOME, w, sizeof w, &wn);
+nqgrmerge(ga);
+nqgrjoin(&gb, b, bn, sec, secn, w, wn);
+nqgrenc(ga, (const uint8_t *)"hi", 2, m, sizeof m, &mn);
+nqgrdec(gb, m, mn, &kind, &from, o, sizeof o, &on);
+nqgrfree(ga);
+nqgrfree(gb);
+.Ed
+.Pp
+In this suite a KeyPackage takes about 58 KB, its secret (which holds
+the KeyPackage) as much, a Commit adding one member about 117 KB and
+its Welcome about 113 KB.
+.Sh SEE ALSO
+.Xr noqtis-chat 1 ,
+.Xr noqtis 3 ,
+.Xr nqpwenc 3
+.Sh STANDARDS
+.Rs
+.%A R. Barnes
+.%A B. Beurdouche
+.%A R. Robert
+.%A J. Millican
+.%A E. Omara
+.%A K. Cohn-Gordon
+.%T The Messaging Layer Security (MLS) Protocol
+.%R RFC 9420
+.%D July 2023
+.Re
+.Rs
+.%A R. Mahy
+.%A R. L. Barnes
+.%T ML-KEM and Hybrid Cipher Suites for Messaging Layer Security
+.%R draft-ietf-mls-pq-ciphersuites-08
+.%D November 2026
+.Re
+.Sh CAVEATS
+Not reviewed by anyone outside this project; see section 10 of
+.Pa docs/spec/msg.md
+before relying on it where a failure would hurt someone.
+The suites 0xF0A1 and 0xF0A2 are private-use values other MLS
+implementations do not know.

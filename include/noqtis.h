@@ -1641,6 +1641,166 @@ NQAPI const char *nqhhdr(const nqhres *r, const char *name, size_t *len);
 /* Frees what r holds and clears it; NULL is fine. */
 NQAPI void nqhfree(nqhres *r);
 
+/* ---- group messaging (MLS, RFC 9420) ---------------------------------
+ *
+ * End-to-end encrypted group messaging on Messaging Layer Security
+ * (RFC 9420): a group agrees on keys with TreeKEM, every message is
+ * signed by its sender and encrypted under keys that move forward with
+ * each message (forward secrecy) and change with each commit
+ * (post-compromise security once the compromised member commits).
+ * docs/spec/msg.md is the specification: the threat model, what the
+ * server still sees, the wire formats, and what needs outside review
+ * before high-stakes use. noqtis-chat(1) is a reference client.
+ *
+ * The cipher suites (RFC 9420 section 5.1):
+ *   NQGRPQ   0xF0A1, private use: KEM X448 + ML-KEM-1024 +
+ *            FrodoKEM-1344-SHAKE (an interim combiner, docs/spec/msg.md
+ *            section 4), HKDF-SHA384, AES-256-GCM, ML-DSA-87; the
+ *            default;
+ *   NQGRPQS  0xF0A2, private use: the same with SLH-DSA-SHAKE-256s,
+ *            whose signatures take about 20 s each here (every message
+ *            is signed);
+ *   NQGRMLKEM 0x0022, MLS_256_MLKEM1024_AES256GCM_SHA384_MLDSA87 of
+ *            draft-ietf-mls-pq-ciphersuites-08, for interoperation;
+ *   NQGRX25519 0x0001, RFC 9420's MLS_128_DHKEMX25519_AES128GCM_SHA256_
+ *            Ed25519: classical, for interoperation and the test
+ *            vectors, not post-quantum.
+ *
+ * Supported: Add and Remove proposals carried by value in a Commit;
+ * every Commit this library makes carries an UpdatePath; messages are
+ * PrivateMessage only. Not supported: proposals sent on their own or
+ * by reference, Update proposals, pre-shared keys, ReInit, external
+ * joins, group context extensions (NQENOSUP when a peer sends them).
+ *
+ * Secrets: the identity (nqidkg) and key-package secrets (nqidkp) are
+ * secret bytes the caller stores encrypted (nqpwenc, say) and wipes; a
+ * group's state leaves the handle only encrypted (nqgrsave). Messages
+ * of one epoch must be opened in the order sent: a message whose
+ * generation is below one already opened is refused, its key deleted
+ * (forward secrecy), so a relay must keep order. */
+#define NQGRPQ 0xF0A1
+#define NQGRPQS 0xF0A2
+#define NQGRMLKEM 0x0022
+#define NQGRX25519 0x0001
+
+/* A fingerprint: 30 decimal digits and a NUL (docs/spec/msg.md
+ * section 7). Two people compare each other's through a channel they
+ * trust; the safety number of two is the two fingerprints, the lower
+ * first. */
+#define NQFPLEN 31
+
+/* A new identity for cipher suite cs: a signature key pair and name
+ * (1 to 255 bytes, shown to the other members as given), as id: secret
+ * bytes (*len of them, also with NQEBUF). NQENOSUP for another suite. */
+NQAPI int nqidkg(uint16_t cs, const uint8_t *name, size_t nlen, uint8_t *id,
+                 size_t cap, size_t *len);
+/* The fingerprint of an identity's name and signature key. */
+NQAPI int nqidfp(const uint8_t *id, size_t idn, char fp[NQFPLEN]);
+/* A KeyPackage of id for others to add it to a group: kp, public (an
+ * MLSMessage to publish), and sec, its secret keys (secret, for
+ * nqgrjoin; delete it once used). It is valid from an hour before now
+ * (seconds since 1970) for days days (1 to 365). Both sizes are given
+ * with NQEBUF before anything is made. */
+NQAPI int nqidkp(const uint8_t *id, size_t idn, uint64_t now, uint32_t days,
+                 uint8_t *kp, size_t kpcap, size_t *kpn, uint8_t *sec,
+                 size_t scap, size_t *secn);
+/* What a KeyPackage (as nqidkp gives it) says, once its signatures
+ * verify: its suite, name (*len bytes, also with NQEBUF) and
+ * fingerprint (fp may be NULL). It proves only that whoever made it
+ * holds its key: compare the fingerprint before trusting the name.
+ * NQEVRFY when it does not verify, NQENOSUP for another suite. */
+NQAPI int nqidkpi(const uint8_t *kp, size_t n, uint16_t *cs, uint8_t *name,
+                  size_t cap, size_t *len, char *fp);
+
+typedef struct nqgr nqgr;
+
+/* A new group of one, id's, with group id gid (1 to 255 bytes, which
+ * should be unique: the relay routes by it). nqgrfree frees *g. */
+NQAPI int nqgrnew(nqgr **g, const uint8_t *id, size_t idn,
+                  const uint8_t *gid, size_t gidn);
+/* Joins from a Welcome (wel, as received) with the KeyPackage secret
+ * sec of nqidkp: NQEARG when the Welcome is not for that KeyPackage,
+ * NQEVRFY when it does not verify (signature, tree, confirmation tag),
+ * NQEDEC when it is not well formed. */
+NQAPI int nqgrjoin(nqgr **g, const uint8_t *id, size_t idn,
+                   const uint8_t *sec, size_t secn, const uint8_t *wel,
+                   size_t wn);
+/* Starts a Commit that adds the nadd KeyPackages kp[i] (kpn[i] bytes
+ * each, as nqidkp gives them), removes the nrm members of leaf indices
+ * rm[], and updates the committer's own keys; with neither it is the
+ * update that heals a past compromise. now is the time, in seconds since
+ * 1970, a KeyPackage must be valid at. The Commit (to every member) and
+ * the Welcome (to the added; none without adds) are then read with
+ * nqgrout. The group stays in its epoch until nqgrmerge: once the relay
+ * has accepted the Commit, merge; when it refused it, nqgrdrop. NQESTATE
+ * while a Commit is pending. */
+NQAPI int nqgrcmt(nqgr *g, const uint8_t *const *kp, const size_t *kpn,
+                  size_t nadd, const uint32_t *rm, size_t nrm, uint64_t now);
+#define NQGRCOMMIT 1
+#define NQGRWELCOME 2
+NQAPI int nqgrout(const nqgr *g, int which, uint8_t *out, size_t cap,
+                  size_t *len);
+NQAPI int nqgrmerge(nqgr *g);
+NQAPI int nqgrdrop(nqgr *g);
+/* An application message of n bytes, encrypted and signed: *len bytes
+ * to out (also given with NQEBUF, before anything is signed). */
+NQAPI int nqgrenc(nqgr *g, const uint8_t *msg, size_t n, uint8_t *out,
+                  size_t cap, size_t *len);
+/* Opens a message of the group (in, n bytes; out needs at least n): an
+ * application message (*kind NQGRAPP, its bytes in out), a Commit of
+ * another member (NQGREPOCH: the group moved to the next epoch; nothing
+ * in out), a Commit that removed this member (NQGRGONE: the handle
+ * only answers nqgrinfo from then on), or this member's own message
+ * coming back from the relay (NQGROWN, nothing done). *sender is the
+ * sender's leaf index (nqgrmem names it). NQEVRFY for anything that
+ * fails a check (a changed byte, a replay, a message below one already
+ * opened, a bad signature or confirmation tag), NQESTATE for another
+ * epoch's message, NQENOSUP for what this library does not support. The
+ * group's state changes only on NQOK. */
+#define NQGRAPP 1
+#define NQGREPOCH 2
+#define NQGRGONE 3
+#define NQGROWN 4
+NQAPI int nqgrdec(nqgr *g, const uint8_t *in, size_t n, int *kind,
+                  uint32_t *sender, uint8_t *out, size_t cap, size_t *len);
+
+typedef struct {
+  uint16_t cs;
+  uint64_t epoch;
+  uint32_t me;          /* this member's leaf index */
+  uint32_t leaves;      /* leaves in the tree (members and blanks) */
+  uint32_t members;
+  int pending;          /* a Commit awaits nqgrmerge or nqgrdrop */
+  int gone;             /* removed from the group */
+  uint8_t auth[64];     /* the epoch authenticator (section 8.7), */
+  size_t authn;         /* the same for every member of an epoch */
+  uint8_t gid[255];
+  size_t gidn;
+} nqgrinf;
+NQAPI int nqgrinfo(const nqgr *g, nqgrinf *i);
+/* The member at leaf index leaf: its name (*len bytes, also with
+ * NQEBUF) and fingerprint (fp may be NULL). NQEARG for an empty leaf. */
+NQAPI int nqgrmem(const nqgr *g, uint32_t leaf, uint8_t *name, size_t cap,
+                  size_t *len, char *fp);
+/* MLS-Exporter (section 8.5): len bytes (1 to 255 times the hash size)
+ * for the application, from this epoch's secrets, label (a string) and
+ * context. */
+NQAPI int nqgrxp(const nqgr *g, const char *label, const uint8_t *ctx,
+                 size_t cn, uint8_t *out, size_t len);
+/* The group's state under the 32-byte key key (AES-256-GCM, a random
+ * nonce): *len bytes to out, also with NQEBUF. NQESTATE while a Commit
+ * is pending, and for a member removed from the group (NQGRGONE): its
+ * state holds nothing to keep. A saved state is the state at that moment: loading an
+ * older copy again brings back keys the group has since deleted, so the
+ * caller keeps only the newest (docs/spec/msg.md section 8). */
+NQAPI int nqgrsave(const nqgr *g, const uint8_t key[32], uint8_t *out,
+                   size_t cap, size_t *len);
+/* NQEVRFY for another key or a changed byte. */
+NQAPI int nqgrload(nqgr **g, const uint8_t key[32], const uint8_t *in,
+                   size_t n);
+/* Wipes and frees; NULL is fine. */
+NQAPI void nqgrfree(nqgr *g);
+
 #ifdef __cplusplus
 }
 #endif

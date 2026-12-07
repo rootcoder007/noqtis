@@ -59,7 +59,8 @@ set(NQMANAKA
   "nqdaddr:nqdvrfy,nqdfld,nqdrslv,nqdrsp,nqdwb"
   "nqsetal:nqdsetal"
   "nqsettmp:nqdsettmp"
-  "nqsxmk:nqsxchk,nqsxsz")
+  "nqsxmk:nqsxchk,nqsxsz"
+  "nqgr:nqidkg,nqidfp,nqidkp,nqidkpi,nqgrnew,nqgrjoin,nqgrcmt,nqgrout,nqgrmerge,nqgrdrop,nqgrenc,nqgrdec,nqgrinfo,nqgrmem,nqgrxp,nqgrsave,nqgrload,nqgrfree")
 foreach(e ${NQMANAKA})
   string(REPLACE ":" ";" e "${e}")
   list(GET e 0 page)

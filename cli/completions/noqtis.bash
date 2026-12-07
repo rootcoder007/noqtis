@@ -24,7 +24,7 @@ _noqtis() {
   prev=${COMP_WORDS[COMP_CWORD-1]}
   if [ "$COMP_CWORD" -eq 1 ]; then
     COMPREPLY=($(compgen -W "keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token armor dearmor hash seal check
-      prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest update version -V
+      prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain chat get algs selftest update version -V
       --version" -- "$cur"))
     return
   fi
@@ -98,6 +98,12 @@ _noqtis() {
     commit) opts="--kind --label --after -o --out -f --force" ;;
     reveal) opts="" ;;
     cite) opts="--format" ;;
+    chat)
+      if [ "$COMP_CWORD" -eq 2 ]; then
+        COMPREPLY=($(compgen -W "relay init publish create add remove update send recv fp" -- "$cur"))
+        return
+      fi
+      opts="-d --dir -r --relay --listen --port-file --suite -n --keypackages --pass-fd --pass-env" ;;
     get) opts="-o --out -I --head -i --info -H --header --ca --secs --max --plain --any-host --no-fallback --ems --proxy --noproxy" ;;
     src)
       if [ "$COMP_CWORD" -eq 2 ]; then

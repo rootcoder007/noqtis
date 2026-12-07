@@ -2,7 +2,7 @@
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # fish completion for noqtis(1).
 
-set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain get algs selftest update version
+set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain chat get algs selftest update version
 set -l algs ML-DSA-44 ML-DSA-65 ML-DSA-87 SLH-DSA-SHA2-128s SLH-DSA-SHA2-128f \
     SLH-DSA-SHA2-192s SLH-DSA-SHA2-192f SLH-DSA-SHA2-256s SLH-DSA-SHA2-256f \
     SLH-DSA-SHAKE-128s SLH-DSA-SHAKE-128f SLH-DSA-SHAKE-192s \
@@ -159,6 +159,7 @@ complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a env -d 'record 
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a commit -d 'commit to a file, to reveal it later'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a reveal -d 'check a file against a commitment'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a cite -d 'print how to cite the data'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a chat -d 'end-to-end encrypted group chat (MLS)'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a get -d 'fetch a URL over HTTPS'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a algs -d 'list the algorithms'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a version -d 'print the version'
@@ -314,6 +315,17 @@ complete -c noqtis -n "__fish_seen_subcommand_from commit" -l after -x -d 'not b
 complete -c noqtis -n "__fish_seen_subcommand_from commit" -s o -l out -r -F -d 'the salt file'
 complete -c noqtis -n "__fish_seen_subcommand_from commit" -s f -l force -d 'replace the salt file'
 complete -c noqtis -n "__fish_seen_subcommand_from cite" -l format -x -a "cff bibtex" -d 'the format'
+
+# noqtis chat
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -a 'relay init publish create add remove update send recv fp'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -s d -l dir -r -F -d 'the client folder'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -s r -l relay -r -d 'the relay, host:port'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -l listen -r -d 'the relay listens on host:port'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -l port-file -r -F -d 'the relay writes its port here'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -l suite -r -a 'pq pq-slh mlkem x25519' -d 'the cipher suite'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -s n -l keypackages -r -d 'KeyPackages to publish'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -l pass-fd -r -d 'the passphrase from a descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from chat" -l pass-env -r -d 'the passphrase from a variable'
 
 # noqtis get
 complete -c noqtis -n "__fish_seen_subcommand_from get" -s o -l out -r -F -d 'write the body to a file'
