@@ -48,6 +48,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: every binding, recipe and test names the same version
         run: sh packaging/vercheck.sh
+      - name: the installers carry the release keys of packaging/release-keys.asc
+        run: sh dev/relkeys.sh --check
       - name: zsh and fish, for the completions test
         run: sudo apt-get update -q && sudo apt-get install -y -q zsh fish
       - name: configure

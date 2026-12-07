@@ -11,7 +11,10 @@
 # What it does, in order, stopping at the first failure:
 #   1. picks the archive for this OS and CPU (linux or macos, x86_64 or
 #      arm64; on Linux the static build unless --shared);
-#   2. downloads the release's SHA256SUMS and, when cosign is installed,
+#   2. downloads the release's SHA256SUMS and its post-quantum signatures
+#      (SHA256SUMS.asc, both release keys), required when a noqtis of
+#      0.3.0 or later or Sequoia's sqv 1.5 or later is installed to check
+#      them; then, when cosign is installed,
 #      checks its Sigstore signature: signed by this repository's release
 #      workflow for that very tag (without cosign it says so and goes on),
 #      and its SSH signature (SHA256SUMS.sig) with ssh-keygen against the
@@ -34,6 +37,9 @@
 #                   (not recommended; the SHA-256 is still checked)
 #   NOQTIS_SSHKEY   the release key, as an allowed-signers line (default:
 #                   the key in SECURITY.md); for forks and tests
+#   NOQTIS_RELKEYS  a file of the post-quantum release keys (default: the
+#                   two below, packaging/release-keys.asc); for forks and
+#                   tests
 #   NOQTIS_BASE     the releases URL (default:
 #                   https://github.com/rootcoder007/noqtis/releases); only
 #                   https, or http to localhost for testing
@@ -47,6 +53,11 @@ nqissuer=https://token.actions.githubusercontent.com
 # the release signing key (SECURITY.md); a new key is announced there,
 # signed by the old one
 nqsigner='noqtis ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITExiNM+YezpSqyif5ZOhFb+abk4iy7CadyZnUMLRMj'
+# the post-quantum release keys (packaging/release-keys.asc, written here
+# by dev/relkeys.sh; empty until the keys exist)
+# BEGIN RELEASE KEYS
+nqrelkeys=''
+# END RELEASE KEYS
 
 # On a terminal the steps are numbered, results are marked and coloured,
 # the archive shows a progress bar and a table sums the files up; piped
@@ -156,6 +167,9 @@ nqmain() {
   sigmode=${NOQTIS_COSIGN:-auto}
   verify=${NOQTIS_VERIFY:-1}
   sshkey=${NOQTIS_SSHKEY:-$nqsigner}
+  if [ -n "${NOQTIS_RELKEYS:-}" ]; then
+    nqrelkeys=$(cat "$NOQTIS_RELKEYS") || die "cannot read NOQTIS_RELKEYS"
+  fi
   base=${NOQTIS_BASE:-https://github.com/$nqrepo/releases}
   while [ $# -gt 0 ]; do
     case $1 in
@@ -271,6 +285,41 @@ nqmain() {
   else
     say "cosign not found: the Sigstore signature of SHA256SUMS is NOT checked"
   fi
+  # the post-quantum signatures: SHA256SUMS.asc by both release keys,
+  # required wherever something here can check them (a noqtis that has
+  # gpgv, or sqv 1.5 or later); on a machine with neither, the first
+  # install, only the classical signatures below are checked
+  pqok=0
+  if [ "$verify" != 0 ] && [ -n "$nqrelkeys" ]; then
+    pqv=
+    if command -v noqtis >/dev/null 2>&1 && noqtis gpgv --help >/dev/null 2>&1; then
+      pqv=noqtis
+    elif command -v sqv >/dev/null 2>&1; then
+      sv=$(sqv --version 2>/dev/null | sed -n 's/^sqv \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
+      # shellcheck disable=SC2086 # major and minor, split on purpose
+      set -- x $sv
+      if [ $# -eq 3 ] && { [ "$2" -gt 1 ] || { [ "$2" -eq 1 ] && [ "$3" -ge 5 ]; }; }; then
+        pqv=sqv
+      fi
+    fi
+    if [ -n "$pqv" ]; then
+      fetch "$url/SHA256SUMS.asc" "$tmp/SHA256SUMS.asc" ||
+        die "this release has no post-quantum signature (SHA256SUMS.asc)"
+      printf '%s\n' "$nqrelkeys" > "$tmp/relkeys.asc"
+      if [ "$pqv" = noqtis ]; then
+        noqtis gpgv --signatures 2 --keyring "$tmp/relkeys.asc" \
+          "$tmp/SHA256SUMS.asc" "$tmp/SHA256SUMS" > "$tmp/pq.log" 2>&1
+      else
+        sqv --signatures 2 --keyring "$tmp/relkeys.asc" \
+          "$tmp/SHA256SUMS.asc" "$tmp/SHA256SUMS" > "$tmp/pq.log" 2>&1
+      fi || { cat "$tmp/pq.log" >&2; die "the post-quantum signatures of SHA256SUMS do not verify"; }
+      say "post-quantum signatures: good (both release keys, checked with $pqv)"
+      pqok=1
+    else
+      say "no noqtis or sqv 1.5 here: the post-quantum signatures are not checked on this first install; the classical ones are"
+    fi
+  fi
+
   # the SSH signature: who published the sums, not only that the archive
   # matches them
   if [ "$verify" = 0 ]; then
@@ -283,6 +332,8 @@ nqmain() {
       -s "$tmp/SHA256SUMS.sig" < "$tmp/SHA256SUMS" > "$tmp/ssh.log" 2>&1 ||
       { cat "$tmp/ssh.log" >&2; die "the SSH signature of SHA256SUMS does not verify"; }
     say "SSH signature: good (the noqtis release key)"
+  elif [ "$pqok" = 1 ]; then
+    say "ssh-keygen not found: the SSH signature is not checked (the post-quantum ones were)"
   elif [ "${cosok:-0}" = 1 ]; then
     say "ssh-keygen not found: the SSH signature is not checked (Sigstore was)"
   else

@@ -259,6 +259,41 @@ int ncupdnow(void) {
  * release's SHA256SUMS, and on Unix once SHA256SUMS matches its SSH
  * signature; the installer then checks the archive the same way. */
 #define NCSIGNER "noqtis ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITExiNM+YezpSqyif5ZOhFb+abk4iy7CadyZnUMLRMj"
+/* The release's post-quantum public keys (packaging/release-keys.asc,
+ * built in by CMake): when there are any, a release's SHA256SUMS.asc
+ * must carry good signatures of both, checked with this very program
+ * (noqtis gpgv --signatures 2), before anything is installed. */
+#include "relkeys.h"
+
+/* the keys as text (a new string), or NULL when none are built in; in a
+ * build with NQTEST (tests/cli/upd.sh), NQTESTRELKEYS names a file of the
+ * test's own keys instead */
+static char *relkeys(void) {
+  char *k = NULL;
+  size_t n = NCRELKN;
+  const unsigned char *b = ncrelk;
+#ifdef NQTEST
+  const char *e = getenv("NQTESTRELKEYS");
+  uint8_t *fb = NULL;
+  size_t fn = 0;
+  if (e != NULL) {
+    if (ncrdx(e, 0, (size_t)1 << 20, &fb, &fn) != NQOK) return NULL;
+    k = (char *)malloc(fn + 1);
+    if (k != NULL) {
+      memcpy(k, fb, fn);
+      k[fn] = '\0';
+    }
+    free(fb);
+    return k;
+  }
+#endif
+  if (n == 0) return NULL;
+  k = (char *)malloc(n + 1);
+  if (k == NULL) return NULL;
+  memcpy(k, b, n);
+  k[n] = '\0';
+  return k;
+}
 #define NCMIRROR "https://noqtis.dev/rel"
 #define NCPATH 4096
 
@@ -398,8 +433,13 @@ int ncupdself(void) {
         "if(-not $base){throw 'neither GitHub nor noqtis.dev could be reached'};"
         "$w=Get-Content \"$t\\S\"|ForEach-Object{$p=$_ -split '\\s+';if($p[1] -eq 'install.ps1' -or $p[1] -eq '*install.ps1'){$p[0]}}|Select-Object -First 1;"
         "if($w -ne (Get-FileHash \"$t\\i.ps1\" -Algorithm SHA256).Hash.ToLower()){throw 'install.ps1 does not match SHA256SUMS; nothing was changed'};"
+        "if($env:NQUPDKEYS -and $env:NOQTIS_VERIFY -ne '0'){"
+        "try{Invoke-WebRequest -UseBasicParsing \"$base/latest/download/SHA256SUMS.asc\" -OutFile \"$t\\S.asc\"}"
+        "catch{throw 'the release has no post-quantum signature (SHA256SUMS.asc); nothing was changed'};"
+        "& $env:NQUPDEXE gpgv --signatures 2 --keyring $env:NQUPDKEYS \"$t\\S.asc\" \"$t\\S\"|Out-Null;"
+        "if($LASTEXITCODE -ne 0){throw 'the post-quantum signatures of SHA256SUMS do not verify; nothing was changed'}};"
         "$env:NOQTIS_BASE=$base;& powershell -NoProfile -ExecutionPolicy Bypass -File \"$t\\i.ps1\";exit $LASTEXITCODE";
-    char old[NCPATH + 8], *enc;
+    char old[NCPATH + 8], kpath[NCPATH + 24], *enc;
     intptr_t rc;
     if (strlen(exe) + 5 >= sizeof old) {
       ncmsg("update", "the path of this program is too long");
@@ -418,9 +458,30 @@ int ncupdself(void) {
       ncmsg("update", "out of memory");
       return NCBAD;
     }
+    /* the post-quantum keys in a file for the check, by the copy moved
+     * aside (it is the running one's bytes) */
+    kpath[0] = '\0';
+    {
+      char *rk = relkeys();
+      if (rk != NULL) {
+        snprintf(kpath, sizeof kpath, "%s.relkeys.asc", old);
+        if (ncwr(kpath, (const uint8_t *)rk, strlen(rk), 1, 0) != NQOK ||
+            _putenv_s("NQUPDKEYS", kpath) != 0 ||
+            _putenv_s("NQUPDEXE", old) != 0) {
+          free(rk);
+          free(enc);
+          MoveFileExA(old, exe, MOVEFILE_REPLACE_EXISTING);
+          ncmsg("update", "cannot write the release keys beside %s", exe);
+          return NCBAD;
+        }
+        free(rk);
+      }
+    }
     rc = _spawnlp(_P_WAIT, "powershell.exe", "powershell.exe", "-NoProfile",
                   "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc, (char *)NULL);
     free(enc);
+    if (kpath[0] != '\0')
+      DeleteFileA(kpath);
     if (rc != 0) {
       MoveFileExA(old, exe, MOVEFILE_REPLACE_EXISTING);
       ncmsg("update", "the update did not finish; this copy was put back");
@@ -442,10 +503,20 @@ int ncupdself(void) {
         "done\n"
         "[ -n \"$base\" ] || { echo 'noqtis: neither GitHub nor noqtis.dev could be reached' >&2; exit 1; }\n"
         "if [ \"${NOQTIS_VERIFY:-1}\" != 0 ]; then\n"
-        "  command -v ssh-keygen >/dev/null 2>&1 || { echo 'noqtis: ssh-keygen (OpenSSH) is needed to check who signed the release; install it, or set NOQTIS_VERIFY=0' >&2; exit 1; }\n"
-        "  printf '%s\\n' \"${NOQTIS_SSHKEY:-$2}\" > \"$t/a\"\n"
-        "  ssh-keygen -Y verify -f \"$t/a\" -I noqtis -n file -s \"$t/S.sig\" < \"$t/S\" >/dev/null 2>&1 ||\n"
-        "    { echo 'noqtis: the signature of SHA256SUMS does not verify; nothing was changed' >&2; exit 1; }\n"
+        "  if [ -n \"$6\" ]; then\n"
+        "    curl -fsSL --connect-timeout 15 -o \"$t/S.asc\" \"$base/latest/download/SHA256SUMS.asc\" ||\n"
+        "      { echo 'noqtis: the release has no post-quantum signature (SHA256SUMS.asc); nothing was changed' >&2; exit 1; }\n"
+        "    printf '%s' \"$6\" > \"$t/k.asc\"\n"
+        "    \"$7\" gpgv --signatures 2 --keyring \"$t/k.asc\" \"$t/S.asc\" \"$t/S\" >/dev/null 2>&1 ||\n"
+        "      { echo 'noqtis: the post-quantum signatures of SHA256SUMS do not verify; nothing was changed' >&2; exit 1; }\n"
+        "  fi\n"
+        "  if command -v ssh-keygen >/dev/null 2>&1; then\n"
+        "    printf '%s\\n' \"${NOQTIS_SSHKEY:-$2}\" > \"$t/a\"\n"
+        "    ssh-keygen -Y verify -f \"$t/a\" -I noqtis -n file -s \"$t/S.sig\" < \"$t/S\" >/dev/null 2>&1 ||\n"
+        "      { echo 'noqtis: the signature of SHA256SUMS does not verify; nothing was changed' >&2; exit 1; }\n"
+        "  elif [ -z \"$6\" ]; then\n"
+        "    echo 'noqtis: ssh-keygen (OpenSSH) is needed to check who signed the release; install it, or set NOQTIS_VERIFY=0' >&2; exit 1\n"
+        "  fi\n"
         "fi\n"
         "w=$(awk '$2==\"install.sh\"||$2==\"*install.sh\"{print $1}' \"$t/S\")\n"
         "# sha256sum (GNU), shasum (macOS), sha256 (the BSDs), openssl\n"
@@ -459,10 +530,19 @@ int ncupdself(void) {
       "fi\n"
         "NOQTIS_BASE=$base sh \"$t/i.sh\" --prefix \"$1\"\n";
     const char *gh = relurl(), *mir = mirurl();
+    char *rk = relkeys(), me[NCPATH];
+    /* the program that checks the post-quantum signatures: this one, where
+     * it really is (exe may be where a test says it is) */
+    if (rk != NULL && !ncexe(me, NCPATH)) {
+      free(rk);
+      ncmsg("update", "cannot tell where this program is, to check the release's post-quantum signatures");
+      return NCBAD;
+    }
     COVOUT();
     execl("/bin/sh", "sh", "-c", sh, "sh", prefix, NCSIGNER, nqver(), gh,
-          mir, (char *)NULL);
+          mir, rk != NULL ? rk : "", rk != NULL ? me : "", (char *)NULL);
     COVBACK();
+    free(rk);
     ncmsg("update", "/bin/sh could not be run");
     return NCBAD;
   }

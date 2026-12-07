@@ -67,6 +67,8 @@ jobs:
           fi
           grep -qx "# noqtis $v" NEWS.md ||
             { echo "::error::NEWS.md has no '# noqtis $v' section"; exit 1; }
+          # the installers carry the post-quantum release keys
+          sh dev/relkeys.sh --check
           # every binding, recipe and test names this version
           if [ "$REFTYPE" = tag ]; then
             sh packaging/vercheck.sh "$REFNAME"
@@ -460,6 +462,46 @@ jobs:
           ssh-keygen -Y sign -q -f "$k" -n file dist/SHA256SUMS
           rm -f "$k"
           ls -l dist/SHA256SUMS.sig
+      - name: post-quantum signatures of SHA256SUMS (secrets NQ_PGP_RELEASE_*)
+        # SHA256SUMS.asc, signed by both release keys (ML-DSA-87+Ed448 and
+        # SLH-DSA-SHAKE-256s) with this release's own noqtis, then checked
+        # against the public keys in packaging/release-keys.asc, which
+        # noqtis update and the installers carry. With that file in the
+        # tree the signatures are required.
+        env:
+          V: ${{ needs.meta.outputs.version }}
+          K1: ${{ secrets.NQ_PGP_RELEASE_MLDSA }}
+          K2: ${{ secrets.NQ_PGP_RELEASE_SLH }}
+          NOQTIS_PGP_PASS: ${{ secrets.NQ_PGP_RELEASE_PASS }}
+        run: |
+          if [ ! -s packaging/release-keys.asc ]; then
+            echo "::notice::no packaging/release-keys.asc: no post-quantum signature this run"
+            exit 0
+          fi
+          if [ -z "$K1" ] || [ -z "$K2" ] || [ -z "$NOQTIS_PGP_PASS" ]; then
+            echo "::error::packaging/release-keys.asc is in the tree but a NQ_PGP_RELEASE_* secret is not set"
+            exit 1
+          fi
+          h="$RUNNER_TEMP/pgp"
+          (umask 077 && mkdir "$h" && printf '%s\n' "$K1" > "$h/mldsa" &&
+            printf '%s\n' "$K2" > "$h/slh")
+          unset K1 K2
+          tar -xzf "dist/noqtis-$V-linux-x86_64.tar.gz" -C "$RUNNER_TEMP"
+          nq="$RUNNER_TEMP/noqtis-$V-linux-x86_64/bin/noqtis"
+          u=
+          for k in mldsa slh; do
+            f=$("$nq" pgp show "$h/$k" | sed -n 's/^fingerprint *//p')
+            [ -n "$f" ] || { echo "::error::the $k release key cannot be read"; exit 1; }
+            u="$u -u $f"
+          done
+          # shellcheck disable=SC2086 # the -u options, split on purpose
+          NOQTIS_PGP_HOME="$h" "$nq" gpg $u -ab -o dist/SHA256SUMS.asc dist/SHA256SUMS
+          find "$h" -type f -exec shred -u {} +
+          rm -rf "$h"
+          unset NOQTIS_PGP_PASS
+          "$nq" gpgv --signatures 2 --keyring packaging/release-keys.asc \
+            dist/SHA256SUMS.asc dist/SHA256SUMS
+          ls -l dist/SHA256SUMS.asc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release

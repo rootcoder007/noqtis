@@ -26,6 +26,12 @@
 #   NOQTIS_BASE     the releases URL (default:
 #                   https://github.com/rootcoder007/noqtis/releases); only
 #                   https, or http to localhost for testing
+#   NOQTIS_RELKEYS  a file of the post-quantum release keys (default: the
+#                   two below); for forks and tests
+#
+# The post-quantum signatures of SHA256SUMS (SHA256SUMS.asc, both release
+# keys) are required when a noqtis of 0.3.0 or later is installed to
+# check them; on a first install only the classical ones are checked.
 #
 # Errors are thrown, never `exit`, so that `irm ... | iex` does not close
 # the PowerShell window it runs in; run as a file, an error exits non-zero.
@@ -114,6 +120,12 @@ function Install-Noqtis {
   if ($verify -notin @('0', '1')) { Fail 'NOQTIS_VERIFY must be 0 or 1' }
   # the release signing key (SECURITY.md)
   $signer = 'noqtis ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITExiNM+YezpSqyif5ZOhFb+abk4iy7CadyZnUMLRMj'
+  # the post-quantum release keys (packaging/release-keys.asc, written here
+  # by dev/relkeys.sh; empty until the keys exist)
+  # BEGIN RELEASE KEYS
+  $relkeys = ''
+  # END RELEASE KEYS
+  if ($env:NOQTIS_RELKEYS) { $relkeys = [IO.File]::ReadAllText($env:NOQTIS_RELKEYS) }
   $sshkey = $env:NOQTIS_SSHKEY
   if (-not $sshkey) { $sshkey = $signer }
   if ($sshkey -ne $signer) { Say 'the release key is NOQTIS_SSHKEY, not the one in SECURITY.md' }
@@ -190,6 +202,28 @@ function Install-Noqtis {
     } else {
       Say 'cosign not found: the Sigstore signature of SHA256SUMS is NOT checked'
     }
+    # the post-quantum signatures, where a noqtis with gpgv is installed
+    $pqok = $false
+    $nqx = Get-Command noqtis -ErrorAction SilentlyContinue
+    if ($verify -ne '0' -and $relkeys -and $nqx) {
+      & $nqx.Source gpgv --help *> $null
+      if ($LASTEXITCODE -eq 0) {
+        $asc = Join-Path $tmp 'SHA256SUMS.asc'
+        if (-not (Get-File "$url/SHA256SUMS.asc" $asc)) { Fail 'this release has no post-quantum signature (SHA256SUMS.asc)' }
+        $rk = Join-Path $tmp 'relkeys.asc'
+        [IO.File]::WriteAllText($rk, "$relkeys`n")
+        & $nqx.Source gpgv --signatures 2 --keyring $rk $asc $sums *> (Join-Path $tmp 'pq.log')
+        if ($LASTEXITCODE -ne 0) {
+          Get-Content (Join-Path $tmp 'pq.log') | ForEach-Object { Say $_ }
+          Fail 'the post-quantum signatures of SHA256SUMS do not verify'
+        }
+        Say 'post-quantum signatures: good (both release keys, checked with noqtis)'
+        $pqok = $true
+      }
+    }
+    if (-not $pqok -and $relkeys -and $verify -ne '0') {
+      Say 'no noqtis here: the post-quantum signatures are not checked on this first install; the classical ones are'
+    }
     # the SSH signature: who published the sums (Windows 10 and later
     # carry OpenSSH's ssh-keygen)
     $sshkg = Get-Command ssh-keygen -ErrorAction SilentlyContinue
@@ -210,6 +244,8 @@ function Install-Noqtis {
         Fail 'the SSH signature of SHA256SUMS does not verify'
       }
       Say 'SSH signature: good (the noqtis release key)'
+    } elseif ($pqok) {
+      Say 'ssh-keygen not found: the SSH signature is not checked (the post-quantum ones were)'
     } elseif ($cosok) {
       Say 'ssh-keygen not found: the SSH signature is not checked (Sigstore was)'
     } else {

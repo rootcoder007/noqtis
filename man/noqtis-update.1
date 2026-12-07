@@ -40,12 +40,24 @@ which a daily job fills from GitHub and which holds only files whose
 SHA-256 matches that
 .Pa SHA256SUMS .
 The installer is run only once it matches
+.Pa SHA256SUMS ,
+once
+.Pa SHA256SUMS.asc
+holds good signatures of both post-quantum release keys
+.Po
+ML-DSA-87+Ed448 and SLH-DSA-SHAKE-256s, built into this program and
+checked by it with
+.Ql noqtis gpgv --signatures 2
+.Pc ,
+and, on Unix where
+.Xr ssh-keygen 1
+is installed, once
 .Pa SHA256SUMS
-and, on Unix, once
-.Pa SHA256SUMS
-matches its SSH signature
-.Pq Xr ssh-keygen 1 ;
+matches its SSH signature;
 it then checks the archive the same way before it copies anything.
+A build without release keys checks the SSH signature only, and then
+needs
+.Xr ssh-keygen 1 .
 A release older than the running copy is never installed.
 On Windows the running program is renamed aside for the installer and
 put back if the installer fails.
@@ -54,8 +66,8 @@ put back if the installer fails.
 .Bl -tag -width NOQTIS_SSHKEY
 .It Ev NOQTIS_VERIFY
 0: do not check who signed
-.Pa SHA256SUMS
-(Unix).
+.Pa SHA256SUMS ,
+neither the post-quantum nor the SSH signature.
 .It Ev NOQTIS_SSHKEY
 another release key, as an allowed-signers line.
 .El

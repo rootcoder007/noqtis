@@ -45,6 +45,8 @@ if(NQCLI AND NOT WIN32 AND NOT EMSCRIPTEN)
   file(GLOB NQCSRC CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/cli/*.c)
   add_executable(nqclit ${NQCSRC})
   target_compile_definitions(nqclit PRIVATE NQTEST)
+  # relkeys.h, the release keys cli/CMakeLists.txt writes
+  target_include_directories(nqclit PRIVATE ${PROJECT_BINARY_DIR}/cli)
   # ${CMAKE_DL_LIBS}: cli/upd.c loads the libcurl of the system, and the
   # loader is outside libc in glibc before 2.34
   target_link_libraries(nqclit PRIVATE nqd noqtis ${CMAKE_DL_LIBS})

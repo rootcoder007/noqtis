@@ -132,5 +132,53 @@ refuse noversion "$w/p9" "cannot download SHA256SUMS" \
   env NOQTIS_BASE="$url/ok" NOQTIS_PREFIX="$w/p9" NOQTIS_COSIGN=0 \
   sh install.sh --version 9.9.9
 
+# the post-quantum signatures (SHA256SUMS.asc): with a noqtis that has
+# gpgv on the PATH they are required; with none (a first install) they
+# are not checked, and install.sh says so. Test keys (NOQTIS_RELKEYS): an
+# ML-DSA-87+Ed448 and an SLH-DSA-SHAKE-128f key, and two others.
+nqb=$w/p13/bin
+for h in pqk pqo; do
+  mkdir -m 700 "$w/$h"
+  for a in mldsa87-ed448:a slh-shake-128f:b; do
+    NOQTIS_PGP_HOME=$w/$h "$nqb/noqtis" pgp keygen -a "${a%%:*}" --sign-only \
+      -n "t <t@t>" -o "$w/$h/${a#*:}" < /dev/null > /dev/null 2>&1 ||
+      { echo "FAIL pq (noqtis pgp keygen)"; exit 1; }
+  done
+done
+cat "$w/pqk/a.pub" "$w/pqk/b.pub" > "$w/pq.asc"
+# pqsign <release> <keys>: SHA256SUMS.asc of both forms of the release
+pqsign() {
+  u=
+  for k in a b; do
+    u="$u -u $("$nqb/noqtis" pgp show "$w/$2/$k.pub" | sed -n 's/^fingerprint *//p')"
+  done
+  for d in "$w/srv/$1/latest/download" "$w/srv/$1/download/v$v"; do
+    # shellcheck disable=SC2086 # the -u options, split on purpose
+    NOQTIS_PGP_HOME=$w/$2 "$nqb/noqtis" gpg $u -ab -o "$d/SHA256SUMS.asc" \
+      "$d/SHA256SUMS" < /dev/null > /dev/null 2>&1 ||
+      { echo "FAIL pq (noqtis gpg)"; exit 1; }
+  done
+}
+cp -R "$w/srv/ok" "$w/srv/pq"
+pqsign pq pqk
+cp -R "$w/srv/ok" "$w/srv/pqother"
+pqsign pqother pqo
+pass pq "$w/p14" env PATH="$nqb:$PATH" NOQTIS_RELKEYS="$w/pq.asc" \
+  NOQTIS_BASE="$url/pq" NOQTIS_PREFIX="$w/p14" NOQTIS_COSIGN=0 sh install.sh
+grep -q "post-quantum signatures: good" "$w/pq.log" ||
+  { echo "FAIL pq (no word that the post-quantum signatures were checked)"; fail=1; }
+refuse pqother "$w/p15" "post-quantum signatures of SHA256SUMS do not verify" \
+  env PATH="$nqb:$PATH" NOQTIS_RELKEYS="$w/pq.asc" NOQTIS_BASE="$url/pqother" \
+  NOQTIS_PREFIX="$w/p15" NOQTIS_COSIGN=0 sh install.sh
+refuse pqnone "$w/p16" "has no post-quantum signature" \
+  env PATH="$nqb:$PATH" NOQTIS_RELKEYS="$w/pq.asc" NOQTIS_BASE="$url/ok" \
+  NOQTIS_PREFIX="$w/p16" NOQTIS_COSIGN=0 sh install.sh
+if ! command -v noqtis > /dev/null 2>&1 && ! command -v sqv > /dev/null 2>&1; then
+  pass pqfirst "$w/p17" env NOQTIS_RELKEYS="$w/pq.asc" NOQTIS_BASE="$url/ok" \
+    NOQTIS_PREFIX="$w/p17" NOQTIS_COSIGN=0 sh install.sh
+  grep -q "not checked on this first install" "$w/pqfirst.log" ||
+    { echo "FAIL pqfirst (no word that the post-quantum check was not made)"; fail=1; }
+fi
+
 [ "$fail" = 0 ] && echo "install.sh: every case passed"
 exit "$fail"

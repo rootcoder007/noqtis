@@ -21,10 +21,32 @@ The library's security notes are in [docs/security.md](docs/security.md);
 those for the Python package are in its manual,
 [bindings/py/docs/security.rst](bindings/py/docs/security.rst).
 
-## Release signing key
+## Release signing keys
 
-Each release's `SHA256SUMS` is signed with this SSH key (namespace
-`file`), alongside its keyless Sigstore signature:
+Each release's `SHA256SUMS` is signed three ways:
+
+- `SHA256SUMS.asc`: two post-quantum OpenPGP signatures, by an
+  ML-DSA-87+Ed448 key and an SLH-DSA-SHAKE-256s key, both required. Their
+  certificates are in [packaging/release-keys.asc](packaging/release-keys.asc).
+  `noqtis update` has them built in and requires both signatures.
+  `install.sh` and `install.ps1` require them too when a noqtis of 0.3.0
+  or later (or, for `install.sh`, Sequoia's sqv 1.5 or later) is
+  installed to check them.
+- `SHA256SUMS.sig`: an SSH signature by the classical key below.
+- `SHA256SUMS.sigstore.json`: a keyless Sigstore signature, made by the
+  release workflow.
+
+A first install on a machine with neither noqtis nor sqv can check only
+the SSH and Sigstore signatures. Both are classical, and a large enough
+quantum computer could one day forge them. Every later `noqtis update`
+checks the post-quantum ones. To check a release by hand:
+
+```sh
+noqtis gpgv --signatures 2 --keyring release-keys.asc SHA256SUMS.asc SHA256SUMS
+sqv --signatures 2 --keyring release-keys.asc SHA256SUMS.asc SHA256SUMS
+```
+
+The SSH key (namespace `file`):
 
 ```
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITExiNM+YezpSqyif5ZOhFb+abk4iy7CadyZnUMLRMj

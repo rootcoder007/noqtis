@@ -338,6 +338,68 @@ EOF
   up "no redirect, newer SHA256SUMS" 0 "$pb"
   has "no redirect, newer SHA256SUMS" "$w/inst" "$U/gh --prefix $w/pfx"
 
+  # ---- update: the post-quantum signatures (SHA256SUMS.asc) ----
+  # the release's keys, the test's own (NQTESTRELKEYS): an ML-DSA-87+Ed448
+  # and an SLH-DSA key (128f here: the 256s of a release takes minutes),
+  # and two others; noqtis gpgv of this very program checks them
+  for h in pq pq2; do
+    mkdir -p "$w/$h"
+    chmod 700 "$w/$h"
+    NOQTIS_PGP_HOME=$w/$h "$nqt" pgp keygen -a mldsa87-ed448 --sign-only \
+      -n "t <t@t>" -o "$w/$h/a" </dev/null >/dev/null 2>&1 &&
+    NOQTIS_PGP_HOME=$w/$h "$nqt" pgp keygen -a slh-shake-128f --sign-only \
+      -n "t <t@t>" -o "$w/$h/b" </dev/null >/dev/null 2>&1 ||
+      { echo "upd.sh: noqtis pgp keygen failed"; exit 2; }
+  done
+  cat "$w/pq/a.pub" "$w/pq/b.pub" >"$w/pq.asc"
+  # pqsig <home> [<key>...]: SHA256SUMS.asc of the release on GitHub, by
+  # the keys named (a and b when none)
+  pqsig() {
+    hm=$w/$1
+    shift
+    [ $# -gt 0 ] || set -- a b
+    us=
+    for k in "$@"; do
+      f=$("$nqt" pgp show "$hm/$k.pub" | sed -n 's/^fingerprint *//p')
+      us="$us -u $f"
+    done
+    d=$www/gh/latest/download
+    rm -f "$d/SHA256SUMS.asc"
+    # shellcheck disable=SC2086 # the -u options, split on purpose
+    NOQTIS_PGP_HOME=$hm "$nqt" gpg $us -ab -o "$d/SHA256SUMS.asc" \
+      "$d/SHA256SUMS" </dev/null >/dev/null 2>&1 ||
+      { echo "upd.sh: noqtis gpg failed"; exit 2; }
+  }
+  rk=NQTESTRELKEYS=$w/pq.asc
+  rel gh 99.0.0
+  pqsig pq
+  up "post-quantum: both keys" 0 "$pb" "$rk"
+  has "post-quantum: both keys" "$w/inst" "$U/gh --prefix $w/pfx"
+  up "post-quantum and no ssh-keygen" 0 "$pb" "$rk" PATH="$w/tools"
+  has "post-quantum and no ssh-keygen" "$w/inst" "--prefix $w/pfx"
+  pqsig pq a
+  up "post-quantum: one key of two" 1 "$pb" "$rk"
+  has "post-quantum: one key of two" "$w/err" "post-quantum signatures of SHA256SUMS do not verify"
+  none "post-quantum: one key of two" "$w/inst"
+  pqsig pq2
+  up "post-quantum: other keys" 1 "$pb" "$rk"
+  has "post-quantum: other keys" "$w/err" "post-quantum signatures of SHA256SUMS do not verify"
+  none "post-quantum: other keys" "$w/inst"
+  pqsig pq
+  printf '0000  noqtis-99.0.1-x.tar.gz\n' >>"$www/gh/latest/download/SHA256SUMS"
+  rm -f "$www/gh/latest/download/SHA256SUMS.sig"
+  ssh-keygen -q -Y sign -f "$w/k" -n file "$www/gh/latest/download/SHA256SUMS" >/dev/null 2>&1
+  up "post-quantum: SHA256SUMS changed after" 1 "$pb" "$rk"
+  has "post-quantum: SHA256SUMS changed after" "$w/err" "post-quantum signatures of SHA256SUMS do not verify"
+  none "post-quantum: SHA256SUMS changed after" "$w/inst"
+  rel gh 99.0.0
+  rm -f "$www/gh/latest/download/SHA256SUMS.asc"
+  up "post-quantum: no SHA256SUMS.asc" 1 "$pb" "$rk"
+  has "post-quantum: no SHA256SUMS.asc" "$w/err" "has no post-quantum signature"
+  none "post-quantum: no SHA256SUMS.asc" "$w/inst"
+  up "post-quantum: no SHA256SUMS.asc, NOQTIS_VERIFY=0" 0 "$pb" "$rk" NOQTIS_VERIFY=0
+  has "post-quantum: no SHA256SUMS.asc, NOQTIS_VERIFY=0" "$w/inst" "--prefix $w/pfx"
+
   : >"$w/stop"
   wait "$srv"
 fi

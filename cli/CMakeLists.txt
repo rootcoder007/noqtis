@@ -4,6 +4,25 @@
 # library as built (static or shared).
 file(GLOB NQCSRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.c)
 add_executable(nqcli ${NQCSRC})
+# the post-quantum public keys of the releases (packaging/release-keys.asc,
+# both certificates), as bytes for noqtis update; none when the file is
+# not there, and update then checks the SSH signature only. A byte array,
+# not a string: the armor is longer than MSVC takes in one literal.
+set(NQRELK ${PROJECT_SOURCE_DIR}/packaging/release-keys.asc)
+set(NQRELH ${CMAKE_CURRENT_BINARY_DIR}/relkeys.h)
+if(EXISTS ${NQRELK})
+  file(READ ${NQRELK} nqrelhex HEX)
+  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," nqrelhex "${nqrelhex}")
+  file(WRITE ${NQRELH}.new
+       "static const unsigned char ncrelk[] = {${nqrelhex}0};\n"
+       "#define NCRELKN (sizeof ncrelk - 1)\n")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NQRELK})
+else()
+  file(WRITE ${NQRELH}.new
+       "static const unsigned char ncrelk[] = {0};\n#define NCRELKN 0\n")
+endif()
+configure_file(${NQRELH}.new ${NQRELH} COPYONLY)
+target_include_directories(nqcli PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 # bin/ keeps noqtis(.exe) apart from the library's own files (noqtis.lib,
 # noqtis.pdb on Windows)
 set_target_properties(nqcli PROPERTIES OUTPUT_NAME noqtis
