@@ -57,7 +57,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y mandoc
       - name: lint every page (warnings fail)
         run: |
-          out=$(mandoc -T lint -W warning man/*.1 man/*.3 man/*.5 2>&1) || true
+          out=$(mandoc -T lint -W warning man/*.1 man/*.3 man/*.5 man/*.7 2>&1) || true
           if [ -n "$out" ]; then
             printf '%s\n' "$out"
             exit 1

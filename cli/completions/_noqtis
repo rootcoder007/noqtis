@@ -23,6 +23,8 @@ _noqtis_cmd() {
   case $words[1] in
     keygen)
       _arguments \
+        '--profile=[the algorithms of a profile]:profile:(max standard)' \
+        '--with-hqc[the max profile KEM with HQC-256]' \
         '(-a --alg)'{-a,--alg=}'[algorithm]:algorithm:($algs)' \
         '(-o --out)'{-o,--out=}'[key file to write]:key:_files' \
         '--seed[seed as hex or a seed file]:seed:_files' \
@@ -154,6 +156,7 @@ _noqtis_cmd() {
         '--kdf=[how the new passphrase protects the key]:kdf:(argon2id pbkdf2)' ;;
     sign)
       _arguments \
+        '--profile=[the algorithms of a profile]:profile:(max standard)' \
         '(-k --key)'{-k,--key=}'[secret key]:key:_files' \
         '(-o --out)'{-o,--out=}'[signature file]:sig:_files' \
         '(-a --armor)'{-a,--armor}'[write the signature as text]' \
@@ -174,6 +177,7 @@ _noqtis_cmd() {
         ':file:_files' ;;
     enc)
       _arguments \
+        '--profile=[the algorithms of a profile]:profile:(max standard)' \
         '(-p --pub)'{-p,--pub=}'[public key]:key.pub:_files' \
         '(-o --out)'{-o,--out=}'[ciphertext file]:ct:_files' \
         '--stdout[print the shared secret]' \
@@ -181,6 +185,7 @@ _noqtis_cmd() {
         '::ss:_files' ;;
     box)
       _arguments \
+        '--profile=[the algorithms of a profile]:profile:(max standard)' \
         '*'{-p,--pub=}'[ML-KEM public key of a recipient]:key.pub:_files' \
         '(-o --out)'{-o,--out=}'[output]:out:_files' \
         '(-a --armor)'{-a,--armor}'[write the stream as text]' \
@@ -218,6 +223,7 @@ _noqtis_cmd() {
         '*:file:_files' ;;
     seal)
       _arguments \
+        '--profile=[the algorithms of a profile]:profile:(max standard)' \
         '(-k --key)'{-k,--key=}'[secret key]:key:_files' \
         '(-p --pub)'{-p,--pub=}'[public key to check against]:key.pub:_files' \
         '--pass-fd=[read the passphrase from descriptor]:fd:' \

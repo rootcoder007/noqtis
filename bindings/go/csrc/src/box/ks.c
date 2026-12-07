@@ -23,7 +23,8 @@
 int nqbxkem(nqkalg alg) {
   return (alg >= NQMLKEM512 && alg <= NQMLKEM1024) ||
          (alg >= NQFR640A && alg <= NQFR1344S) ||
-         (alg >= NQXWING && alg <= NQXFR1344);
+         (alg >= NQXWING && alg <= NQXFR1344) ||
+         (alg >= NQKCSTD && alg <= NQKCMAXH);
 }
 
 int nqbxhek(nqkalg alg, const uint8_t *sk, size_t sklen, uint8_t hek[32]) {

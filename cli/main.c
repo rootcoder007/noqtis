@@ -40,10 +40,14 @@ static int nchelp(int argc, char **argv);
 static const nccmd cmds[] = {
   {"keygen", nckeygen, "make a key pair",
    "usage: noqtis keygen -a <alg> -o <key> [--seed <hex|file>]\n"
+   "                     [--profile max|standard [--with-hqc]]\n"
    "                     [--pass-fd <n> | --pass-env <name>\n"
    "                      [--kdf argon2id|pbkdf2]] [--force]\n"
    "  Writes the secret key to <key> (owner-only) and the public key to\n"
    "  <key>.pub. <alg> is a signature or KEM name from `noqtis algs`.\n"
+   "  --profile  -a sig or -a kem is then the profile's signature or KEM\n"
+   "          (noqtis-profiles(7)), and any other <alg> is refused; also\n"
+   "          from NOQTIS_PROFILE. --with-hqc adds HQC-256 to the max KEM\n"
    "  --seed  deterministic key generation from the standard's seed\n"
    "          (hex digits, or a file holding the raw seed bytes)\n"
    "  --pass-fd, --pass-env  keep the secret key under a passphrase\n"
@@ -74,7 +78,8 @@ static const nccmd cmds[] = {
    "          gets argon2id\n"},
   {"sign", ncsign, "sign a file",
    "usage: noqtis sign -k <key> [-o <sig>] [-a] [-c <ctx>] [-d]\n"
-   "                   [--ph <hash>] [--pass-fd <n> | --pass-env <name>]\n"
+   "                   [--ph <hash>] [--profile max|standard]\n"
+   "                   [--pass-fd <n> | --pass-env <name>]\n"
    "                   [--force] <file>\n"
    "  Writes the raw signature to <sig> (default <file>.sig); <file> may\n"
    "  be - for stdin (then -o is required).\n"
@@ -83,7 +88,9 @@ static const nccmd cmds[] = {
    "  --pass-fd, --pass-env  the passphrase of a protected key\n"
    "  -c      context string (at most 255 bytes)\n"
    "  -d      deterministic signature (no per-signature randomness)\n"
-   "  --ph    pre-hash variant (HashML-DSA, HashSLH-DSA) with <hash>\n"},
+   "  --ph    pre-hash variant (HashML-DSA, HashSLH-DSA) with <hash>\n"
+   "  --profile max|standard  refuse a key that is not the profile's\n"
+   "          signature key (also NOQTIS_PROFILE; noqtis-profiles(7))\n"},
   {"verify", ncvrfy, "check a signature",
    "usage: noqtis verify -p <key.pub> -s <sig> [-c <ctx>] [--ph <hash>]\n"
    "                     [-q] <file>\n"
@@ -93,9 +100,12 @@ static const nccmd cmds[] = {
    "  -a). --dsse checks a DSSE envelope (from `noqtis export --as\n"
    "  dsse`); -o writes its payload.\n"},
   {"enc", ncenc, "encapsulate a shared secret (KEM)",
-   "usage: noqtis enc -p <key.pub> -o <ct> [--force] (<ss> | --stdout)\n"
+   "usage: noqtis enc -p <key.pub> -o <ct> [--profile max|standard]\n"
+   "                  [--force] (<ss> | --stdout)\n"
    "  Writes the ciphertext to <ct> and the shared secret to <ss>\n"
-   "  (owner-only). --stdout prints the secret in hex instead.\n"},
+   "  (owner-only). --stdout prints the secret in hex instead.\n"
+   "  --profile max|standard  refuse a key that is not the profile's KEM\n"
+   "          key (also NOQTIS_PROFILE; noqtis-profiles(7))\n"},
   {"dec", ncdec, "decapsulate a shared secret (KEM)",
    "usage: noqtis dec -k <key> (-o <ss> | --stdout)\n"
    "                  [--pass-fd <n> | --pass-env <name>] [--force] <ct>\n"
@@ -105,6 +115,7 @@ static const nccmd cmds[] = {
    "  the passphrase of a protected key.\n"},
   {"box", ncbox, "seal a file to ML-KEM keys, in chunks",
    "usage: noqtis box -p <key.pub> [-p <key.pub> ...] -o <out> [-c <ctx>]\n"
+   "                  [--profile max|standard]\n"
    "                  [-s <key> [--pass-fd <n> | --pass-env <name>]]\n"
    "                  [-a] [--chunk <bytes>] [--force] <file>\n"
    "  Encrypts <file> (- for stdin) to the ML-KEM key in <key.pub> as\n"
@@ -120,6 +131,8 @@ static const nccmd cmds[] = {
    "          SEALED STREAM----- and base64, a third longer; unbox reads\n"
    "          it as well\n"
    "  -c      context string, needed again to unbox (at most 255 bytes)\n"
+   "  --profile max|standard  refuse a recipient (or --sign) key that is\n"
+   "          not the profile's (also NOQTIS_PROFILE; noqtis-profiles(7))\n"
    "  --force replace an existing <out>\n"},
   {"unbox", ncunbox, "open a file sealed with noqtis box",
    "usage: noqtis unbox -k <key> -o <out> [-c <ctx>]\n"
@@ -247,6 +260,7 @@ static const nccmd cmds[] = {
    "  into repomd.xml.asc. See noqtis-rpm(1).\n"},
   {"pgp", ncpgp, "OpenPGP keys, signatures and encrypted messages",
    "usage: noqtis pgp keygen -n <user ID> [-a <alg>] [--sign-only]\n"
+   "                         [--profile standard]\n"
    "                         [--pass-fd <n> | --pass-env <name>] -o <key>\n"
    "                         [--force]\n"
    "       noqtis pgp show <key>\n"
@@ -335,6 +349,7 @@ static const nccmd cmds[] = {
    "          shake128 shake256 kt128 kt256\n"},
   {"seal", ncseal, "seal a capsule folder",
    "usage: noqtis seal -k <key> [-p <key.pub>] [--meta <json-file>]\n"
+   "                   [--profile max|standard]\n"
    "                   [--pass-fd <n> | --pass-env <name>]\n"
    "                   [--format 1|2|3] [--salt-key <file>]\n"
    "                   [--input [<name>=]<dir>]...\n"

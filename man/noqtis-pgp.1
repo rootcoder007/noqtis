@@ -12,6 +12,7 @@
 .Fl n Ar user-id
 .Op Fl a Ar alg
 .Op Fl -sign-only
+.Op Fl -profile Cm standard
 .Op Fl -pass-fd Ar n | Fl -pass-env Ar name
 .Fl o Ar key
 .Op Fl -force
@@ -88,6 +89,15 @@ an
 key), unless
 .Fl -sign-only
 is given.
+With
+.Fl -profile Cm standard
+(or
+.Ev NOQTIS_PROFILE )
+the key is ML-DSA-65+Ed25519 with the ML-KEM-768+X25519 subkey;
+.Fl -profile Cm max
+is refused, as OpenPGP here has neither ML-DSA-87+Ed448 nor
+ML-KEM-1024+X448
+.Pq Xr noqtis-profiles 7 .
 With a passphrase the secret key is kept under it (Argon2id, AES-256
 with OCB).
 An OpenPGP key is made here: the key files of

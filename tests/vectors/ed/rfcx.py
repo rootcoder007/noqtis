@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-# extract RFC 8032 sections 7.1-7.3 test vectors into JSON
+# extract RFC 8032 sections 7.1-7.3 test vectors into JSON, or with a
+# second argument 448 those of section 7.4 (Ed448)
 import json, re, sys
 t = open(sys.argv[1]).read().split("\n")
-s = next(i for i, l in enumerate(t) if l.startswith("7.1.  Test Vectors for Ed25519"))
-e = next(i for i, l in enumerate(t) if l.startswith("7.4."))
+e448 = sys.argv[2:] == ["448"]
+first, last, n = ("7.4.  Test Vectors for Ed448", "7.5.", 114) if e448 else \
+    ("7.1.  Test Vectors for Ed25519", "7.4.", 64)
+s = next(i for i, l in enumerate(t) if l.startswith(first))
+e = next(i for i, l in enumerate(t) if l.startswith(last))
 lines = t[s:e]
 hexre = re.compile(r"^\s+([0-9a-f]{2,})\s*$")
 out, cur, key = [], None, None
@@ -25,6 +29,7 @@ for l in lines:
     if h and key in ("sk", "pk", "msg", "ctx", "sig"):
         cur[key] += h.group(1)
 for v in out:
-    assert len(v["sk"]) == 64 and len(v["pk"]) == 64 and len(v["sig"]) == 128, v
-json.dump({"source": "RFC 8032 sections 7.1-7.3", "tests": out}, sys.stdout, indent=1)
+    assert len(v["sk"]) == n and len(v["pk"]) == n and len(v["sig"]) == 2 * n, v
+json.dump({"source": "RFC 8032 section 7.4" if e448 else "RFC 8032 sections 7.1-7.3",
+           "tests": out}, sys.stdout, indent=1)
 print(file=sys.stderr, end=f"{len(out)} vectors: " + ", ".join(sorted(set(v['alg'] for v in out))) + "\n")

@@ -11,10 +11,12 @@
 #include "noqtis.h"
 
 #define NQBXCTX 255   /* the longest context */
-#define NQBXCT 21752 /* the longest KEM ciphertext (X448-FrodoKEM-1344) */
+#define NQBXCT 37741 /* the longest KEM ciphertext (the max profile KEM
+                     * with HQC-256) */
 
 /* 1 for the KEMs the sealed formats take: ML-KEM, FrodoKEM (the salted,
- * standard sets), X-Wing and the FrodoKEM hybrids. Not HQC, and not
+ * standard sets), X-Wing, the FrodoKEM hybrids and the profile KEMs
+ * (HQC only inside the max one). Not HQC alone, and not
  * eFrodoKEM, whose key must see fewer than 2^8 ciphertexts while a
  * recipient's key is long-lived. */
 int nqbxkem(nqkalg alg);

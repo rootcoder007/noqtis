@@ -424,6 +424,16 @@ int ncfind(const char *name, ncalg *a);
 /* Public and secret key sizes. */
 int ncksz(const ncalg *a, size_t *pk, size_t *sk);
 
+/* The profiles (noqtis-profiles(7)): 0 none, NCPSTD standard, NCPMAX
+ * max. ncprof reads --profile (opt, NULL when not given) or else
+ * NOQTIS_PROFILE: NCOK with *p, NCUSE with a message for another name.
+ * ncprofk: NCOK when the key at path, of algorithm a, is one profile p
+ * uses (any key when p is 0), else a message and NCUSE. */
+#define NCPSTD 1
+#define NCPMAX 2
+int ncprof(const char *cmd, const char *opt, int *p);
+int ncprofk(const char *cmd, const char *path, int p, const ncalg *a);
+
 typedef struct {
   ncalg a;
   int sec;

@@ -179,8 +179,11 @@ int nqcard(nqsalg alg, const uint8_t *sk, size_t sklen, const uint8_t *pk,
       (orc != NULL && !orcid(orc, id))) {
     return NQEARG;
   }
-  /* cards are for post-quantum keys, as seals and statements are */
-  if (alg == NQED25519 || nqssize(alg, &sz) != NQOK) return NQENOSUP;
+  /* cards are for post-quantum keys, as seals and statements are; not
+   * the profile signatures, whose keys are longer than NQCARDPK */
+  if (alg == NQED25519 || alg == NQPSTD || alg == NQPMAX ||
+      nqssize(alg, &sz) != NQOK)
+    return NQENOSUP;
   if (pklen != sz.pk || !nqsxlen(alg, sklen) || pklen > NQCARDPK) {
     return NQEARG;
   }

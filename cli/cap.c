@@ -509,7 +509,9 @@ int ncseal(int argc, char **argv) {
   const char *kp = NULL, *pp = NULL, *mp = NULL, *fv = NULL, *skp = NULL;
   const char *tsa[NCMAXV], *anc[NCMAXV], *inp[NCMAXV];
   const char *mod = NULL, *slot = NULL, *label = NULL, *id = NULL;
+  const char *pf = NULL;
   int help = 0, np, rc, ret = NCUSE, nt = 0, na = 0, ni = 0, fmt = 3, i;
+  int prof;
   int tok = 0, envon = 0, nenvw = 0;
   const char *envc = NULL, *envw[NCMAXV];
   ncpw pin = {NULL, NULL}, pwo = {NULL, NULL};
@@ -519,6 +521,7 @@ int ncseal(int argc, char **argv) {
     {'k', "key", 1, &kp, NULL},
     {'p', "pub", 1, &pp, NULL},
     {'m', "meta", 1, &mp, NULL},
+    {'\0', "profile", 1, &pf, NULL},
     {'\0', "token", 0, NULL, &tok},
     {'\0', "module", 1, &mod, NULL},
     {'\0', "slot", 1, &slot, NULL},
@@ -697,6 +700,16 @@ int ncseal(int argc, char **argv) {
             pk.a.name);
     goto done;
   }
+  /* a profile: the seal key must be its signature (a token holds none) */
+  if (ncprof("seal", pf, &prof) != NCOK)
+    goto done;
+  if (prof != 0 && tok) {
+    ncmsg("seal", "a key on a token is not a profile key; seal with a "
+          "--profile key file, or without --profile");
+    goto done;
+  }
+  if (!tok && ncprofk("seal", kp, prof, &sk.a) != NCOK)
+    goto done;
   /* the seal the folder already has is kept, and an interrupt or a
    * refusal from here on puts it back: a TSA that does not answer must
    * not cost the capsule the seal (and the timestamp) it had */

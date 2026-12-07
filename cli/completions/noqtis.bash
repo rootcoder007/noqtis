@@ -64,30 +64,30 @@ _noqtis() {
       return ;;
   esac
   case $cmd in
-    keygen) opts="-a --alg -o --out --seed --pass-fd --pass-env --kdf -f --force" ;;
+    keygen) opts="-a --alg -o --out --profile --with-hqc --seed --pass-fd --pass-env --kdf -f --force" ;;
     passwd) opts="-k --key --pass-fd --pass-env --new-pass-fd --new-pass-env --no-pass --kdf" ;;
-    sign) opts="-k --key -o --out -a --armor -c --ctx -d --det --ph --pass-fd --pass-env
+    sign) opts="-k --key -o --out -a --armor -c --ctx -d --det --ph --profile --pass-fd --pass-env
       -f --force" ;;
     verify) opts="-p --pub -s --sig -c --ctx --ph -q --quiet --dsse -o
       --out" ;;
     export) opts="--as -k --key -p --pub --pass-fd --pass-env -o --out -f --force
       --no-files" ;;
-    enc) opts="-p --pub -o --out --stdout -f --force" ;;
+    enc) opts="-p --pub -o --out --profile --stdout -f --force" ;;
     keys) opts="list find add certify addcert trust export bundle import fetch rm path --store --url -n --name -e --email --card -k --key -o --out --pass-fd --pass-env -f --force" ;;
     cert) opts="-k --key -n --name -e --email --days --issuer --kem --show -o --out --pass-fd --pass-env -f --force" ;;
     token) opts="list keys keygen pub sign dec -m --module --slot -n --label --id -a --alg -c --ctx -o --out --pin-fd --pin-env -f --force" ;;
     gpg | gpgv) opts="-u --local-user --default-key -b --detach-sign -s --sign --clearsign --clear-sign -a --armor --no-armor --verify -o --output --status-fd --keyid-format --pinentry-mode --passphrase-fd --passphrase-file --homedir --keyring --trust-model --digest-algo --signatures --yes -q --quiet -v --verbose --batch --no-tty --no-verbose --no-secmem-warning --no-permission-warning --no-greeting --no-auto-check-trustdb --no-default-keyring --ignore-time-conflict --version --dump-options" ;;
     apt) opts="sign hook install remove -k --key --homedir --passphrase-fd --link --conf" ;;
     rpm) opts="sign -k --key --homedir --passphrase-fd" ;;
-    pgp) opts="keygen show sign verify encrypt decrypt -k --key -n --name -a --alg --cert --to --content --detached --clear --binary --symmetric --sign-only -o --out --pass-fd --pass-env -f --force" ;;
+    pgp) opts="keygen show sign verify encrypt decrypt -k --key -n --name -a --alg --cert --to --content --detached --clear --binary --symmetric --sign-only --profile -o --out --pass-fd --pass-env -f --force" ;;
     smime) opts="sign verify encrypt decrypt -k --key --cert --anchor --to --content --detached --der --text --entity -o --out --pass-fd --pass-env -f --force" ;;
     armor) opts="-l --label -o --out -f --force" ;;
     dearmor) opts="-o --out -f --force" ;;
-    box) opts="-p --pub -o --out -a --armor -c --ctx --chunk -s --sign --pass-fd --pass-env -f --force" ;;
+    box) opts="-p --pub -o --out -a --armor -c --ctx --profile --chunk -s --sign --pass-fd --pass-env -f --force" ;;
     unbox) opts="-k --key -o --out -c --ctx -s --sender --any-sender --pass-fd --pass-env -f --force" ;;
     dec) opts="-k --key -o --out --stdout --pass-fd --pass-env -f --force" ;;
     hash) opts="-a --alg -c --check" ;;
-    seal) opts="-k --key -p --pub --pass-fd --pass-env -m --meta --format --salt-key --input
+    seal) opts="-k --key -p --pub --profile --pass-fd --pass-env -m --meta --format --salt-key --input
       --tsa --anchor -r --recursive --token --module --slot --label --id
       --pin-fd --pin-env --env --env-config --env-with" ;;
     check) opts="-p --pub -j --json --anchor --only --lineage --proof

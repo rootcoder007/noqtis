@@ -77,6 +77,40 @@ int ncksz(const ncalg *a, size_t *pk, size_t *sk) {
   return rc;
 }
 
+int ncprof(const char *cmd, const char *opt, int *p) {
+  const char *v = opt != NULL ? opt : getenv("NOQTIS_PROFILE");
+  *p = 0;
+  if (v == NULL || (opt == NULL && v[0] == '\0')) return NCOK;
+  if (strcmp(v, "standard") == 0) {
+    *p = NCPSTD;
+  } else if (strcmp(v, "max") == 0) {
+    *p = NCPMAX;
+  } else {
+    ncmsg(cmd, "%s%s is not a profile: max or standard",
+          opt != NULL ? "--profile " : "NOQTIS_PROFILE=", v);
+    return NCUSE;
+  }
+  return NCOK;
+}
+
+int ncprofk(const char *cmd, const char *path, int p, const ncalg *a) {
+  int ok;
+  if (p == 0) return NCOK;
+  if (a->kem)
+    ok = p == NCPSTD ? a->alg == (int)NQKCSTD
+                     : a->alg == (int)NQKCMAX || a->alg == (int)NQKCMAXH;
+  else
+    ok = a->alg == (int)(p == NCPSTD ? NQPSTD : NQPMAX);
+  if (ok) return NCOK;
+  ncmsg(cmd, "%s names a %s key; the %s profile takes only %s%s keys here "
+        "(see noqtis-profiles(7))", path, a->name,
+        p == NCPSTD ? "standard" : "max",
+        a->kem ? nqkname(p == NCPSTD ? NQKCSTD : NQKCMAX)
+               : nqsname(p == NCPSTD ? NQPSTD : NQPMAX),
+        a->kem && p == NCPMAX ? " (with or without +HQC-256)" : "");
+  return NCUSE;
+}
+
 void nckfree(nckey *k) {
   ncfree(k->b, k->n, k->sec);
   k->b = NULL;

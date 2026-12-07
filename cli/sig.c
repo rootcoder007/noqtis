@@ -64,6 +64,8 @@ static int strm(int alg, int ph) {
 #endif
   if (alg <= (int)NQMLDSA87)
     return 1;
+  if (alg == (int)NQPSTD || alg == (int)NQPMAX)
+    return 0; /* the profile signatures do not stream */
   if (alg == (int)NQED25519 || alg >= (int)NQMDED44)
     return ph == (int)NQS512;
   return ph != 0;
@@ -159,12 +161,14 @@ static int feed(const char *cmd, const char *path, nqsctx *s, nqsctx *v) {
 }
 
 int nckeygen(int argc, char **argv) {
-  const char *an = NULL, *out = NULL, *sd = NULL, *kv = NULL;
-  int force = 0, help = 0, np, rc, wrc, kdf;
+  const char *an = NULL, *out = NULL, *sd = NULL, *kv = NULL, *pf = NULL;
+  int force = 0, help = 0, np, rc, wrc, kdf, prof, hqc = 0;
   ncpw pwo = {NULL, NULL};
   ncopt o[] = {
     {'a', "alg", 1, &an, NULL},
     {'o', "out", 1, &out, NULL},
+    {'\0', "profile", 1, &pf, NULL},
+    {'\0', "with-hqc", 0, NULL, &hqc},
     {'\0', "seed", 1, &sd, NULL},
     {'\0', "pass-fd", 1, &pwo.fd, NULL},
     {'\0', "pass-env", 1, &pwo.env, NULL},
@@ -189,10 +193,30 @@ int nckeygen(int argc, char **argv) {
     ncuse(stderr, "keygen");
     return NCUSE;
   }
-  if (ncfind(an, &a) != NQOK) {
-    ncmsg("keygen", "unknown algorithm %s (see `noqtis algs`)", an);
+  if (ncprof("keygen", pf, &prof) != NCOK)
+    return NCUSE;
+  if (prof != 0 && (strcmp(an, "sig") == 0 || strcmp(an, "kem") == 0)) {
+    /* the profile's own algorithm */
+    const char *n = an[0] == 's'
+                        ? nqsname(prof == NCPSTD ? NQPSTD : NQPMAX)
+                        : nqkname(prof == NCPSTD ? NQKCSTD
+                                                 : hqc ? NQKCMAXH : NQKCMAX);
+    if (hqc && (prof != NCPMAX || an[0] != 'k')) {
+      ncmsg("keygen", "--with-hqc goes with --profile max and -a kem");
+      return NCUSE;
+    }
+    an = n;
+  } else if (hqc) {
+    ncmsg("keygen", "--with-hqc goes with --profile max and -a kem");
     return NCUSE;
   }
+  if (ncfind(an, &a) != NQOK) {
+    ncmsg("keygen", "unknown algorithm %s (see `noqtis algs`; sig and kem "
+          "name a profile's, with --profile)", an);
+    return NCUSE;
+  }
+  if (ncprofk("keygen", "-a", prof, &a) != NCOK)
+    return NCUSE;
   if (nckdf("keygen", kv, &kdf) != NCOK)
     return NCUSE;
   if (kv != NULL && pwo.fd == NULL && pwo.env == NULL) {
@@ -506,8 +530,8 @@ done:
 }
 
 int ncsign(int argc, char **argv) {
-  const char *kp = NULL, *out = NULL, *ctx = NULL, *ph = NULL;
-  int det = 0, force = 0, help = 0, np, rc, phv, ret = NCUSE, arm = 0;
+  const char *kp = NULL, *out = NULL, *ctx = NULL, *ph = NULL, *pf = NULL;
+  int det = 0, force = 0, help = 0, np, rc, phv, ret = NCUSE, arm = 0, prof;
   ncpw pwo = {NULL, NULL};
   ncopt o[] = {
     {'k', "key", 1, &kp, NULL},
@@ -516,6 +540,7 @@ int ncsign(int argc, char **argv) {
     {'d', "det", 0, NULL, &det},
     {'a', "armor", 0, NULL, &arm},
     {'\0', "ph", 1, &ph, NULL},
+    {'\0', "profile", 1, &pf, NULL},
     {'\0', "pass-fd", 1, &pwo.fd, NULL},
     {'\0', "pass-env", 1, &pwo.env, NULL},
     {'f', "force", 0, NULL, &force}
@@ -549,6 +574,8 @@ int ncsign(int argc, char **argv) {
     ncmsg("sign", "--pass-fd 0 and a message on stdin cannot share it");
     return NCUSE;
   }
+  if (ncprof("sign", pf, &prof) != NCOK)
+    return NCUSE;
   if (ncskrd("sign", kp, &pwo, "pass", &k) != NCOK)
     return NCUSE;
   if (k.a.kem) {
@@ -556,6 +583,8 @@ int ncsign(int argc, char **argv) {
           k.a.name);
     goto done;
   }
+  if (ncprofk("sign", kp, prof, &k.a) != NCOK)
+    goto done;
   if (nqssize((nqsalg)k.a.alg, &z) != NQOK) {
     nclib("sign", k.a.name, NQENOSUP);
     goto done;
@@ -585,6 +614,9 @@ int ncsign(int argc, char **argv) {
   rl = k.a.alg <= (int)NQMLDSA87 || k.a.alg >= (int)NQMDED44
            ? 32
            : (k.a.alg == (int)NQED25519 ? 0 : z.pk / 2);
+  /* the profile signatures: SLH-DSA's n, then ML-DSA's 32 */
+  if (k.a.alg == (int)NQPSTD || k.a.alg == (int)NQPMAX)
+    rl = (k.a.alg == (int)NQPSTD ? 16 : 32) + 32;
   memset(rnd, 0, sizeof rnd);
   if (strm(k.a.alg, phv)) {
     /* in pieces, checked with <key>.pub in the same pass */

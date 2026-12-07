@@ -14,6 +14,7 @@
 .Op Fl a
 .Op Fl d
 .Op Fl -ph Ar hash
+.Op Fl -profile Cm max | standard
 .Op Fl -pass-fd Ar n | Fl -pass-env Ar name
 .Op Fl f | Fl -force
 .Ar file
@@ -78,6 +79,13 @@ Deterministic signing: the per-signature randomness is all zero (32 bytes
 for ML-DSA and the hybrids, n bytes for SLH-DSA, half the public key's
 length; Ed25519 takes none), so the same key, file and options give the
 same signature.
+.It Fl -profile Cm max | standard
+Refuse a key that is not the profile's signature key.
+Also from
+.Ev NOQTIS_PROFILE ;
+the option wins.
+See
+.Xr noqtis-profiles 7 .
 .It Fl -ph Ar hash
 The pre-hash variant (HashML-DSA, HashSLH-DSA): the file is hashed with
 .Ar hash
@@ -160,7 +168,8 @@ big.tar: OK (ML-DSA-65)
 .Xr noqtis 1 ,
 .Xr noqtis-keygen 1 ,
 .Xr noqtis-verify 1 ,
-.Xr nqsign 3
+.Xr nqsign 3 ,
+.Xr noqtis-profiles 7
 .Sh STANDARDS
 .Rs
 .%T FIPS 204: Module-Lattice-Based Digital Signature Standard

@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The public signature functions of noqtis.h: dispatch onto ML-DSA
- * (src/mldsa), SLH-DSA (src/slh), Ed25519 (src/ed) and the hybrid
+ * (src/mldsa), SLH-DSA (src/slh), Ed25519 (src/ed), the hybrid
  * ML-DSA + Ed25519 sets, which run both and join their keys and
- * signatures.
+ * signatures, and the profile composites SLH-DSA + ML-DSA + Ed25519 or
+ * Ed448, which run all three.
  *
  * The checks every function makes here, before the module runs, so that
  * all algorithms answer alike: an alg noqtis does not know is NQEARG; a
@@ -34,6 +35,27 @@ static int ishy(nqsalg alg) {
   return alg == NQMDED44 || alg == NQMDED65 || alg == NQMDED87;
 }
 
+/* the profile composites: SLH-DSA || ML-DSA || Ed25519 or Ed448, each
+ * part under its own context prefix */
+typedef struct {
+  nqsalg slh, md;
+  size_t ep, es, eg; /* the EdDSA part's pk, sk and sig bytes */
+  const char *pre;
+} csp;
+#define CSPL 19 /* the prefix's length */
+static const csp csstd = {NQSLHK128S, NQMLDSA65, NQEDPK, NQEDSK, NQEDSIG,
+                          "noqtis-profile-std:"};
+static const csp csmax = {NQSLHK256S, NQMLDSA87, NQE4PK, NQE4SK, NQE4SIG,
+                          "noqtis-profile-max:"};
+
+static int iscs(nqsalg alg) {
+  return alg == NQPSTD || alg == NQPMAX;
+}
+
+static const csp *csof(nqsalg alg) {
+  return alg == NQPSTD ? &csstd : &csmax;
+}
+
 /* the ML-DSA set of a hybrid */
 static nqsalg mdof(nqsalg alg) {
   return alg == NQMDED44 ? NQMLDSA44
@@ -60,6 +82,17 @@ static int sizes(nqsalg alg, nqssz *sz) {
     sz->sig += NQEDSIG;
     return rc;
   }
+  if (iscs(alg)) {
+    const csp *c = csof(alg);
+    nqssz a, b;
+    rc = sizes(c->slh, &a);
+    if (rc == NQOK) rc = sizes(c->md, &b);
+    if (rc != NQOK) return rc;
+    sz->pk = a.pk + b.pk + c->ep;
+    sz->sk = a.sk + b.sk + c->es;
+    sz->sig = a.sig + b.sig + c->eg;
+    return NQOK;
+  }
   p = nqslpar(alg);
   if (p == NULL) {
     return NQEARG;
@@ -72,8 +105,10 @@ static int sizes(nqsalg alg, nqssz *sz) {
 
 /* ---- the version 2 container (docs/spec/keyfile.md) ---- */
 
-/* the length of P: 32 for Ed25519 and the hybrids, else 0 */
+/* the length of P: 32 for Ed25519 and the hybrids, the EdDSA part's for
+ * a composite, else 0 */
 static size_t xpk(nqsalg alg) {
+  if (iscs(alg)) return csof(alg)->ep;
   return alg == NQED25519 || ishy(alg) ? NQEDPK : 0;
 }
 
@@ -121,8 +156,10 @@ static int xtag(nqsalg alg, const uint8_t *s, size_t sn, const uint8_t *p,
   return rc;
 }
 
-/* the Ed25519 public key of S (its last 32 bytes are the seed) */
-static int xedpk(const uint8_t *s, size_t sn, uint8_t pk[NQEDPK]) {
+/* the EdDSA public key of S (its last 32 or 57 bytes are the key) */
+static int xedpk(nqsalg alg, const uint8_t *s, size_t sn,
+                 uint8_t pk[NQE4PK]) {
+  if (alg == NQPMAX) return nqe4kg(s + sn - NQE4SK, pk);
   return nqedkg(s + sn - NQEDSK, pk);
 }
 
@@ -136,7 +173,7 @@ int nqsxmk(nqsalg alg, const uint8_t *sk, size_t sklen, uint8_t *x,
   if (sklen != sz.sk) return NQEDEC;
   if (xlen < xn) return NQEBUF;
   memmove(x, sk, sz.sk); /* x may be sk */
-  rc = e > 0 ? xedpk(x, sz.sk, x + sz.sk) : NQOK;
+  rc = e > 0 ? xedpk(alg, x, sz.sk, x + sz.sk) : NQOK;
   if (rc == NQOK) rc = xtag(alg, x, sz.sk, x + sz.sk, e, x + sz.sk + e);
   if (rc != NQOK) nqwipe(x, xn);
   return rc;
@@ -145,7 +182,7 @@ int nqsxmk(nqsalg alg, const uint8_t *sk, size_t sklen, uint8_t *x,
 int nqsxchk(nqsalg alg, const uint8_t *x, size_t xlen) {
   nqssz sz;
   size_t xn, e = xpk(alg);
-  uint8_t t[32], pk[NQEDPK];
+  uint8_t t[32], pk[NQE4PK];
   int rc, ok;
   if (x == NULL || sizes(alg, &sz) != NQOK) return NQEARG;
   (void)nqsxsz(alg, &xn);
@@ -154,8 +191,8 @@ int nqsxchk(nqsalg alg, const uint8_t *x, size_t xlen) {
   rc = xtag(alg, x, sz.sk, x + sz.sk, e, t);
   ok = rc == NQOK && nqcteq(t, x + sz.sk + e, 32);
   if (rc == NQOK && e > 0) {
-    rc = xedpk(x, sz.sk, pk);
-    ok &= rc == NQOK && nqcteq(pk, x + sz.sk, NQEDPK);
+    rc = xedpk(alg, x, sz.sk, pk);
+    ok &= rc == NQOK && nqcteq(pk, x + sz.sk, e);
   }
   nqwipe(t, sizeof t);
   nqwipe(pk, sizeof pk);
@@ -169,7 +206,7 @@ int nqsxrel(nqsalg alg, const uint8_t *x, size_t xlen, uint8_t *sig,
   volatile uint32_t v[2] = {0, 0};
   nqssz sz;
   size_t xn, e = xpk(alg);
-  uint8_t t[32], pk[NQEDPK];
+  uint8_t t[32], pk[NQE4PK];
   int rc, rt, rk = NQOK;
   if (sizes(alg, &sz) != NQOK || nqsxsz(alg, &xn) != NQOK) return NQEARG;
   if (xlen == sz.sk) return NQOK; /* S alone: the signers' checks only */
@@ -182,9 +219,9 @@ int nqsxrel(nqsalg alg, const uint8_t *x, size_t xlen, uint8_t *sig,
     v[0] = nqvok(rt, nqvif(nqcteq(t, x + sz.sk + e, 32), NQVTA));
   }
   /* and the public key derived again from the seed, against P */
-  if (e > 0) rk = xedpk(x, sz.sk, pk);
+  if (e > 0) rk = xedpk(alg, x, sz.sk, pk);
   if (!NQFLT(NQFX2)) {
-    v[1] = e > 0 ? nqvok(rk, nqvif(nqcteq(pk, x + sz.sk, NQEDPK), NQVTB))
+    v[1] = e > 0 ? nqvok(rk, nqvif(nqcteq(pk, x + sz.sk, e), NQVTB))
                  : NQVTB;
   }
   rc = nqrel(sig, n, v, tg, 2);
@@ -231,6 +268,10 @@ const char *nqsname(nqsalg alg) {
     return "ML-DSA-65+Ed25519";
   case NQMDED87:
     return "ML-DSA-87+Ed25519";
+  case NQPSTD:
+    return "SLH-DSA-SHAKE-128s+ML-DSA-65+Ed25519";
+  case NQPMAX:
+    return "SLH-DSA-SHAKE-256s+ML-DSA-87+Ed448";
   default:
     break;
   }
@@ -239,14 +280,15 @@ const char *nqsname(nqsalg alg) {
 }
 
 int nqsfind(const char *name, nqsalg *alg) {
-  static const nqsalg own[7] = {NQMLDSA44, NQMLDSA65, NQMLDSA87, NQED25519,
-                                NQMDED44,  NQMDED65,  NQMDED87};
+  static const nqsalg own[9] = {NQMLDSA44, NQMLDSA65, NQMLDSA87,
+                                NQED25519, NQMDED44,  NQMDED65,
+                                NQMDED87,  NQPSTD,    NQPMAX};
   const nqslp *p;
   unsigned i;
   if (name == NULL || alg == NULL) {
     return NQEARG;
   }
-  for (i = 0; i < 7; i++) {
+  for (i = 0; i < 9; i++) {
     if (strcmp(name, nqsname(own[i])) == 0) {
       *alg = own[i];
       return NQOK;
@@ -308,6 +350,40 @@ static int hykg(nqsalg alg, const uint8_t *xi, const uint8_t *es,
   return nqedkg(sk + ms, pk + mp);
 }
 
+/* A composite key pair from seed (SLH-DSA's 3n bytes || ML-DSA's xi ||
+ * the EdDSA private key), or a fresh one for seed NULL. */
+static int cskg(nqsalg alg, const uint8_t *seed, size_t seedlen,
+                uint8_t *pk, uint8_t *sk) {
+  const csp *c = csof(alg);
+  size_t n3 = 3 * (size_t)nqslpar(c->slh)->n;
+  nqssz a, b;
+  uint8_t *e;
+  int rc;
+  (void)sizes(c->slh, &a);
+  (void)sizes(c->md, &b);
+  if (seed != NULL && seedlen != n3 + 32 + c->es) return NQEARG;
+  rc = seed != NULL ? nqslkgd(c->slh, seed, n3, pk, a.pk, sk, a.sk)
+                    : nqslkg(c->slh, pk, a.pk, sk, a.sk);
+  if (rc == NQOK) {
+    rc = seed != NULL ? nqmdkgd((int)c->md, seed + n3, 32, pk + a.pk, b.pk,
+                                sk + a.sk, b.sk)
+                      : nqmdkg((int)c->md, pk + a.pk, b.pk, sk + a.sk, b.sk);
+  }
+  e = sk + a.sk + b.sk;
+  if (rc == NQOK) {
+    if (seed != NULL) {
+      memcpy(e, seed + n3 + 32, c->es);
+    } else {
+      rc = nqrand(e, c->es);
+    }
+  }
+  if (rc == NQOK) {
+    rc = alg == NQPMAX ? nqe4kg(e, pk + a.pk + b.pk)
+                       : nqedkg(e, pk + a.pk + b.pk);
+  }
+  return rc;
+}
+
 int nqskg(nqsalg alg, uint8_t *pk, size_t pklen, uint8_t *sk,
           size_t sklen) {
   nqssz sz;
@@ -322,6 +398,8 @@ int nqskg(nqsalg alg, uint8_t *pk, size_t pklen, uint8_t *sk,
     if (rc == NQOK) rc = nqedkg(sk, pk);
   } else if (ishy(alg)) {
     rc = hykg(alg, NULL, NULL, pk, sk, &sz);
+  } else if (iscs(alg)) {
+    rc = cskg(alg, NULL, 0, pk, sk);
   } else {
     rc = nqslkg(alg, pk, sz.pk, sk, sz.sk);
   }
@@ -331,9 +409,9 @@ int nqskg(nqsalg alg, uint8_t *pk, size_t pklen, uint8_t *sk,
 int nqskgd(nqsalg alg, const uint8_t *seed, size_t seedlen, uint8_t *pk,
            size_t pklen, uint8_t *sk, size_t sklen) {
   nqssz sz;
-  /* the longest seed is SLH-DSA's 3n = 96 bytes; a copy, so the seed may
-   * overlap pk or sk */
-  uint8_t sd[96];
+  /* the longest seed is the max composite's 96 + 32 + 57 bytes; a copy,
+   * so the seed may overlap pk or sk */
+  uint8_t sd[96 + 32 + NQE4SK];
   int rc = kbuf(alg, pk, pklen, sk, sklen, &sz);
   if (rc != NQOK) {
     return kfail(rc, pk, pklen, sk, sklen);
@@ -354,6 +432,8 @@ int nqskgd(nqsalg alg, const uint8_t *seed, size_t seedlen, uint8_t *pk,
   } else if (ishy(alg)) {
     rc = seedlen == 32 + NQEDSK ? hykg(alg, sd, sd + 32, pk, sk, &sz)
                                 : NQEARG;
+  } else if (iscs(alg)) {
+    rc = cskg(alg, sd, seedlen, pk, sk);
   } else {
     rc = nqslkgd(alg, sd, seedlen, pk, sz.pk, sk, sz.sk);
   }
@@ -372,10 +452,41 @@ static int args(nqsalg alg, const uint8_t *key, const uint8_t *msg,
   }
   if (key == NULL || sig == NULL || (msg == NULL && msglen > 0) ||
       (ctx == NULL && ctxlen > 0) || ctxlen > CTXMAX ||
-      (ishy(alg) && ctxlen > CTXMAX - HYBL)) {
+      (ishy(alg) && ctxlen > CTXMAX - HYBL) ||
+      (iscs(alg) && ctxlen > CTXMAX - CSPL)) {
     return NQEARG;
   }
   return NQOK;
+}
+
+/* the composite's context: its prefix || ctx */
+static size_t csctx(const csp *c, uint8_t out[CTXMAX], const uint8_t *ctx,
+                    size_t ctxlen) {
+  memcpy(out, c->pre, CSPL);
+  if (ctxlen > 0) memcpy(out + CSPL, ctx, ctxlen);
+  return CSPL + ctxlen;
+}
+
+/* all three parts, always: no early exit that would tell which failed */
+static int csvrfy(nqsalg alg, const uint8_t *pk, const uint8_t *msg,
+                  size_t msglen, const uint8_t *ctx, size_t ctxlen,
+                  const uint8_t *sig) {
+  const csp *c = csof(alg);
+  nqssz a, b;
+  uint8_t hc[CTXMAX];
+  size_t hl = csctx(c, hc, ctx, ctxlen);
+  const uint8_t *ep, *es;
+  int r1, r2, r3;
+  (void)sizes(c->slh, &a);
+  (void)sizes(c->md, &b);
+  ep = pk + a.pk + b.pk;
+  es = sig + a.sig + b.sig;
+  r1 = nqslvrfy(c->slh, pk, a.pk, msg, msglen, hc, hl, 0, sig, a.sig);
+  r2 = nqmdvrfy((int)c->md, pk + a.pk, b.pk, msg, msglen, hc, hl, 0,
+                sig + a.sig, b.sig);
+  r3 = alg == NQPMAX ? nqe4vrfy(ep, msg, msglen, hc, hl, es)
+                     : nqedvrfy(ep, msg, msglen, hc, hl, 0, es);
+  return r1 != NQOK ? r1 : (r2 != NQOK ? r2 : r3);
 }
 
 /* Ed25519's pre-hash flag from ph: 0, or SHA-512 for Ed25519ph; any
@@ -403,6 +514,47 @@ static int edsign(const uint8_t *sk, const uint8_t *msg, size_t msglen,
     rc = nqedsignz(sk, msg, msglen, ctx, ctxlen, e, det ? NULL : z, sig);
   }
   nqwipe(z, sizeof z);
+  return rc;
+}
+
+/* a composite signature: rnd NULL hedged, else SLH-DSA's n bytes ||
+ * ML-DSA's 32; det: Ed25519's deterministic one */
+static int cssign(nqsalg alg, const uint8_t *sk, const uint8_t *msg,
+                  size_t msglen, const uint8_t *ctx, size_t ctxlen,
+                  const uint8_t *rnd, int det, uint8_t *sig, size_t *n) {
+  const csp *c = csof(alg);
+  size_t sn = nqslpar(c->slh)->n, k1 = 0, k2 = 0, tn;
+  nqssz a, b;
+  uint8_t hc[CTXMAX], *t;
+  size_t hl = csctx(c, hc, ctx, ctxlen);
+  const uint8_t *esk;
+  int rc;
+  (void)sizes(c->slh, &a);
+  (void)sizes(c->md, &b);
+  esk = sk + a.sk + b.sk;
+  tn = b.sig + c->eg;
+  t = (uint8_t *)nqmal(tn);
+  if (t == NULL) return NQEMEM;
+  /* the EdDSA and ML-DSA parts first, aside, while msg is whole: sig may
+   * overlap msg, and SLH-DSA, last, signs in place */
+  rc = alg == NQPMAX ? nqe4sign(esk, msg, msglen, hc, hl, t + b.sig)
+                     : edsign(esk, msg, msglen, hc, hl, 0, det, t + b.sig);
+  if (rc == NQOK) {
+    rc = nqmdsign((int)c->md, sk + a.sk, b.sk, msg, msglen, hc, hl, 0,
+                  rnd != NULL ? rnd + sn : NULL, rnd != NULL ? NQMDRND : 0,
+                  t, b.sig, &k2);
+  }
+  if (rc == NQOK) {
+    rc = rnd == NULL ? nqslsign(c->slh, sk, a.sk, msg, msglen, hc, hl, 0,
+                                sig, a.sig, &k1)
+                     : nqslsignd(c->slh, sk, a.sk, msg, msglen, hc, hl, 0,
+                                 rnd, sn, sig, a.sig, &k1);
+  }
+  if (rc == NQOK) {
+    memcpy(sig + a.sig, t, tn);
+    *n = a.sig + tn;
+  }
+  nqfree(t, tn);
   return rc;
 }
 
@@ -464,6 +616,14 @@ static int sign(nqsalg alg, const uint8_t *sk, size_t sklen,
       }
     }
     nqwipe(es, sizeof es);
+  } else if (iscs(alg)) {
+    if (ph != 0) {
+      rc = NQENOSUP;
+    } else if (kl != sz.sk) {
+      rc = NQEDEC;
+    } else {
+      rc = cssign(alg, sk, msg, msglen, ctx, ctxlen, rnd, det, sig, &n);
+    }
   } else if (rnd == NULL) {
     rc = nqslsign(alg, sk, kl, msg, msglen, ctx, ctxlen, ph, sig,
                   sz.sig, &n);
@@ -500,6 +660,8 @@ int nqsignd(nqsalg alg, const uint8_t *sk, size_t sklen,
   }
   if (ismd(alg) || ishy(alg)) {
     want = NQMDRND;
+  } else if (iscs(alg)) {
+    want = nqslpar(csof(alg)->slh)->n + (size_t)NQMDRND;
   } else if (alg == NQED25519) {
     want = 0;
   } else if (p != NULL) {
@@ -552,6 +714,14 @@ int nqvrfy(nqsalg alg, const uint8_t *pk, size_t pklen, const uint8_t *msg,
                         mg);
       int r2 = nqedvrfy(pk + mp, msg, msglen, hc, hl, e, sig + mg);
       rc = r1 != NQOK ? r1 : r2;
+    }
+  } else if (iscs(alg)) {
+    if (ph != 0) {
+      rc = NQENOSUP;
+    } else if (pklen != sz.pk || siglen != sz.sig) {
+      rc = NQEDEC;
+    } else {
+      rc = csvrfy(alg, pk, msg, msglen, ctx, ctxlen, sig);
     }
   } else {
     rc = nqslvrfy(alg, pk, pklen, msg, msglen, ctx, ctxlen, ph, sig,

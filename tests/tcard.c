@@ -283,13 +283,21 @@ static void talgs(void) {
                               NQMLDSA87};
   size_t i, big = 0;
   int a;
-  for (a = 1; a <= 64; a++) {
+  /* every algorithm a card takes; the profile signatures it refuses */
+  for (a = 1; a < (int)NQPSTD; a++) {
     nqssz z;
     if (nqssize((nqsalg)a, &z) != NQOK) break;
     NQTCHK(z.pk <= NQCARDPK);
     if (z.pk > big) big = z.pk;
   }
   NQTEQI(big, NQCARDPK);
+  {
+    uint8_t k[8];
+    size_t m = 0;
+    NQTEQI(nqcard(NQPMAX, k, sizeof k, k, sizeof k, "A", NULL, NULL, NULL,
+                  NULL, T0, NULL, 0, &m),
+           NQENOSUP);
+  }
   for (i = 0; i < sizeof as / sizeof as[0]; i++) {
     nqssz z;
     uint8_t *p, *s;

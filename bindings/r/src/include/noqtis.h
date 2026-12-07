@@ -317,12 +317,22 @@ NQAPI int nqa2id(const uint8_t *pw, size_t pwlen, const uint8_t *salt,
  * Ed25519 sig; both must verify. Each part signs with the context
  * "noqtis-hybrid:" || ctx (so ctx is at most 241 bytes), which keeps a
  * part from passing as a plain signature; the pre-hash variant is
- * HashML-DSA with SHA-512 and Ed25519ph. */
+ * HashML-DSA with SHA-512 and Ed25519ph.
+ * NQPSTD, NQPMAX: the profile signatures (noqtis-profiles(7)),
+ * "SLH-DSA-SHAKE-128s+ML-DSA-65+Ed25519" and
+ * "SLH-DSA-SHAKE-256s+ML-DSA-87+Ed448": pk, sk and sig are the three
+ * parts' in that order, and all three must verify. Each part signs with
+ * the context "noqtis-profile-std:" or "noqtis-profile-max:" || ctx (ctx
+ * at most 236 bytes); pure only (ph 0; NQENOSUP otherwise), and not
+ * streamed. The seed of nqskgd is SLH-DSA's || ML-DSA's xi || the EdDSA
+ * private key (112 or 185 bytes); the rnd of nqsignd SLH-DSA's n bytes
+ * || ML-DSA's 32 (Ed448 signs deterministically). */
 typedef enum {
   NQMLDSA44 = 1, NQMLDSA65, NQMLDSA87,
   NQSLH128S, NQSLH128F, NQSLH192S, NQSLH192F, NQSLH256S, NQSLH256F,
   NQSLHK128S, NQSLHK128F, NQSLHK192S, NQSLHK192F, NQSLHK256S, NQSLHK256F,
-  NQED25519, NQMDED44, NQMDED65, NQMDED87
+  NQED25519, NQMDED44, NQMDED65, NQMDED87,
+  NQPSTD, NQPMAX
 } nqsalg;
 
 typedef struct {
@@ -453,7 +463,14 @@ typedef enum {
   /* eFrodoKEM: fewer than 2^8 ciphertexts per public key */
   NQEFR640A, NQEFR640S, NQEFR976A, NQEFR976S, NQEFR1344A, NQEFR1344S,
   /* X-Wing (X25519 + ML-KEM-768); X25519 or X448 + FrodoKEM-SHAKE */
-  NQXWING, NQXFR640, NQXFR976, NQXFR1344
+  NQXWING, NQXFR640, NQXFR976, NQXFR1344,
+  /* the profile KEMs: secure while any one part is (noqtis-profiles(7)).
+   * standard: X25519 + ML-KEM-768 + FrodoKEM-976-SHAKE; max: X448 +
+   * ML-KEM-1024 + FrodoKEM-1344-SHAKE, and the same + HQC-256. The secret
+   * key is a 64-byte seed, the shared secret 32 bytes: SHAKE256 of every
+   * part's secret, the whole ciphertext, the whole public key and a
+   * label naming the profile. */
+  NQKCSTD, NQKCMAX, NQKCMAXH
 } nqkalg;
 
 typedef struct {
@@ -507,7 +524,8 @@ NQAPI int nqdec(nqkalg alg, const uint8_t *sk, size_t sklen,
  * the 6-byte header and the KEM ciphertext; its associated data is the
  * header, the KEM ciphertext, the context's length and bytes. ctx (at
  * most 255 bytes; NULL/0 for none) must be the same to open. alg is an
- * ML-KEM or FrodoKEM set, X-Wing or a FrodoKEM hybrid (NQENOSUP for HQC
+ * ML-KEM or FrodoKEM set, X-Wing, a FrodoKEM hybrid or a profile KEM
+ * (NQKCSTD, NQKCMAX, NQKCMAXH) (NQENOSUP for HQC
  * and for eFrodoKEM, whose key must not be reused 2^8 times). The
  * output is NQKSOVH + the KEM ciphertext size + n bytes (n at most
  * NQKSMAX, NQELIM above); *outlen gets it, also with NQEBUF. msg and

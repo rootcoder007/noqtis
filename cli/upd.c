@@ -249,19 +249,19 @@ int ncupdnow(void) {
  * signature; the installer then checks the archive the same way. */
 #define NCSIGNER "noqtis ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITExiNM+YezpSqyif5ZOhFb+abk4iy7CadyZnUMLRMj"
 #define NCMIRROR "https://noqtis.dev/rel"
-#define NCPMAX 4096
+#define NCPATH 4096
 
-/* the path of this program in p (NCPMAX bytes); 0 when it cannot be had */
+/* the path of this program in p (NCPATH bytes); 0 when it cannot be had */
 static int selfpath(char *p) {
 #ifdef _WIN32
-  DWORD n = GetModuleFileNameA(NULL, p, NCPMAX);
-  return n > 0 && n < NCPMAX;
+  DWORD n = GetModuleFileNameA(NULL, p, NCPATH);
+  return n > 0 && n < NCPATH;
 #elif defined(__APPLE__)
-  char b[NCPMAX];
+  char b[NCPATH];
   uint32_t n = sizeof b;
   return _NSGetExecutablePath(b, &n) == 0 && realpath(b, p) != NULL;
 #else
-  ssize_t n = readlink("/proc/self/exe", p, NCPMAX - 1);
+  ssize_t n = readlink("/proc/self/exe", p, NCPATH - 1);
   if (n <= 0)
     return 0;
   p[n] = '\0';
@@ -302,7 +302,7 @@ static char *b64u16(const char *s) {
 #endif
 
 int ncupdself(void) {
-  char v[NCVMAX + 1], exe[NCPMAX], prefix[NCPMAX];
+  char v[NCVMAX + 1], exe[NCPATH], prefix[NCPATH];
   char *e, *f;
   latest(10, v);
   if (v[0] != '\0' && !later(v, nqver())) {
@@ -364,7 +364,7 @@ int ncupdself(void) {
         "$w=Get-Content \"$t\\S\"|ForEach-Object{$p=$_ -split '\\s+';if($p[1] -eq 'install.ps1' -or $p[1] -eq '*install.ps1'){$p[0]}}|Select-Object -First 1;"
         "if($w -ne (Get-FileHash \"$t\\i.ps1\" -Algorithm SHA256).Hash.ToLower()){throw 'install.ps1 does not match SHA256SUMS; nothing was changed'};"
         "$env:NOQTIS_BASE=$base;& powershell -NoProfile -ExecutionPolicy Bypass -File \"$t\\i.ps1\";exit $LASTEXITCODE";
-    char old[NCPMAX + 8], *enc;
+    char old[NCPATH + 8], *enc;
     intptr_t rc;
     if (strlen(exe) + 5 >= sizeof old) {
       ncmsg("update", "the path of this program is too long");

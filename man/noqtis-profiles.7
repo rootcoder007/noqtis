@@ -1,0 +1,195 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-PROFILES 7
+.Os
+.Sh NAME
+.Nm noqtis-profiles
+.Nd the max and standard algorithm profiles, and why
+.Sh SYNOPSIS
+.Nm noqtis
+.Cm keygen | sign | enc | box | seal | pgp keygen
+.Fl -profile Cm max | standard
+.Ev NOQTIS_PROFILE Ns = Ns Cm max | standard
+.Sh DESCRIPTION
+A profile is a fixed choice of algorithms that does not rely on one
+family of hard problems.
+Each profile has one signature algorithm and one KEM, each made of parts
+from different families, so that what it protects stays protected while
+any one part holds.
+.Pp
+With
+.Fl -profile
+or
+.Ev NOQTIS_PROFILE
+(the option wins),
+.Nm noqtis keygen Fl a Cm sig
+and
+.Fl a Cm kem
+make the profile's keys, and
+.Cm keygen , sign , enc , box
+and
+.Cm seal
+refuse any key that is not the profile's.
+.Nm noqtis pgp keygen
+takes
+.Cm standard
+only (see
+.Sx OPENPGP ) .
+.Ss max
+.Bl -tag -width Ds
+.It Signature: SLH-DSA-SHAKE-256s+ML-DSA-87+Ed448
+SLH-DSA-SHAKE-256s (FIPS 205), ML-DSA-87 (FIPS 204) and Ed448
+(RFC 8032).
+Public key 2713 bytes, secret key 5081, signature 34533.
+All three must verify.
+.It KEM: X448+ML-KEM-1024+FrodoKEM-1344-SHAKE
+X448 (RFC 7748), ML-KEM-1024 (FIPS 203) and FrodoKEM-1344-SHAKE
+(ISO/IEC 18033-2 Amd 2), under the combiner below.
+Public key 23144 bytes, secret key 64 (a seed), ciphertext 23320,
+shared secret 32.
+.It With Fl -with-hqc : No X448+ML-KEM-1024+FrodoKEM-1344-SHAKE+HQC-256
+The same with HQC-256 (specification 5.1) as a fourth part: public key
+30381 bytes, ciphertext 37741.
+.El
+.Ss standard
+.Bl -tag -width Ds
+.It Signature: SLH-DSA-SHAKE-128s+ML-DSA-65+Ed25519
+Public key 2016 bytes, secret key 4128, signature 11229.
+All three must verify.
+.It KEM: X25519+ML-KEM-768+FrodoKEM-976-SHAKE
+Public key 16848 bytes, secret key 64, ciphertext 16912, shared secret
+32.
+.El
+.Sh WHY THESE PARTS
+.Bl -bullet
+.It
+ML-KEM and ML-DSA rest on module lattices.
+A quasi-polynomial quantum algorithm for search Module-LWE over
+power-of-two cyclotomic rings and for NTRU lattices has been described
+(November 2026); it is not practical at the ML-KEM and ML-DSA
+parameters, and it does not treat the Module-SIS problem of ML-DSA, but
+it is a reason not to rest on structured lattices alone.
+.It
+FrodoKEM rests on plain LWE, without ring or module structure, which
+that algorithm does not reach.
+The SHAKE variant is used: the hashes of the profiles are already
+SHA-3 and SHAKE (ML-KEM, ML-DSA, SLH-DSA and the combiner), so the AES
+variant would add a primitive without removing a dependence on Keccak,
+and SHAKE runs in constant time in software where AES needs hardware
+support to.
+.It
+HQC rests on codes (quasi-cyclic syndrome decoding), a third family,
+and is optional: its specification is the 5.1 of 2026 and may still
+change before it is a standard, which would change its keys.
+.It
+SLH-DSA rests only on its hash function, the most conservative
+assumption a signature can have; it is slow to sign (some 20 seconds
+for SLH-DSA-SHAKE-256s with this library on an ordinary x86-64 machine)
+and large.
+.It
+X25519, X448, Ed25519 and Ed448 are broken by a large quantum computer
+(Shor's algorithm) but are well studied against everything else; they
+keep the result safe if every post-quantum part turns out weaker than
+believed against classical attack.
+.It
+Against Grover's algorithm the max profile keeps 128 bits of
+post-quantum security where the standard one keeps less: the 256-bit
+SLH-DSA, ML-DSA-87, ML-KEM-1024 and FrodoKEM-1344 sets are NIST
+category 5, the 128s, 65, 768 and 976 sets categories 1 and 3.
+.El
+.Sh THE KEM COMBINER
+The shared secret of a profile KEM is
+.Bd -literal -offset indent
+SHAKE256(ss_1 || ... || ss_n || ss_X || ct || ek || label, 32)
+.Ed
+.Pp
+where ss_i are the post-quantum parts' secrets in the order above, ss_X
+the X25519 or X448 secret,
+.Va ct
+the whole ciphertext (every part's, the group's last),
+.Va ek
+the whole public key, and
+.Va label
+.Ql noqtis-KC-1
+with the profile and the algorithm's name.
+It is the combiner of X-Wing (draft-connolly-cfrg-xwing-kem) and of
+the UG combiner of draft-irtf-cfrg-hybrid-kems, taken from two parts to
+n; Giacon, Heuer and Poettering, KEM Combiners (PKC 2018), show that
+hashing the secrets together with the ciphertexts keeps the result
+IND-CCA secure while any one part is.
+The public key binds the secret to its recipient, and the label keeps
+the profiles apart.
+Every length is fixed per profile, so the input reads one way only.
+The secret key is a 64-byte seed; SHAKE256(seed || label) gives each
+part's key-generation seed in turn, then the scalar.
+.Sh THE SIGNATURE COMBINATION
+A profile signature is the three parts' signatures side by side, and the
+public and secret keys the three parts' keys.
+Each part signs the message with the context
+.Ql "noqtis-profile-std:"
+or
+.Ql "noqtis-profile-max:"
+followed by the caller's (so at most 236 bytes of it), which keeps a
+part from passing as a plain signature or as one of another profile.
+Verification checks all three, always, and accepts only when each does.
+Pre-hashing and streaming are not offered: SLH-DSA reads the message
+twice.
+.Sh FILES AND STREAMS
+.Nm noqtis box
+seals with a profile KEM as with any other: the STREAM construction on
+ChaCha20-Poly1305 in chunks (64 KiB by default), each chunk's nonce the
+stream's prefix, its number and a last-chunk flag, so that a cut,
+reordered, repeated or changed chunk, or bytes after the end, fail a
+tag; on any failure
+.Nm noqtis unbox
+removes what it was writing.
+It reads and writes pipes as well as files, in the memory of one chunk.
+See
+.Xr noqtis-box 1 .
+.Sh OPENPGP
+.Fl -profile Cm standard
+makes an ML-DSA-65+Ed25519 key with an ML-KEM-768+X25519 subkey
+(RFC 9980).
+OpenPGP has no FrodoKEM and no three-part signature, so it is not the
+same protection.
+.Fl -profile Cm max
+is refused: it would need ML-DSA-87+Ed448 and ML-KEM-1024+X448, which
+noqtis's OpenPGP does not have.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev NOQTIS_PROFILE
+.Cm max
+or
+.Cm standard ;
+the profile when
+.Fl -profile
+is not given.
+Empty or unset: none.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ noqtis keygen --profile max -a kem -o me
+$ noqtis keygen --profile max -a sig -o signer
+$ noqtis box --profile max -p me.pub -s signer -o big.box big.tar
+$ noqtis unbox -k me -s signer.pub -o big.tar big.box
+.Ed
+.Sh SEE ALSO
+.Xr noqtis 1 ,
+.Xr noqtis-box 1 ,
+.Xr noqtis-keygen 1 ,
+.Xr noqtis-sign 1 ,
+.Xr nqenc 3 ,
+.Xr nqsign 3
+.Sh STANDARDS
+FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), RFC 7748
+(X25519, X448), RFC 8032 (Ed25519, Ed448), ISO/IEC 18033-2:2006/Amd
+2:2026 (FrodoKEM), HQC specification 5.1.
+.Rs
+.%A F. Giacon
+.%A F. Heuer
+.%A B. Poettering
+.%T KEM Combiners
+.%B Public-Key Cryptography \(en PKC 2018
+.%D 2018
+.Re

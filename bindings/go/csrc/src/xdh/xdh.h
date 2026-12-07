@@ -65,6 +65,21 @@ int nqhkencd(nqkalg alg, const uint8_t *pk, size_t pklen,
 int nqhkdec(nqkalg alg, const uint8_t *sk, size_t sklen, const uint8_t *ct,
             size_t ctlen, uint8_t *ss, size_t sslen);
 
+/* ---- the profile KEMs (kc.c): NQKCSTD, NQKCMAX, NQKCMAXH, n KEMs and a
+ * Diffie-Hellman group under one combiner. The decapsulation key is a
+ * seed of NQKCSEED bytes; the encapsulation seed is nqkces(alg) bytes (0
+ * for another alg). Errors as nqkkgd / nqencd / nqdec give them. */
+#define NQKCSEED 64
+int nqkcsz(nqkalg alg, nqksz *sz);
+size_t nqkces(nqkalg alg);
+int nqkckgd(nqkalg alg, const uint8_t *seed, size_t seedlen, uint8_t *pk,
+            size_t pklen, uint8_t *sk, size_t sklen);
+int nqkcencd(nqkalg alg, const uint8_t *pk, size_t pklen,
+             const uint8_t *seed, size_t seedlen, uint8_t *ct, size_t ctlen,
+             uint8_t *ss, size_t sslen);
+int nqkcdec(nqkalg alg, const uint8_t *sk, size_t sklen, const uint8_t *ct,
+            size_t ctlen, uint8_t *ss, size_t sslen);
+
 /* ---- X25519MLKEM768 (hyb.c) ---- */
 
 #define NQHYBEK (1184 + 32)  /* the client's share: ML-KEM-768 ek, X25519 */

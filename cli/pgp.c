@@ -414,7 +414,8 @@ done:
 
 int ncpgp(int argc, char **argv) {
   const char *kp = NULL, *cp = NULL, *out = NULL, *content = NULL;
-  const char *uid = NULL, *alg = NULL, *to[NCMAXV], *sub;
+  const char *uid = NULL, *alg = NULL, *to[NCMAXV], *sub, *pf = NULL;
+  int prof = 0;
   int force = 0, help = 0, np, nto = 0, det = 0, clear = 0, binary = 0;
   int sym = 0, so = 0;
   ncpw pwo = {NULL, NULL};
@@ -422,6 +423,7 @@ int ncpgp(int argc, char **argv) {
     {'k', "key", 1, &kp, NULL},
     {'n', "name", 1, &uid, NULL},
     {'a', "alg", 1, &alg, NULL},
+    {'\0', "profile", 1, &pf, NULL},
     {'\0', "cert", 1, &cp, NULL},
     {'\0', "to", NCMANY, to, &nto},
     {'\0', "content", 1, &content, NULL},
@@ -449,11 +451,32 @@ int ncpgp(int argc, char **argv) {
     return NCUSE;
   }
   sub = argv[0];
-  plain = uid == NULL && alg == NULL && !so;
+  plain = uid == NULL && alg == NULL && !so && pf == NULL;
   if (strcmp(sub, "keygen") == 0 && np == 1 && uid != NULL && out != NULL &&
       strcmp(out, "-") != 0 && kp == NULL && cp == NULL && nto == 0 &&
-      content == NULL && !det && !clear && !binary && !sym)
+      content == NULL && !det && !clear && !binary && !sym) {
+    if (ncprof("pgp", pf, &prof) != NCOK)
+      return NCUSE;
+    if (prof == NCPMAX) {
+      /* RFC 9980's ML-DSA-87+Ed448 (31) and ML-KEM-1024+X448 (36) */
+      ncmsg("pgp", "the max profile is not available for OpenPGP keys: "
+            "it needs ML-DSA-87+Ed448 and ML-KEM-1024+X448 (RFC 9980), "
+            "which noqtis's OpenPGP does not have yet; use --profile "
+            "standard, or noqtis keygen --profile max");
+      return NCUSE;
+    }
+    if (prof == NCPSTD && alg != NULL && strcmp(alg, "mldsa65-ed25519") != 0) {
+      ncmsg("pgp", "--profile standard is -a mldsa65-ed25519 with an "
+            "ML-KEM-768+X25519 subkey; -a %s is another", alg);
+      return NCUSE;
+    }
+    if (prof == NCPSTD && so) {
+      ncmsg("pgp", "--profile standard has an encryption subkey; "
+            "--sign-only drops it");
+      return NCUSE;
+    }
     return pgpgen(uid, alg, out, so, &pwo, force);
+  }
   if (strcmp(sub, "show") == 0 && np == 2 && plain && kp == NULL &&
       cp == NULL && nto == 0 && content == NULL && out == NULL && !det &&
       !clear && !binary && !sym)

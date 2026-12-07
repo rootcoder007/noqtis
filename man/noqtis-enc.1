@@ -10,6 +10,7 @@
 .Nm noqtis enc
 .Fl p Ar key.pub
 .Fl o Ar ct
+.Op Fl -profile Cm max | standard
 .Op Fl f | Fl -force
 .Ar ss | Fl -stdout
 .Sh DESCRIPTION
@@ -39,6 +40,13 @@ Encapsulate only to HQC keys made by noqtis 0.3.0 or later.
 The ciphertext file (always needed, with
 .Fl -stdout
 too).
+.It Fl -profile Cm max | standard
+Refuse a key that is not the profile's KEM key.
+Also from
+.Ev NOQTIS_PROFILE ;
+the option wins.
+See
+.Xr noqtis-profiles 7 .
 .It Fl -stdout
 Print the shared secret in hex (64 digits and a newline) on standard
 output instead of writing
@@ -75,7 +83,8 @@ same
 .Xr noqtis 1 ,
 .Xr noqtis-dec 1 ,
 .Xr noqtis-keygen 1 ,
-.Xr nqenc 3
+.Xr nqenc 3 ,
+.Xr noqtis-profiles 7
 .Sh STANDARDS
 FIPS 203 (ML-KEM), HQC version 5.1.
 .Rs

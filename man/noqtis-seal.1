@@ -10,6 +10,7 @@
 .Nm noqtis seal
 .Fl k Ar key
 .Op Fl p Ar key.pub
+.Op Fl -profile Cm max | standard
 .Op Fl -pass-fd Ar n | Fl -pass-env Ar name
 .Op Fl m Ar json-file
 .Op Fl -format Cm 1 | 2 | 3
@@ -289,6 +290,14 @@ Without either, a key file under a passphrase
 .Pf ( Xr noqtis-keygen 1 )
 is refused with a message that names them; a wrong passphrase, or a
 changed key file, is exit 2.
+.It Fl -profile Cm max | standard
+Refuse a seal key that is not the profile's signature key (and a
+key on a token).
+Also from
+.Ev NOQTIS_PROFILE ;
+the option wins.
+See
+.Xr noqtis-profiles 7 .
 .It Fl m Ar json-file , Fl -meta Ns = Ns Ar json-file
 A JSON object (at most 1 MiB) stored, in canonical form, as the
 manifest's
@@ -572,7 +581,8 @@ $ noqtis check -p release.pub results
 .Xr nqp11seal 3 ,
 .Xr nqseal 3 ,
 .Xr nqtsput 3 ,
-.Xr noqtis-capsule 5
+.Xr noqtis-capsule 5 ,
+.Xr noqtis-profiles 7
 .Sh STANDARDS
 .Rs
 .%A C. Adams

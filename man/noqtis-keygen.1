@@ -10,6 +10,7 @@
 .Nm noqtis keygen
 .Fl a Ar alg
 .Fl o Ar key
+.Op Fl -profile Cm max | standard Op Fl -with-hqc
 .Op Fl -seed Ar hex | file
 .Oo Fl -pass-fd Ar n | Fl -pass-env Ar name
 .Op Fl -kdf Cm argon2id | pbkdf2
@@ -44,6 +45,25 @@ lists; case does not matter.
 .It Fl o Ar key , Fl -out Ns = Ns Ar key
 The secret key file; the public key goes to
 .Ar key Ns Pa .pub .
+.It Fl -profile Cm max | standard
+With
+.Fl a Cm sig
+or
+.Fl a Cm kem ,
+make the profile's signature or KEM key pair; any other
+.Ar alg
+is refused.
+Also from
+.Ev NOQTIS_PROFILE ;
+the option wins.
+See
+.Xr noqtis-profiles 7 .
+.It Fl -with-hqc
+With
+.Fl -profile Cm max
+and
+.Fl a Cm kem :
+the KEM with HQC-256 as a fourth part.
 .It Fl -seed Ar hex | file
 Deterministic key generation from the standard's seed, for test vectors
 and reproducible keys.
@@ -55,7 +75,9 @@ The seed must have the standard's length: 32 bytes (xi) for ML-DSA;
 FrodoKEM (64, 88 or 112 bytes; 48, 64 or 80 for eFrodoKEM); the secret
 key itself for X-Wing (32 bytes) and the FrodoKEM hybrids (64, 96 or 112);
 32 bytes (the private key) for Ed25519; 64 bytes (the ML-DSA xi, then the
-Ed25519 private key) for a signature hybrid.
+Ed25519 private key) for a signature hybrid; SLH-DSA's 3n bytes, the
+ML-DSA xi and the EdDSA private key (112 or 185 bytes) for a profile
+signature; 64 bytes for a profile KEM.
 For HQC the seed is also the secret key, and the same seed gives
 another key pair than it did before noqtis 0.3.0 (HQC specification 5.1
 in place of 5.0).
@@ -163,7 +185,8 @@ ML-DSA-65 key pair: me (secret, under the passphrase), me.pub (public)
 .Xr nqenc 3 ,
 .Xr nqpwenc 3 ,
 .Xr nqsign 3 ,
-.Xr nqsxmk 3
+.Xr nqsxmk 3 ,
+.Xr noqtis-profiles 7
 .Sh STANDARDS
 RFC 9106 (Argon2id), RFC 8018 (PBKDF2), RFC 8439 (ChaCha20-Poly1305).
 .Rs

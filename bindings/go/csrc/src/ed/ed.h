@@ -58,6 +58,22 @@ int nqedvrfy(const uint8_t pk[NQEDPK], const uint8_t *msg, size_t msglen,
              const uint8_t *ctx, size_t ctxlen, int ph,
              const uint8_t sig[NQEDSIG]);
 
+/* ---- Ed448 (ed448.c): RFC 8032 section 5.2, pure, with a context of
+ * at most 255 bytes (NULL/0 for none); not Ed448ph. pk is the 57-byte
+ * encoding of A, sk the 57-byte private key, a signature R || S, 114
+ * bytes. Signing is deterministic and constant time, not masked.
+ * Errors as Ed25519's. */
+#define NQED4PK 57
+#define NQED4SK 57
+#define NQED4SIG 114
+
+int nqed4kg(const uint8_t sk[NQED4SK], uint8_t pk[NQED4PK]);
+int nqed4sign(const uint8_t sk[NQED4SK], const uint8_t *msg, size_t msglen,
+              const uint8_t *ctx, size_t ctxlen, uint8_t sig[NQED4SIG]);
+int nqed4vrfy(const uint8_t pk[NQED4PK], const uint8_t *msg, size_t msglen,
+              const uint8_t *ctx, size_t ctxlen,
+              const uint8_t sig[NQED4SIG]);
+
 #ifdef NQEDTEST
 /* the curve constants, recomputed from their definitions, for tests */
 void nqedcst(uint8_t d[32], uint8_t d2[32], uint8_t i[32], uint8_t bx[32],

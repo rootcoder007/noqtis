@@ -76,6 +76,7 @@ static int ini(nqsctx *c, nqsalg alg, const uint8_t *key, size_t klen,
   /* what cannot stream: pure SLH-DSA and pure Ed25519, and Ed25519ph
    * (alone or in a hybrid) with a hash other than SHA-512 */
   if (ph == 0 && !ismd(alg)) return NQENOSUP;
+  if (alg == NQPSTD || alg == NQPMAX) return NQENOSUP;
   if ((alg == NQED25519 || ishy(alg)) && ph != 0 && ph != (int)NQS512) {
     return NQENOSUP;
   }

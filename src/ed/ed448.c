@@ -3,7 +3,7 @@
 /* Ed448 (RFC 8032 section 5.2), for the ML-DSA-87+Ed448 keys of
  * OpenPGP (RFC 9980). Internal: not part of the public API.
  *
- * The field is the one of X448 (xdh/x448.c): sixteen limbs of 28 bits,
+ * The field is xdh/f448.h, shared with X448: sixteen limbs of 28 bits,
  * 2^448 = 2^224 + 1 folding a product's top half back. Points are in
  * extended coordinates (X:Y:Z:T), added with the complete formula of
  * Hisil et al. for a = 1 (d = -39081 is not a square, so it holds for
@@ -22,142 +22,7 @@
 #include "noqtis.h"
 #include "core/int.h"
 #include "ed/ed.h"
-
-#define M28 0x0fffffffu
-
-typedef uint32_t fe[16];
-
-/* ---- the field (as xdh/x448.c) ---- */
-
-static void carry(fe a) {
-  uint32_t c;
-  int i;
-  for (i = 0; i < 15; i++) {
-    a[i + 1] += a[i] >> 28;
-    a[i] &= M28;
-  }
-  c = a[15] >> 28;
-  a[15] &= M28;
-  a[0] += c;
-  a[8] += c;
-  a[1] += a[0] >> 28;
-  a[0] &= M28;
-  a[9] += a[8] >> 28;
-  a[8] &= M28;
-}
-
-static void add(fe r, const fe a, const fe b) {
-  int i;
-  for (i = 0; i < 16; i++) r[i] = a[i] + b[i];
-  carry(r);
-}
-
-/* r = a - b + 2p */
-static void sub(fe r, const fe a, const fe b) {
-  int i;
-  for (i = 0; i < 16; i++)
-    r[i] = a[i] + (i == 8 ? 0x1ffffffcu : 0x1ffffffeu) - b[i];
-  carry(r);
-}
-
-static void red(fe r, uint64_t c[16]) {
-  int i, k;
-  for (k = 0; k < 2; k++) {
-    uint64_t t;
-    for (i = 0; i < 15; i++) {
-      c[i + 1] += c[i] >> 28;
-      c[i] &= M28;
-    }
-    t = c[15] >> 28;
-    c[15] &= M28;
-    c[0] += t;
-    c[8] += t;
-  }
-  for (i = 0; i < 16; i++) r[i] = (uint32_t)c[i];
-  carry(r);
-}
-
-static void mul(fe r, const fe a, const fe b) {
-  uint64_t c[31];
-  int i, j;
-  memset(c, 0, sizeof c);
-  for (i = 0; i < 16; i++)
-    for (j = 0; j < 16; j++) c[i + j] += (uint64_t)a[i] * b[j];
-  for (i = 30; i >= 16; i--) {
-    c[i - 16] += c[i];
-    c[i - 8] += c[i];
-  }
-  red(r, c);
-}
-
-static void mul1(fe r, const fe a, uint32_t k) {
-  uint64_t c[16];
-  int i;
-  for (i = 0; i < 16; i++) c[i] = (uint64_t)a[i] * k;
-  red(r, c);
-}
-
-/* 1 / a, by the public exponent p - 2 */
-static void inv(fe r, const fe a) {
-  fe t;
-  int i;
-  memcpy(t, a, sizeof t);
-  for (i = 446; i >= 0; i--) {
-    mul(t, t, t);
-    if (i != 224 && i != 1) mul(t, t, a);
-  }
-  memcpy(r, t, sizeof t);
-  nqwipe(t, sizeof t);
-}
-
-static void unpack(fe r, const uint8_t s[56]) {
-  uint64_t acc = 0;
-  unsigned bits = 0;
-  int i = 0, j;
-  for (j = 0; j < 56; j++) {
-    acc |= (uint64_t)s[j] << bits;
-    bits += 8;
-    if (bits >= 28) {
-      r[i++] = (uint32_t)(acc & M28);
-      acc >>= 28;
-      bits -= 28;
-    }
-  }
-}
-
-static void pack(uint8_t s[56], const fe a) {
-  fe t, u;
-  uint32_t c, m;
-  uint64_t acc = 0;
-  unsigned bits = 0;
-  int i, j = 0;
-  memcpy(t, a, sizeof t);
-  carry(t);
-  carry(t);
-  carry(t);
-  memcpy(u, t, sizeof u);
-  u[0] += 1;
-  u[8] += 1;
-  for (i = 0; i < 15; i++) {
-    u[i + 1] += u[i] >> 28;
-    u[i] &= M28;
-  }
-  c = u[15] >> 28;
-  u[15] &= M28;
-  m = nqctbar(0u - c);
-  for (i = 0; i < 16; i++) t[i] ^= m & (t[i] ^ u[i]);
-  for (i = 0; i < 16; i++) {
-    acc |= (uint64_t)t[i] << bits;
-    bits += 28;
-    while (bits >= 8) {
-      s[j++] = (uint8_t)acc;
-      acc >>= 8;
-      bits -= 8;
-    }
-  }
-  nqwipe(t, sizeof t);
-  nqwipe(u, sizeof u);
-}
+#include "xdh/f448.h"
 
 /* ---- points ---- */
 

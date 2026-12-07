@@ -15,6 +15,7 @@
 .Op Fl s Ar key Op Fl -pass-fd Ar n | Fl -pass-env Ar name
 .Op Fl a
 .Op Fl -chunk Ar bytes
+.Op Fl -profile Cm max | standard
 .Op Fl f | Fl -force
 .Ar file
 .Sh DESCRIPTION
@@ -95,6 +96,15 @@ Write the stream as text: the same bytes as ASCII armor under the label
 a third longer, which
 .Xr noqtis-unbox 1
 reads as well.
+.It Fl -profile Cm max | standard
+Refuse a recipient key that is not the profile's KEM key, and a
+.Fl s
+key that is not its signature key.
+Also from
+.Ev NOQTIS_PROFILE ;
+the option wins.
+See
+.Xr noqtis-profiles 7 .
 .It Fl -chunk Ar bytes
 The chunk size, 1024 to 16777216 (default 65536).
 .It Fl f , Fl -force
@@ -122,7 +132,8 @@ $ noqtis unbox -k bob -s me.pub -o data.csv data.nqk
 .Xr noqtis-keygen 1 ,
 .Xr noqtis-unbox 1 ,
 .Xr nqkfeini 3 ,
-.Xr nqkmeini 3
+.Xr nqkmeini 3 ,
+.Xr noqtis-profiles 7
 .Sh STANDARDS
 FIPS 203 (ML-KEM), RFC 5869 (HKDF), RFC 8439 (ChaCha20-Poly1305).
 .Rs

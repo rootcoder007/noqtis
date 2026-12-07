@@ -31,11 +31,12 @@ static int ssout(const char *cmd, const char *path, int force,
 }
 
 int ncenc(int argc, char **argv) {
-  const char *kp = NULL, *cp = NULL;
-  int force = 0, sout = 0, help = 0, np, rc, ret = NCUSE;
+  const char *kp = NULL, *cp = NULL, *pf = NULL;
+  int force = 0, sout = 0, help = 0, np, rc, ret = NCUSE, prof;
   ncopt o[] = {
     {'p', "pub", 1, &kp, NULL},
     {'o', "out", 1, &cp, NULL},
+    {'\0', "profile", 1, &pf, NULL},
     {'\0', "stdout", 0, NULL, &sout},
     {'f', "force", 0, NULL, &force}
   };
@@ -58,6 +59,8 @@ int ncenc(int argc, char **argv) {
     return NCUSE;
   }
   sp = sout ? NULL : argv[0];
+  if (ncprof("enc", pf, &prof) != NCOK)
+    return NCUSE;
   if (nckrd("enc", kp, &k) != NCOK)
     return NCUSE;
   if (!k.a.kem) {
@@ -65,6 +68,8 @@ int ncenc(int argc, char **argv) {
           k.a.name);
     goto done;
   }
+  if (ncprofk("enc", kp, prof, &k.a) != NCOK)
+    goto done;
   if (nqksize((nqkalg)k.a.alg, &z) != NQOK) {
     nclib("enc", k.a.name, NQENOSUP);
     goto done;

@@ -72,6 +72,16 @@ if(NQPQREPO AND NOT WIN32)
   set_tests_properties(tpqrepo PROPERTIES SKIP_RETURN_CODE 77
                        TIMEOUT 3600)
 endif()
+# the profiles: keys, box, enc, sign, seal and what they refuse
+# (tests/cli/prof.sh, POSIX sh); a max signature takes some 20 s
+if(NOT WIN32)
+  add_test(NAME tprof COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/prof.sh
+           $<TARGET_FILE:nqcli>)
+  set_tests_properties(tprof PROPERTIES
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
+    TIMEOUT 900)
+endif()
 # version --check, whose question may not be answered (tests/cli/upd.sh,
 # POSIX sh)
 if(NOT WIN32)

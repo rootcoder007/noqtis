@@ -18,6 +18,8 @@
 static ncar ain;
 static ncaw aout;
 static int armout = 0;
+/* the profile box was given (--profile, NOQTIS_PROFILE), 0 for none */
+static int bprof = 0;
 
 /* reads up to n bytes (fewer only at the end); *got, or NQEIO */
 static int fill(FILE *f, uint8_t *b, size_t n, size_t *got) {
@@ -87,8 +89,9 @@ static void endout(const char *cmd, FILE *f, const char *p, int bad,
   }
 }
 
-/* the longest KEM ciphertext box takes (X448-FrodoKEM-1344-SHAKE) */
-#define BXCT 21752
+/* the longest KEM ciphertext box takes (the max profile KEM with
+ * HQC-256) */
+#define BXCT 37741
 
 static int kemkey(const char *cmd, const char *path, const nckey *k) {
   int a = k->a.alg;
@@ -103,14 +106,15 @@ static int kemkey(const char *cmd, const char *path, const nckey *k) {
   if (!k->a.kem ||
       !((a >= (int)NQMLKEM512 && a <= (int)NQMLKEM1024) ||
         (a >= (int)NQFR640A && a <= (int)NQFR1344S) ||
-        (a >= (int)NQXWING && a <= (int)NQXFR1344))) {
+        (a >= (int)NQXWING && a <= (int)NQXFR1344) ||
+        (a >= (int)NQKCSTD && a <= (int)NQKCMAXH))) {
     ncmsg(cmd,
-          "%s is a %s key; box and unbox take an ML-KEM, FrodoKEM, X-Wing "
-          "or X25519/X448-FrodoKEM key",
+          "%s is a %s key; box and unbox take an ML-KEM, FrodoKEM, X-Wing, "
+          "X25519/X448-FrodoKEM or profile key",
           path, k->a.name);
     return NCUSE;
   }
-  return NCOK;
+  return ncprofk(cmd, path, bprof, &k->a);
 }
 
 /* box to several keys, or signed (noqtis-kstream-2): kps[0..nk) the
@@ -142,6 +146,7 @@ static int boxm(const char **kps, int nk, const char *sp, const ncpw *pwo,
             sk.a.name);
       goto done;
     }
+    if (ncprofk("box", sp, bprof, &sk.a) != NCOK) goto done;
   }
   if (nqkmhlen(r, (size_t)nk, &hl) != NQOK) {
     nclib("box", "the recipients", NQEARG);
@@ -215,13 +220,14 @@ done:
 
 int ncbox(int argc, char **argv) {
   const char *kps[NCMAXV], *out = NULL, *ctx = NULL, *cs = NULL, *sp = NULL;
-  const char *kp = NULL;
+  const char *kp = NULL, *pf = NULL;
   int force = 0, help = 0, np, rc, ret = NCUSE, nkp = 0, arm = 0;
   ncpw pwo = {NULL, NULL};
   ncopt o[] = {
     {'p', "pub", NCMANY, kps, &nkp},
     {'o', "out", 1, &out, NULL},
     {'c', "ctx", 1, &ctx, NULL},
+    {'\0', "profile", 1, &pf, NULL},
     {'\0', "chunk", 1, &cs, NULL},
     {'s', "sign", 1, &sp, NULL},
     {'a', "armor", 0, NULL, &arm},
@@ -251,6 +257,8 @@ int ncbox(int argc, char **argv) {
   }
   kp = kps[0];
   armout = arm;
+  if (ncprof("box", pf, &bprof) != NCOK)
+    return NCUSE;
   if (sp == NULL && (pwo.fd != NULL || pwo.env != NULL)) {
     ncmsg("box", "--pass-fd and --pass-env give the passphrase of the "
           "--sign key; there is none");

@@ -2,8 +2,8 @@
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The public key-encapsulation functions of noqtis.h: dispatch onto
  * ML-KEM (src/mlkem, masked decapsulation), HQC (src/hqc), FrodoKEM
- * (src/frodo) and the hybrids X-Wing and X25519 / X448 + FrodoKEM
- * (src/xdh/hk.c).
+ * (src/frodo), the hybrids X-Wing and X25519 / X448 + FrodoKEM
+ * (src/xdh/hk.c) and the profile KEMs (src/xdh/kc.c).
  *
  * Checked here for every algorithm alike: an unknown alg, a NULL pointer
  * or a seed of the wrong length is NQEARG; an output buffer smaller than
@@ -19,6 +19,10 @@
 
 static int ishy(nqkalg alg) {
   return alg >= NQXWING && alg <= NQXFR1344;
+}
+
+static int iskc(nqkalg alg) {
+  return alg >= NQKCSTD && alg <= NQKCMAXH;
 }
 
 static int ishq(nqkalg alg) {
@@ -40,6 +44,9 @@ static int sizes(nqkalg alg, nqksz *sz) {
   if (ishy(alg)) {
     return nqhksz(alg, sz);
   }
+  if (iskc(alg)) {
+    return nqkcsz(alg, sz);
+  }
   if (nqfrpar(alg) != NULL) {
     const nqfrp *p = nqfrpar(alg);
     sz->pk = p->pk;
@@ -57,6 +64,7 @@ static size_t eseed(nqkalg alg) {
   const nqfrp *p = nqfrpar(alg);
   if (p != NULL) return (size_t)p->sec + p->salt;
   if (ishy(alg)) return nqhkes(alg);
+  if (iskc(alg)) return nqkces(alg);
   switch (alg) {
   case NQHQC128:
     return NQHQM1 + NQHQSALT;
@@ -82,7 +90,7 @@ int nqksize(nqkalg alg, nqksz *sz) {
   return rc;
 }
 
-#define NALG 22
+#define NALG 25
 static const char *const names[NALG] = {
     "ML-KEM-512",         "ML-KEM-768",          "ML-KEM-1024",
     "HQC-128",            "HQC-192",             "HQC-256",
@@ -91,12 +99,15 @@ static const char *const names[NALG] = {
     "eFrodoKEM-640-AES",  "eFrodoKEM-640-SHAKE", "eFrodoKEM-976-AES",
     "eFrodoKEM-976-SHAKE", "eFrodoKEM-1344-AES", "eFrodoKEM-1344-SHAKE",
     "X-Wing",             "X25519-FrodoKEM-640-SHAKE",
-    "X448-FrodoKEM-976-SHAKE", "X448-FrodoKEM-1344-SHAKE"};
+    "X448-FrodoKEM-976-SHAKE", "X448-FrodoKEM-1344-SHAKE",
+    "X25519+ML-KEM-768+FrodoKEM-976-SHAKE",
+    "X448+ML-KEM-1024+FrodoKEM-1344-SHAKE",
+    "X448+ML-KEM-1024+FrodoKEM-1344-SHAKE+HQC-256"};
 
 /* NULL for an alg outside the table or one this build lacks */
 const char *nqkname(nqkalg alg) {
   nqksz z;
-  if (alg < NQMLKEM512 || alg > NQXFR1344 || sizes(alg, &z) != NQOK) {
+  if (alg < NQMLKEM512 || alg > NQKCMAXH || sizes(alg, &z) != NQOK) {
     return NULL;
   }
   return names[alg - NQMLKEM512];
@@ -130,13 +141,14 @@ static int fail(int rc, uint8_t *a, size_t alen, uint8_t *b, size_t blen) {
 
 /* the largest key-generation and encapsulation seeds */
 #define NQHKSEED 112
-#define NQHKESEED (96 + 56)
+#define NQHKESEED (32 + 96 + 48 + 56) /* the max profile with HQC */
 
 /* the key-generation seed length */
 static size_t kseed(nqkalg alg) {
   const nqfrp *p = nqfrpar(alg);
   if (p != NULL) return (size_t)p->sec + p->se + 16;
   if (ishy(alg)) return nqhkks(alg);
+  if (iskc(alg)) return NQKCSEED;
   return ishq(alg) ? (size_t)NQHQSEED : (size_t)NQMKSEED;
 }
 
@@ -168,6 +180,11 @@ int nqkkg(nqkalg alg, uint8_t *pk, size_t pklen, uint8_t *sk,
     rc = nqrand(sd, kseed(alg));
     if (rc == NQOK) rc = nqhkkgd(alg, sd, kseed(alg), pk, sz.pk, sk, sz.sk);
     nqwipe(sd, sizeof sd);
+  } else if (iskc(alg)) {
+    uint8_t sd[NQKCSEED];
+    rc = nqrand(sd, sizeof sd);
+    if (rc == NQOK) rc = nqkckgd(alg, sd, sizeof sd, pk, sz.pk, sk, sz.sk);
+    nqwipe(sd, sizeof sd);
   } else {
     rc = nqmkkg(nqmkk(alg), pk, sz.pk, sk, sz.sk);
   }
@@ -195,6 +212,8 @@ int nqkkgd(nqkalg alg, const uint8_t *seed, size_t seedlen, uint8_t *pk,
       rc = nqfrkgd(alg, sd, seedlen, pk, sz.pk, sk, sz.sk);
     } else if (ishy(alg)) {
       rc = nqhkkgd(alg, sd, seedlen, pk, sz.pk, sk, sz.sk);
+    } else if (iskc(alg)) {
+      rc = nqkckgd(alg, sd, seedlen, pk, sz.pk, sk, sz.sk);
     } else {
       rc = nqmkkgd(nqmkk(alg), sd, seedlen, pk, sz.pk, sk, sz.sk);
     }
@@ -230,14 +249,17 @@ static int enc(nqkalg alg, const uint8_t *pk, size_t pklen,
              ? nqhqenc(alg, pk, pklen, ct, sz.ct, ss, sz.ss)
              : nqhqencd(alg, pk, pklen, seed, seedlen, ct, sz.ct, ss,
                         sz.ss);
-  } else if (ishy(alg)) {
+  } else if (ishy(alg) || iskc(alg)) {
     uint8_t es[NQHKESEED];
     if (seed == NULL) {
       rc = nqrand(es, eseed(alg));
       seed = es;
     }
     if (rc == NQOK) {
-      rc = nqhkencd(alg, pk, pklen, seed, eseed(alg), ct, sz.ct, ss, sz.ss);
+      rc = ishy(alg) ? nqhkencd(alg, pk, pklen, seed, eseed(alg), ct, sz.ct,
+                                ss, sz.ss)
+                     : nqkcencd(alg, pk, pklen, seed, eseed(alg), ct, sz.ct,
+                                ss, sz.ss);
     }
     nqwipe(es, sizeof es);
   } else if (nqfrpar(alg) != NULL) {
@@ -290,6 +312,8 @@ int nqdec(nqkalg alg, const uint8_t *sk, size_t sklen, const uint8_t *ct,
     rc = nqfrdec(alg, sk, sklen, ct, ctlen, ss, sz.ss);
   } else if (ishy(alg)) {
     rc = nqhkdec(alg, sk, sklen, ct, ctlen, ss, sz.ss);
+  } else if (iskc(alg)) {
+    rc = nqkcdec(alg, sk, sklen, ct, ctlen, ss, sz.ss);
   } else {
     rc = nqmkdec(nqmkk(alg), sk, sklen, ct, ctlen, ss, sz.ss);
   }
