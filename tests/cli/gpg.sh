@@ -110,7 +110,9 @@ ok 0 "gpg --verify, the data by the signature's name" "$nq" gpg \
 ok 0 "gpg --verify -o writes the text" "$nq" gpg --keyring ./ring.asc \
   --verify -o text.out text.asc
 printf -- '- a line with a dash\ntrailing space\nend' > text.want
-ok 0 "the text as signed" cmp text.out text.want
+# by the tool's own digest: a small container image has no cmp
+ok 0 "the text as signed" sh -c \
+  "test -r text.out && [ \"\$('$nq' hash < text.out)\" = \"\$('$nq' hash < text.want)\" ]"
 
 # one of the two keys
 ok 0 "sign with a alone" "$nq" gpg -u "$fa" -ab -o one.asc Release
@@ -279,16 +281,25 @@ if [ -x /usr/bin/gpgv ]; then
   ok 1 "nothing written for it" test -e "$w/hook.conf"
   ok 2 "apt hook install, a relative link" "$nq" apt hook install \
     --link gpgv-link --conf "$w/hook.conf"
-  ok 0 "apt hook install, a link and a conf of the test's" "$nq" apt hook \
-    install --link "$w/hl/gpgv" --conf "$w/hook.conf"
-  has hook.conf "^APT::Key::GPGVCommand \"$w/hl/gpgv\";\$" "the conf line"
-  ok 0 "apt hook install again" "$nq" apt hook install --link "$w/hl/gpgv" \
-    --conf "$w/hook.conf"
-  ok 0 "apt hook remove" "$nq" apt hook remove --link "$w/hl/gpgv" \
-    --conf "$w/hook.conf"
-  ok 1 "the conf removed" test -e "$w/hook.conf"
-  ok 0 "apt hook remove again" "$nq" apt hook remove --link "$w/hl/gpgv" \
-    --conf "$w/hook.conf"
+  # run as root (a container), the hook is refused for a program another
+  # user could replace, such as one in a build folder that user owns:
+  # then that refusal is what is checked
+  if [ "$(id -u)" = 0 ] && ! "$nq" apt hook install --link "$w/hl/gpgv" \
+    --conf "$w/hook.conf" >/dev/null 2>"$w/err"; then
+    has "$w/err" "is not root's alone" "apt hook install as root, a program others own"
+    ok 1 "nothing written as root" test -e "$w/hook.conf"
+  else
+    ok 0 "apt hook install, a link and a conf of the test's" "$nq" apt hook \
+      install --link "$w/hl/gpgv" --conf "$w/hook.conf"
+    has hook.conf "^APT::Key::GPGVCommand \"$w/hl/gpgv\";\$" "the conf line"
+    ok 0 "apt hook install again" "$nq" apt hook install --link "$w/hl/gpgv" \
+      --conf "$w/hook.conf"
+    ok 0 "apt hook remove" "$nq" apt hook remove --link "$w/hl/gpgv" \
+      --conf "$w/hook.conf"
+    ok 1 "the conf removed" test -e "$w/hook.conf"
+    ok 0 "apt hook remove again" "$nq" apt hook remove --link "$w/hl/gpgv" \
+      --conf "$w/hook.conf"
+  fi
 fi
 
 # rpm sign through a stand-in rpmsign that records what it is given:

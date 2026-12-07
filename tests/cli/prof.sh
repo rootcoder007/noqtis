@@ -37,14 +37,20 @@ ok() {
   fi
 }
 
+# eq <a> <b>: both readable and the same bytes, by the tool's own digest
+# (a small container image has no cmp)
+eq() {
+  [ -r "$1" ] && [ -r "$2" ] &&
+    [ "$("$nq" hash <"$1")" = "$("$nq" hash <"$2")" ]
+}
 # same <a> <b> <what> / differ <a> <b> <what>
 same() {
   n=$((n + 1))
-  cmp -s "$1" "$2" || { bad=$((bad + 1)); echo "FAIL $3: files differ" >&2; }
+  eq "$1" "$2" || { bad=$((bad + 1)); echo "FAIL $3: files differ" >&2; }
 }
 differ() {
   n=$((n + 1))
-  if cmp -s "$1" "$2"; then bad=$((bad + 1)); echo "FAIL $3: files are the same" >&2; fi
+  if eq "$1" "$2"; then bad=$((bad + 1)); echo "FAIL $3: files are the same" >&2; fi
 }
 
 # no <path> <what>: nothing is at path
