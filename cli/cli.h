@@ -235,6 +235,9 @@ int ncwfail(const char *cmd, const char *path, int force);
 int ncexist(const char *path);
 /* 1 when path names a regular file (after links). */
 int ncisreg(const char *path);
+/* the path of this program in p (cap bytes): 1, or 0 when it cannot be
+ * had (exe.c) */
+int ncexe(char *p, size_t cap);
 /* The UTC calendar time of t into *tm (gmtime_r, gmtime_s on Windows;
  * gmtime itself is not thread-safe). NCOK, or NCUSE, also for a t this
  * system's time_t does not hold (with 32 bits, past January 2038). */

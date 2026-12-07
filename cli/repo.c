@@ -7,7 +7,7 @@
  * signs packages through rpmsign and a repository's repomd.xml.
  */
 #ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L /* symlink, readlink, mkdtemp, setenv */
+#define _POSIX_C_SOURCE 200809L /* symlink, mkdtemp, setenv */
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE /* mkdtemp is hidden under plain POSIX */
 #endif
@@ -188,12 +188,10 @@ static int aptsign(const char *dir, const kargs *k, int nk,
 
 #ifndef _WIN32
 static int selfexe(char *o, size_t cap) {
-  ssize_t n = readlink("/proc/self/exe", o, cap - 1);
-  if (n <= 0) {
-    ncmsg("apt", "cannot tell where this program is (/proc/self/exe)");
+  if (!ncexe(o, cap)) {
+    ncmsg("apt", "cannot tell where this program is");
     return NCUSE;
   }
-  o[n] = '\0';
   return NCOK;
 }
 

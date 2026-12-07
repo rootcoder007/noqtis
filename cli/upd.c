@@ -39,10 +39,6 @@
 #endif
 #include <unistd.h>
 #include <limits.h>
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#include <stdint.h>
-#endif
 #endif
 #ifdef _WIN32
 #include <process.h>
@@ -303,20 +299,7 @@ static int selfpath(char *p) {
     return 1;
   }
 #endif
-#ifdef _WIN32
-  DWORD n = GetModuleFileNameA(NULL, p, NCPATH);
-  return n > 0 && n < NCPATH;
-#elif defined(__APPLE__)
-  char b[NCPATH];
-  uint32_t n = sizeof b;
-  return _NSGetExecutablePath(b, &n) == 0 && realpath(b, p) != NULL;
-#else
-  ssize_t n = readlink("/proc/self/exe", p, NCPATH - 1);
-  if (n <= 0)
-    return 0;
-  p[n] = '\0';
-  return 1;
-#endif
+  return ncexe(p, NCPATH);
 }
 
 #ifdef _WIN32
