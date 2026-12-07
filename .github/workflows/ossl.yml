@@ -116,8 +116,10 @@ jobs:
           cmake --build build -j4 --target tlcli tlget pxy hget noqtis
       - name: test
         run: |
-          OPENSSL="$RUNNER_TEMP/lssl/bin/openssl" NQPXY=build/pxy NQHGET=build/hget \
-            sh tests/tls/srv.sh build/tlcli build/tlget on build/bin/noqtis | tee srv.log
+          # full paths: srv.sh runs the tools from other directories
+          b=$PWD/build
+          OPENSSL="$RUNNER_TEMP/lssl/bin/openssl" NQPXY=$b/pxy NQHGET=$b/hget \
+            sh tests/tls/srv.sh $b/tlcli $b/tlget on $b/bin/noqtis | tee srv.log
           grep -q "the peer is LibreSSL $LV" srv.log
           grep -q ", 0 failed," srv.log
 
