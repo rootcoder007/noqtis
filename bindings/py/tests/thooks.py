@@ -36,17 +36,15 @@ def test_progress_tmp_stop(tmp_path):
     assert st == []
     with noqtis.Hooks(stop=lambda: False):
         assert noqtis.check(d, pk).ok
-    with pytest.raises(noqtis.StopError):
-        with noqtis.Hooks(stop=lambda: True):
-            noqtis.check(d, pk)
+    with pytest.raises(noqtis.StopError), noqtis.Hooks(stop=lambda: True):
+        noqtis.check(d, pk)
     (d / "noqtis.json").unlink()
     (d / "noqtis.sig").unlink()
-    with pytest.raises(noqtis.StopError):
-        with noqtis.Hooks(stop=lambda: 1):
-            noqtis.seal(d, sk, pk)
+    with pytest.raises(noqtis.StopError), noqtis.Hooks(stop=lambda: 1):
+        noqtis.seal(d, sk, pk)
     assert not (d / "noqtis.sig").exists()
     # the stages of an SLH-DSA signature
-    spk, ssk = sign.keygen("SLH-DSA-SHA2-128f")
+    _spk, ssk = sign.keygen("SLH-DSA-SHA2-128f")
     st.clear()
     with noqtis.Hooks(progress=lambda s, a, b: st.append(s)):
         sign.sign("SLH-DSA-SHA2-128f", ssk, b"m")
@@ -65,31 +63,27 @@ def test_a_hook_that_raises(tmp_path):
     d = capsule(tmp_path)
     pk, sk = sign.keygen("ML-DSA-65")
     for kw in ({"progress": boom}, {"stop": boom}):
-        with pytest.raises(noqtis.StopError) as e:
-            with noqtis.Hooks(**kw):
-                noqtis.seal(d, sk, pk)
+        with pytest.raises(noqtis.StopError) as e, noqtis.Hooks(**kw):
+            noqtis.seal(d, sk, pk)
         assert isinstance(e.value.__cause__, Boom)
         assert not (d / "noqtis.sig").exists()
     # the temporary files come after the hashing: the seal is made, and
     # the exception raised when the block ends
-    with pytest.raises(Boom):
-        with noqtis.Hooks(tmp=boom):
-            noqtis.seal(d, sk, pk)
+    with pytest.raises(Boom), noqtis.Hooks(tmp=boom):
+        noqtis.seal(d, sk, pk)
     assert noqtis.check(d, pk).ok
 
     class Bad:
         def __bool__(self):
             raise Boom("bool")
 
-    with pytest.raises(noqtis.StopError) as e:
-        with noqtis.Hooks(stop=Bad):
-            noqtis.check(d, pk)
+    with pytest.raises(noqtis.StopError) as e, noqtis.Hooks(stop=Bad):
+        noqtis.check(d, pk)
     assert isinstance(e.value.__cause__, Boom)
     # a cause already there is kept
-    with pytest.raises(ValueError) as e:
-        with noqtis.Hooks(tmp=boom):
-            noqtis.seal(d, sk, pk)
-            raise ValueError("x") from KeyError("k")
+    with pytest.raises(ValueError) as e, noqtis.Hooks(tmp=boom):
+        noqtis.seal(d, sk, pk)
+        raise ValueError("x") from KeyError("k")
     assert isinstance(e.value.__cause__, KeyError)
     with pytest.raises(TypeError):
         noqtis.Hooks(progress=1)
@@ -108,13 +102,11 @@ def test_rng(tmp_path):
     with noqtis.Hooks(rng=fixed):
         assert sign.keygen("ML-DSA-65") == a
     assert noqtis.rand(16) != noqtis.rand(16)
-    with pytest.raises(noqtis.RandError) as e:
-        with noqtis.Hooks(rng=lambda n: b"x"):
-            noqtis.rand(4)
+    with pytest.raises(noqtis.RandError) as e, noqtis.Hooks(rng=lambda n: b"x"):
+        noqtis.rand(4)
     assert isinstance(e.value.__cause__, ValueError)
-    with pytest.raises(noqtis.RandError) as e:
-        with noqtis.Hooks(rng=boom):
-            noqtis.rand(4)
+    with pytest.raises(noqtis.RandError) as e, noqtis.Hooks(rng=boom):
+        noqtis.rand(4)
     assert isinstance(e.value.__cause__, Boom)
     # nested blocks set the outer hooks back
     with noqtis.Hooks(rng=fixed):

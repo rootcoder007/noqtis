@@ -14,7 +14,8 @@ encrypted messages. Keys and messages are binary packets;
 b'hello'
 """
 import time
-from typing import Iterable, NamedTuple, Optional, Tuple
+from collections.abc import Iterable
+from typing import NamedTuple, Optional
 
 from . import _noqtis as _c
 from ._alg import Bytes, buf, opt
@@ -91,7 +92,7 @@ def _pw(x: "Optional[Bytes | str]", what: str) -> Optional[bytes]:
 def generate(userid: str, alg: int = MLDSA65,
              encalg: Optional[int] = MLKEM768, *,
              passphrase: "Optional[Bytes | str]" = None,
-             created: Optional[int] = None) -> Tuple[bytes, bytes]:
+             created: Optional[int] = None) -> tuple[bytes, bytes]:
     """(secret key, certificate) of a new version 6 OpenPGP key: a
     primary key of ``alg`` that certifies and signs, the user ID (by
     convention "Name <address>"), and an encryption subkey of
@@ -163,6 +164,6 @@ def armor(kind: int, data: Bytes) -> str:
     return _c.pgparm(int(kind), buf(data, "data")).decode("ascii")
 
 
-def dearmor(text: "Bytes | str") -> Tuple[int, bytes]:
+def dearmor(text: "Bytes | str") -> tuple[int, bytes]:
     """(kind, packets) of one OpenPGP armor."""
     return _c.pgpdearm(_in(text, "text"))

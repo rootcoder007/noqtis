@@ -15,28 +15,40 @@ import datetime
 import json
 import os
 import time
-from typing import Any, Iterable, Iterator, List, Mapping, NamedTuple, Optional, Tuple, Union
+from collections.abc import Iterable, Iterator, Mapping
+from types import TracebackType
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    NamedTuple,
+    Optional,
+    Union,
+)
 
 from . import _noqtis as _c
-from . import _upd
-from . import dsse, kem, keyfile, mail, pgp, sign, store, token, web
+from . import _upd, dsse, kem, keyfile, mail, pgp, sign, store, token, web
 from ._alg import HASHES, KEMS, SIGS, Alg, AlgLike, Bytes, buf, find, hid, isshake, path
 from ._err import (
     ArgError,
     BufError,
     DecodeError,
+    FaultError,
     FileError,
     LimitError,
     MemError,
     NoqtisError,
     RandError,
-    StateError,
-    FaultError,
     SelfTestError,
+    StateError,
     StopError,
     UnsupportedError,
     VerifyError,
 )
+
+# typing.Self is new in Python 3.11; older ones need typing_extensions,
+# and only to type-check: noqtis needs nothing beyond the standard library
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 #: the version of the bundled library, which is the package's version
 __version__: str = _c.version()
@@ -45,25 +57,25 @@ __version__: str = _c.version()
 _upd.notify(__version__)
 
 __all__ = [
+    "KT",
     "Alg",
     "ArgError",
     "BufError",
     "Card",
     "DecodeError",
+    "FaultError",
     "File",
     "FileError",
     "Hasher",
     "Hooks",
-    "KT",
     "LimitError",
     "MemError",
     "NoqtisError",
     "RandError",
     "Report",
     "Row",
-    "StateError",
-    "FaultError",
     "SelfTestError",
+    "StateError",
     "StopError",
     "UnsupportedError",
     "VerifyError",
@@ -71,15 +83,8 @@ __all__ = [
     "algs",
     "argon2id",
     "blake2b",
-    "kt128",
-    "pbkdf2",
-    "kt256",
-    "chacha20",
-    "sivenc",
-    "sivdec",
-    "gsivenc",
-    "gsivdec",
     "capid",
+    "chacha20",
     "chain",
     "check",
     "checkpack",
@@ -87,7 +92,10 @@ __all__ = [
     "dsse",
     "ersput",
     "ersreq",
+    "expire",
     "files",
+    "gsivdec",
+    "gsivenc",
     "hash",
     "hashes",
     "hmac",
@@ -96,9 +104,11 @@ __all__ = [
     "inspect",
     "kem",
     "keyfile",
+    "kt128",
+    "kt256",
     "mail",
-    "expire",
     "pack",
+    "pbkdf2",
     "pgp",
     "prove",
     "rand",
@@ -108,12 +118,14 @@ __all__ = [
     "sealwhy",
     "selftest",
     "sign",
+    "sivdec",
+    "sivenc",
     "store",
     "token",
-    "web",
     "tsput",
     "tsreq",
     "unpack",
+    "web",
 ]
 
 
@@ -124,7 +136,7 @@ def selftest() -> None:
     _c.selftest()
 
 
-def algs(kind: Optional[str] = None) -> List[Alg]:
+def algs(kind: Optional[str] = None) -> list[Alg]:
     """Every algorithm with its sizes; ``kind`` 'sign' or 'kem' filters."""
     if kind not in (None, "sign", "kem"):
         raise ArgError(-1, "kind: None, 'sign' or 'kem'")
@@ -132,7 +144,7 @@ def algs(kind: Optional[str] = None) -> List[Alg]:
     return [a for a in out if kind is None or a.kind == kind]
 
 
-def hashes() -> List[str]:
+def hashes() -> list[str]:
     """The hash names ``hash``, ``hmac`` and ``prehash=`` take."""
     return list(HASHES)
 
@@ -146,7 +158,7 @@ def hash(alg: str, data: Bytes, n: Optional[int] = None) -> bytes:
     d = _c.hlen(i)
     if n is not None:
         if not isshake(i):
-            raise ArgError(-1, "%s has a fixed length; n is for SHAKE" % alg)
+            raise ArgError(-1, f"{alg} has a fixed length; n is for SHAKE")
         if not isinstance(n, int) or n < 0:
             raise ArgError(-1, "n: a length in bytes")
         d = n
@@ -174,11 +186,11 @@ class Report:
     nothing of the other files: the capsule passed as a whole only when
     ``ok and not partial``."""
 
-    __slots__ = ("rows", "code")
+    __slots__ = ("code", "rows")
 
     def __init__(self, code: int, rows: Iterable[Row]) -> None:
         self.code = code
-        self.rows: List[Row] = list(rows)
+        self.rows: list[Row] = list(rows)
 
     @property
     def ok(self) -> bool:
@@ -191,7 +203,7 @@ class Report:
         return any(r.check == "partial" for r in self.rows)
 
     @property
-    def failed(self) -> List[Row]:
+    def failed(self) -> list[Row]:
         """The rows that did not pass."""
         return [r for r in self.rows if not r.ok]
 
@@ -205,12 +217,12 @@ class Report:
         return len(self.rows)
 
     def __repr__(self) -> str:
-        return "<noqtis.Report ok=%s partial=%s rows=%d failed=%d>" % (
-            self.ok, self.partial, len(self.rows), len(self.failed))
+        return (f"<noqtis.Report ok={self.ok} partial={self.partial} "
+                f"rows={len(self.rows)} failed={len(self.failed)}>")
 
     def __str__(self) -> str:
-        return "\n".join("%-4s %s: %s" % ("ok" if r.ok else "FAIL", r.check,
-                                         r.detail) for r in self.rows)
+        return "\n".join(f"{'ok' if r.ok else 'FAIL':<4} {r.check}: {r.detail}"
+                         for r in self.rows)
 
 
 PathLike = Any  # str, bytes or os.PathLike
@@ -242,12 +254,12 @@ def _cstr(s: Union[str, bytes], what: str) -> bytes:
     """A path or name as the NUL-terminated UTF-8 the library takes."""
     b = s.encode("utf-8") if isinstance(s, str) else buf(s, what)
     if b"\0" in b:
-        raise ArgError(-1, "%s: no NUL character" % what)
+        raise ArgError(-1, f"{what}: no NUL character")
     return b
 
 
-def _strs(x: Union[None, str, bytes, Iterable[Union[str, bytes]]],
-          what: str) -> Tuple[bytes, ...]:
+def _strs(x: Union[str, bytes, Iterable[Union[str, bytes]], None],
+          what: str) -> tuple[bytes, ...]:
     if x is None:
         return ()
     if isinstance(x, (str, bytes)):
@@ -255,15 +267,15 @@ def _strs(x: Union[None, str, bytes, Iterable[Union[str, bytes]]],
     return tuple(_cstr(s, what) for s in x)
 
 
-def _dirs(x: Union[None, PathLike, Iterable[PathLike]],
-          what: str) -> Tuple[bytes, ...]:
+def _dirs(x: Union[PathLike, Iterable[PathLike], None],
+          what: str) -> tuple[bytes, ...]:
     if x is None:
         return ()
     if isinstance(x, (str, bytes, os.PathLike)):
         x = [x]
     out = tuple(path(d) for d in x)
     if any(b"\0" in d for d in out):
-        raise ArgError(-1, "%s: no NUL character" % what)
+        raise ArgError(-1, f"{what}: no NUL character")
     return out
 
 
@@ -275,7 +287,7 @@ def _blob(x: Union[Bytes, PathLike], what: str) -> bytes:
         return f.read()
 
 
-def _inputs(inputs: Iterable[Any]) -> Tuple[Tuple[bytes, bytes], ...]:
+def _inputs(inputs: Iterable[Any]) -> tuple[tuple[bytes, bytes], ...]:
     out = []
     for x in inputs:
         if isinstance(x, tuple):
@@ -299,7 +311,7 @@ def _inputs(inputs: Iterable[Any]) -> Tuple[Tuple[bytes, bytes], ...]:
     return tuple(out)
 
 
-def _meta(meta: Union[None, str, Mapping[str, Any]]) -> Optional[str]:
+def _meta(meta: Union[str, Mapping[str, Any], None]) -> Optional[str]:
     # the meta of a seal as JSON text, or None
     if meta is None or isinstance(meta, str):
         return meta
@@ -319,7 +331,7 @@ def _fmt(format: Optional[int], inputs: Optional[Iterable[Any]]) -> int:
 
 
 def seal(dir: PathLike, sk: Bytes, pk: Bytes,
-         meta: Union[None, str, Mapping[str, Any]] = None,
+         meta: Union[str, Mapping[str, Any], None] = None,
          alg: Optional[AlgLike] = None, format: Optional[int] = None,
          inputs: Optional[Iterable[Any]] = None,
          salt_key: Optional[Bytes] = None, env: bool = False,
@@ -377,10 +389,10 @@ def capid(dir: PathLike) -> bytes:
 
 def check(dir: Optional[PathLike] = None, pk: Optional[Bytes] = None,
           anchors: Optional[Iterable[Bytes]] = None,
-          only: Union[None, str, Iterable[str]] = None,
-          lineage: Union[None, PathLike, Iterable[PathLike]] = None,
+          only: Union[str, Iterable[str], None] = None,
+          lineage: Union[PathLike, Iterable[PathLike], None] = None,
           keys: Optional[Iterable[Union[Bytes, PathLike]]] = None,
-          proof: Union[None, Bytes, PathLike] = None) -> Report:
+          proof: Union[Bytes, PathLike, None] = None) -> Report:
     """Checks ``dir`` against its seal. With ``pk`` the seal must be by
     that key; without, the key in the seal is trusted (a row says so).
     ``anchors`` are DER TSA certificates (at most 32): the seal must then
@@ -439,7 +451,7 @@ class File(NamedTuple):
     sha256: str
 
 
-def files(dir: PathLike) -> List[File]:
+def files(dir: PathLike) -> list[File]:
     """The files the capsule's manifest lists, in manifest order, read
     without checking anything (``check`` does that)."""
     code, rows = _c.files(path(dir))
@@ -455,7 +467,7 @@ def files(dir: PathLike) -> List[File]:
     return out
 
 
-def _at(at: Union[None, int, float, datetime.datetime]) -> int:
+def _at(at: Union[float, datetime.datetime, None]) -> int:
     if at is None:
         return int(time.time())
     if isinstance(at, datetime.datetime):
@@ -474,7 +486,7 @@ def _reason(reason: Optional[str]) -> Optional[str]:
 
 
 def rotate(sk: Bytes, pk: Bytes, nsk: Bytes, npk: Bytes,
-           at: Union[None, int, float, datetime.datetime] = None,
+           at: Union[float, datetime.datetime, None] = None,
            reason: Optional[str] = None, alg: Optional[AlgLike] = None,
            nalg: Optional[AlgLike] = None) -> bytes:
     """A key statement (noqtis-keys-1, JSON) that the key pair (sk, pk)
@@ -491,7 +503,7 @@ def rotate(sk: Bytes, pk: Bytes, nsk: Bytes, npk: Bytes,
 
 
 def revoke(sk: Bytes, pk: Bytes,
-           at: Union[None, int, float, datetime.datetime] = None,
+           at: Union[float, datetime.datetime, None] = None,
            reason: Optional[str] = None,
            alg: Optional[AlgLike] = None) -> bytes:
     """A key statement (noqtis-keys-1, JSON) that the key pair (sk, pk)
@@ -502,7 +514,7 @@ def revoke(sk: Bytes, pk: Bytes,
 
 
 def expire(sk: Bytes, pk: Bytes,
-           at: Union[int, float, datetime.datetime],
+           at: Union[float, datetime.datetime],
            reason: Optional[str] = None,
            alg: Optional[AlgLike] = None) -> bytes:
     """A key statement (noqtis-keys-1, JSON) that the key pair (sk, pk)
@@ -544,7 +556,7 @@ def _field(v: Optional[str], what: str) -> Optional[str]:
 def idcard(sk: Bytes, pk: Bytes, name: str, orcid: Optional[str] = None,
            email: Optional[str] = None, url: Optional[str] = None,
            affil: Optional[str] = None,
-           at: Union[None, int, float, datetime.datetime] = None,
+           at: Union[float, datetime.datetime, None] = None,
            alg: Optional[AlgLike] = None) -> bytes:
     """An identity card (noqtis-idcard-1, JSON): the public key ``pk``
     with ``name`` and, when given, an ORCID iD (its check digit verified;
@@ -871,11 +883,13 @@ class Hooks:
                 raise TypeError("a hook must be callable or None")
         self._old = (None, None, None, None)
 
-    def __enter__(self) -> "Hooks":
+    def __enter__(self) -> "Self":
         self._old = _c.hooks(self._fns)
         return self
 
-    def __exit__(self, t: Any, v: Any, tb: Any) -> bool:
+    def __exit__(self, t: Optional[type[BaseException]],
+                 v: Optional[BaseException],
+                 tb: Optional[TracebackType]) -> bool:
         e = _c.hkexc()
         _c.hooks(self._old)
         if e is not None:
@@ -899,7 +913,7 @@ def inspect(dir: PathLike) -> Report:
 WHY = {1: "link", 2: "odd", 3: "name", 4: "case", 5: "key"}
 
 
-def sealwhy(dir: PathLike) -> Optional[Tuple[str, str]]:
+def sealwhy(dir: PathLike) -> Optional[tuple[str, str]]:
     """Why ``seal`` refused ``dir`` (ArgError): the first thing in it a
     capsule cannot hold, as (what, path): "link", "odd" (not a file or
     folder), "name", "case" (a path equal to another but for case) or
@@ -942,7 +956,7 @@ def ersreq(dir: PathLike, hash: Optional[str] = None,
 
 def ersput(dir: PathLike, reply: Bytes, hash: Optional[str] = None,
            nonce: Optional[Bytes] = None,
-           anchors: Optional[Iterable[Bytes]] = None) -> Tuple[int, str]:
+           anchors: Optional[Iterable[Bytes]] = None) -> tuple[int, str]:
     """Adds the reply to ``ersreq`` to the evidence record (noqtis.ers),
     once it and the record check: (its time, "new", "timestamp" or
     "hash-tree", the kind of renewal)."""
@@ -985,7 +999,7 @@ def checkpack(file: PathLike, pk: Optional[Bytes] = None,
 
 def chain(dirs: Iterable[PathLike], pk: Optional[Bytes] = None,
           anchors: Optional[Iterable[Bytes]] = None
-          ) -> Tuple[Report, Optional[bytes]]:
+          ) -> tuple[Report, Optional[bytes]]:
     """Checks an append-only chain of capsules, oldest first (each sealed
     in format 3 or 2 with the one before as its only input, all by the
     first one's key): the report ("link", "key" and "head" rows) and the

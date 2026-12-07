@@ -74,3 +74,11 @@ musllinux-aarch64-image = "musllinux_1_2"
 [tool.cibuildwheel.macos]
 # getentropy, arc4random_buf and O_NOFOLLOW as the library uses them
 environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }
+
+[tool.ruff]
+# the oldest Python the package supports (requires-python above): ruff
+# then suggests nothing that breaks it
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PYI", "BLE", "PIE", "C4"]

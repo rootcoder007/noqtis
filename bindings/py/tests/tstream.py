@@ -52,10 +52,10 @@ def test_rnd_and_hedged():
 
 
 def test_failures():
-    pk, sk = sign.keygen("SLH-DSA-SHA2-128f")
+    _pk, sk = sign.keygen("SLH-DSA-SHA2-128f")
     with pytest.raises(noqtis.UnsupportedError):
         sign.Signer("SLH-DSA-SHA2-128f", sk)  # pure SLH-DSA reads twice
-    pk, sk = sign.keygen("ML-DSA-44")
+    _pk, sk = sign.keygen("ML-DSA-44")
     s = sign.Signer("ML-DSA-44", sk)
     s.finish()
     with pytest.raises(noqtis.StateError):

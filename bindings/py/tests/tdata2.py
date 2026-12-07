@@ -8,7 +8,7 @@ import os
 import shutil
 
 import pytest
-from conftest import GOLD, REPO
+from conftest import REPO
 
 import noqtis
 from noqtis import data, sign
@@ -181,9 +181,9 @@ def test_chain(tmp_path):
     pk, sk = sign.keygen("ML-DSA-44")
     dirs = []
     for i in range(3):
-        d = tmp_path / ("l%d" % i)
+        d = tmp_path / f"l{i}"
         d.mkdir()
-        (d / "log.txt").write_text("entry %d\n" % i)
+        (d / "log.txt").write_text(f"entry {i}\n")
         if dirs:
             noqtis.seal(d, sk, pk, inputs=[dirs[-1]])
         else:

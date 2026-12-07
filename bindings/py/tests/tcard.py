@@ -71,7 +71,7 @@ def test_refusals(key):
         noqtis.idcard(sk, pk, b"A", at=T0)
     with pytest.raises(TypeError):
         noqtis.idcard(sk, pk, "A", orcid=1, at=T0)
-    pk2, sk2 = sign.keygen("ML-DSA-44")
+    _pk2, sk2 = sign.keygen("ML-DSA-44")
     with pytest.raises(noqtis.ArgError):
         noqtis.idcard(sk2, pk, "A", at=T0)  # not a pair
     pe, se = sign.keygen("Ed25519")

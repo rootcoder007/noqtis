@@ -19,7 +19,7 @@ import re
 import sys
 import threading
 import time
-from typing import Callable, Optional
+from typing import Callable
 
 HOST = "github.com"
 PATH = "/rootcoder007/noqtis/releases/latest"
@@ -28,13 +28,13 @@ _TAG = re.compile(r"/releases/tag/v([0-9]+(?:\.[0-9]+)*)\s*$")
 _VER = re.compile(r"[0-9]+(?:\.[0-9]+)*$")
 
 
-def parse(location: Optional[str]) -> Optional[str]:
+def parse(location: str | None) -> str | None:
     """The version in the Location header of the answer, or None."""
     m = _TAG.search(location or "")
     return m.group(1) if m else None
 
 
-def latest(timeout: float = 2.0) -> Optional[str]:
+def latest(timeout: float = 2.0) -> str | None:
     """The version of the latest release, or None when it cannot be had."""
     import http.client
 
@@ -45,7 +45,7 @@ def latest(timeout: float = 2.0) -> Optional[str]:
             return parse(c.getresponse().getheader("Location"))
         finally:
             c.close()
-    except Exception:  # no network, no TLS, another answer: no notice
+    except Exception:  # noqa: BLE001 (no network, no TLS, any answer: no notice)
         return None
 
 
@@ -59,11 +59,12 @@ def cache() -> str:
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     else:
-        base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+        base = (os.environ.get("XDG_CACHE_HOME")
+                or os.path.join(os.path.expanduser("~"), ".cache"))
     return os.path.join(base, "noqtis", "update-py")
 
 
-def read(path: str) -> tuple[float, Optional[str]]:
+def read(path: str) -> tuple[float, str | None]:
     """The time and the version kept in the file; (0, None) without one."""
     try:
         with open(path, encoding="ascii") as f:
@@ -73,7 +74,7 @@ def read(path: str) -> tuple[float, Optional[str]]:
         return 0.0, None
 
 
-def write(path: str, now: float, v: Optional[str]) -> None:
+def write(path: str, now: float, v: str | None) -> None:
     """Keep the answer; a place that cannot be written is left alone."""
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -86,11 +87,12 @@ def write(path: str, now: float, v: Optional[str]) -> None:
 def off(live: bool) -> bool:
     """Is the notice off: in a script, by NOQTIS_NO_UPDATE_CHECK, or by
     NOQTIS_UPDATE_CHECK set to 0, false, no or off."""
-    no = os.environ.get("NOQTIS_UPDATE_CHECK", "").lower() in ("0", "false", "no", "off")
+    no = os.environ.get("NOQTIS_UPDATE_CHECK", "").lower() in (
+        "0", "false", "no", "off")
     return not live or no or bool(os.environ.get("NOQTIS_NO_UPDATE_CHECK"))
 
 
-def message(cur: str, path: str, now: float, ask: Callable[[], None]) -> Optional[str]:
+def message(cur: str, path: str, now: float, ask: Callable[[], None]) -> str | None:
     """The text of the notice from the kept answer, or None; ``ask`` is
     called when that answer is older than a day."""
     t, v = read(path)
@@ -123,5 +125,5 @@ def notify(cur: str) -> None:
         m = message(cur, path, time.time(), ask)
         if m:
             print(m, file=sys.stderr)
-    except Exception:
+    except Exception:  # noqa: BLE001 (a notice must never break an import)
         pass

@@ -9,7 +9,7 @@ and the hybrids ML-DSA-44/65/87+Ed25519, which need both parts to verify.
 >>> sign.verify("ML-DSA-65", pk, b"data", sig)
 True
 """
-from typing import Optional, Tuple
+from typing import Optional
 
 from . import _noqtis as _c
 from ._alg import AlgLike, Bytes, buf, find, hid, opt
@@ -32,7 +32,7 @@ def _ph(prehash: Optional[str]) -> int:
     return 0 if prehash is None else hid(prehash)
 
 
-def keygen(alg: AlgLike, seed: Optional[Bytes] = None) -> Tuple[bytes, bytes]:
+def keygen(alg: AlgLike, seed: Optional[Bytes] = None) -> tuple[bytes, bytes]:
     """A new key pair (pk, sk). With ``seed`` (xi for ML-DSA, 32 bytes;
     SK.seed || SK.prf || PK.seed for SLH-DSA, 3n bytes; the 32-byte
     private key for Ed25519; xi || the Ed25519 key, 64 bytes, for a
@@ -68,8 +68,8 @@ def verify(alg: AlgLike, pk: Bytes, msg: Bytes, sig: Bytes, ctx: Bytes = b"",
     a = find(alg, "sign")
     p = buf(pk, "pk")
     if len(p) != a.pk:
-        raise DecodeError(-4, "%s public keys are %d bytes, not %d"
-                          % (a.name, a.pk, len(p)))
+        raise DecodeError(-4, f"{a.name} public keys are {a.pk} bytes, "
+                          f"not {len(p)}")
     rc = _c.vrfy(a.id, p, buf(msg, "msg"), buf(ctx, "ctx"), _ph(prehash),
                  buf(sig, "sig"))
     return rc == 0
@@ -146,7 +146,7 @@ class Signer:
     hybrids with ``prehash="SHA-512"``; the others raise
     UnsupportedError. One use: after ``finish`` it raises StateError."""
 
-    __slots__ = ("_a", "_k", "_c")
+    __slots__ = ("_a", "_c", "_k")
 
     def __init__(self, alg: AlgLike, sk: Bytes, ctx: Bytes = b"",
                  prehash: Optional[str] = None) -> None:
@@ -177,7 +177,7 @@ class Verifier:
     """``verify`` over a message given in pieces: ``update``/``write``,
     then ``finish(sig)``, True when it verifies. As ``Signer``."""
 
-    __slots__ = ("_k", "_c")
+    __slots__ = ("_c", "_k")
 
     def __init__(self, alg: AlgLike, pk: Bytes, ctx: Bytes = b"",
                  prehash: Optional[str] = None) -> None:

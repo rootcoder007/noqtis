@@ -16,8 +16,7 @@ pytestmark = pytest.mark.skipif(CLI is None, reason="no noqtis CLI built")
 
 def run(*a, ok=(0,)):
     p = subprocess.run([CLI] + [str(x) for x in a], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       check=False)
+                       capture_output=True, check=False)
     assert p.returncode in ok, p.stderr.decode(errors="replace")
     return p
 

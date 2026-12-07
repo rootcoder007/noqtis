@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """The exceptions: one class per NQE* code of noqtis.h, all NoqtisError."""
-from typing import Any, Dict, Tuple, Type
+from typing import Any
 
 
 class NoqtisError(Exception):
@@ -13,7 +13,7 @@ class NoqtisError(Exception):
         super().__init__(msg or self.__doc__ or "noqtis error")
         self.code = code or type(self).code
 
-    def __reduce__(self) -> Tuple[Any, Tuple[int, str]]:
+    def __reduce__(self) -> tuple[Any, tuple[int, str]]:
         return (type(self), (self.code, str(self)))
 
 
@@ -83,7 +83,7 @@ class StopError(NoqtisError):
     code = -13
 
 
-ERRS: Dict[int, Type[NoqtisError]] = {
+ERRS: dict[int, type[NoqtisError]] = {
     c.code: c for c in (ArgError, BufError, VerifyError, DecodeError,
                         RandError, MemError, FileError, UnsupportedError,
                         LimitError, StateError, FaultError, SelfTestError,

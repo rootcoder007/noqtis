@@ -2,7 +2,7 @@
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Algorithm tables and the argument helpers the modules share."""
 import os
-from typing import Dict, List, NamedTuple, Optional, Union
+from typing import NamedTuple, Optional, Union
 
 from . import _noqtis as _c
 from ._err import ERRS, NoqtisError, UnsupportedError
@@ -26,11 +26,11 @@ class Alg(NamedTuple):
     ss: Optional[int]
 
 
-SIGS: List[Alg] = [Alg(n, "sign", i, p, s, g, None, None)
+SIGS: list[Alg] = [Alg(n, "sign", i, p, s, g, None, None)
                    for i, n, p, s, g in _c.salgs()]
-KEMS: List[Alg] = [Alg(n, "kem", i, p, s, None, c, x)
+KEMS: list[Alg] = [Alg(n, "kem", i, p, s, None, c, x)
                    for i, n, p, s, c, x in _c.kalgs()]
-_BYNAME: Dict[str, Alg] = {a.name.lower(): a for a in SIGS + KEMS}
+_BYNAME: dict[str, Alg] = {a.name.lower(): a for a in SIGS + KEMS}
 
 AlgLike = Union[str, Alg]
 
@@ -44,10 +44,10 @@ def find(alg: AlgLike, kind: str) -> Alg:
     else:
         raise TypeError("alg: a name such as 'ML-DSA-65', or an Alg")
     if a is None:
-        raise UnsupportedError(-8, "unknown algorithm %r" % (alg,))
+        raise UnsupportedError(-8, f"unknown algorithm {alg!r}")
     if a.kind != kind:
         what = "signature" if kind == "sign" else "KEM"
-        raise UnsupportedError(-8, "%s is not a %s algorithm" % (a.name, what))
+        raise UnsupportedError(-8, f"{a.name} is not a {what} algorithm")
     return a
 
 
@@ -55,7 +55,7 @@ def find(alg: AlgLike, kind: str) -> Alg:
 _HNAMES = ["SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA-512/224",
            "SHA-512/256", "SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512",
            "SHAKE128", "SHAKE256"]
-HASHES: Dict[str, int] = {n: i + 1 for i, n in enumerate(_HNAMES)}
+HASHES: dict[str, int] = {n: i + 1 for i, n in enumerate(_HNAMES)}
 _HKEY = {n.replace("-", "").replace("/", "").replace("_", "").lower(): i
          for n, i in HASHES.items()}
 
@@ -68,7 +68,7 @@ def hid(name: str) -> int:
     k = name.replace("-", "").replace("/", "").replace("_", "").lower()
     i = _HKEY.get(k)
     if i is None:
-        raise UnsupportedError(-8, "unknown hash %r" % (name,))
+        raise UnsupportedError(-8, f"unknown hash {name!r}")
     return i
 
 
@@ -82,8 +82,7 @@ def buf(x: Bytes, what: str) -> bytes:
         return x
     if isinstance(x, (bytearray, memoryview)):
         return bytes(x)
-    raise TypeError("%s: bytes, bytearray or memoryview, not %s"
-                    % (what, type(x).__name__))
+    raise TypeError(f"{what}: bytes, bytearray or memoryview, not {type(x).__name__}")
 
 
 def opt(x: Optional[Bytes], what: str) -> Optional[bytes]:

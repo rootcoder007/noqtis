@@ -15,7 +15,7 @@ CLI = cli()
 KAT = kv("pwk/kat.txt")
 
 
-@pytest.mark.parametrize("v", KAT, ids=lambda v: "t%s" % v["t"])
+@pytest.mark.parametrize("v", KAT, ids=lambda v: "t{}".format(v["t"]))
 def test_kat_opens(v):
     b = bytes.fromhex
     assert keyfile.pwdec(b(v["pw"]), b(v["out"]), b(v["ad"])) == b(v["sk"])

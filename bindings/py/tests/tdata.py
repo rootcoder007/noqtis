@@ -6,11 +6,9 @@ import os
 import shutil
 
 import pytest
-
-from noqtis import data
-from noqtis import DecodeError, FileError
-
 from conftest import REPO
+
+from noqtis import DecodeError, FileError, data
 
 V = REPO / "tests" / "vectors" / "nqd"
 
@@ -76,12 +74,12 @@ def test_drift_matches_r(tmp_path):
     assert r.level == "fail"
     ex = dict(line.split() for line in
               (V / "drift" / "expect.txt").read_text().splitlines())
-    x = [row.stats for row in r.rows if row.stats and row.stats["name"] ==
-         "x"][0]
+    x = next(row.stats for row in r.rows if row.stats and row.stats["name"] ==
+         "x")
     assert abs(x["ksd"] - float(ex["ks.d"])) < 1e-14
     assert abs(x["ksp"] / float(ex["ks.p"]) - 1) < 1e-9
-    c = [row.stats for row in r.rows if row.stats and row.stats["name"] ==
-         "c"][0]
+    c = next(row.stats for row in r.rows if row.stats and row.stats["name"] ==
+         "c")
     assert abs(c["chisqp"] / float(ex["chi.p"]) - 1) < 1e-10
 
 

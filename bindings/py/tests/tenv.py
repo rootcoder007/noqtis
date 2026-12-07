@@ -70,7 +70,8 @@ def test_config():
 
 
 @pytest.mark.skipif(sys.platform == "win32",
-                    reason="on Windows the snapshot walks no /proc tree, so a changed sysctl is not seen")
+                    reason="on Windows the snapshot walks no /proc tree, "
+                           "so a changed sysctl is not seen")
 def test_diff_and_like(m, monkeypatch):
     monkeypatch.setenv("NQPYENV", "a")
     a = env.snapshot({"env_keys": ["NQPYENV"]}, root=m)

@@ -9,7 +9,7 @@ X25519 / X448 + FrodoKEM hybrids.
 >>> kem.decap("ML-KEM-768", sk, ct) == ss
 True
 """
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 from . import _noqtis as _c
 from ._alg import SIGS, AlgLike, Bytes, buf, find, opt
@@ -18,7 +18,7 @@ __all__ = ["CHUNK", "Boxer", "Unboxer", "box", "box_to", "decap", "encap",
            "keygen", "open", "seal", "unbox", "unbox_from"]
 
 
-def keygen(alg: AlgLike, seed: Optional[Bytes] = None) -> Tuple[bytes, bytes]:
+def keygen(alg: AlgLike, seed: Optional[Bytes] = None) -> tuple[bytes, bytes]:
     """A new key pair (pk, sk); with ``seed`` (d || z for ML-KEM,
     s || seedSE || z for FrodoKEM, the secret key itself for the hybrids)
     the standard's deterministic one."""
@@ -27,7 +27,7 @@ def keygen(alg: AlgLike, seed: Optional[Bytes] = None) -> Tuple[bytes, bytes]:
 
 
 def encap(alg: AlgLike, pk: Bytes,
-          seed: Optional[Bytes] = None) -> Tuple[bytes, bytes]:
+          seed: Optional[Bytes] = None) -> tuple[bytes, bytes]:
     """(ciphertext, shared secret) for ``pk``; ``seed`` (m for ML-KEM)
     makes it deterministic, for test vectors."""
     a = find(alg, "kem")
@@ -70,7 +70,7 @@ class Boxer:
     each full chunk of ``chunk`` bytes and ``final`` for the last (0 to
     ``chunk`` bytes; a stream that ends on a full chunk ends with it)."""
 
-    __slots__ = ("_c", "header", "chunk")
+    __slots__ = ("_c", "chunk", "header")
 
     def __init__(self, alg: AlgLike, pk: Bytes, ctx: Bytes = b"",
                  chunk: int = CHUNK) -> None:

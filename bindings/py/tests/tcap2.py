@@ -15,7 +15,7 @@ T0 = 1700000000
 def mk(d, n=3):
     (d / "sub").mkdir(parents=True)
     for i in range(n):
-        (d / ("f%d.csv" % i)).write_bytes(b"a,b\n%d,2\n" % i)
+        (d / f"f{i}.csv").write_bytes(b"a,b\n%d,2\n" % i)
     (d / "sub" / "y.bin").write_bytes(bytes(range(256)))
     return d
 

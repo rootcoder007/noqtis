@@ -20,8 +20,7 @@ def runs(c):
     # container, say) does not count
     try:
         p = subprocess.run([c, "version"], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           timeout=30, check=False)
+                           capture_output=True, timeout=30, check=False)
     except (OSError, subprocess.SubprocessError):
         return False
     return p.returncode == 0

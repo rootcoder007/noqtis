@@ -17,8 +17,7 @@ CLI = cli()
 
 def run(*a):
     p = subprocess.run([CLI] + [str(x) for x in a], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       check=False)
+                       capture_output=True, check=False)
     assert p.returncode == 0, p.stderr.decode(errors="replace")
 
 
@@ -160,16 +159,16 @@ def test_version_2_container(alg):
         noqtis.sign.sign(alg, bytes(y), b"m")
     # the key file: version 2, read back as X; version 1 still read as S
     t = keyfile.encode(alg, "sec", sk)
-    assert t.startswith("noqtis-key-2 %s sec\n" % alg)
+    assert t.startswith(f"noqtis-key-2 {alg} sec\n")
     assert keyfile.decode(t).key == x
     assert keyfile.encode(alg, "sec", x) == t
     b = base64.b64encode(sk).decode("ascii")
-    v1 = "noqtis-key-1 %s sec\n" % alg + "".join(
+    v1 = f"noqtis-key-1 {alg} sec\n" + "".join(
         b[i:i + 64] + "\n" for i in range(0, len(b), 64))
     assert keyfile.decode(v1).key == sk
     # a damaged version 2 file: refused when read
     b = base64.b64encode(bytes(y)).decode("ascii")
-    bad = "noqtis-key-2 %s sec\n" % alg + "".join(
+    bad = f"noqtis-key-2 {alg} sec\n" + "".join(
         b[i:i + 64] + "\n" for i in range(0, len(b), 64))
     with pytest.raises(noqtis.DecodeError, match="integrity value"):
         keyfile.decode(bad)

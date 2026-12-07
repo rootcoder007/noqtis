@@ -16,7 +16,8 @@ and ``request`` covers HTTPS.
 >>> r.status, r.tls[0]                             # doctest: +SKIP
 (200, 772)
 """
-from typing import Iterable, List, NamedTuple, Optional, Tuple, Union
+from collections.abc import Iterable
+from typing import NamedTuple, Optional, Union
 
 from . import _noqtis as _c
 from ._alg import Bytes, buf
@@ -38,7 +39,7 @@ class Response(NamedTuple):
     head: bytes
     body: bytes
     url: str
-    tls: Tuple[int, int, int, bool]
+    tls: tuple[int, int, int, bool]
 
     def header(self, name: str) -> Optional[str]:
         """The first value of the header ``name`` (any case), or None."""
@@ -55,16 +56,16 @@ class Response(NamedTuple):
         return 200 <= self.status < 300
 
 
-Headers = Union[None, Iterable[Tuple[str, str]], "dict[str, str]"]
+Headers = Union[None, Iterable[tuple[str, str]], "dict[str, str]"]
 
 
 def _hdr(headers: Headers) -> Optional[bytes]:
     if headers is None:
         return None
     items = headers.items() if isinstance(headers, dict) else headers
-    out: List[bytes] = []
+    out: list[bytes] = []
     for k, v in items:
-        line = "%s: %s\r\n" % (k, v)
+        line = f"{k}: {v}\r\n"
         out.append(line.encode("latin-1"))
     return b"".join(out) or None
 

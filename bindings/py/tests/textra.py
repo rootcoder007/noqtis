@@ -129,7 +129,7 @@ def test_pgp():
 
 
 def test_pgp_sign_only():
-    sec, cert = pgp.generate("Sig <sig@example.org>", pgp.ED25519, None)
+    _sec, cert = pgp.generate("Sig <sig@example.org>", pgp.ED25519, None)
     assert pgp.info(cert).encalg == 0
     assert pgp.info(cert).encfingerprint is None
     with pytest.raises(noqtis.ArgError):
@@ -235,9 +235,8 @@ def test_token(tmp_path):
         with pytest.raises(TypeError):
             t.seal(k, z, meta=1)
         # a session with no login cannot sign
-        with Token(mod) as t2:
-            with pytest.raises(noqtis.NoqtisError):
-                t2.seal(k, z)
+        with Token(mod) as t2, pytest.raises(noqtis.NoqtisError):
+            t2.seal(k, z)
         assert len(t.keys()) >= 2
     with pytest.raises(noqtis.StateError):
         t.tokens()  # closed

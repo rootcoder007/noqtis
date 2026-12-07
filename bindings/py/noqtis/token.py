@@ -12,10 +12,17 @@ version 3.2.
 ...     sig = t.sign(k, b"a release")
 """
 import os
-from typing import Any, Iterable, List, Mapping, NamedTuple, Optional, Union
+from collections.abc import Iterable, Mapping
+from typing import TYPE_CHECKING, Any, NamedTuple, Optional, Union
 
 from . import _noqtis as _c
 from ._alg import KEMS, SIGS, AlgLike, Bytes, buf, find, opt, path
+from ._err import UnsupportedError
+
+# typing.Self is new in Python 3.11; older ones need typing_extensions,
+# and only to type-check: noqtis needs nothing beyond the standard library
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 __all__ = ["Info", "Key", "Token"]
 
@@ -69,7 +76,7 @@ class Token:
         """Ends the session and unloads the module."""
         _c.p11close(self._h)
 
-    def __enter__(self) -> "Token":
+    def __enter__(self) -> "Self":
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -80,7 +87,7 @@ class Token:
         CKR number of the standard."""
         return _c.p11why(self._h)
 
-    def tokens(self) -> List[Info]:
+    def tokens(self) -> list[Info]:
         """The tokens present."""
         return [Info(s, la, ma, mo, se, bool(lo))
                 for s, la, ma, mo, se, lo in _c.p11toks(self._h)]
@@ -91,7 +98,7 @@ class Token:
         _c.p11login(self._h, int(slot),
                     None if pin is None else pin.encode())
 
-    def keys(self) -> List[Key]:
+    def keys(self) -> list[Key]:
         """The private keys of the token that noqtis can use. A token
         shows its private keys after the PIN."""
         return [_key(t) for t in _c.p11keys(self._h)]
@@ -120,7 +127,7 @@ class Token:
         return self._use(2, key, buf(ct, "ct"), None)
 
     def seal(self, key: Key, dir: Any,
-             meta: Union[None, str, Mapping[str, Any]] = None,
+             meta: Union[str, Mapping[str, Any], None] = None,
              format: Optional[int] = None,
              inputs: Optional[Iterable[Any]] = None) -> None:
         """Seals ``dir`` as noqtis.seal does (``meta``, ``format`` and
@@ -141,6 +148,6 @@ class Token:
         private key is marked never to leave it."""
         try:
             kem, a = 0, find(alg, "sign").id
-        except Exception:
+        except UnsupportedError:
             kem, a = 1, find(alg, "kem").id
         return _key(_c.p11gen(self._h, kem, a, label))

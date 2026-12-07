@@ -10,16 +10,18 @@ JSON (a dict or a str) and the library writes the record in canonical
 form, the same bytes the noqtis tool and every other binding write.
 
 >>> from noqtis import data
->>> data.add("results", ["data/a.csv"], url="https://example.org/a.csv")  # doctest: +SKIP
+>>> data.add("results", ["data/a.csv"],
+...          url="https://example.org/a.csv")  # doctest: +SKIP
 >>> data.check("results").ok  # doctest: +SKIP
 True
 """
+import contextlib
 import datetime
 import json
 import os
 import time
-from typing import (Any, Iterable, List, Mapping, NamedTuple, Optional, Tuple,
-                    Union)
+from collections.abc import Iterable, Mapping
+from typing import Any, NamedTuple, Optional, Union
 
 from . import _noqtis as _c
 from ._alg import path
@@ -27,12 +29,40 @@ from ._alg import path
 PathLike = Union[str, bytes, "os.PathLike[str]", "os.PathLike[bytes]"]
 Element = Union[str, Mapping[str, Any]]
 
-__all__ = ["DRow", "DReport", "load", "text", "add", "put", "delete",
-           "check", "schema", "schemacheck", "pin", "drift", "diff",
-           "addrs", "verify", "field", "request", "reply", "wayback",
-           "parse", "checkschema", "synth", "calibrate", "chunks", "piece",
-           "commitment", "commit", "reveal", "cite", "report", "packages",
-           "env"]
+__all__ = [
+    "DReport",
+    "DRow",
+    "add",
+    "addrs",
+    "calibrate",
+    "check",
+    "checkschema",
+    "chunks",
+    "cite",
+    "commit",
+    "commitment",
+    "delete",
+    "diff",
+    "drift",
+    "env",
+    "field",
+    "load",
+    "packages",
+    "parse",
+    "piece",
+    "pin",
+    "put",
+    "reply",
+    "report",
+    "request",
+    "reveal",
+    "schema",
+    "schemacheck",
+    "synth",
+    "text",
+    "verify",
+    "wayback",
+]
 
 
 class DRow(NamedTuple):
@@ -50,11 +80,11 @@ class DReport:
     library passed it as a whole; ``level`` is "ok", "warn" (a
     "drift.warn" row, none failed) or "fail"."""
 
-    __slots__ = ("rows", "code")
+    __slots__ = ("code", "rows")
 
     def __init__(self, code: int, rows: Iterable[DRow]) -> None:
         self.code = code
-        self.rows: List[DRow] = list(rows)
+        self.rows: list[DRow] = list(rows)
 
     @property
     def ok(self) -> bool:
@@ -72,7 +102,7 @@ class DReport:
             else "ok"
 
     def __repr__(self) -> str:
-        return "DReport(%s, %d rows)" % (self.level, len(self.rows))
+        return f"DReport({self.level}, {len(self.rows)} rows)"
 
 
 def _rep(out) -> DReport:
@@ -152,7 +182,7 @@ def check(dir: PathLike) -> DReport:
 
 def schema(dir: PathLike, files: Iterable[str], put: bool = False,
            delim: str = ",", header: bool = True,
-           ranges: bool = False) -> List[dict]:
+           ranges: bool = False) -> list[dict]:
     """The schema of each CSV file (its columns, the narrowest type of
     each, missing values, rows; with ranges, number and date ranges).
     With put, they are recorded in the data record too."""
@@ -208,7 +238,7 @@ def drift(dir: PathLike, files: Optional[Iterable[str]] = None,
     for i, f in enumerate(files):
         s = _c.dkey(d, "stats", f)
         if s is None:
-            raise ValueError("no summary of %s: pin one first" % f)
+            raise ValueError(f"no summary of {f}: pin one first")
         # a file of the capsule is opened inside it, never through a
         # link; a file of current is the caller's, opened by its path
         at = (None, path(cur[i])) if cur is not None else (d, f.encode())
@@ -233,7 +263,7 @@ def diff(a: PathLike, b: PathLike) -> DReport:
 KINDS = {1: "url", 2: "portal", 3: "mirror", 4: "archived"}
 
 
-def addrs(dir: PathLike, file: str) -> List[Tuple[str, str]]:
+def addrs(dir: PathLike, file: str) -> list[tuple[str, str]]:
     """The addresses the source file can be fetched from, in the order to
     try them, each as (kind, address): "url", "portal" (the request to
     send; read its reply with reply()), "mirror", "archived" (a Wayback
@@ -260,7 +290,7 @@ def request(resolver: Element) -> str:
     return _c.drslv(_js(resolver))
 
 
-def reply(resolver: Element, body: bytes) -> Tuple[str, str]:
+def reply(resolver: Element, body: bytes) -> tuple[str, str]:
     """The file's address read from the portal's reply to request(), and
     for the Wayback Machine the copy's time ("" otherwise)."""
     return _c.drsp(_js(resolver), bytes(body))
@@ -301,7 +331,7 @@ def calibrate(dir: PathLike, file: str, files: Iterable[PathLike],
     d = path(dir)
     s = _c.dkey(d, "stats", file)
     if s is None:
-        raise ValueError("no summary of %s: pin one first" % file)
+        raise ValueError(f"no summary of {file}: pin one first")
     e = _c.dcal(s, tuple(path(f) for f in files), _dl(delim), not header)
     _c.dput(d, "stats", e)
     return json.loads(e)
@@ -335,7 +365,7 @@ def piece(dir: PathLike, file: str, piece: Optional[PathLike] = None,
     d = path(dir)
     e = _c.dkey(d, "chunks", file)
     if e is None:
-        raise ValueError("no chunk digests of %s: record them first" % file)
+        raise ValueError(f"no chunk digests of {file}: record them first")
     if piece is None:
         # the file of the capsule is opened inside it, never through a link
         return _rep(_c.dpieceat(e, d, file))
@@ -394,7 +424,7 @@ def report(dir: PathLike, fmt: str = "md", pk: Optional[bytes] = None) -> str:
     sealed = os.path.exists(os.path.join(d, "noqtis.sig"))
     rec = os.path.exists(os.path.join(d, "noqtis.data.json"))
     if not sealed and not rec:
-        raise ValueError("%s holds neither a seal nor a data record" % d)
+        raise ValueError(f"{d} holds neither a seal nor a data record")
     return _c.drpt(path(dir), None if pk is None else bytes(pk), f, sealed,
                    rec)
 
@@ -425,7 +455,7 @@ def _arch() -> str:
             "x86": "i686", "i386": "i686"}.get(m, m or "other")
 
 
-def packages() -> List[dict]:
+def packages() -> list[dict]:
     """The installed distributions, as the record's runtime packages:
     name, version and source ("pypi", or the URL a direct install names),
     sorted by name. Read from the installed metadata, no network."""
@@ -438,16 +468,14 @@ def packages() -> List[dict]:
         src = "pypi"
         u = d.read_text("direct_url.json")
         if u:
-            try:
+            with contextlib.suppress(ValueError):
                 src = json.loads(u).get("url") or src
-            except ValueError:
-                pass
         out[n] = {"name": n, "version": d.version or "", "source": src}
     return [out[k] for k in sorted(out)]
 
 
 def env(dir: PathLike, rng: Optional[str] = None,
-        seed: Union[None, int, str] = None,
+        seed: Union[int, str, None] = None,
         locks: Optional[Iterable[str]] = None,
         pkgs: Optional[Iterable[Mapping[str, str]]] = None) -> dict:
     """Records the environment in the record's "env", as ``noqtis env``
@@ -473,7 +501,7 @@ def env(dir: PathLike, rng: Optional[str] = None,
         fp = os.path.join(d, f)
         if not os.path.isfile(fp):
             if locks is not None:
-                raise ValueError("%s: not a file in %s" % (f, d))
+                raise ValueError(f"{f}: not a file in {d}")
             continue
         # opened from d, never through a link (nqdsha)
         lk.append({"path": f, "sha256": _c.dsha(path(d), f).hex()})

@@ -50,7 +50,7 @@ def vendor():
 def version():
     with open(os.path.join(VEN, "include", "noqtis.h"), encoding="utf-8") as f:
         h = f.read()
-    v = [re.search(r"#define NQV%s (\d+)" % k, h).group(1)
+    v = [re.search(rf"#define NQV{k} (\d+)", h).group(1)
          for k in ("MAJ", "MIN", "PAT")]
     return ".".join(v)
 

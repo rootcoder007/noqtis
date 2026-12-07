@@ -24,8 +24,8 @@ extensions = [
     "sphinx.ext.autosummary",
     "sphinx.ext.doctest",
     "sphinx.ext.mathjax",
-    "sphinx-mathjax-offline",   # MathJax copied into the output, no CDN
-    "myst_parser",              # NEWS.md, included as the changelog
+    "sphinx-mathjax-offline",  # MathJax copied into the output, no CDN
+    "myst_parser",  # NEWS.md, included as the changelog
 ]
 templates_path = ["_templates"]
 exclude_patterns = ["_build", "_gen"]
@@ -38,7 +38,7 @@ autodoc_typehints = "signature"
 autodoc_default_options = {"show-inheritance": True}
 
 html_theme = "alabaster"
-html_title = "noqtis %s for Python" % release
+html_title = f"noqtis {release} for Python"
 html_static_path = []
 html_show_sourcelink = False
 
@@ -52,21 +52,34 @@ linkcheck_anchors = False
 linkcheck_timeout = 20
 # a release that is not published yet has no page of its own, and the
 # advisory form answers only a signed-in user
-linkcheck_ignore = [r"https://github\.com/rootcoder007/noqtis/releases/.*",
-                    r"https://github\.com/rootcoder007/noqtis/security/advisories/new"]
+linkcheck_ignore = [
+    r"https://github\.com/rootcoder007/noqtis/releases/.*",
+    r"https://github\.com/rootcoder007/noqtis/security/advisories/new",
+]
 
 
 def _sizes():
     """The table of algorithms and sizes, from the installed module."""
-    rows = [".. list-table::", "   :header-rows: 1", "",
-            "   * - Algorithm", "     - Kind", "     - Public key",
-            "     - Secret key", "     - Signature or ciphertext",
-            "     - Shared secret"]
+    rows = [
+        ".. list-table::",
+        "   :header-rows: 1",
+        "",
+        "   * - Algorithm",
+        "     - Kind",
+        "     - Public key",
+        "     - Secret key",
+        "     - Signature or ciphertext",
+        "     - Shared secret",
+    ]
     for a in noqtis.algs():
-        rows += ["   * - %s" % a.name, "     - %s" % a.kind,
-                 "     - %d" % a.pk, "     - %d" % a.sk,
-                 "     - %d" % (a.sig if a.kind == "sign" else a.ct),
-                 "     - %s" % (a.ss if a.ss is not None else "--")]
+        rows += [
+            f"   * - {a.name}",
+            f"     - {a.kind}",
+            f"     - {a.pk}",
+            f"     - {a.sk}",
+            f"     - {a.sig if a.kind == 'sign' else a.ct}",
+            f"     - {a.ss if a.ss is not None else '--'}",
+        ]
     return "\n".join(rows) + "\n"
 
 
@@ -75,9 +88,16 @@ def _generate(app):
     os.makedirs(gen, exist_ok=True)
     with open(os.path.join(gen, "sizes.rst"), "w", encoding="utf-8") as f:
         f.write(_sizes())
-    subprocess.run([sys.executable, os.path.join(here, "cmap.py"), root,
-                    os.path.join(gen, "cmap.rst")], check=True,
-                   stdout=subprocess.DEVNULL)
+    subprocess.run(
+        [
+            sys.executable,
+            os.path.join(here, "cmap.py"),
+            root,
+            os.path.join(gen, "cmap.rst"),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
 
 
 def setup(app):

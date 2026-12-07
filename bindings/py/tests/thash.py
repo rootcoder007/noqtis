@@ -35,11 +35,11 @@ def test_hash(nq, py):
 
 @pytest.mark.parametrize("bits", [128, 256])
 def test_shake(bits):
-    f = getattr(hashlib, "shake_%d" % bits)
+    f = getattr(hashlib, f"shake_{bits}")
     for d in DATA:
-        assert noqtis.hash("SHAKE%d" % bits, d) == f(d).digest(bits // 4)
+        assert noqtis.hash(f"SHAKE{bits}", d) == f(d).digest(bits // 4)
         for n in (1, 17, 168, 500):
-            assert noqtis.hash("shake_%d" % bits, d, n) == f(d).digest(n)
+            assert noqtis.hash(f"shake_{bits}", d, n) == f(d).digest(n)
 
 
 @pytest.mark.parametrize("nq,py", sorted(NAMES.items()))

@@ -12,7 +12,8 @@ no environment variable is recorded unless the config's ``env_keys``
 names it, and files are only hashed. The format is noqtis-env(5)."""
 import json
 import os
-from typing import Any, Iterable, List, Mapping, Optional, Union
+from collections.abc import Iterable, Mapping
+from typing import Any, Optional, Union
 
 from . import _noqtis as _c
 from ._alg import path
@@ -40,8 +41,8 @@ def _flags(include: Iterable[str], skip: Iterable[str]) -> int:
             k = (k,)
         for n in k:
             if n not in t:
-                raise ValueError("%s: %r is not one of %s"
-                                 % (what, n, ", ".join(t)))
+                raise ValueError(
+                    f"{what}: {n!r} is not one of {', '.join(t)}")
             f |= t[n]
     return f
 
@@ -64,7 +65,7 @@ def _txt(s: Union[str, Mapping[str, Any]]) -> str:
     return s if isinstance(s, str) else json.dumps(dict(s))
 
 
-def check_config(config: Config) -> List[str]:
+def check_config(config: Config) -> list[str]:
     """Checks a config (a dict, or its JSON text) as ``snapshot`` reads
     it, and returns its warnings (an unknown key); raises DecodeError for
     one that is refused: a wrong type, a value twice, a path or a
@@ -106,7 +107,7 @@ def like(recorded: Union[str, Mapping[str, Any]],
 
 
 def diff(a: Union[str, Mapping[str, Any]],
-         b: Union[str, Mapping[str, Any]]) -> List[dict]:
+         b: Union[str, Mapping[str, Any]]) -> list[dict]:
     """What differs between snapshots ``a`` and ``b``: a list of
     ``{"section", "key", "was", "now"}``, ``was`` and ``now`` None where
     one side has nothing; [] when nothing differs."""

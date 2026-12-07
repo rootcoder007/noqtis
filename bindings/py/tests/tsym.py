@@ -16,12 +16,15 @@ def ptn(n):
 
 
 def test_kt_rfc9861():
-    assert noqtis.kt128(b"") == H("1ac2d450fc3b4205d19da7bfca1b37513c0803577ac7167f06fe2ce1f0ef39e5")
-    assert noqtis.kt128(ptn(17)) == H("6bf75fa2239198db4772e36478f8e19b0f371205f6a9a93a273f51df37122888")
+    assert noqtis.kt128(b"") == H(
+        "1ac2d450fc3b4205d19da7bfca1b37513c0803577ac7167f06fe2ce1f0ef39e5")
+    assert noqtis.kt128(ptn(17)) == H(
+        "6bf75fa2239198db4772e36478f8e19b0f371205f6a9a93a273f51df37122888")
     assert noqtis.kt128(b"\xff", custom=ptn(41)) == H(
         "d848c5068ced736f4462159b9867fd4c20b808acc3d5bc48e0b06ba0a3762ec4"
     )
-    assert noqtis.kt256(b"")[:32] == H("b23d2e9cea9f4904e02bec06817fc10ce38ce8e93ef4c89e6537076af8646404")
+    assert noqtis.kt256(b"")[:32] == H(
+        "b23d2e9cea9f4904e02bec06817fc10ce38ce8e93ef4c89e6537076af8646404")
     # a shorter output is the start of a longer one, and a tree agrees
     # with itself whatever the output length
     big = ptn(20000)
@@ -80,7 +83,8 @@ def test_sivenc_rfc5297():
         assert noqtis.sivdec(k2, noqtis.sivenc(k2, pt, [ad, b"n"]), [ad, b"n"]) == pt
     bad = bytearray(out)
     bad[20] ^= 1
-    for args in ((key, bytes(bad), [ad]), (key, out, [ad + b"x"]), (key, out, []), (ptn(32), out, [ad])):
+    for args in ((key, bytes(bad), [ad]), (key, out, [ad + b"x"]),
+                 (key, out, []), (ptn(32), out, [ad])):
         with pytest.raises(noqtis.NoqtisError):
             noqtis.sivdec(*args)
     with pytest.raises(noqtis.NoqtisError):
@@ -106,7 +110,8 @@ def test_gsivenc_rfc8452():
     assert noqtis.gsivdec(k2, nonce, c, b"header") == pt
     bad = bytearray(c)
     bad[-1] ^= 0x80
-    for args in ((k2, nonce, bytes(bad), b"header"), (k2, nonce, c, b"other"), (k2, ptn(12), c, b"header")):
+    for args in ((k2, nonce, bytes(bad), b"header"),
+                 (k2, nonce, c, b"other"), (k2, ptn(12), c, b"header")):
         with pytest.raises(noqtis.NoqtisError):
             noqtis.gsivdec(*args)
     for args in ((ptn(24), nonce, pt), (key, ptn(8), pt)):
@@ -121,5 +126,7 @@ def test_against_cryptography():
     for n in (0, 1, 16, 17, 100):
         pt = ptn(n)
         if n:
-            assert noqtis.sivenc(ptn(64), pt, [b"a", b"bc"]) == aead.AESSIV(ptn(64)).encrypt(pt, [b"a", b"bc"])
-        assert noqtis.gsivenc(ptn(32), ptn(12), pt, b"ad") == aead.AESGCMSIV(ptn(32)).encrypt(ptn(12), pt, b"ad")
+            assert noqtis.sivenc(ptn(64), pt, [b"a", b"bc"]) == aead.AESSIV(
+                ptn(64)).encrypt(pt, [b"a", b"bc"])
+        assert noqtis.gsivenc(ptn(32), ptn(12), pt, b"ad") == aead.AESGCMSIV(
+            ptn(32)).encrypt(ptn(12), pt, b"ad")

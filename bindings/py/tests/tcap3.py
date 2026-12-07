@@ -58,7 +58,7 @@ def test_tsreq(gold):
 def test_seal_default_is_format_3(tmp_path):
     pk, sk = noqtis.sign.keygen("ML-DSA-44")
     for fmt, want in ((None, "noqtis-capsule-3"), (1, "noqtis-capsule-1")):
-        d = tmp_path / ("f%s" % fmt)
+        d = tmp_path / (f"f{fmt}")
         d.mkdir()
         (d / "a.txt").write_text("a\n")
         if fmt is None:

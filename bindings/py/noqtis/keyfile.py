@@ -55,8 +55,8 @@ def _alg(name: str) -> Alg:
     for a in SIGS + KEMS:
         if a.name.lower() == name.lower():
             return a
-    raise UnsupportedError(-8, "unknown algorithm %r (the names "
-                           "`noqtis algs` lists)" % (name,))
+    raise UnsupportedError(-8, f"unknown algorithm {name!r} (the names "
+                           "`noqtis algs` lists)")
 
 
 def _size(a: Alg, kind: str) -> int:
@@ -105,7 +105,7 @@ def pwdec(passphrase: Pass, data: Bytes, ad: Bytes = b"") -> bytes:
 
 
 def _ad(a: Alg, magic: str = MAGIC) -> bytes:
-    return ("%s %s sec" % (magic, a.name)).encode("ascii")
+    return (f"{magic} {a.name} sec").encode("ascii")
 
 
 def _sign(a: Alg) -> bool:
@@ -130,19 +130,19 @@ def encode(alg: str, kind: str, key: Bytes,
         if len(k) == a.sk:
             k = _c.sxmk(a.id, k)
         elif len(k) != _c.sxsz(a.id) or _c.sxchk(a.id, k) != 0:
-            raise ArgError(-1, "%s secret key: %d bytes, neither the key "
-                           "(%d) nor a sound container (%d)" % (
-                               a.name, len(k), a.sk, _c.sxsz(a.id)))
+            raise ArgError(-1, f"{a.name} secret key: {len(k)} bytes, "
+                           f"neither the key ({a.sk}) nor a sound container "
+                           f"({_c.sxsz(a.id)})")
     elif len(k) != _size(a, kind):
-        raise ArgError(-1, "%s %s key: %d bytes, not %d" % (
-            a.name, kind, _size(a, kind), len(k)))
+        raise ArgError(-1, f"{a.name} {kind} key: {_size(a, kind)} bytes, "
+                       f"not {len(k)}")
     if passphrase is not None:
         if kind != "sec":
             raise ArgError(-1, "a passphrase protects a secret key only")
         k = pwenc(passphrase, k, _ad(a, magic))
     b = base64.b64encode(k).decode("ascii")
     body = "".join(b[i:i + 64] + "\n" for i in range(0, len(b), 64))
-    return "%s %s %s\n%s" % (magic, a.name, kind, body)
+    return f"{magic} {a.name} {kind}\n{body}"
 
 
 def decode(text: Union[str, Bytes],
@@ -159,7 +159,7 @@ def decode(text: Union[str, Bytes],
     nl = t.find(b"\n")
     if nl < 0 or nl >= 96:
         raise DecodeError(-4, "not a noqtis key file (want a first line "
-                          "\"%s <alg> <pub|sec>\")" % MAGIC)
+                          f"\"{MAGIC} <alg> <pub|sec>\")")
     head = t[:nl]
     if head.endswith(b"\r"):
         head = head[:-1]
@@ -168,8 +168,7 @@ def decode(text: Union[str, Bytes],
     if len(f) != 3 or (f[0] != MAGIC.encode() and not v2) or \
             f[2] not in (b"pub", b"sec"):
         raise DecodeError(-4, "not a noqtis key file (want a first line "
-                          "\"%s <alg> <pub|sec>\" or \"%s <alg> sec\")"
-                          % (MAGIC, MAGIC2))
+                          f"\"{MAGIC} <alg> <pub|sec>\" or \"{MAGIC2} <alg> sec\")")
     try:
         name = f[1].decode("ascii")
     except UnicodeDecodeError:
@@ -177,12 +176,12 @@ def decode(text: Union[str, Bytes],
     a = _alg(name)
     kind = f[2].decode("ascii")
     if v2 and not _sign(a):
-        raise DecodeError(-4, "a %s key has no version 2 container (only "
-                          "signature keys do)" % a.name)
+        raise DecodeError(-4, f"a {a.name} key has no version 2 container (only "
+                          "signature keys do)")
     want = _c.sxsz(a.id) if v2 else _size(a, kind)
     body = t[nl + 1:].replace(b"\r", b"").replace(b"\n", b"")
-    bad = DecodeError(-4, "the key is not %d bytes of base64 for %s (the "
-                      "file is damaged or cut short)" % (want, a.name))
+    bad = DecodeError(-4, f"the key is not {want} bytes of base64 for "
+                      f"{a.name} (the file is damaged or cut short)")
     if len(body) % 4 != 0 or _B64.fullmatch(body) is None:
         raise bad
     k = base64.b64decode(body, validate=True)
@@ -215,10 +214,10 @@ def read(file: object, kind: Optional[str] = None,
         with open(path(file), "rb") as fh:
             t = fh.read(1 << 20)
     except OSError as e:
-        raise FileError(-7, "cannot read key file %s: %s" % (file, e)) from None
+        raise FileError(-7, f"cannot read key file {file}: {e}") from None
     k = decode(t, passphrase)
     if kind is not None and k.kind != kind:
-        raise ArgError(-1, "%s is a %s key; give the %s key" % (
+        raise ArgError(-1, "{} is a {} key; give the {} key".format(
             file, "secret" if k.kind == "sec" else "public",
             "secret" if kind == "sec" else "public"))
     return k
@@ -237,16 +236,15 @@ def write(file: object, alg: str, kind: str, key: Bytes,
         except FileNotFoundError:
             pass
         except OSError as e:
-            raise FileError(-7, "cannot replace %s: %s" % (file, e)) from None
+            raise FileError(-7, f"cannot replace {file}: {e}") from None
     fl = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     fl |= getattr(os, "O_BINARY", 0)
     try:
         fd = os.open(p, fl, 0o600 if kind == "sec" else 0o644)
     except FileExistsError:
-        raise FileError(-7, "%s exists (pass force=True to replace it)" %
-                        (file,)) from None
+        raise FileError(-7, f"{file} exists (pass force=True to replace it)") from None
     except OSError as e:
-        raise FileError(-7, "cannot write %s: %s" % (file, e)) from None
+        raise FileError(-7, f"cannot write {file}: {e}") from None
     try:
         os.write(fd, text)
     finally:

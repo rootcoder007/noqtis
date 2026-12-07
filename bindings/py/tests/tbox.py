@@ -49,14 +49,14 @@ def opened(v, data):
 KS = kv("kstream/kat.txt")
 
 
-@pytest.mark.parametrize("v", KS, ids=lambda v: "%s-%s-%d" % (
-    v["alg"], v["chunk"], len(v["msg"]) // 2))
+@pytest.mark.parametrize("v", KS, ids=lambda v: (
+    f"{v['alg']}-{v['chunk']}-{len(v['msg']) // 2}"))
 def test_kstream_kat(v):
     assert opened(v, b(v["out"])) == b(v["msg"])
 
 
 def chunks(v):
-    a = [x for x in noqtis.algs("kem") if x.name == v["alg"]][0]
+    a = next(x for x in noqtis.algs("kem") if x.name == v["alg"])
     out = b(v["out"])
     h, n = 17 + a.ct, int(v["chunk"]) + 16
     return out[:h], [out[i:i + n] for i in range(h, len(out), n)]
@@ -66,18 +66,18 @@ def test_kstream_failures():
     v = max(KS, key=lambda v: len(v["out"]))
     h, cs = chunks(v)
     assert len(cs) >= 3
-    t = bytearray(b"".join([h] + cs))
+    t = bytearray(b"".join([h, *cs]))
     t[len(h) + 5] ^= 1
     with pytest.raises(noqtis.VerifyError):  # a changed byte
         opened(v, bytes(t))
     with pytest.raises(noqtis.VerifyError):  # cut at a chunk's end
-        opened(v, b"".join([h] + cs[:-1]))
+        opened(v, b"".join([h, *cs[:-1]]))
     with pytest.raises(noqtis.VerifyError):  # cut inside a chunk
-        opened(v, b"".join([h] + cs)[:-3])
+        opened(v, b"".join([h, *cs])[:-3])
     with pytest.raises(noqtis.VerifyError):  # two chunks swapped
-        opened(v, b"".join([h, cs[1], cs[0]] + cs[2:]))
+        opened(v, b"".join([h, cs[1], cs[0], *cs[2:]]))
     with pytest.raises(noqtis.VerifyError):  # bytes after the end
-        opened(v, b"".join([h] + cs) + b"x")
+        opened(v, b"".join([h, *cs]) + b"x")
     hh = bytearray(h)
     hh[10] ^= 1
     with pytest.raises(noqtis.NoqtisError):  # a changed header
@@ -137,7 +137,7 @@ def test_cli_box_both_ways(tmp_path):
 def test_box_to_several_recipients(n, signed):
     """A stream to three keys, signed or not: each recipient opens it,
     another key does not, and the sender's key decides."""
-    ks = [(a,) + kem.keygen(a)
+    ks = [(a, *kem.keygen(a))
           for a in ("ML-KEM-512", "ML-KEM-768", "ML-KEM-1024")]
     _, xsk = kem.keygen("ML-KEM-768")
     spk, ssk = sign.keygen("ML-DSA-44")

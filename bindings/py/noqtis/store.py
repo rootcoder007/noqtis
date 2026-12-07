@@ -12,10 +12,11 @@ True
 """
 import os
 import time
-from typing import List, NamedTuple, Optional, Tuple, Union
+from typing import NamedTuple, Optional, Union
 
 from . import _noqtis as _c
 from ._alg import KEMS, SIGS, AlgLike, Bytes, buf, find, opt, path
+from ._err import UnsupportedError
 
 __all__ = ["TRUST_FULL", "TRUST_MARGINAL", "TRUST_NEVER", "TRUST_ULTIMATE",
            "TRUST_UNKNOWN", "VALID_FULL", "VALID_MARGINAL", "VALID_NONE",
@@ -55,10 +56,10 @@ def _name(kem: int, alg: int) -> str:
     return ""
 
 
-def _any(alg: AlgLike) -> Tuple[int, int]:
+def _any(alg: AlgLike) -> tuple[int, int]:
     try:
         return 0, find(alg, "sign").id
-    except Exception:
+    except UnsupportedError:
         return 1, find(alg, "kem").id
 
 
@@ -73,7 +74,7 @@ def add(folder: _Dir, alg: AlgLike, pk: Bytes, name: Optional[str] = None,
                     opt(card, "card"))
 
 
-def keys(folder: _Dir, query: Optional[str] = None) -> List[Key]:
+def keys(folder: _Dir, query: Optional[str] = None) -> list[Key]:
     """The keys of the store whose name, address or fingerprint (in hex,
     from its start) matches ``query``; all of them with None."""
     return [Key(_name(k, a), bool(k), fp, n, e, bool(c), t, v, nc)
@@ -81,7 +82,7 @@ def keys(folder: _Dir, query: Optional[str] = None) -> List[Key]:
                                                          query)]
 
 
-def get(folder: _Dir, fingerprint: Bytes) -> Tuple[str, bytes]:
+def get(folder: _Dir, fingerprint: Bytes) -> tuple[str, bytes]:
     """(algorithm, public key) of the key with the fingerprint."""
     kem, a, pk = _c.ksget(path(folder), buf(fingerprint, "fingerprint"))
     return _name(kem, a), pk
@@ -126,7 +127,7 @@ def export(folder: _Dir, fingerprint: Bytes) -> str:
 
 
 def imports(folder: _Dir, bundle: "Bytes | str",
-            email: Optional[str] = None) -> Tuple[bytes, int]:
+            email: Optional[str] = None) -> tuple[bytes, int]:
     """Puts the keys of a bundle into the store. With ``email`` the
     bundle's keys must be for that address. Returns the fingerprint of
     the first key and how many keys came in."""

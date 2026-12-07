@@ -14,7 +14,8 @@ and S/MIME (RFC 8551).
 (b'hello', 'Ada Example')
 """
 import time
-from typing import Iterable, NamedTuple, Optional, Tuple
+from collections.abc import Iterable
+from typing import NamedTuple, Optional
 
 from . import _noqtis as _c
 from ._alg import KEMS, SIGS, AlgLike, Bytes, buf, find, opt
@@ -61,7 +62,7 @@ def _text(x: "Bytes | str", what: str) -> bytes:
     return x.encode() if isinstance(x, str) else buf(x, what)
 
 
-def _list(xs: Iterable[Bytes], what: str) -> Tuple[bytes, ...]:
+def _list(xs: Iterable[Bytes], what: str) -> tuple[bytes, ...]:
     return tuple(buf(x, what) for x in xs)
 
 
@@ -72,7 +73,7 @@ def armor(label: str, data: Bytes) -> str:
     return _c.armor(label, buf(data, "data")).decode("ascii")
 
 
-def dearmor(text: "Bytes | str") -> Tuple[str, bytes]:
+def dearmor(text: "Bytes | str") -> tuple[str, bytes]:
     """(label, data) of one armor. Text that is not exactly one
     well-formed armor raises DecodeError."""
     return _c.dearmor(_text(text, "text"))
@@ -124,7 +125,7 @@ def cmssign(alg: AlgLike, sk: Bytes, cert: Bytes, msg: Bytes, *,
 
 def cmsverify(cms: Bytes, anchors: Iterable[Bytes], *,
               msg: Optional[Bytes] = None,
-              at: Optional[int] = None) -> Tuple[bytes, Cert]:
+              at: Optional[int] = None) -> tuple[bytes, Cert]:
     """(content, signer) of a SignedData checked against ``anchors``,
     certificates (DER) the caller trusts: the signer's certificate must
     be one of them. ``msg`` is the content of a detached signature.
@@ -166,7 +167,7 @@ def smimesign(alg: AlgLike, sk: Bytes, cert: Bytes, entity: "Bytes | str",
 
 
 def smimeverify(mime: "Bytes | str", anchors: Iterable[Bytes], *,
-                at: Optional[int] = None) -> Tuple[str, Cert]:
+                at: Optional[int] = None) -> tuple[str, Cert]:
     """(entity, signer) of a signed S/MIME message, checked against
     ``anchors`` as :func:`cmsverify` checks."""
     out, f = _c.cmsvrfy(_text(mime, "mime"), None,

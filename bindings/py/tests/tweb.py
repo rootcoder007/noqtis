@@ -3,6 +3,7 @@
 """noqtis.web over a TLS server of Python's own (ssl, http.server) on the
 loopback, with the repository's test PKI (tests/vectors/tls/pki): no
 network. A server on the internet only with NQNET=1."""
+import contextlib
 import os
 import socket
 import ssl
@@ -10,17 +11,16 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from conftest import REPO
 
 from noqtis import web
 from noqtis._err import ArgError, FileError, VerifyError
-
-from conftest import REPO
 
 PKI = REPO / "tests" / "vectors" / "tls" / "pki"
 
 
 class _H(BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         SEEN.append(str(self.headers))
         if self.path == "/moved":
             self.send_response(302)
@@ -35,7 +35,7 @@ class _H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def do_POST(self):  # noqa: N802
+    def do_POST(self):
         n = int(self.headers.get("Content-Length", "0"))
         b = self.rfile.read(n)
         self.send_response(200)
@@ -59,7 +59,7 @@ def srv(tmp_path_factory):
     s.socket = ctx.wrap_socket(s.socket, server_side=True)
     t = threading.Thread(target=s.serve_forever, daemon=True)
     t.start()
-    yield "https://localhost:%d" % s.server_address[1]
+    yield f"https://localhost:{s.server_address[1]}"
     s.shutdown()
     s.server_close()
 
@@ -104,7 +104,7 @@ def test_deadline():
     s.listen(1)
     try:
         with pytest.raises(FileError):
-            web.get("http://127.0.0.1:%d/" % s.getsockname()[1], plain=True,
+            web.get(f"http://127.0.0.1:{s.getsockname()[1]}/", plain=True,
                     read_timeout=1)
     finally:
         s.close()
@@ -123,7 +123,7 @@ class _P(threading.Thread):
         self.s.bind(("127.0.0.1", 0))
         self.s.listen(4)
         self.heads = []
-        self.url = "127.0.0.1:%d" % self.s.getsockname()[1]
+        self.url = f"127.0.0.1:{self.s.getsockname()[1]}"
 
     def run(self):
         while True:
@@ -156,10 +156,8 @@ class _P(threading.Thread):
             except OSError:
                 pass
             for x in (a, b):
-                try:
+                with contextlib.suppress(OSError):
                     x.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
 
         threading.Thread(target=pipe, args=(o, c), daemon=True).start()
         pipe(c, o)
@@ -175,7 +173,7 @@ def test_proxy(srv, monkeypatch):
         assert r.status == 200 and r.body == b"hello "
         port = srv.rsplit(":", 1)[1]
         assert p.heads[0].startswith(
-            ("CONNECT localhost:%s HTTP/1.1\r\n" % port).encode())
+            (f"CONNECT localhost:{port} HTTP/1.1\r\n").encode())
         assert b"\r\nProxy-Authorization: Basic dTpzZWNyZXQ=\r\n" in \
             p.heads[0]
         # the credentials stay with the proxy
