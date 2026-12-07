@@ -227,7 +227,7 @@ static void encode(const nqfrp *p, uint16_t *out, const uint8_t *u) {
     uint32_t v = 0;
     for (l = 0; l < p->b; l++) {
       unsigned x = t * p->b + l;
-      v |= (uint32_t)((u[x >> 3] >> (x & 7)) & 1u) << l;
+      v |= (uint32_t)(((unsigned)u[x >> 3] >> (x & 7)) & 1u) << l;
     }
     out[t] = (uint16_t)(v << (p->d - p->b));
   }
