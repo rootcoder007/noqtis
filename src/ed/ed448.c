@@ -22,6 +22,7 @@
 #include "noqtis.h"
 #include "core/int.h"
 #include "ed/ed.h"
+#include "hash/h.h"
 #include "xdh/f448.h"
 
 /* ---- points ---- */
@@ -97,10 +98,11 @@ static void enc(uint8_t o[57], const pt *p) {
 }
 
 /* a public encoding to a point: NQEDEC unless canonical and on the
- * curve */
+ * curve. The work is done in p's own coordinates: v and w in z and t,
+ * x in x. */
 static int dec(pt *p, const uint8_t s[57]) {
   static const fe one = {1};
-  fe y2, u, v, w, x, t;
+  uint32_t *const v = p->z, *const w = p->t, *const x = p->x;
   uint8_t a[56], b[56];
   int i;
   if ((s[56] & 0x7f) != 0) return NQEDEC;
@@ -108,21 +110,21 @@ static int dec(pt *p, const uint8_t s[57]) {
   pack(a, p->y);
   if (!nqcteq(a, s, 56)) return NQEDEC; /* y >= p */
   /* x^2 = (y^2 - 1) / (d y^2 - 1) = (1 - y^2) / (39081 y^2 + 1) */
-  mul(y2, p->y, p->y);
-  sub(u, one, y2);
-  mul1(v, y2, 39081);
+  mul(v, p->y, p->y);
+  sub(w, one, v);
+  mul1(v, v, 39081);
   add(v, v, one);
   inv(v, v);
-  mul(w, u, v);
+  mul(w, w, v);
   /* x = w^((p + 1) / 4) = (w^(2^224 - 1))^(2^222) */
-  memcpy(x, w, sizeof x);
+  memcpy(x, w, sizeof(fe));
   for (i = 1; i < 224; i++) {
     mul(x, x, x);
     mul(x, x, w);
   }
   for (i = 0; i < 222; i++) mul(x, x, x);
-  mul(t, x, x);
-  pack(a, t);
+  mul(v, x, x);
+  pack(a, v);
   pack(b, w);
   if (!nqcteq(a, b, 56)) return NQEDEC; /* not a square */
   pack(a, x);
@@ -132,7 +134,6 @@ static int dec(pt *p, const uint8_t s[57]) {
     static const fe zero = {0};
     sub(x, zero, x);
   }
-  memcpy(p->x, x, sizeof x);
   memset(p->z, 0, sizeof p->z);
   p->z[0] = 1;
   mul(p->t, p->x, p->y);
@@ -184,13 +185,12 @@ static void modl(uint8_t o[57], const uint8_t *in, size_t n) {
   nqwipe(t, sizeof t);
 }
 
-/* o = (r + k s) mod L, all 57 bytes little-endian */
+/* o = (r + k s) mod L, all 57 bytes little-endian; c and p are
+ * scratch */
 static void muladd(uint8_t o[57], const uint8_t r[57], const uint8_t k[57],
-                   const uint8_t s[57]) {
-  uint32_t c[115];
-  uint8_t p[115];
+                   const uint8_t s[57], uint32_t c[115], uint8_t p[115]) {
   int i, j;
-  memset(c, 0, sizeof c);
+  memset(c, 0, 115 * sizeof *c);
   for (i = 0; i < 57; i++) {
     c[i] += r[i];
     for (j = 0; j < 57; j++) c[i + j] += (uint32_t)k[i] * s[j];
@@ -200,30 +200,28 @@ static void muladd(uint8_t o[57], const uint8_t r[57], const uint8_t k[57],
     p[i] = (uint8_t)c[i];
   }
   p[114] = (uint8_t)c[114];
-  modl(o, p, sizeof p);
-  nqwipe(c, sizeof c);
-  nqwipe(p, sizeof p);
+  modl(o, p, 115);
+  nqwipe(c, 115 * sizeof *c);
+  nqwipe(p, 115);
 }
 
 /* SHAKE256(dom4(0, ctx) || a || b || msg, 114) mod L */
-static int hdom(uint8_t o[57], const uint8_t *ctx, size_t cn,
-                const uint8_t *a, size_t an, const uint8_t *b, size_t bn,
-                const uint8_t *msg, size_t n) {
-  nqhctx h;
+static void hdom(uint8_t o[57], const uint8_t *ctx, size_t cn,
+                 const uint8_t *a, size_t an, const uint8_t *b, size_t bn,
+                 const uint8_t *msg, size_t n) {
+  nqkctx h;
   uint8_t d[114], pre[10] = {'S', 'i', 'g', 'E', 'd', '4', '4', '8', 0, 0};
-  int rc;
   pre[9] = (uint8_t)cn;
-  rc = nqhini(&h, NQSHK256);
-  if (rc == NQOK) rc = nqhupd(&h, pre, sizeof pre);
-  if (rc == NQOK && cn > 0) rc = nqhupd(&h, ctx, cn);
-  if (rc == NQOK && an > 0) rc = nqhupd(&h, a, an);
-  if (rc == NQOK && bn > 0) rc = nqhupd(&h, b, bn);
-  if (rc == NQOK && n > 0) rc = nqhupd(&h, msg, n);
-  if (rc == NQOK) rc = nqhfin(&h, d, sizeof d);
-  if (rc == NQOK) modl(o, d, sizeof d);
+  nqshkini(&h, 256);
+  nqkabs(&h, pre, sizeof pre);
+  if (cn > 0) nqkabs(&h, ctx, cn);
+  if (an > 0) nqkabs(&h, a, an);
+  if (bn > 0) nqkabs(&h, b, bn);
+  if (n > 0) nqkabs(&h, msg, n);
+  nqksqz(&h, d, sizeof d);
+  modl(o, d, sizeof d);
   nqwipe(d, sizeof d);
   nqwipe(&h, sizeof h);
-  return rc;
 }
 
 /* the clamped scalar and the prefix of sk */
@@ -259,59 +257,84 @@ int nqe4kg(const uint8_t sk[NQE4SK], uint8_t pk[NQE4PK]) {
   return rc;
 }
 
+/* The points of signing and verification, off the stack (NQWK), as
+ * kernel stacks are small. */
+typedef struct {
+  pt a, r, b, p, q;
+  uint8_t s[57], pre[57], pk[57], rn[57], k[57];
+  uint32_t c[115]; /* muladd's */
+  uint8_t cp[115];
+} e4w;
+
 int nqe4sign(const uint8_t sk[NQE4SK], const uint8_t *msg, size_t n,
              const uint8_t *ctx, size_t cn, uint8_t sig[NQE4SIG]) {
-  uint8_t s[57], pre[57], pk[57], r[57], k[57];
-  pt b, p;
+  uint8_t *s, *pre, *pk, *r, *k;
   int rc;
   if (sk == NULL || sig == NULL || (msg == NULL && n != 0) ||
       (ctx == NULL && cn != 0) || cn > 255)
     return NQEARG;
-  rc = expand(sk, s, pre);
-  if (rc == NQOK) rc = dec(&b, bb);
-  if (rc == NQOK) {
-    smul(&p, &b, s);
-    enc(pk, &p);
-    rc = hdom(r, ctx, cn, pre, 57, NULL, 0, msg, n);
+  {
+    NQWK(e4w, w);
+    if (NQWKNO(w)) return NQEMEM;
+    s = w->s;
+    pre = w->pre;
+    pk = w->pk;
+    r = w->rn;
+    k = w->k;
+    rc = expand(sk, s, pre);
+    if (rc == NQOK) rc = dec(&w->b, bb);
+    if (rc == NQOK) {
+      smul(&w->p, &w->b, s);
+      enc(pk, &w->p);
+      hdom(r, ctx, cn, pre, 57, NULL, 0, msg, n);
+      smul(&w->p, &w->b, r);
+      enc(sig, &w->p);
+      hdom(k, ctx, cn, sig, 57, pk, 57, msg, n);
+      muladd(sig + 57, r, k, s, w->c, w->cp);
+    }
+    NQWKEND(w);
   }
-  if (rc == NQOK) {
-    smul(&p, &b, r);
-    enc(sig, &p);
-    rc = hdom(k, ctx, cn, sig, 57, pk, 57, msg, n);
-  }
-  if (rc == NQOK) muladd(sig + 57, r, k, s);
-  nqwipe(s, sizeof s);
-  nqwipe(pre, sizeof pre);
-  nqwipe(r, sizeof r);
-  nqwipe(&p, sizeof p);
   return rc;
 }
 
-int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
-             const uint8_t *ctx, size_t cn, const uint8_t sig[NQE4SIG]) {
+/* nqe4vrfy in w */
+static int vfy(e4w *w, const uint8_t pk[NQE4PK], const uint8_t *msg,
+               size_t n, const uint8_t *ctx, size_t cn,
+               const uint8_t sig[NQE4SIG]) {
   static const uint8_t id[57] = {1};
   uint8_t k[57], e1[57], e2[57];
-  pt a, r, b, p, q;
   int i;
-  if (pk == NULL || sig == NULL || (msg == NULL && n != 0) ||
-      (ctx == NULL && cn != 0) || cn > 255)
-    return NQEARG;
-  if (nqcteq(pk, id, 57) || dec(&a, pk) != NQOK) return NQEDEC;
+  if (nqcteq(pk, id, 57) || dec(&w->a, pk) != NQOK) return NQEDEC;
   /* A of order L: [L]A is the identity (no small-order part) */
-  smul(&p, &a, lb);
-  enc(e1, &p);
+  smul(&w->p, &w->a, lb);
+  enc(e1, &w->p);
   if (!nqcteq(e1, id, 57)) return NQEDEC;
-  if (dec(&r, sig) != NQOK) return NQEVRFY;
+  if (dec(&w->r, sig) != NQOK) return NQEVRFY;
   /* S < L, compared from the top */
   for (i = 56; i >= 0 && sig[57 + i] == lb[i]; i--) {
   }
   if (i < 0 || sig[57 + i] > lb[i]) return NQEVRFY;
-  if (hdom(k, ctx, cn, sig, 57, pk, 57, msg, n) != NQOK) return NQEVRFY;
-  if (dec(&b, bb) != NQOK) return NQEVRFY;
-  smul(&p, &b, sig + 57);
-  smul(&q, &a, k);
-  padd(&q, &q, &r);
-  enc(e1, &p);
-  enc(e2, &q);
+  hdom(k, ctx, cn, sig, 57, pk, 57, msg, n);
+  if (dec(&w->b, bb) != NQOK) return NQEVRFY;
+  smul(&w->p, &w->b, sig + 57);
+  smul(&w->q, &w->a, k);
+  padd(&w->q, &w->q, &w->r);
+  enc(e1, &w->p);
+  enc(e2, &w->q);
   return nqcteq(e1, e2, 57) ? NQOK : NQEVRFY;
+}
+
+int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
+             const uint8_t *ctx, size_t cn, const uint8_t sig[NQE4SIG]) {
+  int rc;
+  if (pk == NULL || sig == NULL || (msg == NULL && n != 0) ||
+      (ctx == NULL && cn != 0) || cn > 255)
+    return NQEARG;
+  {
+    NQWK(e4w, w);
+    if (NQWKNO(w)) return NQEMEM;
+    rc = vfy(w, pk, msg, n, ctx, cn, sig);
+    NQWKEND(w);
+  }
+  return rc;
 }
