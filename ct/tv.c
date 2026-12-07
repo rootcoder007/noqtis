@@ -288,6 +288,9 @@ static void pslh(const tv *t) {
   (void)t;
 }
 
+/* nqslprfn's work area */
+static nqslws slw;
+
 static void rslh(const tv *t, int cls) {
   const nqslp *p = nqslpar((nqsalg)t->a);
   uint8_t a[64 * 32], out[64 * NQSLNMX];
@@ -301,6 +304,8 @@ static void rslh(const tv *t, int cls) {
   nqlkzm = t->zm;
   R.on = 1;
   (void)nqslini(&c, p, spk, sk);
+  c.w = &slw;
+  c.v = &slw.v;
   nqslprfn(&c, a, p->sha2 ? 64 : 1, out);
   R.on = 0;
   nqlkzm = 0;

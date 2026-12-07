@@ -66,17 +66,38 @@ typedef struct {
   nqs5ctx m5;
   nqmrg gs;              /* the masks */
   nqmrg *g;              /* &gs, so that a const nqslc still draws */
-  uint8_t *wsec;         /* NQSLWS bytes for nqsltrh's WOTS+ secrets */
+  struct nqslws *w;      /* a signer's work area; NULL in a verifier */
+  struct nqslvw *v;      /* the work area every operation has */
 } nqslc;
 
 /* How many key pairs' WOTS+ secrets nqsltrh draws at once: 16 x 35
  * chains (n = 16) fill nine 64-lane PRF batches to 97 %, where one key
- * pair alone (35 chains) would fill one to 55 %. Their 34 KB are a
- * signer's or key generator's work area (NQWK), off the stack. */
+ * pair alone (35 chains) would fill one to 55 %. */
 #define NQSLWG 16
 #define NQSLWS (NQSLWG * NQSLLMX * NQSLNMX)
-typedef struct {
-  uint8_t b[NQSLWS];
+/* the most PRF addresses gathered at once: one key pair's chains, or a
+ * batch */
+#define NQSLAMX (NQSLLMX > NQMSBL ? NQSLLMX : NQMSBL)
+
+/* The large locals of the tree code, in work areas off the stack (NQWK),
+ * as kernel stacks are small. A verifier's: */
+typedef struct nqslvw {
+  uint8_t tops[NQSLLMX * NQSLNMX];  /* WOTS+ chain ends */
+  uint8_t roots[NQSLKMX * NQSLNMX]; /* FORS roots */
+  uint32_t dig[NQSLLMX];            /* WOTS+ digits */
+  uint32_t idx[NQSLKMX];            /* FORS indices */
+} nqslvw;
+
+/* A signer's or key generator's (c->v = &w->v): */
+typedef struct nqslws {
+  uint8_t b[NQSLWS];             /* nqsltrh's WOTS+ secrets */
+  uint8_t sec[NQMSBL * NQSLNMX]; /* nqsltrh's FORS secrets */
+  uint8_t adr[NQSLAMX * 32];     /* PRF addresses */
+  uint8_t b0[NQMSBL * 64];       /* nqslprfn's blocks, in shares */
+  uint8_t b1[NQMSBL * 64];
+  uint32_t o0[NQMSBL * 8];       /* and its outputs */
+  uint32_t o1[NQMSBL * 8];
+  nqslvw v;
 } nqslws;
 
 /* ---- addresses: 32 bytes, big-endian words, FIPS 205 layout ---- */
@@ -110,7 +131,8 @@ int nqslini(nqslc *c, const nqslp *p, const uint8_t *pks,
 /* PRF(PK.seed, SK.seed, ADRS): n bytes. */
 void nqslprf(const nqslc *c, const uint8_t *a, uint8_t *out);
 /* PRF for cnt addresses (a + 32 i) at once, into out + n i: the SHA-2
- * sets compute up to 64 of them in one bitsliced masked compression. */
+ * sets compute up to 64 of them in one bitsliced masked compression, in
+ * c->w's blocks (a may be c->w->adr). */
 void nqslprfn(const nqslc *c, const uint8_t *a, unsigned cnt,
               uint8_t *out);
 /* F, H or T_l over nb n-byte blocks; out may overlap in. */

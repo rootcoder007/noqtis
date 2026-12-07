@@ -78,8 +78,8 @@ void nqslprfn(const nqslc *c, const uint8_t *a, unsigned cnt,
     return;
   }
   for (i = 0; i < cnt; i += NQMSBL) {
-    uint8_t b0[NQMSBL * 64], b1[NQMSBL * 64];
-    uint32_t o0[NQMSBL * 8], o1[NQMSBL * 8];
+    uint8_t *const b0 = c->w->b0, *const b1 = c->w->b1;
+    uint32_t *const o0 = c->w->o0, *const o1 = c->w->o1;
     const unsigned m = cnt - i < NQMSBL ? cnt - i : NQMSBL;
     for (j = 0; j < m; j++) {
       prfblk(c, a + 32 * (size_t)(i + j), b0 + 64 * j, b1 + 64 * j);
@@ -95,10 +95,10 @@ void nqslprfn(const nqslc *c, const uint8_t *a, unsigned cnt,
         memcpy(d + k, w, n - k < 4 ? n - k : 4);
       }
     }
-    nqwipe(b0, sizeof b0);
-    nqwipe(b1, sizeof b1);
-    nqwipe(o0, sizeof o0);
-    nqwipe(o1, sizeof o1);
+    nqwipe(b0, sizeof c->w->b0);
+    nqwipe(b1, sizeof c->w->b1);
+    nqwipe(o0, sizeof c->w->o0);
+    nqwipe(o1, sizeof c->w->o1);
   }
 }
 
