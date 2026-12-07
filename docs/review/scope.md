@@ -74,7 +74,7 @@ an error, never read outside its buffer, never accept, and never crash.
 |---|---|
 | Known-answer tests per parameter set: NIST ACVP and Project Wycheproof, which check identity as well as correctness | `tests/vectors/`, [security.md](../security.md#test-vectors) |
 | The algorithm-name table checked name by name | `tests/tapi.c` |
-| RFC 9980 (OpenPGP) and RFC 10073 (composite ML-DSA) samples and vectors | `tests/cli/gpg.sh`, `tests/tcomp.c` |
+| RFC 9980 (post-quantum OpenPGP) and RFC 10073 (composite ML-DSA) samples and vectors | `tests/cli/gpg.sh`, `tests/tcomp.c` |
 | Fuzz targets for every reader in 1 and 2: `fkey`, `fpw`, `fpgp`, `fpq87`, `fgpg`, `fx509`, `fder`, `fcap`, `fkf`, `fkm`, `fks`, `fcms`, `ftsp`, `fers`, `fproof`, `fvlt`, `fjson`, `fsig`, `fenc` and more | `fuzz/`, run in CI and ClusterFuzzLite |
 | Bounded proofs that the parsers of untrusted bytes stay in bounds: DER, base64, JSON, headers | `proofs/cbmc/` |
 | Every tamper the capsule format defines, and refusals of wrong sizes | `tests/tcap.c`, `tests/tcap2.c`, `tests/tapi.c` |
