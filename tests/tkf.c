@@ -291,10 +291,65 @@ static void tmisuse(void) {
   NQTEQI(nqkfdfin(&c, o, 16, o, sizeof o, &k), NQESTATE);
 }
 
+/* nqkfkini: the stream under the caller's key, no header: a round trip
+ * of two full chunks and a last one, then a changed byte, chunks
+ * swapped, the stream cut at a chunk's end, another key or prefix, and
+ * the arguments refused */
+static void tkey(void) {
+  nqkfctx c;
+  uint8_t key[32], pre[7], ct[3][CH + 16], o[CH + 16];
+  size_t k = 0, i;
+  for (i = 0; i < 32; i++) key[i] = (uint8_t)(i + 1);
+  memset(pre, 7, sizeof pre);
+  for (i = 0; i < 3 * CH; i++) pt[i] = (uint8_t)(i * 13);
+  NQTEQI(nqkfkini(&c, 1, key, 32, pre, CH), NQOK);
+  NQTEQI(nqkfeupd(&c, pt, CH, ct[0], sizeof ct[0], &k), NQOK);
+  NQTEQI(nqkfeupd(&c, pt + CH, CH, ct[1], sizeof ct[1], &k), NQOK);
+  NQTEQI(nqkfefin(&c, pt + 2 * CH, 10, ct[2], sizeof ct[2], &k), NQOK);
+  NQTEQI(k, 26);
+  NQTEQI(nqkfkini(&c, 0, key, 32, pre, CH), NQOK);
+  NQTEQI(nqkfdupd(&c, ct[0], CH + 16, o, sizeof o, &k), NQOK);
+  NQTEQM(o, pt, CH);
+  NQTEQI(nqkfdupd(&c, ct[1], CH + 16, o, sizeof o, &k), NQOK);
+  NQTEQI(nqkfdfin(&c, ct[2], 26, o, sizeof o, &k), NQOK);
+  NQTEQI(k, 10);
+  NQTEQM(o, pt + 2 * CH, 10);
+  /* swapped chunks */
+  NQTEQI(nqkfkini(&c, 0, key, 32, pre, CH), NQOK);
+  NQTEQI(nqkfdupd(&c, ct[1], CH + 16, o, sizeof o, &k), NQEVRFY);
+  /* cut after the second chunk: its tag says it is not the last */
+  NQTEQI(nqkfkini(&c, 0, key, 32, pre, CH), NQOK);
+  NQTEQI(nqkfdupd(&c, ct[0], CH + 16, o, sizeof o, &k), NQOK);
+  NQTEQI(nqkfdfin(&c, ct[1], CH + 16, o, sizeof o, &k), NQEVRFY);
+  /* a changed byte, another key, another prefix */
+  ct[0][3] ^= 1;
+  NQTEQI(nqkfkini(&c, 0, key, 32, pre, CH), NQOK);
+  NQTEQI(nqkfdupd(&c, ct[0], CH + 16, o, sizeof o, &k), NQEVRFY);
+  ct[0][3] ^= 1;
+  key[0] ^= 1;
+  NQTEQI(nqkfkini(&c, 0, key, 32, pre, CH), NQOK);
+  NQTEQI(nqkfdupd(&c, ct[0], CH + 16, o, sizeof o, &k), NQEVRFY);
+  key[0] ^= 1;
+  pre[6] ^= 1;
+  NQTEQI(nqkfkini(&c, 0, key, 32, pre, CH), NQOK);
+  NQTEQI(nqkfdupd(&c, ct[0], CH + 16, o, sizeof o, &k), NQEVRFY);
+  /* the arguments */
+  NQTEQI(nqkfkini(NULL, 1, key, 32, pre, CH), NQEARG);
+  NQTEQI(nqkfkini(&c, 2, key, 32, pre, CH), NQEARG);
+  NQTEQI(nqkfkini(&c, 1, key, 31, pre, CH), NQEARG);
+  NQTEQI(nqkfkini(&c, 1, NULL, 32, pre, CH), NQEARG);
+  NQTEQI(nqkfkini(&c, 1, key, 32, NULL, CH), NQEARG);
+  NQTEQI(nqkfkini(&c, 1, key, 32, pre, NQKFCMIN - 1), NQEARG);
+  NQTEQI(nqkfefin(&c, pt, 1, o, sizeof o, &k), NQESTATE);
+  NQTEQI(nqkfkini(&c, 1, key, 32, pre, 0), NQOK);
+  NQTEQI(nqkfeupd(&c, pt, CH, o, sizeof o, &k), NQEARG); /* not 64 KiB */
+}
+
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "gen") == 0) return gen();
   tkat();
   ttamper();
   tmisuse();
+  tkey();
   return nqtdone("tkf");
 }

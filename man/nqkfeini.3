@@ -9,8 +9,9 @@
 .Nm nqkfefin ,
 .Nm nqkfdini ,
 .Nm nqkfdupd ,
-.Nm nqkfdfin
-.Nd seal a stream to a KEM public key, chunk by chunk
+.Nm nqkfdfin ,
+.Nm nqkfkini
+.Nd seal a stream to a KEM public key, or under a key, chunk by chunk
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
 .Sh SYNOPSIS
@@ -46,6 +47,11 @@ libnoqtis, \-lnoqtis
 .Fo nqkfdfin
 .Fa "nqkfctx *c" "const uint8_t *in" "size_t n"
 .Fa "uint8_t *out" "size_t cap" "size_t *outlen"
+.Fc
+.Ft int
+.Fo nqkfkini
+.Fa "nqkfctx *c" "int enc" "const uint8_t *key" "size_t klen"
+.Fa "const uint8_t *pre" "uint32_t chunk"
 .Fc
 .Sh DESCRIPTION
 These functions write and read noqtis-kstream-1, a stream sealed to an
@@ -145,6 +151,28 @@ The last call, and any error but
 .Er NQEBUF ,
 ends the stream: the context is wiped and then gives
 .Er NQESTATE .
+.Pp
+.Fn nqkfkini
+starts the same chunks under the caller's own 32-byte
+.Fa key
+(K above) and 7-byte nonce prefix
+.Fa pre
+(P7), with no header and no KEM: a vault's file key, for one (see
+.Xr noqtis-vault 1 ) .
+.Fa enc
+1 starts sealing (then
+.Fn nqkfeupd
+and
+.Fn nqkfefin ) ,
+0 opening (then
+.Fn nqkfdupd
+and
+.Fn nqkfdfin ) ;
+.Fa chunk
+is as above, 0 for
+.Dv NQKFCHUNK .
+A key and prefix must seal one stream only: derive a fresh key for each.
+The chunks, tags and refusals are those above.
 .Sh RETURN VALUES
 .Dv NQOK ,
 or

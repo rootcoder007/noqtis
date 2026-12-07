@@ -598,6 +598,15 @@ NQAPI int nqkfdupd(nqkfctx *c, const uint8_t *in, size_t n, uint8_t *out,
 NQAPI int nqkfdfin(nqkfctx *c, const uint8_t *in, size_t n, uint8_t *out,
                    size_t cap, size_t *outlen);
 
+/* The same stream under the caller's own key, for a key the caller
+ * keeps (a vault's file key, say): no header and no KEM. key is 32
+ * bytes, pre the 7-byte nonce prefix, chunk as above (0 for NQKFCHUNK);
+ * enc 1 starts sealing (then nqkfeupd and nqkfefin), 0 opening (then
+ * nqkfdupd and nqkfdfin). A key and prefix must seal one stream only:
+ * derive a fresh key for each. NQEARG for anything else. */
+NQAPI int nqkfkini(nqkfctx *c, int enc, const uint8_t *key, size_t klen,
+                   const uint8_t *pre, uint32_t chunk);
+
 /* A stream sealed to several KEM public keys at once (each one nqkseal
  * takes; they may differ), and signed by
  * its sender when asked (noqtis-kstream-2). The stream is the one above
