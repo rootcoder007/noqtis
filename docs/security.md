@@ -1,7 +1,6 @@
 # Security
 
-An independent audit through OSTIF has been applied for, and is open for
-[funding](https://app.lfx.dev/crowdfunding/initiatives/noqtis-security-audit-of-a-post-quantum-signing-and-provenance-library-in-c11).
+An independent audit has been applied for through OSTIF.
 
 ## Reporting a vulnerability
 

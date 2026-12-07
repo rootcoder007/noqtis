@@ -27,10 +27,6 @@
   "bugs": {
     "url": "https://github.com/rootcoder007/noqtis/issues"
   },
-  "funding": {
-    "type": "crowdfunding",
-    "url": "https://app.lfx.dev/crowdfunding/initiatives/noqtis-security-audit-of-a-post-quantum-signing-and-provenance-library-in-c11"
-  },
   "type": "module",
   "main": "./lib/index.cjs",
   "module": "./lib/index.js",

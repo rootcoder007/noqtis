@@ -38,8 +38,7 @@ and X25519 or X448 with FrodoKEM. The
 [KEM guide](docs/guides/kem-choice.md) says which to pick. It has bindings
 for Python, JavaScript, R, Rust, Go and Java.
 
-> An independent audit through OSTIF has been applied for, and is open for
-> [funding](https://app.lfx.dev/crowdfunding/initiatives/noqtis-security-audit-of-a-post-quantum-signing-and-provenance-library-in-c11).
+> An independent audit has been applied for through OSTIF.
 > How it is tested, and the test-vector results, are on the
 > [security page](https://noqtis.dev/security/#test-vectors).
 
