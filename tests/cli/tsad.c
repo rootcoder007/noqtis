@@ -79,7 +79,11 @@ static unsigned char *slurp(const char *p, size_t *n) {
   *n = 0;
   if (f == NULL)
     return NULL;
-  if (fseek(f, 0, SEEK_END) == 0 && (l = ftell(f)) >= 0 &&
+  /* a folder opens on some systems, and its "size" from ftell may be
+   * LONG_MAX (ext4): what is served here is small, so anything over
+   * 64 MiB is refused before malloc is asked for it (under ASan a request
+   * that size aborted tsad half way through upd.sh, a GET of a folder) */
+  if (fseek(f, 0, SEEK_END) == 0 && (l = ftell(f)) >= 0 && l <= (1L << 26) &&
       fseek(f, 0, SEEK_SET) == 0 && (b = malloc((size_t)l + 1)) != NULL &&
       fread(b, 1, (size_t)l, f) == (size_t)l) {
     b[l] = 0;
