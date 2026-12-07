@@ -51,6 +51,8 @@ jobs:
         cc: [gcc, clang]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y valgrind
       - name: build
         # Release (-O2 or -O3 as CMake sets it) plus -g for the reports
@@ -96,6 +98,8 @@ jobs:
       LONG: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: build
         # Release, as users build it; the harness links the static library
         run: |
@@ -147,6 +151,8 @@ jobs:
       LONG: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: build
         # the hooks exist only in this build (-DNQTVLA); the library tests
         # run on it too, so the instrumented code still gives the right

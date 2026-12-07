@@ -43,6 +43,8 @@ jobs:
       - name: deps
         run: dnf -y install clang compiler-rt cmake gcc-c++ make git curl tar findutils perl
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: cryptofuzz, Boost and OpenSSL, as pinned
         # fetched into the store, never into the tree: cryptofuzz at the
         # commit tests/cryptofuzz/run.sh names, Boost's headers and an

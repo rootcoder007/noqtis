@@ -61,10 +61,12 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: install
         id: nq
-        uses: ./
+        uses: $/
         with:
           mode: install
 
@@ -87,7 +89,7 @@ jobs:
           rm -f "$d/k"
 
       - name: seal
-        uses: ./
+        uses: $/
         with:
           mode: seal
           dir: sample
@@ -106,7 +108,7 @@ jobs:
 
       - name: check (passes)
         id: good
-        uses: ./
+        uses: $/
         with:
           mode: check
           dir: sample
@@ -141,7 +143,7 @@ jobs:
       - name: check (must fail)
         id: bad
         continue-on-error: true
-        uses: ./
+        uses: $/
         with:
           mode: check
           dir: sample
@@ -157,7 +159,7 @@ jobs:
 
       - name: report (says so, and passes)
         id: rpt
-        uses: ./
+        uses: $/
         with:
           mode: report
           dir: sample
@@ -220,7 +222,7 @@ jobs:
 
       - name: drift (passes)
         id: drift
-        uses: ./
+        uses: $/
         with:
           mode: drift
           dir: datacap
@@ -254,7 +256,7 @@ jobs:
       - name: drift with fetch (must fail)
         id: drift2
         continue-on-error: true
-        uses: ./
+        uses: $/
         with:
           mode: drift
           dir: datacap
@@ -263,7 +265,7 @@ jobs:
       - name: refresh (must fail)
         id: ref
         continue-on-error: true
-        uses: ./
+        uses: $/
         with:
           mode: refresh
           dir: datacap
@@ -288,7 +290,7 @@ jobs:
 
       - name: refresh, written (fail-on never)
         id: ref2
-        uses: ./
+        uses: $/
         with:
           mode: refresh
           dir: datacap
@@ -313,7 +315,7 @@ jobs:
       - name: a bad fail-on is an error
         id: badf
         continue-on-error: true
-        uses: ./
+        uses: $/
         with:
           mode: refresh
           dir: datacap

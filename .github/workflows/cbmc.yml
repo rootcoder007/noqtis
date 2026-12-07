@@ -33,5 +33,7 @@ jobs:
     steps:
       - run: dnf -y -q install cbmc gcc
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: prove
         run: timeout 1500 sh proofs/cbmc/run.sh

@@ -40,6 +40,8 @@ jobs:
       NQVECTORS: ${{ github.workspace }}/vectors
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: the suite, at the commit and digest the pin names
         run: sh tests/limbo/fetch.sh
       - name: configure and build the test library

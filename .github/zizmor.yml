@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# zizmor's settings (the zizmor job in ci.yml). Every action is pinned to
+# a commit hash, except the SLSA generator: its provenance verifier
+# identifies the builder by the release tag, so it must be referenced by
+# tag (the commit is in the comment beside it in release.yml).
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "slsa-framework/slsa-github-generator/*": ref-pin
+        "*": hash-pin

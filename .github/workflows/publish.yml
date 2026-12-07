@@ -225,6 +225,7 @@ jobs:
     timeout-minutes: 150
     permissions:
       contents: read
+      id-token: write # crates.io trusted publishing: a short-lived token
     defaults:
       run:
         working-directory: bindings/rust
@@ -238,12 +239,19 @@ jobs:
         run: |
           sh tools/vendor.sh
           grep -qx "version = \"${TAG#v}\"" Cargo.toml
-      - name: publish (secret CARGO_REGISTRY_TOKEN)
+      # crates.io trusted publishing: GitHub's OIDC token for this workflow
+      # is exchanged for a crates.io token that lasts minutes, so no
+      # long-lived token is stored (crates.io: the crate's Trusted
+      # Publishing settings name rootcoder007/noqtis and publish.yml)
+      - name: a crates.io token for this run (trusted publishing)
+        id: crates
+        if: env.DRY != 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: publish
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
         run: |
-          if [ "$DRY" = true ] || [ -z "$CARGO_REGISTRY_TOKEN" ]; then
-            [ "$DRY" = true ] || echo "::warning::CARGO_REGISTRY_TOKEN is not set: the crate is not published"
+          if [ "$DRY" = true ]; then
             cargo publish --dry-run --allow-dirty
             exit 0
           fi

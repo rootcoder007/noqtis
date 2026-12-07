@@ -38,6 +38,8 @@ jobs:
       NQVECTORS: ${{ github.workspace }}/vectors
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: the vectors, at the URLs the manifest pins
         run: sh tools/vectors.sh fetch
       - name: every digest as pinned

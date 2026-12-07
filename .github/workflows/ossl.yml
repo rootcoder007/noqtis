@@ -37,6 +37,8 @@ jobs:
       - name: deps
         run: dnf -y install gcc cmake make openssl-devel git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQWERROR=ON 2>&1 |
@@ -61,6 +63,8 @@ jobs:
       - name: deps
         run: dnf -y install gcc cmake make openssl git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNQWERROR=ON \
@@ -91,6 +95,8 @@ jobs:
       LSHA: 290cdf1b53c086255dc302f118b98602a444e9ae6d11e9bfdd8c9b1b60aa3a22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: LibreSSL
         run: |
           curl -fsSLO "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-$LV.tar.gz"
@@ -125,6 +131,8 @@ jobs:
       - name: deps
         run: dnf -y install clang compiler-rt openssl-devel git findutils
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: build
         run: CC=clang NQJ=4 NQOSSL=1 fuzz/build.sh build-fuzz
       - name: fuzz
