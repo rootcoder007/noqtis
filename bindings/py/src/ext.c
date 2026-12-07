@@ -3655,10 +3655,30 @@ static void hkprog(int stage, uint64_t done, uint64_t total, void *u) {
   PyGILState_STATE g = PyGILState_Ensure();
   (void)u;
   Py_XDECREF(hkcall(0, Py_BuildValue("(sKK)",
-                                     stage == NQPSIGN ? "sign" : "hash",
+                                     stage == NQPSIGN  ? "sign"
+                                     : stage == NQPKDF ? "kdf"
+                                     : stage == NQPDATA ? "data"
+                                                        : "hash",
                                      (unsigned long long)done,
                                      (unsigned long long)total)));
   PyGILState_Release(g);
+}
+
+/* progline(stage, done, total, ms, utf8, label): nqprogline's line, for
+ * the bar the package draws where the library cannot (a notebook) */
+static PyObject *pprogline(PyObject *self, PyObject *args) {
+  int stage, utf8;
+  unsigned long long done, total, ms;
+  const char *label = NULL;
+  char b[400];
+  size_t n;
+  (void)self;
+  if (!PyArg_ParseTuple(args, "iKKKp|z", &stage, &done, &total, &ms, &utf8,
+                        &label))
+    return NULL;
+  n = nqprogline(b, sizeof b, stage, done, total, ms, utf8 ? NQPUTF8 : 0,
+                 label);
+  return PyUnicode_DecodeUTF8(b, (Py_ssize_t)n, "replace");
 }
 
 static int hkstop(void *u) {
@@ -3953,6 +3973,7 @@ static PyMethodDef meths[] = {
   {"p11seal", pp11seal, METH_VARARGS, "nqp11seal"},
   {"hooks", phooks, METH_VARARGS, "nqsetprog / nqsetstop / nqsettmp / nqsetrng"},
   {"hkexc", phkexc, METH_NOARGS, "the exception a hook raised"},
+  {"progline", pprogline, METH_VARARGS, "nqprogline"},
   {"request", preq, METH_VARARGS, "nqhreq"},
   {NULL, NULL, 0, NULL}
 };

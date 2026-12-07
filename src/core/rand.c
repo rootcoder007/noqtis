@@ -74,13 +74,24 @@ int nqsetprog(nqprogfn fn, void *user) {
   return NQOK;
 }
 
-/* the hook and its user pointer, as one pair */
+/* the default bar: decided once, from the terminal and NOQTIS_PROGRESS */
+static int dflt = -1;
+
+/* the hook and its user pointer, as one pair; without one, the bar when
+ * standard error is a terminal */
 static nqprogfn prog(void **user) {
   nqprogfn fn;
   nqlk(hlk);
   fn = progfn;
   *user = proguser;
   nqul(hlk);
+  if (fn == NULL) {
+    if (dflt < 0) dflt = nqprogtty();
+    if (dflt) {
+      fn = nqprogbar;
+      *user = NULL;
+    }
+  }
   return fn;
 }
 

@@ -149,8 +149,10 @@ static int pgpgen(const char *uid, const char *alg, const char *out,
   }
   memcpy(pp, out, l);
   memcpy(pp + l, ".pub", 5);
+  ncprogwhat("Making the key");
   rc = nqpgpgen(sa, ea, uid, ncnow(), pw, pn, sec, KEYMAX, &sn, pub, KEYMAX,
                 &bn);
+  ncprogwhat(NULL);
   if (rc != NQOK) {
     if (rc == NQEARG)
       ncmsg("pgp", "the user ID must be 1 to 255 bytes of UTF-8 text, such "

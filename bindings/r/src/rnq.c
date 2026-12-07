@@ -6,6 +6,9 @@
  * own and an R error never leaks memory. Randomness comes from nqrand()
  * (the operating system's CSPRNG), never from R's random number generator.
  */
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
@@ -13,6 +16,11 @@
 
 #include <stdio.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <time.h>
+#endif
 
 #include "noqtis.h"
 #include "nqd.h"
@@ -2577,7 +2585,10 @@ static void hkprog(int stage, uint64_t done, uint64_t total, void *u) {
   (void)u;
   if (hkbad || hkfn[0] == R_NilValue) return;
   call = PROTECT(Rf_lang4(hkfn[0], R_NilValue, R_NilValue, R_NilValue));
-  SETCADR(call, Rf_mkString(stage == NQPSIGN ? "sign" : "hash"));
+  SETCADR(call, Rf_mkString(stage == NQPSIGN  ? "sign"
+                            : stage == NQPKDF ? "kdf"
+                            : stage == NQPDATA ? "data"
+                                               : "hash"));
   SETCADDR(call, Rf_ScalarReal((double)done));
   SETCADDDR(call, Rf_ScalarReal((double)total));
   (void)hkrun(call, &v);
@@ -2632,6 +2643,66 @@ static int hkrng(uint8_t *buf, size_t len, void *u) {
   return 0;
 }
 
+/* The bar when no progress function is set: the library's line
+ * (nqprogline) on the R console through REprintf, in an interactive
+ * session (Cbar, from .onLoad), unless NOQTIS_PROGRESS is 0. The library
+ * itself writes nothing in this package (NQNOTTY). Redrawn in place at
+ * most ten times a second once a stage has run a third of a second, and
+ * its done line at the end. UTF-8 on Windows (R 4.2 and later run in it)
+ * and where the locale is. */
+static int rbon = 0, rbuni = 0, rbst = 0, rbdrawn = 0;
+static double rbt0 = 0, rblast = 0;
+
+static double rbnow(void) {
+#ifdef _WIN32
+  return (double)GetTickCount64() / 1000.0;
+#else
+  struct timespec t;
+  if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
+  return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+#endif
+}
+
+static void rbar(int stage, uint64_t done, uint64_t total, void *u) {
+  char line[400];
+  double now = rbnow();
+  uint64_t ms;
+  (void)u;
+  if (stage != rbst || done == 0) {
+    rbst = stage;
+    rbt0 = now;
+    rblast = 0;
+    rbdrawn = 0;
+  }
+  ms = (uint64_t)((now - rbt0) * 1000.0);
+  if (total != 0 && done >= total) {
+    if (rbdrawn &&
+        nqprogline(line, sizeof line, stage, done, total, ms,
+                   rbuni ? NQPUTF8 : 0, NULL) != 0)
+      REprintf("\r%s\n", line);
+    rbst = 0;
+    rbdrawn = 0;
+    return;
+  }
+  if (ms < 300 || (rblast != 0 && now - rblast < 0.1)) return;
+  rblast = now;
+  if (nqprogline(line, sizeof line, stage, done, total, ms,
+                 rbuni ? NQPUTF8 : 0, NULL) != 0) {
+    REprintf("\r%s", line);
+    rbdrawn = 1;
+  }
+}
+
+/* Cbar(on, utf8): whether the session draws the bar (interactive() and
+ * NOQTIS_PROGRESS, decided in .onLoad) */
+static SEXP Cbar(SEXP on, SEXP utf8) {
+  rbon = Rf_asLogical(on) == TRUE;
+  rbuni = Rf_asLogical(utf8) == TRUE;
+  if (hkfn[0] == NULL || hkfn[0] == R_NilValue)
+    nqsetprog(rbon ? rbar : NULL, NULL);
+  return R_NilValue;
+}
+
 /* Chooks(list(progress, stop, tmp, rng)): sets the four (each a function
  * or NULL) and returns the list set before; a kept failure is dropped */
 static SEXP Chooks(SEXP fns) {
@@ -2651,7 +2722,7 @@ static SEXP Chooks(SEXP fns) {
   for (i = 0; i < 4; i++) hkfn[i] = VECTOR_ELT(fns, i);
   hkbad = 0;
   hkwhy[0] = '\0';
-  nqsetprog(hkfn[0] != R_NilValue ? hkprog : NULL, NULL);
+  nqsetprog(hkfn[0] != R_NilValue ? hkprog : rbon ? rbar : NULL, NULL);
   nqsetstop(any ? hkstop : NULL, NULL);
   nqsettmp(hkfn[2] != R_NilValue ? hktmp : NULL, NULL);
   nqdsettmp(hkfn[2] != R_NilValue ? hktmp : NULL, NULL);
@@ -2708,7 +2779,7 @@ static const R_CallMethodDef calls[] = {
   CDEF(Ckscert, 6), CDEF(Cksop, 4), CDEF(Cksexp, 2), CDEF(Cksimp, 3),
   CDEF(Cksurl, 1), CDEF(Cp11open, 1), CDEF(Cp11close, 1), CDEF(Cp11toks, 1),
   CDEF(Cp11login, 3), CDEF(Cp11keys, 1), CDEF(Cp11use, 8), CDEF(Cp11gen, 4),
-  CDEF(Cp11seal, 10), CDEF(Chooks, 1), CDEF(Chkwhy, 0),
+  CDEF(Cp11seal, 10), CDEF(Chooks, 1), CDEF(Chkwhy, 0), CDEF(Cbar, 2),
   CDEF(Chreq, 12),
   {NULL, NULL, 0}
 };

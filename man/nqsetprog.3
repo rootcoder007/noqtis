@@ -1,11 +1,14 @@
 .\" SPDX-License-Identifier: GPL-2.0-or-later
 .\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-.Dd November 1, 2026
+.Dd December 7, 2026
 .Dt NQSETPROG 3
 .Os
 .Sh NAME
-.Nm nqsetprog
-.Nd report the progress of long calls
+.Nm nqsetprog ,
+.Nm nqprogbar ,
+.Nm nqprogline ,
+.Nm nqprogtty
+.Nd report and draw the progress of long calls
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
 .Sh SYNOPSIS
@@ -13,6 +16,21 @@ libnoqtis, \-lnoqtis
 .Vt typedef void (*nqprogfn)(int stage, uint64_t done, uint64_t total, void *user);
 .Ft int
 .Fn nqsetprog "nqprogfn fn" "void *user"
+.Ft void
+.Fn nqprogbar "int stage" "uint64_t done" "uint64_t total" "void *label"
+.Ft size_t
+.Fo nqprogline
+.Fa "char *buf"
+.Fa "size_t cap"
+.Fa "int stage"
+.Fa "uint64_t done"
+.Fa "uint64_t total"
+.Fa "uint64_t ms"
+.Fa "int flags"
+.Fa "const char *label"
+.Fc
+.Ft int
+.Fn nqprogtty void
 .Sh DESCRIPTION
 .Fn nqsetprog
 sets a function the library calls as its long calls go, so that a
@@ -55,6 +73,22 @@ is
 sets, 18 or 23 for the
 .Ql f
 sets).
+.It Dv NQPKDF
+An Argon2id derivation, as every key under a passphrase has one:
+.Fa total
+is four times its passes (the slices of its memory), counts that come
+from its parameters, not from the passphrase.
+.It Dv NQPDATA
+Bytes encrypted or decrypted, for a caller's own reports of a stream
+.Po
+.Xr noqtis 1
+.Cm box ,
+.Cm unbox
+and
+.Cm vault
+.Pc ;
+.Fa total
+is 0 when the length is not known.
 .El
 .Pp
 Only counts the caller could know are reported, nothing that depends on
@@ -66,18 +100,88 @@ library: a call sees the function of before or of after, each with its
 own
 .Fa user ,
 and the stage a thread is in is that thread's own.
-A
-.Dv NULL
-.Fa fn
-stops the calls.
 .Pp
-.Xr noqtis 1
-uses it to draw a progress bar on standard error when that is a
-terminal.
+Without a function
+.Pq a Dv NULL Fa fn , No the default
+the library draws the bar of
+.Fn nqprogbar
+itself when
+.Fn nqprogtty
+says to, so a program in any language shows the progress of a long call
+with nothing to set up.
+Work that ends within a third of a second draws nothing: the fast
+algorithms (ML-KEM, ML-DSA, X25519, HQC, FrodoKEM) never show it.
+A function that does nothing, or
+.Ev NOQTIS_PROGRESS Ns =0 ,
+keeps it quiet.
+.Pp
+.Fn nqprogbar
+is that bar, an
+.Vt nqprogfn
+whose user pointer is the label to show
+.Pq Dv NULL : No the stage's own name ,
+such as
+.Dq Making the key .
+On standard error it redraws one line in place at most ten times a
+second once a stage has run a third of a second, clears it when the
+stage ends, and then writes one line saying the stage is done and how
+long it took.
+It draws in block characters with a braille spinner where the terminal
+takes UTF-8 (the locale; the console's code page on Windows) and in
+ASCII elsewhere.
+It draws nothing in a freestanding build or one made with
+.Dv NQNOTTY ,
+as the R package is, which draws the same line on the R console itself.
+.Pp
+.Fn nqprogline
+writes that line into
+.Fa buf
+.Pq Fa cap No bytes with its NUL ,
+for a binding to show where the library cannot, such as a notebook or
+an IDE's console: the spinner, the label, a bar of 20 cells, the percent,
+the count in the stage's unit (bytes, trees), the time taken
+.Pq Fa ms
+and the time left at the rate so far; with
+.Fa done
+equal to a
+.Fa total
+other than 0, the line that says the stage is done.
+.Dv NQPUTF8
+in
+.Fa flags
+asks for block characters, else it is ASCII.
+It writes no control character; the caller writes the carriage return
+before it.
+It is in every build, the freestanding one too.
+.Pp
+.Fn nqprogtty
+says whether the default bar is drawn: 1 when standard error is a
+terminal and
+.Ev NOQTIS_PROGRESS
+is not
+.Ql 0 ,
+or when
+.Ev NOQTIS_PROGRESS
+is
+.Ql 1 .
 .Sh RETURN VALUES
 .Fn nqsetprog
 returns
 .Dv NQOK .
+.Fn nqprogline
+returns the length of the line, or 0 when it does not fit
+.Fa cap
+(the buffer then holds a shorter string).
+.Fn nqprogtty
+returns 1 or 0.
+.Sh ENVIRONMENT
+.Bl -tag -width NOQTIS_PROGRESS
+.It Ev NOQTIS_PROGRESS
+.Ql 0
+turns the default bar off,
+.Ql 1
+draws it to a standard error that is not a terminal too.
+.El
 .Sh EXAMPLES
 .Bd -literal -offset indent
 static void show(int stage, uint64_t done, uint64_t total, void *u) {
@@ -88,6 +192,11 @@ static void show(int stage, uint64_t done, uint64_t total, void *u) {
 }
 \&...
 nqsetprog(show, NULL);
+.Ed
+.Pp
+The library's own bar with a label of the program's:
+.Bd -literal -offset indent
+nqsetprog(nqprogbar, (void *)"Signing the release");
 .Ed
 .Sh SEE ALSO
 .Xr noqtis 1 ,

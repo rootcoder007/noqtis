@@ -30,14 +30,34 @@ typedef enum {
   NQXPSS,     /* RSASSA-PSS, MGF1 with the same hash, salt = hash length */
   NQXECDSA,   /* ECDSA; the signature is the DER Ecdsa-Sig-Value */
   NQXPQ,      /* ML-DSA or SLH-DSA, pure, empty context */
-  NQXED       /* Ed25519 (RFC 8410), pure */
+  NQXED,      /* Ed25519 (RFC 8410), pure */
+  NQXCOMP,    /* composite ML-DSA (RFC 10073); comp names which */
+  NQXED448    /* Ed448, pure: only as a composite's second half */
 } nqxkind;
 
 typedef struct {
   nqxkind kind;
-  nqhalg h;   /* NQS256, NQS384 or NQS512; 0 for NQXPQ */
+  nqhalg h;   /* NQS256, NQS384 or NQS512; 0 for NQXPQ and NQXCOMP */
   nqsalg pq;  /* NQXPQ only */
+  int comp;   /* NQXCOMP only: the arc of its OID (37 ..) */
 } nqxsig;
+
+/* A composite ML-DSA algorithm of RFC 10073, OID 1.3.6.1.5.5.7.6.arc:
+ * an ML-DSA signature and a traditional one over the same M', both
+ * required. Brainpool and P-521 halves are not supported (NQENOSUP). */
+typedef struct {
+  uint8_t arc;
+  nqsalg ml;          /* NQMLDSA44, 65 or 87 */
+  nqxkind trad;       /* NQXPSS, NQXRSA, NQXECDSA, NQXED or NQXED448 */
+  nqhalg th;          /* the traditional half's hash (RSA, ECDSA) */
+  int curve;          /* NQXP256 or NQXP384 (ECDSA) */
+  unsigned bits;      /* the RSA modulus size */
+  nqhalg ph;          /* the pre-hash: NQS256, NQS512 or NQSHK256 (64) */
+  const char *label;  /* the domain label, also ML-DSA's context */
+} nqxcmp;
+
+/* The composite of OID arc arc, NULL when not supported. */
+const nqxcmp *nqxcomp(int arc);
 
 /* key types */
 #define NQXKRSA 1   /* rsaEncryption */
@@ -46,6 +66,7 @@ typedef struct {
 #define NQXKPQ 4    /* ML-DSA or SLH-DSA (pq) */
 #define NQXKED 5    /* Ed25519 */
 #define NQXKKEM 6   /* ML-KEM (kem): encrypts, never signs */
+#define NQXKCOMP 7  /* composite ML-DSA (comp) */
 
 #define NQXP256 1
 #define NQXP384 2
@@ -56,6 +77,7 @@ typedef struct {
   int curve;     /* NQXP*, for NQXKEC */
   nqsalg pq;     /* for NQXKPQ */
   nqkalg kem;    /* for NQXKKEM */
+  int comp;      /* for NQXKCOMP: the arc of its OID */
   nqspan spki;   /* the SubjectPublicKeyInfo element */
   nqspan key;    /* subjectPublicKey, without the unused-bits octet */
 } nqxkey;

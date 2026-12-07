@@ -639,9 +639,12 @@ Unset, or any other value: messages are lines of text,
 .It Ev NOQTIS_PROGRESS
 .Cm seal ,
 .Cm check
-and signing with SLH-DSA draw a progress bar on standard error when it is
-a terminal and the work takes more than a third of a second; the bar is
-cleared when the work ends.
+and signing with SLH-DSA (an SLH-DSA key's self-signature too) draw a
+progress bar on standard error when it is a terminal and the work takes
+more than a third of a second: with the time taken and the time left, in
+block characters on a UTF-8 terminal and in ASCII otherwise.
+The bar is cleared when the work ends; on a UTF-8 terminal a line then says how long
+a signature took.
 .Ql 0
 turns it off;
 .Ql 1

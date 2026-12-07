@@ -345,9 +345,16 @@ int nqa2(int y, const uint8_t *pw, size_t pwlen, const uint8_t *salt,
     hp(by, 1024, h0, 72);
     ldblk(&w.b[l * w.q + 1], by);
   }
+  /* 4 t slices, each the work of every lane: the counts are the
+   * parameters, nothing that depends on the passphrase */
+  nqpbeg(NQPKDF, (uint64_t)t * 4);
   for (r = 0; r < t; r++) {
-    for (s = 0; s < 4; s++) slice(&w, r, s);
+    for (s = 0; s < 4; s++) {
+      slice(&w, r, s);
+      nqpstep(1);
+    }
   }
+  nqpend();
   /* C, the XOR of the last column, and the tag H'(C) */
   last = w.b[w.q - 1];
   for (l = 1; l < p; l++) {

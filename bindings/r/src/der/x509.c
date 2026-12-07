@@ -68,6 +68,64 @@ static const uint8_t kempre[] = {0x60, 0x86, 0x48, 0x01, 0x65,
                                  0x03, 0x04, 0x04};
 OID(oed25519, 0x2b, 0x65, 0x70);
 
+/* 1.3.6.1.5.5.7.6.37 .. 54: the composite ML-DSA algorithms (RFC 10073,
+ * section 6) */
+static const uint8_t comppre[] = {0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x06};
+
+static const nqxcmp comps[] = {
+  {37, NQMLDSA44, NQXPSS, NQS256, 0, 2048, NQS256,
+   "COMPSIG-MLDSA44-RSA2048-PSS-SHA256"},
+  {38, NQMLDSA44, NQXRSA, NQS256, 0, 2048, NQS256,
+   "COMPSIG-MLDSA44-RSA2048-PKCS15-SHA256"},
+  {39, NQMLDSA44, NQXED, 0, 0, 0, NQS512, "COMPSIG-MLDSA44-Ed25519-SHA512"},
+  {40, NQMLDSA44, NQXECDSA, NQS256, NQXP256, 0, NQS256,
+   "COMPSIG-MLDSA44-ECDSA-P256-SHA256"},
+  {41, NQMLDSA65, NQXPSS, NQS256, 0, 3072, NQS512,
+   "COMPSIG-MLDSA65-RSA3072-PSS-SHA512"},
+  {42, NQMLDSA65, NQXRSA, NQS256, 0, 3072, NQS512,
+   "COMPSIG-MLDSA65-RSA3072-PKCS15-SHA512"},
+  {43, NQMLDSA65, NQXPSS, NQS384, 0, 4096, NQS512,
+   "COMPSIG-MLDSA65-RSA4096-PSS-SHA512"},
+  {44, NQMLDSA65, NQXRSA, NQS384, 0, 4096, NQS512,
+   "COMPSIG-MLDSA65-RSA4096-PKCS15-SHA512"},
+  {45, NQMLDSA65, NQXECDSA, NQS256, NQXP256, 0, NQS512,
+   "COMPSIG-MLDSA65-ECDSA-P256-SHA512"},
+  {46, NQMLDSA65, NQXECDSA, NQS384, NQXP384, 0, NQS512,
+   "COMPSIG-MLDSA65-ECDSA-P384-SHA512"},
+  {48, NQMLDSA65, NQXED, 0, 0, 0, NQS512, "COMPSIG-MLDSA65-Ed25519-SHA512"},
+  {49, NQMLDSA87, NQXECDSA, NQS384, NQXP384, 0, NQS512,
+   "COMPSIG-MLDSA87-ECDSA-P384-SHA512"},
+  {51, NQMLDSA87, NQXED448, 0, 0, 0, NQSHK256,
+   "COMPSIG-MLDSA87-Ed448-SHAKE256"},
+  {52, NQMLDSA87, NQXPSS, NQS256, 0, 3072, NQS512,
+   "COMPSIG-MLDSA87-RSA3072-PSS-SHA512"},
+  {53, NQMLDSA87, NQXPSS, NQS384, 0, 4096, NQS512,
+   "COMPSIG-MLDSA87-RSA4096-PSS-SHA512"},
+};
+
+const nqxcmp *nqxcomp(int arc) {
+  size_t i;
+  for (i = 0; i < sizeof comps / sizeof comps[0]; i++) {
+    if (comps[i].arc == arc) return &comps[i];
+  }
+  return NULL;
+}
+
+/* The arc when oid is a composite ML-DSA OID noqtis supports, else 0;
+ * *known gets whether it is one of RFC 10073's at all. */
+static int compoid(const nqdtlv *oid, int *known) {
+  uint8_t arc;
+  *known = 0;
+  if (oid->v.n != sizeof comppre + 1 ||
+      memcmp(oid->v.p, comppre, sizeof comppre) != 0) {
+    return 0;
+  }
+  arc = oid->v.p[sizeof comppre];
+  if (arc < 37 || arc > 54) return 0;
+  *known = 1;
+  return nqxcomp(arc) != NULL ? arc : 0;
+}
+
 int nqxoideq(const nqdtlv *t, const nqxoid *o) {
   return nqdoideq(t, o->p, o->n);
 }
@@ -253,6 +311,14 @@ int nqxsalg(const nqdtlv *aid, nqxsig *s) {
     s->kind = NQXED;
     return hasp ? NQEDEC : NQOK;
   }
+  {
+    int known, arc = compoid(&oid, &known);
+    if (arc != 0) {
+      s->kind = NQXCOMP;
+      s->comp = arc;
+      return hasp ? NQEDEC : NQOK; /* parameters absent (section 5.3) */
+    }
+  }
   return NQENOSUP;
 }
 
@@ -364,6 +430,21 @@ int nqxspki(const nqdtlv *t, nqxkey *k) {
     k->type = NQXKED;
     return NQOK;
   }
+  {
+    /* mldsaPK || tradPK (RFC 10073 section 4.1); the traditional half
+     * is checked when it is used */
+    int known, arc = compoid(&oid, &known);
+    if (arc != 0) {
+      nqssz z;
+      if (hasp || nqssize(nqxcomp(arc)->ml, &z) != NQOK ||
+          k->key.n <= z.pk) {
+        return NQEDEC;
+      }
+      k->type = NQXKCOMP;
+      k->comp = arc;
+      return NQOK;
+    }
+  }
   if (oid.v.n == sizeof kempre + 1 &&
       memcmp(oid.v.p, kempre, sizeof kempre) == 0 &&
       oid.v.p[sizeof kempre] >= 1 && oid.v.p[sizeof kempre] <= 3) {
@@ -391,6 +472,9 @@ int nqxkeyok(const nqxkey *key, const nqxsig *alg) {
     return key->type == NQXKED ? NQOK : NQEVRFY;
   case NQXPQ:
     return key->type == NQXKPQ && key->pq == alg->pq ? NQOK : NQEVRFY;
+  case NQXCOMP:
+    return key->type == NQXKCOMP && key->comp == alg->comp ? NQOK
+                                                            : NQEVRFY;
   default:
     return NQENOSUP;
   }
@@ -413,7 +497,7 @@ int nqxvrfy(const nqxops *ops, const nqxkey *key, const nqxsig *alg,
   q.sig = sig;
   q.dig = NULL;
   q.diglen = 0;
-  if (alg->kind != NQXPQ && alg->kind != NQXED) {
+  if (alg->kind != NQXPQ && alg->kind != NQXED && alg->kind != NQXCOMP) {
     q.diglen = nqhlen(alg->h);
     if (nqhash(alg->h, msg.p, msg.n, dig, q.diglen) != NQOK) {
       return NQEARG;

@@ -41,13 +41,19 @@ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// The stage a progress report is of.
+/// The stage a progress report is of. Without a progress hook the library
+/// draws its own bar on standard error when that is a terminal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Stage {
     /// The bytes of the files a seal or a check hashes.
     Hash,
     /// The trees of an SLH-DSA signature.
     Sign,
+    /// The slices of an Argon2id derivation (a key under a passphrase).
+    Kdf,
+    /// Bytes encrypted or decrypted.
+    Data,
 }
 
 /// What happens to a temporary file.
@@ -134,7 +140,12 @@ fn run<T>(f: impl FnOnce() -> T) -> Option<T> {
 
 extern "C" fn prog(stage: c_int, done: u64, total: u64, _: *mut c_void) {
     if let Some(f) = cur().filter(|h| h.progress.is_some()) {
-        let s = if stage == 2 { Stage::Sign } else { Stage::Hash };
+        let s = match stage {
+            2 => Stage::Sign,
+            3 => Stage::Kdf,
+            4 => Stage::Data,
+            _ => Stage::Hash,
+        };
         run(|| (f.progress.as_ref().unwrap())(s, done, total));
     }
 }

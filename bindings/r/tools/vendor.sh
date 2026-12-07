@@ -60,8 +60,9 @@ write() {
     echo "# configure writes $(basename "${1%.in}") from this, with @NQCF@"
     echo "# the floating-point flags the compiler takes."
     # NQTLSON: the TLS client and nqhreq (sockets; on Windows ws2_32
-    # and crypt32)
-    echo "PKG_CPPFLAGS = -I. -Iinclude -DNQTLSON"
+    # and crypt32); NQNOTTY: the library writes no progress bar itself,
+    # the package draws it on the R console (rnq.c, rbar)
+    echo "PKG_CPPFLAGS = -I. -Iinclude -DNQTLSON -DNQNOTTY"
     echo "PKG_CFLAGS = @NQCF@"
     if test -n "$2"; then
       echo "PKG_LIBS = $2"

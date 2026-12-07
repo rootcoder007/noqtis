@@ -27,10 +27,13 @@ static const uint16_t suites2[] = {NQTL2EA128, NQTL2RA128, NQTL2EA256,
 /* key shares go out for the first two; a HelloRetryRequest may ask for
  * the others */
 static const uint16_t groups[] = {NQTLHYB, NQTLX25519, NQTLP256, NQTLP384};
-/* CertificateVerify can use the first five; the RSA PKCS #1 v1.5
- * schemes are listed for the certificates only (section 4.2.3) */
-static const uint16_t sigs[] = {0x0403, 0x0503, 0x0804, 0x0805, 0x0806,
-                                0x0401, 0x0501, 0x0601};
+/* CertificateVerify can use all but the RSA PKCS #1 v1.5 schemes, which
+ * are listed for the certificates only (section 4.2.3). 0x0904-0x0906:
+ * ML-DSA-44/65/87 (draft-ietf-tls-mldsa-06), pure, empty context, for
+ * the handshake signature and the certificates alike. */
+static const uint16_t sigs[] = {0x0904, 0x0905, 0x0906, 0x0403, 0x0503,
+                                0x0804, 0x0805, 0x0806, 0x0401, 0x0501,
+                                0x0601};
 
 
 /* ---- reading a ClientHello back ---- */
@@ -682,7 +685,7 @@ static int oncv(nqtls *t, const uint8_t *m, size_t n) {
   /* a scheme offered and allowed in handshake signatures */
   if (!has16(t->off.sig, t->off.nsig, sch) ||
       (sch != 0x0403 && sch != 0x0503 && sch != 0x0804 && sch != 0x0805 &&
-       sch != 0x0806)) {
+       sch != 0x0806 && (sch < 0x0904 || sch > 0x0906))) {
     BAD(47, "a CertificateVerify scheme that was not offered");
   }
   thnow(t, th);

@@ -279,6 +279,7 @@ static int sealto(FILE *out, const uint8_t key[32], FILE *in,
               : nqkfeupd(&c, pt, take, ct, sizeof ct, &k);
     if (rc != NQOK || fwrite(ct, 1, k, out) != k) break;
     done += take;
+    ncpdata("Encrypting", done, n);
     if (last) {
       /* the file must end where its size said */
       ret = in != NULL && getc(in) != EOF ? NCBAD : NCOK;
@@ -314,6 +315,7 @@ static int openfrom(FILE *in, const uint8_t key[32], uint64_t ct, FILE *out,
     if (b != NULL && k > 0) memcpy(b + at, pt, k);
     at += k;
     left -= take;
+    ncpdata("Decrypting", ct - left, ct);
     if (last) ret = NCOK;
   }
   nqwipe(pt, sizeof pt);

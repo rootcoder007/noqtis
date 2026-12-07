@@ -22,21 +22,32 @@ static int armout = 0;
 static int bprof = 0;
 
 /* reads up to n bytes (fewer only at the end); *got, or NQEIO */
+/* the progress of the input read (prog.c): its name, bytes read, and its
+ * size when it is a file */
+static const char *plab;
+static uint64_t pgot, ptot;
+
 static int fill(FILE *f, uint8_t *b, size_t n, size_t *got) {
+  int rc;
   if (ain.on && ain.f == f) {
-    int rc = ncarget(&ain, b, n, got);
+    rc = ncarget(&ain, b, n, got);
     if (rc != NQOK && ain.dec)
       ncmsg("unbox", "the armor is not whole: its text was changed or "
             "cut, or text follows it");
-    return rc;
+  } else {
+    *got = 0;
+    while (*got < n) {
+      size_t k = fread(b + *got, 1, n - *got, f);
+      if (k == 0) break;
+      *got += k;
+    }
+    rc = ferror(f) ? NQEIO : NQOK;
   }
-  *got = 0;
-  while (*got < n) {
-    size_t k = fread(b + *got, 1, n - *got, f);
-    if (k == 0) break;
-    *got += k;
+  if (plab != NULL) {
+    pgot += *got;
+    ncpdata(plab, pgot, ptot > pgot ? ptot : 0);
   }
-  return ferror(f) ? NQEIO : NQOK;
+  return rc;
 }
 
 /* whether f has another byte: 1 with it in *c, 0 at the end */
@@ -49,7 +60,24 @@ static int peek(FILE *f, uint8_t *c) {
   return 1;
 }
 
+static FILE *opin1(const char *cmd, const char *p);
+
+/* opens the input, and starts its progress: "Encrypting" for box,
+ * "Decrypting" for unbox */
 static FILE *opin(const char *cmd, const char *p) {
+  FILE *f = opin1(cmd, p);
+  plab = strcmp(cmd, "box") == 0 ? "Encrypting" : "Decrypting";
+  pgot = 0;
+  ptot = 0;
+  if (f != NULL && f != stdin && fseek(f, 0, SEEK_END) == 0) {
+    long e = ftell(f);
+    if (e > 0) ptot = (uint64_t)e;
+    if (fseek(f, 0, SEEK_SET) != 0) ptot = 0;
+  }
+  return f;
+}
+
+static FILE *opin1(const char *cmd, const char *p) {
   FILE *f = strcmp(p, "-") == 0 ? stdin : ncfopen(p, "rb");
   if (f == NULL) ncmsg(cmd, "cannot read %s%s", p, ncwhy());
   return f;
@@ -207,6 +235,7 @@ static int boxm(const char **kps, int nk, const char *sp, const ncpw *pwo,
   }
   bad = 0;
   ret = NCOK;
+  ncpdend(plab);
 done:
   if (of != NULL) endout("box", of, out, bad, &ret);
   if (in != NULL && in != stdin) fclose(in);
@@ -345,6 +374,7 @@ int ncbox(int argc, char **argv) {
   }
   bad = 0;
   ret = NCOK;
+  ncpdend(plab);
 done:
   if (of != NULL)
     endout("box", of, out, bad, &ret);
@@ -499,6 +529,7 @@ static int unboxm(FILE *in, const char *inp, const uint8_t *fx,
   }
   bad = 0;
   ret = NCOK;
+  ncpdend(plab);
 done:
   if (of != NULL) endout("unbox", of, out, bad, &ret);
   if (ret != NCOK && of == stdout) ret = NCUSE;
@@ -659,6 +690,7 @@ int ncunbox(int argc, char **argv) {
   }
   bad = 0;
   ret = NCOK;
+  ncpdend(plab);
 done:
   if (of != NULL)
     endout("unbox", of, out, bad, &ret);

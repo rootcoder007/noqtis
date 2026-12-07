@@ -649,10 +649,17 @@ int ncinsp(int argc, char **argv);
 int ncts(int argc, char **argv);
 /* the progress bar of long calls on a terminal (prog.c) */
 void ncprog(void);
+/* names the long step the bar is drawn for ("Making the SLH-DSA key"),
+ * NULL for the default; prog.c */
+void ncprogwhat(const char *what);
 /* the bytes of a message read so far, of total (0 when unknown, as for
  * stdin), on the same bar; ncpdone clears it */
 void ncpread(uint64_t done, uint64_t total);
 void ncpdone(void);
+/* bytes encrypted or decrypted (box, unbox, vault) on the bar, named by
+ * label; total 0 when unknown. ncpdend ends it, with its done line. */
+void ncpdata(const char *label, uint64_t done, uint64_t total);
+void ncpdend(const char *label);
 int ncers(int argc, char **argv);
 
 /* ---- the data layer (data.c, through nqd.h) ---- */

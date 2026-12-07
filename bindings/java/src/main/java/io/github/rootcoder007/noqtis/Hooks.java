@@ -57,7 +57,7 @@ public final class Hooks implements AutoCloseable {
     /**
      * One step.
      *
-     * @param stage "hash" or "sign"
+     * @param stage "hash", "sign", "kdf" (an Argon2id derivation) or "data"
      * @param done the work done, from 0 to total
      * @param total the work in all
      */
@@ -221,7 +221,8 @@ public final class Hooks implements AutoCloseable {
     Hooks h = live();
     if (h != null && h.progress != null) {
       try {
-        h.progress.step(stage == 2 ? "sign" : "hash", done, total);
+        h.progress.step(stage == 2 ? "sign" : stage == 3 ? "kdf"
+                        : stage == 4 ? "data" : "hash", done, total);
       } catch (Throwable t) {
         keep(t);
       }

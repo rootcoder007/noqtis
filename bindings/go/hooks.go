@@ -25,7 +25,9 @@ import (
 // Hooks are functions the library calls during a call; each nil when
 // not wanted. WithHooks sets them for the time a function runs.
 //
-// Progress is told how far a long call has gone: stage "hash" for the
+// Progress is told how far a long call has gone (without one, the library
+// draws its own bar on standard error when that is a terminal): stage
+// "kdf" for an Argon2id derivation, "data" for bytes encrypted, "hash" for the
 // bytes of the files Seal and Check hash, "sign" for the trees of an
 // SLH-DSA signature, with done from 0 to total. Stop is asked as the
 // files are hashed; true ends the call with ErrStopped, and a seal then
@@ -93,8 +95,13 @@ func hrun(f func()) (ok bool) {
 func nqgoprog(stage C.int, done, total C.uint64_t, _ unsafe.Pointer) {
 	if h := hcur(); h != nil && h.Progress != nil {
 		s := "hash"
-		if stage == C.NQPSIGN {
+		switch stage {
+		case C.NQPSIGN:
 			s = "sign"
+		case C.NQPKDF:
+			s = "kdf"
+		case C.NQPDATA:
+			s = "data"
 		}
 		hrun(func() { h.Progress(s, uint64(done), uint64(total)) })
 	}

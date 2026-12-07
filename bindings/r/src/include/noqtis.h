@@ -95,21 +95,55 @@ NQAPI int nqrand(uint8_t *buf, size_t len);
 typedef int (*nqrngfn)(uint8_t *buf, size_t len, void *user);
 NQAPI int nqsetrng(nqrngfn fn, void *user);
 
-/* Progress of the long calls, for a caller to show (noqtis(1) draws a
- * bar): fn(stage, done, total, user) is called as the work goes, from the
- * thread doing it, with done from 0 to total, and once more with done ==
- * total when the stage ends. Stages: NQPHASH, the bytes of a folder's
- * files that nqseal, nqseal2 and nqchkx hash (total: the folder's
- * listing); NQPSIGN, an SLH-DSA signature's d + 1 trees (FORS, then each
- * hypertree layer), the slow part of signing. Only counts the caller
- * could know are reported, nothing that depends on a secret. Global,
- * and safe to set while other threads work, as nqsetrng; each thread's
- * stage is its own. NULL stops it. */
+/* Progress of the long calls: fn(stage, done, total, user) is called as
+ * the work goes, from the thread doing it, with done from 0 to total, and
+ * once more with done == total when the stage ends. Stages: NQPHASH, the
+ * bytes of a folder's files that nqseal, nqseal2 and nqchkx hash (total:
+ * the folder's listing); NQPSIGN, an SLH-DSA signature's d + 1 trees
+ * (FORS, then each hypertree layer), the slow part of signing, and of an
+ * SLH-DSA OpenPGP key's self-signature; NQPKDF, the 4 t slices of an
+ * Argon2id derivation (every key under a passphrase); NQPDATA, bytes a
+ * caller encrypts or decrypts, for its own reports (noqtis(1) box,
+ * unbox, vault). Only counts the caller could know are reported, nothing
+ * that depends on a secret. Global, and safe to set while other threads
+ * work, as nqsetrng; each thread's stage is its own.
+ *
+ * Without a function (NULL, the default), the library draws nqprogbar's
+ * bar itself on standard error when that is a terminal (nqprogtty), so
+ * every program and binding shows it with nothing to set up; a function
+ * that does nothing, or NOQTIS_PROGRESS=0, keeps it quiet. Work that ends
+ * within a third of a second draws nothing, so the fast algorithms
+ * (ML-KEM, ML-DSA, X25519, HQC, FrodoKEM) never show it. */
 #define NQPHASH 1
 #define NQPSIGN 2
+#define NQPKDF 3
+#define NQPDATA 4
 typedef void (*nqprogfn)(int stage, uint64_t done, uint64_t total,
                          void *user);
 NQAPI int nqsetprog(nqprogfn fn, void *user);
+
+/* The progress line of a stage, for a binding to write where the library
+ * cannot (a notebook, an IDE's console), into buf (cap bytes, with its
+ * NUL): a spinner, label (NULL: the stage's own name), a bar, the percent,
+ * the count in the stage's unit, the time taken (ms) and the time left;
+ * with done == total and total != 0, the line that says it is done. In
+ * block characters with NQPUTF8 in flags, else in ASCII. No control
+ * characters: the caller writes "\r" before it. The length, or 0 when it
+ * does not fit. In every build, the freestanding one too. */
+#define NQPUTF8 1
+NQAPI size_t nqprogline(char *buf, size_t cap, int stage, uint64_t done,
+                        uint64_t total, uint64_t ms, int flags,
+                        const char *label);
+/* The bar on standard error, redrawn in place at most ten times a second
+ * once a stage has run a third of a second, cleared at its end and
+ * followed by its done line when it was drawn: an nqprogfn, its user
+ * pointer the label (NULL for the stage's name). UTF-8 when the terminal
+ * is (the locale; the console code page on Windows), ASCII otherwise.
+ * Nothing in a freestanding build or one with NQNOTTY (the R package). */
+NQAPI void nqprogbar(int stage, uint64_t done, uint64_t total, void *user);
+/* 1 when the default bar is drawn: standard error is a terminal and
+ * NOQTIS_PROGRESS is not 0, or NOQTIS_PROGRESS is 1. */
+NQAPI int nqprogtty(void);
 
 /* Stopping a long call: fn(user) is asked as the work goes, from the
  * thread doing it, wherever NQPHASH progress is reported (the files

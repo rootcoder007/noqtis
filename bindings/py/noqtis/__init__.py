@@ -757,13 +757,78 @@ class KT:
                         self._n if n is None else int(n))
 
 
+_STAGE = {"hash": 1, "sign": 2, "kdf": 3, "data": 4}
+
+
+class _NotebookBar:
+    """The progress bar in a notebook, where standard error is not a
+    terminal and the library draws nothing: nqprogline's line on
+    ``sys.stderr``, redrawn in place at most ten times a second once a
+    stage has run a third of a second, and its done line at the end."""
+
+    def __init__(self) -> None:
+        self._st = ""
+        self._t0 = 0.0
+        self._last = 0.0
+        self._drawn = False
+
+    def __call__(self, stage: str, done: int, total: int) -> None:
+        import sys
+        import time
+        now = time.monotonic()
+        if stage != self._st or done == 0:
+            self._st, self._t0, self._last, self._drawn = stage, now, 0.0, False
+        ms = int((now - self._t0) * 1000)
+        if total and done >= total:
+            if self._drawn:
+                sys.stderr.write("\r" + _c.progline(_STAGE.get(stage, 0), done,
+                                 total, ms, True, None) + "\n")
+                sys.stderr.flush()
+            self._st, self._drawn = "", False
+            return
+        if ms < 300 or (self._last and now - self._last < 0.1):
+            return
+        self._last = now
+        sys.stderr.write("\r" + _c.progline(_STAGE.get(stage, 0), done, total,
+                                           ms, True, None))
+        sys.stderr.flush()
+        self._drawn = True
+
+
+def _default_progress() -> Optional[Any]:
+    """The bar for a notebook (ipykernel), unless NOQTIS_PROGRESS is 0;
+    None elsewhere: in a terminal the library draws it itself."""
+    import os
+    import sys
+    if os.environ.get("NOQTIS_PROGRESS") == "0":
+        return None
+    try:
+        tty = sys.stderr.isatty()
+    except (AttributeError, ValueError):
+        tty = False
+    if not tty and "ipykernel" in sys.modules:
+        return _NotebookBar()
+    return None
+
+
+_DEFAULT_PROGRESS = _default_progress()
+if _DEFAULT_PROGRESS is not None:
+    _c.hooks((_DEFAULT_PROGRESS, None, None, None))
+
+
 class Hooks:
     """Hooks set in the library for the ``with`` block, and set back to
     the ones before when it ends.
 
+    Without a ``progress`` hook a bar is drawn: by the library on
+    standard error when that is a terminal, and by this package in a
+    notebook; ``NOQTIS_PROGRESS=0`` turns it off.
+
     ``progress(stage, done, total)`` is told how far a long call has
     gone: the bytes of the files ``seal`` and ``check`` hash (stage
-    ``"hash"``) and the trees of an SLH-DSA signature (``"sign"``).
+    ``"hash"``), the trees of an SLH-DSA signature (``"sign"``), the
+    slices of an Argon2id derivation (``"kdf"``) and bytes encrypted or
+    decrypted (``"data"``).
     ``stop()`` is asked, as the files are hashed, whether to stop: a true
     value ends the call with StopError, and a seal writes nothing. It
     must be quick and must not call noqtis. ``tmp(event, path)`` is told
@@ -798,6 +863,8 @@ class Hooks:
     def __init__(self, progress: Optional[Any] = None,
                  stop: Optional[Any] = None, tmp: Optional[Any] = None,
                  rng: Optional[Any] = None) -> None:
+        if progress is None:
+            progress = _DEFAULT_PROGRESS
         self._fns = (progress, stop, tmp, rng)
         for f in self._fns:
             if f is not None and not callable(f):
