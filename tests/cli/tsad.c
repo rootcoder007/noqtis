@@ -40,6 +40,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -336,7 +337,11 @@ static sockt lsn;
 static volatile int stop; /* set when the client is done */
 #endif
 
-static unsigned short listen1(sockt *out) {
+/* a socket bound to a port of 127.0.0.1 the system picks, listening
+ * when lis; one bound and not listening refuses every connection and
+ * keeps its port, so no other server (another test's, run beside this
+ * one) is given it meanwhile */
+static unsigned short listen1(sockt *out, int lis) {
   struct sockaddr_in a;
   socklen_t al = (socklen_t)sizeof a;
   sockt s = socket(AF_INET, SOCK_STREAM, 0);
@@ -347,7 +352,7 @@ static unsigned short listen1(sockt *out) {
   a.sin_addr.s_addr = htonl(0x7f000001u) /* 127.0.0.1 */;
   a.sin_port = 0;
   if (bind(s, (struct sockaddr *)&a, (socklen_t)sizeof a) != 0 ||
-      listen(s, 8) != 0 ||
+      (lis && listen(s, 8) != 0) ||
       getsockname(s, (struct sockaddr *)&a, &al) != 0) {
     sclose(s);
     return 0;
@@ -443,10 +448,12 @@ int main(int argc, char **argv) {
   mode = argv[2];
   arg = argc > 3 ? argv[3] : "";
   t = slurp(argv[1], &tn);
-  port = listen1(&lsn);
-  dead = listen1(&d);
-  if (d != NOSOCK)
-    sclose(d); /* bound, then closed: a port that refuses */
+  port = listen1(&lsn, 1);
+  /* bound and kept, not listening: a port that refuses. Bound and then
+   * closed, as it was, the port went back to the system, which could
+   * give it to a server another test started meanwhile, and a client of
+   * this one that wanted a refusal reached that server instead */
+  dead = listen1(&d, 0);
   if (t == NULL || port == 0 || dead == 0) {
     fprintf(stderr, "tsad: cannot read %s or listen on 127.0.0.1\n",
             argv[1]);
@@ -476,15 +483,25 @@ int main(int argc, char **argv) {
       execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
       _exit(127);
     }
-    /* at most 300 s: a client that hangs fails, not the whole run */
-    for (i = 0; i < 3000; i++) {
-      pid_t w = waitpid(p, &ws, WNOHANG);
-      if (w == p)
-        break;
-      if (once() == 0)
-        continue;
+    /* at most 300 s of the clock: a client that hangs fails, not the
+     * whole run. (Counted in turns of the loop, as it was, a turn that
+     * served a request or found select interrupted took no 100 ms, so
+     * the limit came early under load.) */
+    {
+      time_t end = time(NULL) + 300;
+      i = 0;
+      for (;;) {
+        pid_t w = waitpid(p, &ws, WNOHANG);
+        if (w == p)
+          break;
+        if (time(NULL) >= end) {
+          i = 1;
+          break;
+        }
+        (void)once();
+      }
     }
-    if (i == 3000) {
+    if (i == 1) {
       kill(p, SIGKILL);
       waitpid(p, &ws, 0);
       fprintf(stderr, "tsad: the client did not finish in 300 s\n");
@@ -494,6 +511,8 @@ int main(int argc, char **argv) {
   }
 #endif
   sclose(lsn);
+  if (d != NOSOCK)
+    sclose(d);
   free(cmd);
   printf("tsad: served %d requests\n", nserved);
   return st;

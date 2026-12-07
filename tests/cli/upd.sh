@@ -96,6 +96,25 @@ else
   read -r P D <"$w/port"
   U=http://127.0.0.1:$P
   X=http://127.0.0.1:$D
+  # the server answers before anything asks it (a 404 for a name not
+  # there), so a slow start (ASan) is not taken for a refusal
+  i=0
+  until [ "$(curl -s -o /dev/null -w '%{http_code}' "$U/ready" 2>/dev/null)" = 404 ]; do
+    i=$((i + 1))
+    [ $i -lt 100 ] || { echo "upd.sh: tsad does not answer on $U" >&2; sed 's/^/  /' "$w/tsad.log" >&2; exit 2; }
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  # alive: said once when tsad is gone before its time, with its log
+  gone=
+  alive() {
+    if [ -z "$gone" ] && ! kill -0 "$srv" 2>/dev/null; then
+      gone=1
+      n=$((n + 1))
+      bad=$((bad + 1))
+      echo "FAIL tsad stopped before the checks were done:" >&2
+      sed 's/^/  /' "$w/tsad.log" >&2
+    fi
+  }
   cur=$("$nqt" version | sed 's/^noqtis //')
   NQTESTREL=$U/gh/
   NQTESTMIR=$U/mir
@@ -139,11 +158,13 @@ EOF
     rm -f "$w/inst"
     env "$@" "$nqt" update >"$w/out" 2>"$w/err" </dev/null
     is "$m: status" "$?" "$s"
+    alive
   }
   # chk <what> <want status>: version --check
   chk() {
     "$nqt" version --check >"$w/out" 2>"$w/err"
     is "$1: status" "$?" "$2"
+    alive
   }
 
   rel gh 99.0.0
