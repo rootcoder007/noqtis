@@ -142,12 +142,26 @@ EOF
 # dnf install foo
 ```
 
-rpm asks for one good signature per package and cannot be told to ask
-for two. `repomd.xml.asc` is there for mirrors and auditors:
+rpm accepts a package signed by either key: it asks for one good
+signature and cannot be told to require two. What enforces two is the
+check of `repomd.xml.asc` with `sqv --signatures 2`, by mirrors and
+auditors:
 
 ```sh
 $ sqv --signatures 2 --keyring repo.asc repomd.xml.asc repomd.xml
 ```
+
+Which rpm reads the signatures:
+
+- RHEL, Rocky and Alma Linux 8 and 9 (rpm 4.14 and 4.16) cannot read
+  version 6 signatures at all.
+- EL10 (rpm 4.19), Fedora 44 and Fedora 45 can.
+- Fedora 44's crypto policy (crypto-policies 20251128-3) rejects
+  SLH-DSA-SHAKE-256s keys: `rpmkeys --import` of a file holding both
+  certificates fails for that key ("Policy rejected asymmetric
+  algorithm, because SLHDSA256s is not considered secure"). The
+  ML-DSA-87+Ed448 key is still imported, and packages install, verified
+  by that one key. Fedora 45 imports both.
 
 ## What each client did
 
