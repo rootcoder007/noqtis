@@ -149,7 +149,7 @@ _noqtis() {
         return
       fi
       opts="-t --template -k --key -p --pub --pass-fd --pass-env --format
-        --salt-key --lock -o --out -f --force --no-files" ;;
+        --salt-key --lock -o --out -f --force --no-files --to" ;;
     chunk)
       if [ "$COMP_CWORD" -eq 2 ]; then
         COMPREPLY=($(compgen -W "pin check" -- "$cur"))

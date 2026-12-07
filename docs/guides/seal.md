@@ -136,6 +136,29 @@ report.txt: size differs
 new.txt: not in the manifest
 ```
 
+## Only for some people
+
+A capsule is not encrypted: anyone with the folder reads its files. To
+send one that only chosen people can read, write it as a bundle file
+encrypted to their ML-KEM public keys:
+
+```sh
+noqtis keygen -a ML-KEM-768 -o ana          # Ana does this once and sends ana.pub
+noqtis pack build -k me --to ana.pub --to ben.pub -o results.nqb.box results
+```
+
+The bundle is sealed with your key as usual and the file is encrypted to
+Ana and Ben, signed by you. Ana checks and unpacks it with her own key;
+`-p` also makes sure you sent it:
+
+```sh
+noqtis pack check --key ana -p me.pub results.nqb.box
+noqtis pack unpack --key ana results.nqb.box results
+```
+
+`pack build` records the environment too (`noqtis-pack(1)`); for any
+single file, `noqtis box` and `noqtis unbox` do the encryption alone.
+
 ## From C
 
 ```c

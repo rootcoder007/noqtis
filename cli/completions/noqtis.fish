@@ -429,6 +429,7 @@ complete -c noqtis -n "__fish_seen_subcommand_from pack" -l lock -r -F -d 'a loc
 complete -c noqtis -n "__fish_seen_subcommand_from pack" -s o -l out -r -F -d 'the bundle file'
 complete -c noqtis -n "__fish_seen_subcommand_from pack" -s f -l force -d 'replace the file'
 complete -c noqtis -n "__fish_seen_subcommand_from pack" -l no-files -d 'a bundle of the data record alone'
+complete -c noqtis -n "__fish_seen_subcommand_from pack" -l to -r -F -d 'encrypt to this public key'
 
 # noqtis chunk
 complete -c noqtis -n "__fish_seen_subcommand_from chunk; and not __fish_seen_subcommand_from pin check" -a "pin check"

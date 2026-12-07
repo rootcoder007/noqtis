@@ -47,8 +47,11 @@ signatures.
   predates the statement's time.
 - **The machine you run on.** Malware on the sealing or checking machine,
   or a compromised compiler or package, defeats any tool.
-- **Confidentiality.** Capsules are not encrypted; the manifest lists every
-  path. The KEM commands give a shared secret, not an encrypted channel.
+- **Confidentiality.** A capsule is not encrypted: its manifest lists every
+  path, and anyone with the folder reads the files. To ship one that only
+  chosen people can read, encrypt the bundle to them
+  (`noqtis pack build --to`, or `noqtis box`). The KEM commands alone give
+  a shared secret, not an encrypted channel.
 - **Physical side channels beyond first order.** Masking is first-order
   only (see below); power or electromagnetic attacks with many traces and
   higher-order analysis are out of scope.

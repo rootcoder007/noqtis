@@ -376,6 +376,7 @@ _noqtis_cmd() {
         '(-o --out)'{-o,--out=}'[the bundle file]:file:_files' \
         '(-f --force)'{-f,--force}'[replace the file]' \
         '--no-files[a bundle of the data record alone]' \
+        '*--to=[encrypt to this public key]:key.pub:_files' \
         '*:path:_files' ;;
     chunk)
       _arguments \

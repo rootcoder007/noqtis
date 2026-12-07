@@ -2767,6 +2767,61 @@ static void tpassk(void) {
   remove("q.idc");
 }
 
+/* pack build --to, pack check --key and pack unpack --key: a bundle
+ * sealed and boxed to two keys in one step opens with either, is refused
+ * without a key, with another key, with another sender pinned and after
+ * a changed byte, and leaves no plaintext copy behind */
+static void tpackbox(void) {
+  mkd("pbx");
+  mkd("pbx/p");
+  wrs("pbx/p/a.txt", "the results\n");
+  want(0, "keygen -a ML-DSA-44 -o pbx/s", NULL);
+  want(0, "keygen -a ML-DSA-44 -o pbx/o", NULL);
+  want(0, "keygen -a ML-KEM-768 -o pbx/r1", NULL);
+  want(0, "keygen -a ML-KEM-768 -o pbx/r2", NULL);
+  want(0, "keygen -a ML-KEM-768 -o pbx/r3", NULL);
+  want(2, "pack build -k pbx/s --to pbx/r1.pub pbx/p", NULL);
+  ok(has("q.err", "give it with -o"), "pack build --to: needs -o");
+  want(0, "pack build -k pbx/s --to pbx/r1.pub --to pbx/r2.pub "
+          "-o pbx/b.box pbx/p", NULL);
+  ok(has("q.out", "encrypted to the keys given with --to"),
+     "pack build --to: says it encrypted");
+  ok(!infile("pbx/b.box", "the results", 11),
+     "pack build --to: no plaintext in the file");
+  /* without a key: said, not a parse error */
+  want(2, "pack check pbx/b.box", NULL);
+  ok(has("q.err", "is encrypted: give your key with --key"),
+     "pack check: an encrypted bundle asks for --key");
+  want(2, "pack unpack pbx/b.box pbx/u0", NULL);
+  ok(has("q.err", "is encrypted: give your key with --key"),
+     "pack unpack: an encrypted bundle asks for --key");
+  /* either recipient; the sender pinned with -p */
+  run("pack check --key pbx/r1 -p pbx/s.pub pbx/b.box", NULL);
+  ok(has("q.out", "pbx/b.box"), "pack check --key: the first recipient");
+  ok(!has("q.err", "not verify"), "pack check --key: seal verifies (r1)");
+  run("pack check --key pbx/r2 pbx/b.box", NULL);
+  ok(!has("q.err", "not verify"), "pack check --key: seal verifies (r2)");
+  want(0, "pack unpack --key pbx/r2 pbx/b.box pbx/u", NULL);
+  ok(infile("pbx/u/a.txt", "the results", 11), "pack unpack --key: the files");
+  want(0, "check -p pbx/s.pub pbx/u", NULL);
+  /* another key, another sender, a changed byte */
+  ok(run("pack check --key pbx/r3 pbx/b.box", NULL) != 0,
+     "pack check --key: a key it was not sealed to is refused");
+  ok(run("pack check --key pbx/r1 -p pbx/o.pub pbx/b.box", NULL) != 0,
+     "pack check --key -p: another sender is refused");
+  cp("pbx/b.box", "pbx/c.box");
+  flip("pbx/c.box", 600);
+  ok(run("pack unpack --key pbx/r1 pbx/c.box pbx/u2", NULL) != 0,
+     "pack unpack --key: a changed byte is refused");
+  ok(!exists("pbx/u2"), "pack unpack --key: nothing unpacked when refused");
+  /* no temporary plaintext left beside the files */
+  shell("ls -a pbx > pbx.ls");
+  ok(!has("pbx.ls", ".tmp") && !has("pbx.ls", "~"),
+     "pack: no temporary file left");
+  remove("pbx.ls");
+  rmdirs("pbx");
+}
+
 /* the test-only cap on a message read whole, or unset with NULL */
 static void tenv(const char *name, const char *v) {
 #ifdef _WIN32
@@ -3743,6 +3798,7 @@ int main(int argc, char **argv) {
   tpassk();
   tstream();
   tbox();
+  tpackbox();
   tarm();
   tkeys();
   tsmime();

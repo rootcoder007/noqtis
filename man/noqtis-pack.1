@@ -18,13 +18,18 @@
 .Op Fl -salt-key Ar file
 .Op Fl -lock Ar file ...
 .Op Fl o Ar file
+.Op Fl -to Ar recipient.pub ...
 .Op Fl f
 .Op Fl -no-files
 .Ar dir
 .Nm noqtis pack check
 .Op Fl p Ar key.pub
+.Op Fl -key Ar key
+.Op Fl -pass-fd Ar n | Fl -pass-env Ar name
 .Ar dir | file
 .Nm noqtis pack unpack
+.Op Fl -key Ar key
+.Op Fl -pass-fd Ar n | Fl -pass-env Ar name
 .Ar file dir
 .Sh DESCRIPTION
 A reproducibility bundle is a capsule
@@ -91,6 +96,17 @@ replaces a file there once the new bundle is whole,
 .Fl -no-files
 leaves out every file but the data record
 .Pc .
+With
+.Fl -to ,
+once for each recipient's ML-KEM public key, the bundle file is
+encrypted to them
+.Pq Xr noqtis-box 1 ,
+signed with
+.Ar key ,
+so only those recipients can read it and each can tell who sent it.
+The plain bundle exists only in a temporary file beside
+.Ar file ,
+removed when the build ends or is stopped.
 A step that refuses, or a signal
 .Xr noqtis 1
 lists as handled under SIGNALS
@@ -134,9 +150,19 @@ noqtis records it but cannot make it.
 .Ar file
 is a bundle; a bundle without its files has no data to check, and
 fails here.
+An encrypted bundle is opened first with
+.Fl -key ,
+your ML-KEM secret key
+.Pq Xr noqtis-unbox 1 ;
+with
+.Fl p
+the box must also be signed by that key.
 .It Cm unpack
 Read the bundle
-.Ar file
+.Ar file ,
+opened first with
+.Fl -key
+when it is encrypted,
 into the new folder
 .Ar dir
 .Pq Xr nqdunpack 3 ,
@@ -169,12 +195,21 @@ $ (cd study && Rscript -e 'renv::init()')   # writes study/renv.lock
 $ noqtis pack build -k me -o study.nqb study
 $ noqtis pack check -p me.pub study.nqb
 .Ed
+.Pp
+The same bundle for two reviewers only, and what one of them runs:
+.Bd -literal -offset indent
+$ noqtis pack build -k me --to ana.pub --to ben.pub -o study.nqb.box study
+$ noqtis pack check --key ana -p me.pub study.nqb.box
+$ noqtis pack unpack --key ana study.nqb.box study
+.Ed
 .Sh SEE ALSO
+.Xr noqtis-box 1 ,
 .Xr noqtis-check 1 ,
 .Xr noqtis-data 1 ,
 .Xr noqtis-env 1 ,
 .Xr noqtis-export 1 ,
 .Xr noqtis-seal 1 ,
+.Xr noqtis-unbox 1 ,
 .Xr nqdpack 3 ,
 .Xr noqtis-capsule 5 ,
 .Xr noqtis-data 5
