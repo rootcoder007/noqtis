@@ -79,7 +79,7 @@ fn version_and_table() {
     let a = noqtis::algs();
     let s: Vec<_> = a.iter().filter(|x| x.kind == noqtis::Kind::Sign).collect();
     let k: Vec<_> = a.iter().filter(|x| x.kind == noqtis::Kind::Kem).collect();
-    assert_eq!((s.len(), k.len()), (19, 22));
+    assert_eq!((s.len(), k.len()), (21, 25));
     let m = noqtis::alg("ml-dsa-44").unwrap();
     assert_eq!(
         (m.name.as_str(), m.pk, m.sk, m.sig),
@@ -183,8 +183,8 @@ fn sign_kats() {
 #[test]
 fn sign_round_trips() {
     for a in noqtis::algs() {
-        if a.kind != noqtis::Kind::Sign || a.name.ends_with('s') {
-            continue; // SLH-DSA "s" signs slowly; see sign_slow
+        if a.kind != noqtis::Kind::Sign || a.name.ends_with('s') || a.name.contains("s+") {
+            continue; // SLH-DSA "s", alone or in a profile, signs slowly; see sign_slow
         }
         let n = &a.name;
         let (pk, sk) = sign::keygen(n, None).unwrap();

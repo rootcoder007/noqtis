@@ -4,6 +4,8 @@
 sigs <- function() {
   a <- nqalgs()
   n <- a$name[a$type == "sig"]
+  # the profile signatures (SLH-DSA s + ML-DSA + EdDSA): tests/tps.c
+  n <- n[!grepl("s+", n, fixed = TRUE)]
   # the SLH-DSA "s" (small) sets take seconds per signature
   if (!identical(Sys.getenv("NOT_CRAN"), "true")) {
     n <- n[!grepl("^SLH-DSA-.*s$", n)]

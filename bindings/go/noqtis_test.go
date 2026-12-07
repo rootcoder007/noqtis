@@ -64,7 +64,7 @@ func TestVersionAndTable(t *testing.T) {
 			nk++
 		}
 	}
-	if ns != 19 || nk != 22 {
+	if ns != 21 || nk != 25 {
 		t.Fatalf("%d signature and %d KEM algorithms", ns, nk)
 	}
 	a := must(Find("ml-dsa-44"))
@@ -147,8 +147,9 @@ func TestSignKATs(t *testing.T) {
 
 func TestSignRoundTrips(t *testing.T) {
 	for _, a := range Algs() {
-		if a.Kind != "sign" || strings.HasSuffix(a.Name, "s") {
-			continue // SLH-DSA "s" signs slowly; see TestSignSlow
+		if a.Kind != "sign" || strings.HasSuffix(a.Name, "s") ||
+			strings.HasPrefix(a.Name, "SLH-DSA-SHAKE-") && strings.Contains(a.Name, "s+") {
+			continue // SLH-DSA "s", alone or in a profile, signs slowly; see TestSignSlow
 		}
 		n := a.Name
 		t.Run(n, func(t *testing.T) {

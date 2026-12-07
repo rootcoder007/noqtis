@@ -85,7 +85,7 @@ public final class Tests {
     ok(true, "the self-test passes");
     long s = Noqtis.algs().stream().filter(a -> a.kind().equals("sign")).count();
     long k = Noqtis.algs().stream().filter(a -> a.kind().equals("kem")).count();
-    ok(s == 19 && k == 22, s + " and " + k + " algorithms");
+    ok(s == 21 && k == 25, s + " and " + k + " algorithms");
     Noqtis.Alg a = Noqtis.alg("ml-dsa-44");
     eq(a, new Noqtis.Alg("ML-DSA-44", "sign", a.id(), 1312, 2560, 2420, 0, 0), "ML-DSA-44");
     a = Noqtis.alg("ML-KEM-768");
@@ -160,8 +160,8 @@ public final class Tests {
 
   static void signRoundTrips() {
     for (Noqtis.Alg a : Noqtis.algs()) {
-      if (!a.kind().equals("sign") || a.name().endsWith("s")) {
-        continue; // SLH-DSA "s" signs slowly; see signSlow
+      if (!a.kind().equals("sign") || a.name().endsWith("s") || a.name().contains("s+")) {
+        continue; // SLH-DSA "s", alone or in a profile, signs slowly; see signSlow
       }
       String n = a.name();
       Sign.KeyPair k = Sign.keygen(n);

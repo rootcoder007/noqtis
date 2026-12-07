@@ -8,7 +8,10 @@ import pytest
 import noqtis
 from noqtis import sign
 
-SIGS = [a.name for a in noqtis.algs("sign")]
+ALL = [a.name for a in noqtis.algs("sign")]
+# the profile signatures (SLH-DSA s + ML-DSA + EdDSA) are slow and pure
+# only; tests/tps.c covers them
+SIGS = [n for n in ALL if "s+" not in n]
 # SLH-DSA "s" signs slowly; NQPYFULL=1 gives them the whole battery
 FULL = bool(os.environ.get("NQPYFULL"))
 SLOW = [] if FULL else [n for n in SIGS if n.endswith("s")]
@@ -24,7 +27,7 @@ def seedlen(alg):
 
 
 def test_table():
-    assert len(SIGS) == 19
+    assert len(ALL) == 21
     a = {x.name: x for x in noqtis.algs()}
     assert (a["ML-DSA-44"].pk, a["ML-DSA-44"].sk, a["ML-DSA-44"].sig) == \
         (1312, 2560, 2420)

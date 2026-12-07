@@ -32,8 +32,8 @@ test('algs and version', () => {
   assert.equal(version(), '0.3.0');
   assert.equal(selftest(), undefined);
   assert.equal(nq.selftest, selftest);
-  assert.equal(SIGS.length, 19);
-  assert.equal(KEMS.length, 22);
+  assert.equal(SIGS.length, 21);
+  assert.equal(KEMS.length, 25);
   assert.equal(algs().filter((a) => a.kind === 'hash').length, 12);
   const md = SIGS.find((a) => a.name === 'ML-DSA-65');
   assert.deepEqual([md.publicKey, md.secretKey, md.signature],
@@ -47,7 +47,9 @@ test('algs and version', () => {
   assert.equal(nq.sign, sign);
 });
 
-for (const a of SIGS) {
+// the profile signatures (SLH-DSA s + ML-DSA + EdDSA) are slow and pure
+// only; tests/tps.c covers them
+for (const a of SIGS.filter((x) => !x.name.includes('s+'))) {
   test(`sign ${a.name}`, () => {
     const msg = new TextEncoder().encode(`message for ${a.name}`);
     const ctx = 'noqtis-js';

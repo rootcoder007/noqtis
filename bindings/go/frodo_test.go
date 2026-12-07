@@ -31,7 +31,7 @@ func TestFrodo(t *testing.T) {
 			t.Fatal(a.Name, "sizes")
 		}
 	}
-	if n != 22 {
+	if n != 25 {
 		t.Fatal("KEMs:", n)
 	}
 	sk0 := unhex("7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26")

@@ -12,7 +12,7 @@ KEMS = noqtis.algs("kem")
 def test_table():
     assert [a.name for a in KEMS][:3] == ["ML-KEM-512", "ML-KEM-768",
                                           "ML-KEM-1024"]
-    assert len(KEMS) == 22
+    assert len(KEMS) == 25
 
 
 @pytest.mark.parametrize("a", KEMS, ids=lambda a: a.name)
