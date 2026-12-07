@@ -822,7 +822,8 @@ static int sigalg(const sdata *s, nqxsig *g) {
   }
   rc = nqxsalg(&aid, g);
   if (rc != NQOK) return rc;
-  if (g->kind != NQXPQ && g->kind != NQXED && g->h != s->dalg)
+  if (g->kind != NQXPQ && g->kind != NQXED && g->kind != NQXCOMP &&
+      g->h != s->dalg)
     return NQEVRFY;
   return NQOK;
 }
