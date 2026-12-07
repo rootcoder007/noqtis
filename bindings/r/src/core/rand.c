@@ -74,8 +74,10 @@ int nqsetprog(nqprogfn fn, void *user) {
   return NQOK;
 }
 
+#if !defined(NQFREE)
 /* the default bar: decided once, from the terminal and NOQTIS_PROGRESS */
 static int dflt = -1;
+#endif
 
 /* the hook and its user pointer, as one pair; without one, the bar when
  * standard error is a terminal */
@@ -85,6 +87,10 @@ static nqprogfn prog(void **user) {
   fn = progfn;
   *user = proguser;
   nqul(hlk);
+#if !defined(NQFREE)
+  /* no default bar where there is no standard error (the freestanding
+   * and kernel builds): nor a reference to it, which gcc 13 would reach
+   * through the GOT in position-independent code */
   if (fn == NULL) {
     if (dflt < 0) dflt = nqprogtty();
     if (dflt) {
@@ -92,6 +98,7 @@ static nqprogfn prog(void **user) {
       *user = NULL;
     }
   }
+#endif
   return fn;
 }
 
