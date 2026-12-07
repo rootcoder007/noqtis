@@ -346,14 +346,15 @@ ok 0 "the new ones" vq list k.nqv --pass-fd 3 --weak --key-file kf2
 ok 2 "rekey without --new-pass-fd" v rekey k.nqv --pass-fd 3 --weak
 
 # rekey to a new vault key
+# be32 <file> <offset>: the big-endian 32-bit number there; awk reads
+# od's numbers (the BSDs' od pads them with zeros, octal to sh)
+be32() {
+  od -An -tu1 -j"$2" -N4 "$1" | awk '{ for (i = 1; i <= NF; i++) v = v * 256 + $i } END { print v + 0 }'
+}
 # hlen <vault>: the header's length, through its MAC
 hlen() {
-  # shellcheck disable=SC2046 # the bytes, one word each
-  set -- $(od -An -tu1 -j29 -N4 "$1") "$1"
-  rl=$(($1 * 16777216 + $2 * 65536 + $3 * 256 + $4))
-  # shellcheck disable=SC2046 # the bytes, one word each
-  set -- $(od -An -tu1 -j$((33 + rl)) -N4 "$5")
-  echo $((33 + rl + 4 + $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 + 32))
+  rl=$(be32 "$1" 29)
+  echo $((33 + rl + 4 + $(be32 "$1" $((33 + rl))) + 32))
 }
 # splice <old> <new> <out>: the old file's header on the new file's rest
 splice() {
@@ -361,11 +362,7 @@ splice() {
   tail -c +$(($(hlen "$2") + 1)) "$2" >> "$3"
 }
 # wver <vault>: the write count (its low 32 bits)
-wver() {
-  # shellcheck disable=SC2046 # the bytes, one word each
-  set -- $(od -An -tu1 -j25 -N4 "$1")
-  echo $(($1 * 16777216 + $2 * 65536 + $3 * 256 + $4))
-}
+wver() { be32 "$1" 25; }
 ok 0 "a vault to rekey" v create nk.nqv --pass-fd 3 $W --recovery-pub rk.pub
 ok 0 "its files" v add nk.nqv --pass-fd 3 --weak d
 cp nk.nqv nk.old
