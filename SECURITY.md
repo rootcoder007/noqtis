@@ -27,7 +27,13 @@ Each release's `SHA256SUMS` is signed three ways:
 
 - `SHA256SUMS.asc`: two post-quantum OpenPGP signatures, by an
   ML-DSA-87+Ed448 key and an SLH-DSA-SHAKE-256s key, both required. Their
-  certificates are in [packaging/release-keys.asc](packaging/release-keys.asc).
+  certificates are in [packaging/release-keys.asc](packaging/release-keys.asc):
+
+  ```
+  ML-DSA-87+Ed448     05e9f26246ae5c78ff0f0ab9989606a10b5d6ae47864fce2b4f38843470c5162
+  SLH-DSA-SHAKE-256s  93babbc55b83f82a1d4a985149b95aff226009636387576aaedfa1375e31a3ab
+  ```
+
   `noqtis update` has them built in and requires both signatures.
   `install.sh` and `install.ps1` require them too when a noqtis of 0.3.0
   or later (or, for `install.sh`, Sequoia's sqv 1.5 or later) is

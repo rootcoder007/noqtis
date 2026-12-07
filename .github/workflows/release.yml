@@ -472,20 +472,26 @@ jobs:
           V: ${{ needs.meta.outputs.version }}
           K1: ${{ secrets.NQ_PGP_RELEASE_MLDSA }}
           K2: ${{ secrets.NQ_PGP_RELEASE_SLH }}
+          K2B: ${{ secrets.NQ_PGP_RELEASE_SLH2 }}
           NOQTIS_PGP_PASS: ${{ secrets.NQ_PGP_RELEASE_PASS }}
         run: |
           if [ ! -s packaging/release-keys.asc ]; then
             echo "::notice::no packaging/release-keys.asc: no post-quantum signature this run"
             exit 0
           fi
-          if [ -z "$K1" ] || [ -z "$K2" ] || [ -z "$NOQTIS_PGP_PASS" ]; then
+          if [ -z "$K1" ] || [ -z "$K2" ] || [ -z "$K2B" ] || [ -z "$NOQTIS_PGP_PASS" ]; then
             echo "::error::packaging/release-keys.asc is in the tree but a NQ_PGP_RELEASE_* secret is not set"
             exit 1
           fi
           h="$RUNNER_TEMP/pgp"
+          # the SLH-DSA key is over GitHub's 48 KB for one secret: two
+          # halves, split between lines (dev: mkrelkeys.sh), whatever
+          # newline either kept at its end
+          a=$(printf '%s' "$K2")
+          b=$(printf '%s' "$K2B")
           (umask 077 && mkdir "$h" && printf '%s\n' "$K1" > "$h/mldsa" &&
-            printf '%s\n' "$K2" > "$h/slh")
-          unset K1 K2
+            printf '%s\n%s\n' "$a" "$b" > "$h/slh")
+          unset K1 K2 K2B a b
           tar -xzf "dist/noqtis-$V-linux-x86_64.tar.gz" -C "$RUNNER_TEMP"
           nq="$RUNNER_TEMP/noqtis-$V-linux-x86_64/bin/noqtis"
           u=
