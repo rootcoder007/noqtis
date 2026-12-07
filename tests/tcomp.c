@@ -27,6 +27,18 @@ static size_t unhex(const char *h, uint8_t *o) {
   return n;
 }
 
+/* the next word of *q, ended in place, or NULL (strtok is deprecated on
+ * Android, and warnings are errors) */
+static char *word(char **q) {
+  char *w = *q;
+  while (*w == ' ' || *w == '\n') w++;
+  if (*w == '\0') return NULL;
+  *q = w;
+  while (**q != '\0' && **q != ' ' && **q != '\n') (*q)++;
+  if (**q != '\0') *(*q)++ = '\0';
+  return w;
+}
+
 int main(void) {
   FILE *f = fopen("vectors/comp/rfc10073.txt", "r");
   static char line[1 << 17];
@@ -35,8 +47,8 @@ int main(void) {
   NQTCHK(f != NULL);
   if (f == NULL) return nqtdone("tcomp");
   while (fgets(line, sizeof line, f) != NULL) {
-    char *id = strtok(line, " \n"), *x = strtok(NULL, " \n"),
-         *p = strtok(NULL, " \n"), *s = strtok(NULL, " \n");
+    char *q = line;
+    char *id = word(&q), *x = word(&q), *p = word(&q), *s = word(&q);
     size_t cn, sn;
     nqcert c;
     nqspan msg, sg;
