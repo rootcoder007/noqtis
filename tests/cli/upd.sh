@@ -118,7 +118,9 @@ EOF
     d=$www/$1/latest/download
     mkdir -p "$d"
     cp "$w/i.sh" "$d/install.sh"
-    h=$( (sha256sum "$d/install.sh" 2>/dev/null || shasum -a 256 "$d/install.sh") | cut -d' ' -f1)
+    hf=$d/install.sh
+    h=$( (sha256sum "$hf" || shasum -a 256 "$hf" || sha256 -q "$hf" ||
+      openssl dgst -sha256 -r "$hf") 2>/dev/null | cut -d' ' -f1)
     if [ "${3:-}" = "*" ]; then sp=' *'; else sp='  '; fi
     printf '%s%sinstall.sh\n%s%snoqtis-%s-linux-x86_64.tar.gz\n' "$h" "$sp" \
       0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
@@ -279,7 +281,7 @@ EOF
   # no ssh-keygen: refused unless NOQTIS_VERIFY=0
   rel gh 99.0.0
   mkdir -p "$w/tools"
-  for t in sh mktemp rm curl awk sed head cut sha256sum shasum; do
+  for t in sh mktemp rm curl awk sed head cut sha256sum shasum sha256 openssl; do
     p=$(command -v "$t" 2>/dev/null) && ln -sf "$p" "$w/tools/$t"
   done
   up "no ssh-keygen" 1 "$pb" PATH="$w/tools"
