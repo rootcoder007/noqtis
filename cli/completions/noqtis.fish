@@ -173,7 +173,7 @@ complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a rpm -d "sign rp
 complete -c noqtis -n "__fish_seen_subcommand_from rpm" -a "sign"
 complete -c noqtis -n "__fish_seen_subcommand_from rpm" -l keep-signatures -d 'keep the signatures already on the packages'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a pgp -d "OpenPGP keys, signatures and encrypted messages"
-complete -c noqtis -n "__fish_seen_subcommand_from pgp" -a "keygen show sign verify encrypt decrypt"
+complete -c noqtis -n "__fish_seen_subcommand_from pgp" -a "keygen export show sign verify encrypt decrypt"
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s k -l key -r -F -d 'secret key'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s n -l name -x -d 'user ID of a new key'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s a -l alg -x -a "mldsa65-ed25519 mldsa87-ed448 ed25519 slh-shake-128s slh-shake-128f slh-shake-256s" -d 'algorithm of a new key'
@@ -185,6 +185,7 @@ complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l clear -d 'the text wi
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l binary -d 'no ASCII armor'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l symmetric -d 'a passphrase for the message'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l sign-only -d 'no encryption subkey'
+complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l secret-only -d 'the secret part alone (export)'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l pass-fd -x -d 'read the passphrase from descriptor'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -l pass-env -x -d 'read the passphrase from variable'
 complete -c noqtis -n "__fish_seen_subcommand_from pgp" -s o -l out -r -F -d 'output file'

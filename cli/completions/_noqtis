@@ -166,11 +166,12 @@ _noqtis_cmd() {
         '--binary[no ASCII armor]' \
         '--symmetric[a passphrase for the message]' \
         '--sign-only[no encryption subkey]' \
+        '--secret-only[the secret part alone (export)]' \
         '(-o --out)'{-o,--out=}'[output]:out:_files' \
         '--pass-fd=[read the passphrase from descriptor]:fd:' \
         '--pass-env=[read the passphrase from variable]:name:_parameters' \
         '(-f --force)'{-f,--force}'[replace an existing output]' \
-        '1:command:(keygen show sign verify encrypt decrypt)' \
+        '1:command:(keygen export show sign verify encrypt decrypt)' \
         '2:file:_files' ;;
     gpg|gpgv)
       _arguments \
