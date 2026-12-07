@@ -1133,7 +1133,7 @@ static int noargs(const char *cmd, int argc, char **argv, int *json) {
 }
 
 static int ncupd(int argc, char **argv) {
-  int rc = noargs("update", argc, argv);
+  int rc = noargs("update", argc, argv, NULL);
   if (rc != NCOK)
     return rc < 0 ? NCOK : rc;
   return ncupdself();
@@ -1169,14 +1169,21 @@ static int ncself(int argc, char **argv) {
 }
 
 static int ncalgs(int argc, char **argv) {
-  int i, n = 0, json = 0, rc = noargs("algs", argc, argv, &json);
+  int i, n = 0, json = 0, w = 9, rc = noargs("algs", argc, argv, &json);
   if (rc != NCOK)
     return rc < 0 ? NCOK : rc;
+  /* the name column as wide as the longest name (the profile KEMs') */
+  for (i = 1; i <= 64 && nqsname((nqsalg)i) != NULL; i++)
+    if ((int)strlen(nqsname((nqsalg)i)) > w)
+      w = (int)strlen(nqsname((nqsalg)i));
+  for (i = 1; i <= 64 && nqkname((nqkalg)i) != NULL; i++)
+    if ((int)strlen(nqkname((nqkalg)i)) > w)
+      w = (int)strlen(nqkname((nqkalg)i));
   if (json)
     fputs("{\"algorithms\":[", stdout);
   else
-    printf("%-26s %-4s %7s %7s %7s %4s\n", "algorithm", "type", "pk", "sk",
-           "sig/ct", "ss");
+    printf("%-*s %-4s %7s %7s %7s %4s\n", w, "algorithm", "type", "pk",
+           "sk", "sig/ct", "ss");
   for (i = 1; i <= 64; i++) {
     nqssz s;
     const char *nm = nqsname((nqsalg)i);
@@ -1187,7 +1194,7 @@ static int ncalgs(int argc, char **argv) {
              "\"sig\":%lu}", n++ ? "," : "", nm, (unsigned long)s.pk,
              (unsigned long)s.sk, (unsigned long)s.sig);
     else
-      printf("%-26s %-4s %7lu %7lu %7lu %4s\n", nm, "sig",
+      printf("%-*s %-4s %7lu %7lu %7lu %4s\n", w, nm, "sig",
              (unsigned long)s.pk, (unsigned long)s.sk, (unsigned long)s.sig,
              "-");
   }
@@ -1202,7 +1209,7 @@ static int ncalgs(int argc, char **argv) {
              (unsigned long)k.pk, (unsigned long)k.sk, (unsigned long)k.ct,
              (unsigned long)k.ss);
     else
-      printf("%-26s %-4s %7lu %7lu %7lu %4lu\n", nm, "kem",
+      printf("%-*s %-4s %7lu %7lu %7lu %4lu\n", w, nm, "kem",
              (unsigned long)k.pk, (unsigned long)k.sk, (unsigned long)k.ct,
              (unsigned long)k.ss);
   }
