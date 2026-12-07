@@ -901,11 +901,17 @@ static int adddir(const char *cmd, vlt *v, size_t *cap, const char *dir,
       break;
     }
     for (j = 0; ret == NCOK && j < nf; j++) {
-      snprintf(src, sizeof src, "%s/%s", ds[i], fs[j]);
+      int a = snprintf(src, sizeof src, "%s/%s", ds[i], fs[j]), b;
       if (*rel != '\0')
-        snprintf(nm, sizeof nm, "%s/%s/%s", top, rel, fs[j]);
+        b = snprintf(nm, sizeof nm, "%s/%s/%s", top, rel, fs[j]);
       else
-        snprintf(nm, sizeof nm, "%s/%s", top, fs[j]);
+        b = snprintf(nm, sizeof nm, "%s/%s", top, fs[j]);
+      /* a path cut short would name another file */
+      if (a < 0 || (size_t)a >= sizeof src || b < 0 || (size_t)b >= sizeof nm) {
+        ncmsg(cmd, "%s/%s: the path is too long", ncesc(ds[i]), ncesc(fs[j]));
+        ret = NCUSE;
+        break;
+      }
       ret = addone(cmd, v, cap, src, nm, force);
     }
     for (j = 0; j < nf; j++) free(fs[j]);
