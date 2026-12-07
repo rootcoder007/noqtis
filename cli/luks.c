@@ -57,6 +57,121 @@ static char *b64(const uint8_t *b, size_t n) {
   return s;
 }
 
+/* The header of the volume at path written again with 128 KiB of
+ * metadata (room for a recovery wrapping of the max profile), the same
+ * volume key, UUID, cipher, data offset, sector size, label and flags,
+ * and the one keyslot of the passphrase lp in it again under the PBKDF
+ * it had: the data is not touched. The old header goes to backup first
+ * (cryptsetup luksHeaderRestore puts it back). Only a volume of that
+ * one keyslot and no token, and no integrity or reencryption: anything
+ * else would be lost. *cd is the volume, opened again. */
+#define NQLKMETA 131072u
+static int grow(struct crypt_device **cd, const char *path, const uint8_t *lp,
+                size_t ln, const char *backup) {
+  struct crypt_device *nd = NULL;
+  struct crypt_pbkdf_type pb;
+  struct crypt_params_integrity ip;
+  struct crypt_params_luks2 pr;
+  char vk[512], cipher[64], mode[64], uuid[64], label[64], sub[64],
+      pty[32], phash[32];
+  size_t vn = sizeof vk;
+  uint64_t off;
+  uint32_t fl = 0, ssz;
+  int slot = -1, k, ks = crypt_keyslot_max(CRYPT_LUKS2), nk = 0, ret = NCUSE;
+  const char *ty = NULL;
+  if (crypt_get_metadata_size(*cd, &off, NULL) == 0 && off >= NQLKMETA) {
+    ncmsg("luks", "%s has room enough already: --grow-header is not needed",
+          ncesc(path));
+    return NCUSE;
+  }
+  for (k = 0; k < ks; k++) {
+    crypt_keyslot_info i = crypt_keyslot_status(*cd, k);
+    if (i == CRYPT_SLOT_INACTIVE || i == CRYPT_SLOT_INVALID) continue;
+    nk++;
+  }
+  for (k = 0; k < crypt_token_max(CRYPT_LUKS2); k++) {
+    if (crypt_token_status(*cd, k, &ty) != CRYPT_TOKEN_INACTIVE) nk += 100;
+  }
+  memset(&ip, 0, sizeof ip);
+  if (nk != 1 || crypt_get_integrity_info(*cd, &ip) < 0 ||
+      ip.integrity != NULL ||
+      crypt_reencrypt_status(*cd, NULL) != CRYPT_REENCRYPT_NONE) {
+    ncmsg("luks", "--grow-header writes the header anew: only for a volume "
+          "of one keyslot (the one --luks-pass-fd opens), no token, no "
+          "integrity and no reencryption, which %s is not", ncesc(path));
+    return NCUSE;
+  }
+  slot = crypt_volume_key_get(*cd, CRYPT_ANY_SLOT, vk, &vn, (const char *)lp,
+                              ln);
+  if (slot < 0) {
+    ncmsg("luks", "the passphrase of --luks-pass-fd does not open %s",
+          ncesc(path));
+    return NCBAD;
+  }
+  if (crypt_keyslot_get_pbkdf(*cd, slot, &pb) < 0 ||
+      crypt_persistent_flags_get(*cd, CRYPT_FLAGS_ACTIVATION, &fl) < 0 ||
+      crypt_get_cipher(*cd) == NULL || crypt_get_cipher_mode(*cd) == NULL ||
+      crypt_get_uuid(*cd) == NULL) {
+    ncmsg("luks", "cannot read what %s's header holds", ncesc(path));
+    goto done;
+  }
+  snprintf(cipher, sizeof cipher, "%s", crypt_get_cipher(*cd));
+  snprintf(mode, sizeof mode, "%s", crypt_get_cipher_mode(*cd));
+  snprintf(uuid, sizeof uuid, "%s", crypt_get_uuid(*cd));
+  snprintf(label, sizeof label, "%s",
+           crypt_get_label(*cd) != NULL ? crypt_get_label(*cd) : "");
+  snprintf(sub, sizeof sub, "%s",
+           crypt_get_subsystem(*cd) != NULL ? crypt_get_subsystem(*cd) : "");
+  off = crypt_get_data_offset(*cd);
+  ssz = (uint32_t)crypt_get_sector_size(*cd);
+  /* the PBKDF's names live in *cd, freed below */
+  snprintf(pty, sizeof pty, "%s", pb.type != NULL ? pb.type : "");
+  snprintf(phash, sizeof phash, "%s", pb.hash != NULL ? pb.hash : "");
+  pb.type = pty;
+  pb.hash = phash[0] != '\0' ? phash : NULL;
+  pb.flags |= CRYPT_PBKDF_NO_BENCHMARK;
+  if (crypt_header_backup(*cd, CRYPT_LUKS2, backup) < 0) {
+    ncmsg("luks", "cannot write the header's backup to %s (it must not "
+          "exist yet)", ncesc(backup));
+    goto done;
+  }
+  crypt_free(*cd);
+  *cd = NULL;
+  memset(&pr, 0, sizeof pr);
+  pr.sector_size = ssz;
+  pr.label = label[0] != '\0' ? label : NULL;
+  pr.subsystem = sub[0] != '\0' ? sub : NULL;
+  if (crypt_init(&nd, path) < 0 || crypt_set_data_offset(nd, off) < 0 ||
+      crypt_set_metadata_size(nd, NQLKMETA, 0) < 0 ||
+      crypt_set_pbkdf_type(nd, &pb) < 0 ||
+      crypt_format(nd, CRYPT_LUKS2, cipher, mode, uuid, vk, vn, &pr) < 0 ||
+      crypt_keyslot_add_by_volume_key(nd, slot, vk, vn, (const char *)lp,
+                                      ln) != slot ||
+      (fl != 0 && crypt_persistent_flags_set(nd, CRYPT_FLAGS_ACTIVATION, fl) <
+                      0)) {
+    ncmsg("luks", "writing %s's header anew failed: put the old one back "
+          "with cryptsetup luksHeaderRestore %s --header-backup-file %s",
+          ncesc(path), ncesc(path), ncesc(backup));
+    if (nd != NULL) crypt_free(nd);
+    goto done;
+  }
+  crypt_free(nd);
+  fprintf(stderr, "noqtis luks: %s: header written anew with 128 KiB of "
+          "metadata; the old one is in %s\n", path, backup);
+  ret = dev(path, cd);
+done:
+  nqwipe(vk, sizeof vk);
+  return ret;
+}
+
+/* 1 when s may go into the token's JSON as it is: no quote, backslash
+ * or control character to escape */
+static int jsafe(const char *s) {
+  for (; *s != '\0'; s++)
+    if ((unsigned char)*s < 0x20 || *s == '"' || *s == '\\') return 0;
+  return 1;
+}
+
 /* the noqtis tokens and their keyslot, printed; *nt gets how many */
 static int list(struct crypt_device *cd, int pr, int *nt) {
   int t, k, max = crypt_token_max(CRYPT_LUKS2), ks = crypt_keyslot_max(
@@ -81,13 +196,13 @@ static int list(struct crypt_device *cd, int pr, int *nt) {
 
 static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
                   const ncuo *u, const char *rpub, const char *rout,
-                  int force) {
+                  const char *gb, int kfin, int force) {
   struct crypt_device *cd = NULL;
   struct crypt_pbkdf_type pb = {CRYPT_KDF_PBKDF2, "sha256", 0, 1000, 0, 0,
                                 CRYPT_PBKDF_NO_BENCHMARK};
   uint8_t p[NQLKP], *pp = NULL, *lp = NULL, *rec = NULL, *rcv = NULL;
   size_t pn = 0, ln = 0, rn = 0, cn = 0;
-  char *e1 = NULL, *e2 = NULL, *json = NULL;
+  char *e1 = NULL, *e2 = NULL, *json = NULL, *kfp = NULL, rh[65], pins[64];
   int ret = NCUSE, slot = -1, tok;
   if (pw->fd == NULL || lpw->fd == NULL) {
     ncmsg("luks", "enroll needs the new passphrase (--pass-fd) and one the "
@@ -100,7 +215,26 @@ static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
   }
   if (rout != NULL && !force && ncexist(rout))
     return ncwfail("luks", rout, force);
-  if (dev(path, &cd) != NCOK) return NCUSE;
+  if (gb != NULL && (rpub == NULL || rout != NULL)) {
+    ncmsg("luks", "--grow-header makes room for --recovery-pub in the "
+          "token: not with --recovery-out");
+    return NCUSE;
+  }
+  if (kfin && u->kf == NULL) {
+    ncmsg("luks", "--key-file-in-token goes with --key-file");
+    return NCUSE;
+  }
+  if (kfin && ((kfp = ncabs(u->kf)) == NULL || kfp[0] != '/' ||
+               !jsafe(kfp) || strlen(kfp) >= 4096)) {
+    ncmsg("luks", "the key file's path cannot go into the token: an "
+          "absolute path with no quote, backslash or control character");
+    free(kfp);
+    return NCUSE;
+  }
+  if (dev(path, &cd) != NCOK) {
+    free(kfp);
+    return NCUSE;
+  }
   if (ncpwgetn("luks", lpw, "luks-pass", &lp, &ln) != NCOK) goto done;
   if (crypt_activate_by_passphrase(cd, NULL, CRYPT_ANY_SLOT, (const char *)lp,
                                    ln, 0) < 0) {
@@ -129,6 +263,9 @@ static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
                   &rcv, &cn) != NCOK)
       goto done;
   }
+  /* the header grown only now that everything else is ready */
+  if (gb != NULL && (ret = grow(&cd, path, lp, ln, gb)) != NCOK) goto done;
+  ret = NCUSE;
   if (crypt_set_pbkdf_type(cd, &pb) < 0) {
     ncmsg("luks", "cannot set the keyslot's PBKDF2");
     goto done;
@@ -142,23 +279,54 @@ static int enroll(const char *path, const ncpw *pw, const ncpw *lpw,
   }
   e1 = b64(rec, rn);
   e2 = rcv != NULL && rout == NULL ? b64(rcv, cn) : NULL;
-  json = (char *)malloc((e1 != NULL ? strlen(e1) : 0) +
-                        (e2 != NULL ? strlen(e2) : 0) + 256);
-  if (e1 == NULL || json == NULL || (rcv != NULL && rout == NULL && e2 == NULL)) {
-    nclib("luks", "memory", NQEMEM);
-    goto undo;
+  /* a wrapping kept in a file: its hash in the token, so that no other
+   * file is taken for it */
+  rh[0] = '\0';
+  if (rcv != NULL && rout != NULL) {
+    uint8_t h[32];
+    if (nqhash(NQS3256, rcv, cn, h, 32) != NQOK) goto undo;
+    nchexe(h, 32, rh);
+    rh[64] = '\0';
   }
-  sprintf(json, "{\"type\":\"" NQLKTYPE "\",\"keyslots\":[\"%d\"],"
-                "\"noqtis-version\":1,\"noqtis-unlock\":\"%s\"%s%s%s}",
-          slot, e1, e2 != NULL ? ",\"noqtis-recovery\":\"" : "",
-          e2 != NULL ? e2 : "", e2 != NULL ? "\"" : "");
+  /* the PINs cryptsetup's one prompt carries after the passphrase */
+  snprintf(pins, sizeof pins, "%s%s%s",
+           u->pinfd != NULL || u->fpinfd != NULL ? ",\"noqtis-pins\":[" : "",
+           u->pinfd != NULL ? "\"pkcs11\"" : "",
+           u->pinfd != NULL && u->fpinfd != NULL ? ",\"fido2\"]"
+           : u->fpinfd != NULL                    ? "\"fido2\"]"
+           : u->pinfd != NULL                     ? "]"
+                                                  : "");
+  {
+    size_t jn = (e1 != NULL ? strlen(e1) : 0) + (e2 != NULL ? strlen(e2) : 0) +
+                (kfp != NULL ? strlen(kfp) : 0) + 512;
+    json = (char *)malloc(jn);
+    if (e1 == NULL || json == NULL ||
+        (rcv != NULL && rout == NULL && e2 == NULL)) {
+      nclib("luks", "memory", NQEMEM);
+      goto undo;
+    }
+    snprintf(json, jn,
+             "{\"type\":\"" NQLKTYPE "\",\"keyslots\":[\"%d\"],"
+             "\"noqtis-version\":1,\"noqtis-unlock\":\"%s\"%s%s%s%s%s%s%s%s%s}",
+             slot, e1, e2 != NULL ? ",\"noqtis-recovery\":\"" : "",
+             e2 != NULL ? e2 : "", e2 != NULL ? "\"" : "",
+             rh[0] != '\0' ? ",\"noqtis-recovery-sha3\":\"" : "", rh,
+             rh[0] != '\0' ? "\"" : "",
+             kfp != NULL ? ",\"noqtis-key-file\":\"" : "",
+             kfp != NULL ? kfp : "", kfp != NULL ? "\"" : "");
+    if (pins[0] != '\0') {
+      /* before the closing brace */
+      size_t l = strlen(json);
+      snprintf(json + l - 1, jn - l + 1, "%s}", pins);
+    }
+  }
   tok = crypt_token_json_set(cd, CRYPT_ANY_TOKEN, json);
   if (tok < 0) {
     if (e2 != NULL)
       ncmsg("luks", "the token does not fit in %s's LUKS2 header with the "
-            "recovery wrapping (some 31 KiB of it): give --recovery-out "
-            "<file> to keep that apart, or format with "
-            "--luks2-metadata-size 128k", ncesc(path));
+            "recovery wrapping (some 31 KiB of it): --grow-header <backup> "
+            "writes the header anew with room for it (the data stays), "
+            "--recovery-out <file> keeps the wrapping apart", ncesc(path));
     else
       ncmsg("luks", "cannot write the token to %s (%s)", ncesc(path),
             strerror(-tok));
@@ -185,7 +353,8 @@ done:
   free(e1);
   free(e2);
   free(json);
-  crypt_free(cd);
+  free(kfp);
+  if (cd != NULL) crypt_free(cd);
   return ret;
 }
 
@@ -346,8 +515,8 @@ done:
 
 int ncluks(int argc, char **argv) {
   const char *sub, *rpub = NULL, *rout = NULL, *rkey = NULL, *rin = NULL,
-                   *tokn = NULL;
-  int help = 0, np, force = 0, ret = NCUSE;
+                   *tokn = NULL, *gb = NULL;
+  int help = 0, np, force = 0, ret = NCUSE, kfin = 0;
   ncpw pw = {NULL, NULL}, lpw = {NULL, NULL};
   ncuo u;
   ncopt op[] = {
@@ -358,11 +527,14 @@ int ncluks(int argc, char **argv) {
     {'\0', "recovery-key", 1, &rkey, NULL},
     {'\0', "recovery-in", 1, &rin, NULL},
     {'\0', "token", 1, &tokn, NULL},
+    {'\0', "grow-header", 1, &gb, NULL},
+    {'\0', "key-file-in-token", 0, NULL, &kfin},
     {'\0', "weak", 0, NULL, &u.weak},
     {'\0', "gpus", 1, &u.gpus, NULL},
     {'f', "force", 0, NULL, &force},
     NCUEN(u, "")
   };
+  ncnocore();
   memset(&u, 0, sizeof u);
   if (argc < 2 || strcmp(argv[1], "-h") == 0 ||
       strcmp(argv[1], "--help") == 0) {
@@ -396,12 +568,13 @@ int ncluks(int argc, char **argv) {
       ncuse(stderr, "luks");
       return NCUSE;
     }
-    return enroll(argv[0], &pw, &lpw, &u, rpub, rout, force);
+    return enroll(argv[0], &pw, &lpw, &u, rpub, rout, gb, kfin, force);
   }
   /* enrolling options belong to enroll */
   if (u.mod != NULL || u.slot != NULL || u.label != NULL || u.id != NULL ||
       u.fido || u.mib != NULL || u.ms != NULL || rpub != NULL ||
-      rout != NULL || lpw.fd != NULL || u.gpus != NULL || force) {
+      rout != NULL || lpw.fd != NULL || u.gpus != NULL || force ||
+      gb != NULL || kfin) {
     ncuse(stderr, "luks");
     return NCUSE;
   }

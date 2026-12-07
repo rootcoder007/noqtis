@@ -17,7 +17,8 @@
 .Op Fl -fido2 Op Fl -fido2-dev Ar path Op Fl -fido2-pin-fd Ar n
 .Op Fl -kdf-mib Ar MiB
 .Op Fl -kdf-ms Ar ms
-.Op Fl -recovery-pub Ar key.pub Op Fl -recovery-out Ar file
+.Op Fl -key-file-in-token
+.Op Fl -recovery-pub Ar key.pub Op Fl -recovery-out Ar file | Fl -grow-header Ar backup
 .Op Fl -weak
 .Op Fl -gpus Ar n
 .Op Fl -force
@@ -79,6 +80,13 @@ deterministically; its PIN from
 .Fl -pin-fd ) ,
 a FIDO2 authenticator's hmac-secret.
 Each enrolled factor is needed.
+.Fl -key-file-in-token
+also keeps the key file's absolute path in the token, so cryptsetup alone
+reads it; as root the plugin reads only a plain file that root owns and
+no group or other may write, not through a link.
+The PKCS #11 module the record names is loaded only when it and every
+folder above it are root's alone (see
+.Xr noqtis-vault 1 ) .
 A passphrase the strength check of
 .Xr noqtis-vault 1
 refuses is refused here too, unless
@@ -93,12 +101,31 @@ bound to the volume's UUID.
 The max profile KEM's ciphertext is some 23 KiB (31 KiB in the token's
 base64): a LUKS2 header of the default 16 KiB metadata has a JSON area
 of 12 KiB and cannot hold it, and enroll says so.
-Give
-.Fl -recovery-out Ar file
-to keep the wrapping in a file instead (kept with the recovery key), or
-format the volume with
+No smaller KEM is put in its place.
+cryptsetup grows no header in place (not even by
+.Ic cryptsetup reencrypt ) ,
+so there are two ways:
+.Bl -tag -width Ds
+.It Fl -grow-header Ar backup
+writes the volume's header anew with 128 KiB of metadata: the same
+volume key, UUID, cipher, data offset, sector size, label and flags,
+and the volume's one keyslot again under its passphrase and PBKDF.
+The data is not read or written.
+The old header goes to
+.Ar backup
+first (a new file;
+.Ic cryptsetup luksHeaderRestore Fl -header-backup-file Ar backup
+puts it back).
+Only for a volume of that one keyslot and no token, without integrity or
+a reencryption under way: anything else would be lost, and is refused.
+.It Fl -recovery-out Ar file
+keeps the wrapping in a file (kept with the recovery key); the token
+keeps its SHA3-256, so no other file is taken for it.
+.El
+.Pp
+A volume formatted with
 .Fl -luks2-metadata-size Li 128k
-or more.
+or more holds the wrapping as it is.
 .Pp
 .Cm open
 opens the volume as
@@ -131,18 +158,35 @@ lets cryptsetup, systemd-cryptsetup and the initramfs open the volume:
 Enter token PIN:          (the passphrase)
 .Ed
 .Pp
-From one prompt the plugin can open a record of the passphrase alone,
-or with a FIDO2 authenticator that needs no PIN; a key file or a PKCS
-#11 PIN cannot come through it, and such records answer that what they
-need is not here: open those with
+The one prompt carries the passphrase and, for a token enrolled with
+.Fl -pin-fd
+or an authenticator with
+.Fl -fido2-pin-fd ,
+the PIN after it, following a space (PKCS #11 first, then FIDO2, each
+after a space): the token's
+.Li noqtis-pins
+names them.
+A key file comes from the path of
+.Fl -key-file-in-token .
+A factor still missing answers that what it needs is not here: open such
+a volume with
 .Nm noqtis luks open .
+.Bd -literal -offset indent
+Enter token PIN:          correct horse battery staple 1234
+.Ed
 .Ic cryptsetup luksDump
 shows each noqtis token's factors, Argon2id cost and whether it holds a
 recovery wrapping.
 The plugin refuses a record under 1 GiB of Argon2id memory, and the
 token's JSON is checked strictly (the fields of version 1 and no other,
-strict base64, a record that parses) both when it is written while the
-plugin is loaded and before every open.
+strict base64, a record that parses, a key file path that is absolute
+with no
+.Pa \&.
+or
+.Pa \&..
+in it) both when it is written while the plugin is loaded and before
+every open.
+The buffer it gives cryptsetup is wiped when cryptsetup frees it.
 .Sh ENVIRONMENT
 .Bl -tag -width Ds
 .It Ev NOQTIS_CRYPTSETUP_TOKENS

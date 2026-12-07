@@ -10,18 +10,24 @@
  * factors enrolled. From `noqtis luks open` it also takes, through
  * usrptr, a token PIN, a key file, a FIDO2 PIN, or a recovery key.
  *
- * cryptsetup alone: a record of the passphrase alone, or with a FIDO2
- * authenticator that needs no PIN. A key file or a PKCS #11 token's PIN
- * cannot come through one prompt: those records answer -EAGAIN (what
- * they need is not here) and `noqtis luks open` opens them.
+ * cryptsetup alone (cryptsetup open, systemd-cryptsetup): its one
+ * prompt gives the passphrase and, for each factor noqtis-pins names,
+ * a space and that factor's PIN after it; a key file is read from the
+ * path noqtis-key-file names. A factor that is still missing answers
+ * -EAGAIN (what it needs is not here) and `noqtis luks open` opens it.
  */
+#define _XOPEN_SOURCE 700 /* O_NOFOLLOW, O_CLOEXEC */
 #include <errno.h>
+#include <fcntl.h>
 #include <libcryptsetup.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "noqtis.h"
+#include "core/int.h"
 #include "nqlk.h"
 
 #define EXPORT __attribute__((visibility("default")))
@@ -38,6 +44,41 @@ EXPORT int cryptsetup_token_validate(struct crypt_device *cd,
                                      const char *json);
 EXPORT void cryptsetup_token_dump(struct crypt_device *cd, const char *json);
 EXPORT const char *cryptsetup_token_version(void);
+
+int nqlkkf(const char *path, uint8_t **b, size_t *n) {
+  struct stat st;
+  uint8_t *p;
+  size_t got = 0;
+  int fd;
+  *b = NULL;
+  *n = 0;
+  if (path == NULL || path[0] != '/') return NQEARG;
+  fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+  if (fd < 0) return NQEIO;
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 32 ||
+      st.st_size > (1 << 20) ||
+      (geteuid() == 0 && (st.st_uid != 0 || (st.st_mode & 022) != 0))) {
+    close(fd);
+    return NQEARG;
+  }
+  if ((p = (uint8_t *)nqmal((size_t)st.st_size)) == NULL) {
+    close(fd);
+    return NQEMEM;
+  }
+  while (got < (size_t)st.st_size) {
+    ssize_t r = read(fd, p + got, (size_t)st.st_size - got);
+    if (r <= 0) break;
+    got += (size_t)r;
+  }
+  close(fd);
+  if (got != (size_t)st.st_size) {
+    nqfree(p, (size_t)st.st_size);
+    return NQEIO;
+  }
+  *b = p;
+  *n = got;
+  return NQOK;
+}
 
 static void say(struct crypt_device *cd, nqlkusr *u, const char *s) {
   if (u != NULL) snprintf(u->why, sizeof u->why, "%s", s);
@@ -82,6 +123,17 @@ static int recover(struct crypt_device *cd, nqlkusr *u, const nqlktok *t,
     return -ENOENT;
   }
   if (id == NULL || strlen(id) > 64) return -EINVAL;
+  /* a wrapping file: the one enrolled, when the token names its hash */
+  if (u->rext != NULL && t->hrsha) {
+    uint8_t h[32];
+    int same = nqhash(NQS3256, u->rext, u->rextn, h, 32) == NQOK &&
+               nqcteq(h, t->rsha, 32);
+    if (!same) {
+      sayv(cd, u, "the recovery file is not the one enrolled with this "
+                  "volume");
+      return -EPERM;
+    }
+  }
   if ((u->ralg != NQKCMAX && u->ralg != NQKCMAXH) || w[5] != u->ralg) {
     sayv(cd, u, "the recovery key is of another kind than the wrapping");
     return -EPERM;
@@ -110,9 +162,10 @@ static int opentok(struct crypt_device *cd, int token, const char *pin,
   nqlktok t;
   nqukinf in;
   nqukf *f = NULL;
-  uint8_t p[NQLKP];
-  size_t i, kl = 0;
-  int rc, ret;
+  uint8_t p[NQLKP], *kfb = NULL;
+  char pins[2][256];
+  size_t i, kl = 0, kfn = 0;
+  int rc, ret, k;
   *buffer = NULL;
   *buffer_len = 0;
   if (crypt_token_json_get(cd, token, &json) < 0 || json == NULL)
@@ -130,6 +183,25 @@ static int opentok(struct crypt_device *cd, int token, const char *pin,
     nqlkfree(&t);
     return -ENOANO;
   }
+  /* cryptsetup's own prompt: the PINs noqtis-pins names follow the
+   * passphrase, each after a space; the last word is the last PIN */
+  memset(pins, 0, sizeof pins);
+  if (u == NULL) {
+    for (k = t.npins - 1; k >= 0; k--) {
+      size_t e = pin_size, b;
+      while (e > 0 && pin[e - 1] != ' ') e--;
+      b = pin_size - e;
+      if (e < 2 || b < 1 || b >= sizeof pins[k]) {
+        say(cd, u, "the token wants the passphrase, then each PIN after a "
+                   "space");
+        memset(pins, 0, sizeof pins);
+        nqlkfree(&t);
+        return -ENOANO;
+      }
+      memcpy(pins[k], pin + e, b);
+      pin_size = e - 1;
+    }
+  }
   (void)nqukinfo(t.rec, t.recn, &in);
   if (in.m < NQUKMPOL && (u == NULL || !u->weak)) {
     sayv(cd, u, "the unlock record has less than 1 GiB of Argon2id memory: "
@@ -146,27 +218,56 @@ static int opentok(struct crypt_device *cd, int token, const char *pin,
   for (i = 0; i < in.nf && ret == 0; i++) {
     (void)nqukfac(t.rec, t.recn, i, &f[i]);
     if (f[i].kind == NQUKKEY) {
-      if (u == NULL || u->kf == NULL) {
+      if (u != NULL && u->kf != NULL) {
+        if (nqukkey(u->kf, u->kfn, &f[i]) != NQOK) ret = -EINVAL;
+      } else if (t.kf[0] != '\0') {
+        rc = nqlkkf(t.kf, &kfb, &kfn);
+        if (rc == NQEARG) {
+          sayv(cd, u, "the key file the token names is refused: not a plain "
+                      "file of 32 bytes or more, or (as root) not root's "
+                      "alone");
+          ret = -EPERM;
+        } else if (rc != NQOK) {
+          say(cd, u, "the key file the token names is not there");
+          ret = -EAGAIN;
+        } else if (nqukkey(kfb, kfn, &f[i]) != NQOK) {
+          ret = -EINVAL;
+        }
+        if (kfb != NULL) nqfree(kfb, kfn);
+        kfb = NULL;
+      } else {
         say(cd, u, "the token needs its key file: use noqtis luks open "
                    "--key-file");
         ret = -EAGAIN;
-      } else if (nqukkey(u->kf, u->kfn, &f[i]) != NQOK) {
-        ret = -EINVAL;
       }
     } else if (f[i].kind == NQUKP11) {
-      rc = nqukp11at(u != NULL ? u->pin : NULL, u != NULL ? u->pinn : 0,
-                     &f[i]);
+      const char *pp = u != NULL ? u->pin : NULL;
+      size_t ppn = u != NULL ? u->pinn : 0;
+      for (k = 0; u == NULL && k < t.npins; k++) {
+        if (t.pins[k] == NQUKP11) {
+          pp = pins[k];
+          ppn = strlen(pins[k]);
+        }
+      }
+      rc = nqukp11at(pp, ppn, &f[i]);
       if (rc == NQEVRFY) {
         sayv(cd, u, "the PKCS #11 token's PIN is wrong, or missing (noqtis "
                    "luks open --pin-fd)");
         ret = -ENOANO;
+      } else if (rc == NQELIM) {
+        say(cd, u, "the PKCS #11 module the token names is not loaded: not "
+                   "an absolute path, or not root's alone");
+        ret = -EPERM;
       } else if (rc != NQOK) {
         say(cd, u, "the PKCS #11 token key it was enrolled with is not here");
         ret = -EAGAIN;
       }
     } else {
-      rc = nqukfido(u != NULL ? u->fdev : NULL, u != NULL ? u->fpin : NULL,
-                    &f[i]);
+      const char *fp = u != NULL ? u->fpin : NULL;
+      for (k = 0; u == NULL && k < t.npins; k++) {
+        if (t.pins[k] == NQUKFIDO) fp = pins[k];
+      }
+      rc = nqukfido(u != NULL ? u->fdev : NULL, fp, &f[i]);
       if (rc != NQOK) {
         say(cd, u, "the FIDO2 authenticator is not here, or refused");
         ret = -EAGAIN;
@@ -190,6 +291,7 @@ static int opentok(struct crypt_device *cd, int token, const char *pin,
     }
   }
   nqwipe(p, sizeof p);
+  nqwipe(pins, sizeof pins);
   nqwipe(f, NQUKFMAX * sizeof *f);
   free(f);
   nqlkfree(&t);
@@ -242,7 +344,8 @@ void cryptsetup_token_dump(struct crypt_device *cd, const char *json) {
     snprintf(s + at, sizeof s - at, "\n\tArgon2id:   %lu MiB, %lu passes, "
              "%lu lanes\n\trecovery:   %s\n",
              (unsigned long)(in.m / 1024), (unsigned long)in.t,
-             (unsigned long)in.p, t.rcv != NULL ? "in the token" : "none here");
+             (unsigned long)in.p,
+             t.rcv != NULL ? "in the token" : t.hrsha ? "in a file" : "none here");
   crypt_log(cd, CRYPT_LOG_NORMAL, s);
   nqlkfree(&t);
 }

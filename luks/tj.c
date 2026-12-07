@@ -74,7 +74,9 @@ int nqlkparse(const char *json, size_t n, nqlktok *t) {
     if (strlen(k) != j->klen[i]) goto done;
     if (strcmp(k, "type") != 0 && strcmp(k, "keyslots") != 0 &&
         strcmp(k, "noqtis-version") != 0 && strcmp(k, "noqtis-unlock") != 0 &&
-        strcmp(k, "noqtis-recovery") != 0)
+        strcmp(k, "noqtis-recovery") != 0 &&
+        strcmp(k, "noqtis-recovery-sha3") != 0 &&
+        strcmp(k, "noqtis-key-file") != 0 && strcmp(k, "noqtis-pins") != 0)
       goto done;
   }
   v = nqjget(j, "type");
@@ -106,6 +108,44 @@ int nqlkparse(const char *json, size_t n, nqlktok *t) {
     if (rc != NQOK) goto done;
     rc = NQEDEC;
     if (t->rcvn < 6 || memcmp(t->rcv, "NQKS", 4) != 0) goto done;
+  }
+  v = nqjget(j, "noqtis-recovery-sha3");
+  if (v != NULL) {
+    const char *h = nqjstr(v);
+    size_t hn = 0;
+    if (t->rcv != NULL || h == NULL || strlen(h) != 64 ||
+        nqunhex(h, 64, t->rsha, 32, &hn) != NQOK || hn != 32)
+      goto done;
+    t->hrsha = 1;
+  }
+  v = nqjget(j, "noqtis-key-file");
+  if (v != NULL) {
+    const char *p = nqjstr(v);
+    size_t pl = p != NULL ? strlen(p) : 0;
+    /* absolute, no "." or ".." component, no empty one */
+    if (p == NULL || pl < 2 || pl >= NQLKPATH || p[0] != '/' ||
+        p[pl - 1] == '/' || strstr(p, "//") != NULL ||
+        strstr(p, "/./") != NULL || strstr(p, "/../") != NULL ||
+        (pl >= 2 && strcmp(p + pl - 2, "/.") == 0) ||
+        (pl >= 3 && strcmp(p + pl - 3, "/..") == 0))
+      goto done;
+    memcpy(t->kf, p, pl + 1);
+  }
+  v = nqjget(j, "noqtis-pins");
+  if (v != NULL) {
+    if (v->type != NQJARR || v->n < 1 || v->n > 2) goto done;
+    for (i = 0; i < v->n; i++) {
+      const char *s = nqjstr(nqjat(v, i));
+      int k = s == NULL ? 0
+              : strcmp(s, "pkcs11") == 0 ? NQUKP11
+              : strcmp(s, "fido2") == 0  ? NQUKFIDO
+                                         : 0;
+      /* each at most once, PKCS #11 before FIDO2 (the record's order) */
+      if (k == 0 || (i == 1 && (t->pins[0] != NQUKP11 || k != NQUKFIDO)))
+        goto done;
+      t->pins[i] = k;
+    }
+    t->npins = (int)v->n;
   }
   rc = NQOK;
 done:

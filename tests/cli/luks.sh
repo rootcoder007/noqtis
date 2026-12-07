@@ -172,6 +172,24 @@ nok "cryptsetup alone cannot give a key file" sh -c "printf '%s' '$P' | cryptset
 ok 0 "both" lk "$P" open v1.img nqc --pass-fd 3 --weak --key-file kf
 isopen nqc yes "opened"
 shut nqc
+# the key file's path in the token: cryptsetup alone reads it, and only
+# a file root owns that no one else may write
+ok 0 "remove it" "$nq" luks remove v1.img --token 0
+ok 2 "--key-file-in-token wants --key-file" lk "$P" enroll v1.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --key-file-in-token
+chmod 600 kf
+ok 0 "enroll with the key file's path in the token" lk "$P" enroll v1.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --key-file kf --key-file-in-token
+cryptsetup token export --token-id 0 v1.img > tk.json
+has tk.json "\"noqtis-key-file\":\"$w/kf\"" "the path is in the token"
+# a record under 1 GiB: cryptsetup refuses it whatever the factors, so
+# the plugin is asked through noqtis luks open without --key-file
+ok 0 "noqtis luks open, the key file from the token" lk "$P" open v1.img nqc --pass-fd 3 --weak
+isopen nqc yes "opened from the path"
+shut nqc
+chmod 666 kf
+ok 1 "a key file others may write is refused" lk "$P" open v1.img nqc --pass-fd 3 --weak
+has err "refused" "says why"
+chmod 600 kf
+ok 0 "remove it" "$nq" luks remove v1.img --token 0
 
 # a SoftHSM2 token's Ed25519 key as the second factor
 export SOFTHSM2_CONF="$w/softhsm2.conf"
@@ -222,6 +240,22 @@ EOG"
   has err "not here" "says the token is not here"
   isopen nqd no "not opened without the token"
   ok 0 "remove it" "$nq" luks remove v2.img --token 0
+  # cryptsetup's own prompt: the passphrase, a space, the token's PIN
+  ok 0 "enroll with the token at 1 GiB" sh -c "'$nq' luks enroll v2.img --pass-fd 3 --luks-pass-fd 4 --token-module '$mod' --token-slot $hs --token-label lk --pin-fd 5 3<<EOF 4<old 5<<EOG
+$P
+EOF
+1234
+EOG"
+  cryptsetup token export --token-id 0 v2.img > tp.json
+  has tp.json '"noqtis-pins":\["pkcs11"\]' "the token says a PIN follows"
+  ok 0 "cryptsetup open with the PIN in the prompt" sh -c "printf '%s 1234' '$P' | cryptsetup open $X --token-only --token-type noqtis v2.img nqd"
+  isopen nqd yes "cryptsetup opened a PIN-protected token's volume"
+  shut nqd
+  nok "cryptsetup, a wrong PIN" sh -c "printf '%s 0000' '$P' | cryptsetup open $X --token-only --token-type noqtis --tries 1 v2.img nqd"
+  isopen nqd no "not opened"
+  nok "cryptsetup, no PIN" sh -c "printf '%s' '$P' | cryptsetup open $X --token-only --token-type noqtis --tries 1 v2.img nqd"
+  isopen nqd no "not opened"
+  ok 0 "remove it" "$nq" luks remove v2.img --token 0
 else
   echo "luks: no libsofthsm2.so, the token checks skipped" >&2
 fi
@@ -257,6 +291,48 @@ ok 1 "a changed wrapping file" "$nq" luks open v3.img nqf --recovery-key rk --re
 # the wrapping of another volume: bound to its UUID
 ok 1 "another volume's wrapping" "$nq" luks open v2.img nqf --recovery-key rk --recovery-in v3.rec
 isopen nqf no "not opened"
+# another wrapping of this volume (a second token's) is not the file the
+# first token was enrolled with: its hash is in the token
+ok 0 "a second token, its wrapping in another file" lk "$P" enroll v3.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --recovery-pub rk.pub --recovery-out v3b.rec
+ok 1 "the second's file for the first token" "$nq" luks open v3.img nqf --recovery-key rk --recovery-in v3b.rec --token 0
+has err "not the one enrolled" "says the file is another"
+isopen nqf no "not opened"
+
+# the default 16 KiB header grown to hold the wrapping: the data and
+# the old passphrase as they were, recovery from the token alone
+mkvol v4.img 16k
+cryptsetup open --key-file old v4.img nqf >/dev/null 2>&1
+head -c 1048576 /dev/urandom > data
+dd if=data of=/dev/mapper/nqf bs=65536 2>/dev/null
+shut nqf
+cryptsetup luksDump v4.img | sed -n 's/^UUID:[[:space:]]*//p' > uuid1
+ok 2 "--grow-header goes with --recovery-pub" lk "$P" enroll v4.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --grow-header v4.bak
+ok 0 "enroll, the header grown" lk "$P" enroll v4.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --recovery-pub rk.pub --grow-header v4.bak
+has out "with a recovery key" "the wrapping is in the token"
+n=$((n + 1))
+[ -s v4.bak ] || { bad=$((bad + 1)); echo "FAIL no header backup" >&2; }
+ok 0 "dump" cryptsetup luksDump v4.img
+has out "Metadata area:[[:space:]]*131072" "the metadata is 128 KiB"
+cryptsetup luksDump v4.img | sed -n 's/^UUID:[[:space:]]*//p' > uuid2
+n=$((n + 1))
+cmp -s uuid1 uuid2 || { bad=$((bad + 1)); echo "FAIL the UUID changed" >&2; }
+ok 0 "the old passphrase opens it" cryptsetup open --key-file old v4.img nqf
+n=$((n + 1))
+cmp -s data /dev/mapper/nqf -n 1048576 2>/dev/null ||
+  { head -c 1048576 /dev/mapper/nqf | cmp -s - data; } ||
+  { bad=$((bad + 1)); echo "FAIL the data changed" >&2; }
+shut nqf
+ok 0 "recovery from the grown header" "$nq" luks open v4.img nqf --recovery-key rk
+isopen nqf yes "opened by the recovery key"
+shut nqf
+ok 0 "the noqtis passphrase too" lk "$P" open v4.img nqf --pass-fd 3 --weak
+shut nqf
+# a volume of two keyslots: growing would lose one, refused
+mkvol v5.img 16k
+printf %s other > old2
+cryptsetup luksAddKey -q --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file old v5.img old2 >/dev/null 2>&1
+ok 2 "--grow-header refuses a second keyslot" lk "$P" enroll v5.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --recovery-pub rk.pub --grow-header v5.bak
+has err "one keyslot" "says why"
 
 echo "luks: $n checks, $bad failed"
 [ "$bad" = 0 ]
