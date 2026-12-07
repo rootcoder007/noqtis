@@ -25,7 +25,9 @@
  *                 ETag and a Last-Modified, and a Range request with 206;
  *                 a path ending in ".loop" redirects to itself, one in
  *                 ".away" to another server, and the first GET of one in
- *                 ".cut" (one without Range) stops half way
+ *                 ".cut" (one without Range) stops half way; a path for
+ *                 which <dir>/<path>.302 exists redirects to the address
+ *                 that file holds; a HEAD is answered as a GET
  */
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
@@ -132,7 +134,7 @@ static int request(sockt s) {
       c = strstr(b, "Content-Length: ");
       /* a GET has no body */
       if (c == NULL || c > e) {
-        if (strncmp(b, "GET ", 4) != 0)
+        if (strncmp(b, "GET ", 4) != 0 && strncmp(b, "HEAD ", 5) != 0)
           return -1;
         cl = 0;
       } else {
@@ -186,11 +188,17 @@ static int hexv(int c) {
                                 : -1;
 }
 
+/* the path a GET or a HEAD of line1 asks for */
+static const char *target(void) {
+  return line1 + (strncmp(line1, "HEAD ", 5) == 0 ? 5 : 4);
+}
+
 /* the file a GET of line1 names under dir, in p; 0 when refused */
 static int wwwpath(char *p, size_t cap) {
-  const char *u = line1 + 4, *e = strchr(u, ' ');
+  const char *u = target(), *e = strchr(u, ' ');
   size_t k = strlen(arg), i;
-  if (strncmp(line1, "GET /", 5) != 0 || e == NULL || k + 2 >= cap)
+  if ((strncmp(line1, "GET ", 4) != 0 && strncmp(line1, "HEAD ", 5) != 0) ||
+      u[0] != '/' || e == NULL || k + 2 >= cap)
     return 0;
   memcpy(p, arg, k);
   for (i = 0; u + i < e; i++) {
@@ -223,7 +231,7 @@ static void wwwreply(sockt s, const char *p, const unsigned char *b,
                      size_t n) {
   char h[512];
   const char *rg = strstr(hdrs, "\r\nRange: bytes=");
-  const char *u = line1 + 4, *e = strchr(u, ' ');
+  const char *u = target(), *e = strchr(u, ' ');
   if (ends(p, ".loop") || ends(p, ".away")) {
     snprintf(h, sizeof h, "HTTP/1.1 302 Found\r\nLocation: %s%.*s\r\n"
              "Content-Length: 0\r\nConnection: close\r\n\r\n",
@@ -268,8 +276,19 @@ static void serve(sockt s) {
   if (request(s) != 0)
     return;
   if (strcmp(mode, "www") == 0) {
-    char p[2200];
-    if (wwwpath(p, sizeof p) && (b = slurp(p, &n)) != NULL)
+    char p[2200], q[2210];
+    int ok = wwwpath(p, sizeof p);
+    if (ok)
+      snprintf(q, sizeof q, "%s.302", p);
+    if (ok && (b = slurp(q, &n)) != NULL) {
+      char h[2400];
+      while (n > 0 && (b[n - 1] == '\n' || b[n - 1] == '\r'))
+        b[--n] = 0;
+      snprintf(h, sizeof h, "HTTP/1.1 302 Found\r\nLocation: %s\r\n"
+               "Content-Length: 0\r\nConnection: close\r\n\r\n",
+               (const char *)b);
+      puts2(s, h);
+    } else if (ok && (b = slurp(p, &n)) != NULL)
       wwwreply(s, p, b, n);
     else
       puts2(s, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n"

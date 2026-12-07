@@ -51,6 +51,17 @@
 #define NCREL "https://github.com/rootcoder007/noqtis/releases/"
 #define NCVMAX 24 /* bytes of a version */
 
+/* the releases' address, NCREL; in a build with NQTEST (tests/cli/upd.sh)
+ * NQTESTREL in its place, so that a local server answers */
+static const char *relurl(void) {
+#ifdef NQTEST
+  const char *e = getenv("NQTESTREL");
+  if (e != NULL)
+    return e;
+#endif
+  return NCREL;
+}
+
 /* is version a later than version b (numbers between dots) */
 static int later(const char *a, const char *b) {
   while (*a != '\0' || *b != '\0') {
@@ -137,6 +148,7 @@ static size_t asklib(int secs, char *buf, size_t cap) {
   askinfo finfo;
   askend fend;
   const char *url = NULL;
+  char u[256];
   size_t i, k = 0;
   for (i = 0; h == NULL && i < sizeof names / sizeof names[0]; i++)
     h = dlopen(names[i], RTLD_NOW | RTLD_LOCAL);
@@ -160,7 +172,8 @@ static size_t asklib(int secs, char *buf, size_t cap) {
   c = finit();
   if (c == NULL)
     return 0;
-  fset(c, 10002, NCREL "latest");
+  snprintf(u, sizeof u, "%slatest", relurl());
+  fset(c, 10002, u);
   fset(c, 44, 1L);
   fset(c, 13, (long)secs);
   fset(c, 99, 1L);
@@ -189,11 +202,12 @@ static size_t asknet(int secs, char *buf, size_t cap) {
   if (n > 0)
     return n;
 #endif
-  /* the curl program; the command is a constant but for the seconds */
+  /* the curl program; the command is a constant but for the seconds (and
+   * the test's address, which has no quote) */
   snprintf(cmd, sizeof cmd,
-           "curl -fsS -m %d -o /dev/null -w \"%%{redirect_url}\" " NCREL
-           "latest 2>/dev/null",
-           secs);
+           "curl -fsS -m %d -o /dev/null -w \"%%{redirect_url}\" "
+           "'%slatest' 2>/dev/null",
+           secs, relurl());
   f = popen(cmd, "r");
   if (f == NULL)
     return 0;
@@ -208,9 +222,10 @@ static size_t asknet(int secs, char *buf, size_t cap) {
  * it cannot be had: no network within secs seconds, nothing to ask with,
  * an answer of another form. */
 static void latest(int secs, char *v) {
-  static const char pre[] = NCREL "tag/v";
-  char buf[160];
-  size_t n = asknet(secs, buf, sizeof buf), k = sizeof pre - 1, i;
+  char buf[160], pre[160];
+  size_t n = asknet(secs, buf, sizeof buf), k, i;
+  snprintf(pre, sizeof pre, "%stag/v", relurl());
+  k = strlen(pre);
   v[0] = '\0';
   if (n <= k || n - k > NCVMAX || memcmp(buf, pre, k) != 0)
     return;
@@ -251,8 +266,43 @@ int ncupdnow(void) {
 #define NCMIRROR "https://noqtis.dev/rel"
 #define NCPATH 4096
 
+#ifndef _WIN32
+/* the mirror's address, NCMIRROR; NQTESTMIR in a build with NQTEST */
+static const char *mirurl(void) {
+#ifdef NQTEST
+  const char *e = getenv("NQTESTMIR");
+  if (e != NULL)
+    return e;
+#endif
+  return NCMIRROR;
+}
+#endif
+
+/* The coverage build only: a process that execs another writes no
+ * counters, so they are written before, and set to zero for the rest of
+ * a process whose exec failed. */
+#ifdef NQCOV
+void __gcov_dump(void);
+void __gcov_reset(void);
+#define COVOUT() __gcov_dump()
+#define COVBACK() __gcov_reset()
+#else
+#define COVOUT() ((void)0)
+#define COVBACK() ((void)0)
+#endif
+
 /* the path of this program in p (NCPATH bytes); 0 when it cannot be had */
 static int selfpath(char *p) {
+#ifdef NQTEST
+  /* NQTESTEXE: where the test says this copy is ("" for nowhere) */
+  const char *t = getenv("NQTESTEXE");
+  if (t != NULL) {
+    if (*t == '\0' || strlen(t) >= NCPATH)
+      return 0;
+    strcpy(p, t);
+    return 1;
+  }
+#endif
 #ifdef _WIN32
   DWORD n = GetModuleFileNameA(NULL, p, NCPATH);
   return n > 0 && n < NCPATH;
@@ -316,7 +366,9 @@ int ncupdself(void) {
   if (strstr(exe, "/Cellar/") || strstr(exe, "/homebrew/") || strstr(exe, "/linuxbrew/")) {
     fprintf(stderr, "noqtis: installed by Homebrew; running brew upgrade noqtis\n");
 #ifndef _WIN32
+    COVOUT();
     execlp("brew", "brew", "upgrade", "noqtis", (char *)NULL);
+    COVBACK();
 #endif
     ncmsg("update", "brew could not be run; run brew upgrade noqtis yourself");
     return NCBAD;
@@ -399,7 +451,7 @@ int ncupdself(void) {
         "set -eu\n"
         "t=$(mktemp -d); trap 'rm -rf \"$t\"' EXIT\n"
         "base=\n"
-        "for b in https://github.com/rootcoder007/noqtis/releases " NCMIRROR "; do\n"
+        "for b in \"${4%/}\" \"$5\"; do\n"
         "  if curl -fsSL --connect-timeout 15 -o \"$t/S\" \"$b/latest/download/SHA256SUMS\" &&\n"
         "     curl -fsSL --connect-timeout 15 -o \"$t/S.sig\" \"$b/latest/download/SHA256SUMS.sig\" &&\n"
         "     curl -fsSL --connect-timeout 15 -o \"$t/i.sh\" \"$b/latest/download/install.sh\"; then base=$b; break; fi\n"
@@ -416,12 +468,16 @@ int ncupdself(void) {
         "g=$( (sha256sum \"$t/i.sh\" 2>/dev/null || shasum -a 256 \"$t/i.sh\") | cut -d' ' -f1)\n"
         "[ -n \"$w\" ] && [ \"$w\" = \"$g\" ] || { echo 'noqtis: install.sh does not match SHA256SUMS; nothing was changed' >&2; exit 1; }\n"
       "# the release SHA256SUMS names; never one older than this copy\n"
-      "nv=$(sed -n 's/^[0-9a-f]*  \\*\\{0,1\\}noqtis-\\([0-9][0-9.]*[0-9]\\)-.*/\\1/p' \"$t/S\" | head -n 1)\n"
+      "nv=$(sed -n 's/^[0-9a-f]* [ *]noqtis-\\([0-9][0-9.]*[0-9]\\)-.*/\\1/p' \"$t/S\" | head -n 1)\n"
       "if [ -n \"$nv\" ] && ! awk -v a=\"$nv\" -v b=\"$3\" 'BEGIN{n=split(a,x,\".\");m=split(b,y,\".\");for(i=1;i<=(n>m?n:m);i++){if(x[i]+0>y[i]+0)exit 0;if(x[i]+0<y[i]+0)exit 1};exit 1}'; then\n"
       "  echo \"noqtis $3 is up to date (the newest release found is $nv)\" >&2; exit 0\n"
       "fi\n"
         "NOQTIS_BASE=$base sh \"$t/i.sh\" --prefix \"$1\"\n";
-    execl("/bin/sh", "sh", "-c", sh, "sh", prefix, NCSIGNER, nqver(), (char *)NULL);
+    const char *gh = relurl(), *mir = mirurl();
+    COVOUT();
+    execl("/bin/sh", "sh", "-c", sh, "sh", prefix, NCSIGNER, nqver(), gh,
+          mir, (char *)NULL);
+    COVBACK();
     ncmsg("update", "/bin/sh could not be run");
     return NCBAD;
   }

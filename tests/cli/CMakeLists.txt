@@ -92,15 +92,16 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 120)
 endif()
-# version --check, whose question may not be answered (tests/cli/upd.sh,
-# POSIX sh)
+# version --check, whose question may not be answered, and both it and
+# update against a release that tsad serves, through the tool with its
+# test hooks (tests/cli/upd.sh, POSIX sh)
 if(NOT WIN32)
   add_test(NAME tupd COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/upd.sh
-           $<TARGET_FILE:nqcli>)
+           $<TARGET_FILE:nqcli> $<TARGET_FILE:nqclit> $<TARGET_FILE:tsad>)
   set_tests_properties(tupd PROPERTIES
     ENVIRONMENT
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
-    TIMEOUT 120)
+    TIMEOUT 300)
 endif()
 # tbl: interop with rmoriebricklayer, live, both ways (tests/interop/
 # run.sh); skipped (exit 77) without Rscript and the R package
