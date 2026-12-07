@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# kwin.yml -- noqtis in the Windows kernel (kernel/windows): the WDK from
+# nuget.org (kernel/windows/packages.config), noqtis.lib with the
+# kernel-mode toolset and the test driver nqtest.sys linked against it,
+# both with warnings as errors. A hosted runner cannot load a driver
+# (that needs test signing turned on and a reboot), so the known answers
+# run in a user-mode harness instead: the same glue (nqwin.c, the heap
+# for pool) and the same tests (nqkat.c) over the NQKERN library built
+# for user mode. The driver itself is uploaded, for a test machine.
+name: kwin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kwin-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  kwin:
+    if: >
+      github.event_name != 'push' && github.event_name != 'pull_request' ||
+      !github.event.repository.private
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: noqtis.vcxproj names the modules CMakeLists.txt builds for NQFREE
+        shell: bash
+        run: |
+          c=$(sed -n 's/^ *foreach(m \(.*\))$/\1/p' CMakeLists.txt | tr ' ' '\n' | sort | tr '\n' ' ')
+          v=$(sed -n 's/.*src\\\([a-z0-9]*\)\\\*\.c.*/\1/p' kernel/windows/noqtis.vcxproj | sort | tr '\n' ' ')
+          echo "CMake: $c"
+          echo "vcxproj: $v"
+          [ -n "$c" ] && [ "$c" = "$v" ]
+          grep -q 'list(REMOVE_ITEM NQSRC ${PROJECT_SOURCE_DIR}/src/core/json.c)' CMakeLists.txt
+          grep -q 'list(APPEND NQSRC ${PROJECT_SOURCE_DIR}/src/aead/aes.c)' CMakeLists.txt
+      - name: the WDK and SDK from nuget.org
+        working-directory: kernel/windows
+        run: nuget restore packages.config -PackagesDirectory packages
+      - name: noqtis.lib and nqtest.sys
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -property installationPath
+          & "$vs\MSBuild\Current\Bin\MSBuild.exe" kernel\windows\nqtest\nqtest.vcxproj -m:2 -nologo -p:Configuration=Release -p:Platform=x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem kernel\windows\out
+          if (-not (Test-Path kernel\windows\out\noqtis.lib)) { exit 1 }
+          if (-not (Test-Path kernel\windows\out\nqtest.sys)) { exit 1 }
+      - name: the NQKERN library for user mode
+        run: |
+          cmake -S . -B bu -A x64 -DNQKERN=ON
+          cmake --build bu --config Release
+      - name: the known answers, through the glue, in user mode
+        shell: cmd # zizmor: ignore[misfeature] vcvars64.bat sets up cl for cmd only
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          dumpbin /nologo /imports kernel\windows\out\nqtest.sys
+          cl /nologo /W4 /WX /std:c11 /DNQWUSER /Iinclude /Isrc /Ikernel\windows kernel\windows\harn.c kernel\windows\nqwin.c kernel\windows\nqkat.c bu\Release\noqtis.lib bcrypt.lib /Fe:harn.exe || exit /b 1
+          harn.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nqtest
+          path: |
+            kernel/windows/out/nqtest.sys
+            kernel/windows/out/nqtest.pdb
+            kernel/windows/out/noqtis.lib
