@@ -151,15 +151,17 @@ static int lab2(const char *lab, size_t ln, const uint8_t *b, size_t n,
  * own, so the processor time would count each of them), or -1 */
 static double msnow(void) {
 #if defined(CLOCK_MONOTONIC) && !defined(_WIN32)
+  /* never clock() here: WASI has no processor time (wasi-libc marks it
+   * deprecated), and elsewhere it would count every lane's thread */
   struct timespec ts;
   if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
     return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+  return -1;
+#else
+  /* Windows' clock() is the wall clock already */
+  clock_t c = clock();
+  return c == (clock_t)-1 ? -1 : (double)c * 1000.0 / CLOCKS_PER_SEC;
 #endif
-  {
-    /* Windows' clock() is the wall clock already */
-    clock_t c = clock();
-    return c == (clock_t)-1 ? -1 : (double)c * 1000.0 / CLOCKS_PER_SEC;
-  }
 }
 
 int nqukcal(uint32_t ms, uint32_t m, uint32_t *t, uint32_t *est) {
@@ -401,7 +403,8 @@ static int p11parse(const nqukf *f, p11pub *q) {
 int nqukp11(nqp11 *p, const nqp11k *k, const char *module, nqukf *f) {
   uint8_t pk[1568], ss[32], sig[2][64];
   size_t pkn = 0, sn = 0, sn2 = 0, ml, at;
-  nqksz z;
+  /* set before use, as nqksize answered NQOK; MSVC cannot tell (C4701) */
+  nqksz z = {0, 0, 0, 0};
   int rc;
   if (p == NULL || k == NULL || f == NULL) return NQEARG;
   f->has = 0;
