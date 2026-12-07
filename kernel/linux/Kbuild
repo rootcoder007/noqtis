@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# noqtis.ko: the algorithms of the freestanding build (CMakeLists.txt,
+# NQFREE with NQKERN) and glue.c; nqtest.ko: known answers run against it.
+
+nqtop := $(abspath $(src)/../..)
+
+# the NQFREE modules, read from CMakeLists.txt so the two lists cannot
+# drift; then, as there, without core/json.c and with aead/aes.c
+nqmods := $(shell sed -n 's/^ *foreach(m \(.*\))$$/\1/p' $(nqtop)/CMakeLists.txt)
+nqsrc := $(filter-out src/core/json.c,$(patsubst $(nqtop)/%,%,\
+	$(wildcard $(foreach m,$(nqmods),$(nqtop)/src/$(m)/*.c)))) \
+	src/aead/aes.c
+
+# the sources compile through a tree of links, out/src, so that their
+# objects and .cmd files land here and not in the repository's src/
+$(shell mkdir -p $(src)/out && cp -rsf $(nqtop)/src $(src)/out/)
+
+obj-m := noqtis.o nqtest.o
+noqtis-y := glue.o $(patsubst %.c,out/%.o,$(nqsrc))
+
+NQKERNFRAME ?= 1024
+ccflags-y := -DNQFREE -DNQKERN -I$(src)/inc -I$(nqtop)/include \
+	-I$(src)/out/src -Wframe-larger-than=$(NQKERNFRAME) \
+	-Wno-declaration-after-statement
