@@ -8,6 +8,9 @@ a public issue. We aim to reply within 7 days and to publish a fix and
 advisory within 90 days. Fixed vulnerabilities are listed at
 <https://github.com/rootcoder007/noqtis/security/advisories>.
 
+A first scope for an independent review, and how its findings are
+reproduced and published, is in [docs/review/scope.md](docs/review/scope.md).
+
 The maintainer, Vansh Singh Ruhela
 ([@rootcoder007](https://github.com/rootcoder007)), reads every report
 and is the upstream contact for distributions that package NOQTIS.
