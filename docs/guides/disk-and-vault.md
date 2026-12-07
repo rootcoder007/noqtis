@@ -57,7 +57,8 @@ who resets it, or steals the token, is left with the Argon2id search.
 ### How long a passphrase holds
 
 When a passphrase is set (`vault create`, `vault rekey`/`recover`,
-`luks enroll`, `recovery keygen`, `passwd`), noqtis estimates the
+`luks enroll`, `recovery keygen`, `passwd`), before any factor is asked,
+noqtis estimates the
 guesses needed to try every passphrase of its kind and prints the worst
 case at the real cost it just measured:
 
@@ -75,15 +76,16 @@ Assumptions, stated so they can be argued with:
   it): one of a million words, times those variations; a word from a
   short built-in list of the most common passwords counts as one of that
   list. Two or more words: each one of a 7776-word list (a diceware
-  passphrase), whatever its letters. Otherwise the character classes
+  passphrase), whatever its letters; a word said again counts only as
+  which earlier word it repeats. Otherwise the character classes
   used (26 lower, 26 upper, 10 digits, 33 symbols, 100 for anything
   beyond ASCII) to the power of the length; repeated characters and runs
   (aaaa, 1234, abcd) count as almost nothing. It cannot know what an
   attacker knows about you: a name, a date or a phrase from your life is
   weaker than it says.
-- **This machine.** The processor time of the derivation just run:
-  noqtis's Argon2id runs its lanes one after another, so an optimised
-  attacker on the same machine is faster.
+- **This machine.** The wall-clock time of a derivation measured just
+  before (noqtis runs Argon2id's four lanes on threads of their own); an
+  attacker with faster hardware is faster.
 - **GPUs.** A 2026 data-centre GPU moves about 2 TB/s through its
   memory; Argon2id writes each block once and reads two to make it, so a
   guess costs about 3 × memory × passes of traffic: about 650 guesses a
@@ -109,10 +111,30 @@ Keep the secret key offline: printed or on a stick in a safe, under a
 passphrase or none.
 
 A LUKS2 header of the default size (16 KiB of metadata, 12 KiB of JSON)
-cannot hold the max profile ciphertext (about 23 KiB, 31 KiB in base64):
-`luks enroll` says so, and `--recovery-out <file>` keeps the wrapping in
-a file, or the volume can be formatted with
-`--luks2-metadata-size 128k`.
+cannot hold the max profile ciphertext (about 23 KiB, 31 KiB in base64),
+and noqtis puts no smaller KEM in its place. cryptsetup grows no header
+in place (`cryptsetup reencrypt` keeps its size), so `luks enroll` offers
+two ways:
+
+- `--grow-header <backup>` writes the header anew with 128 KiB of
+  metadata: the same volume key, UUID, cipher, data offset, sector size,
+  label and flags, and the volume's one keyslot again under its
+  passphrase. The data is not touched; the old header is saved to
+  `<backup>` first. Only for a volume of one keyslot and no token (the
+  rest would be lost).
+- `--recovery-out <file>` keeps the wrapping in a file; the token keeps
+  its SHA3-256, so another file (another enrolment's wrapping of the same
+  volume, say) is refused before the recovery key is used.
+
+A volume formatted with `--luks2-metadata-size 128k` holds it as is.
+
+## Concurrent writers
+
+`vault add`, `rekey` and `recover` lock the vault file (`fcntl`, or
+`LockFileEx` on Windows) from reading it until the new file is renamed
+over it: a second writer waits, says so, and then works on what the
+first wrote. On Windows, where nothing renames over a file open
+elsewhere, the first may fail with the vault left as it was.
 
 ## Threat model
 
@@ -145,9 +167,18 @@ a file, or the volume can be formatted with
 - **A weak passphrase you insisted on** (`--weak`), or one an attacker
   can guess from what they know of you.
 - **Keyloggers and shoulder surfing** of the passphrase, and coercion.
-- **Rollback of a vault.** An older copy of a vault opens as it was;
-  noqtis cannot tell it from the newest. The vault's total size and the
-  time it last changed show.
+- **Rollback of a vault on a machine that never saw the newer copy.**
+  The vault header counts its writes under its MAC, and
+  `~/.noqtis/vault-state` keeps the highest count seen of each vault
+  (each line under an HMAC from the vault's key): an older copy put in
+  place of the newer is refused there (`--allow-rollback` opens it). A
+  new machine, or the state file removed, takes the vault as it finds
+  it.
+- **An old passphrase after `rekey` or `recover`.** Both keep the vault's
+  key (and `luks enroll` adds to the volume's): whoever had the old
+  passphrase and factors and a copy of the old header still opens later
+  copies. Make a new vault and move the files when that may be so.
+- **The vault's total size and the time it last changed** show.
 - **Hiding that encryption is used.** A vault and a LUKS2 header are
   recognisable as such.
 
@@ -198,11 +229,15 @@ command line or the environment.
   every byte changed, the limits, and a PKCS #11 ML-KEM key of the test
   token.
 - `tests/cli/vault.sh`: vaults end to end, every refusal, tampering,
-  key file and PKCS #11 factors, rekey and recovery.
+  key file and PKCS #11 factors, rekey and recovery, an older copy
+  refused, two writers at once.
 - `tests/cli/luks.sh`: LUKS2 volumes in files, as root in a privileged
-  container: cryptsetup itself through the plugin, `noqtis luks open`,
-  a SoftHSM2 Ed25519 key present, absent and with a wrong PIN, recovery,
-  the token's JSON changed.
+  container: cryptsetup itself through the plugin (with the token PIN
+  after the passphrase, and the key file from the token's path),
+  `noqtis luks open`, a SoftHSM2 Ed25519 key present, absent and with a
+  wrong PIN, recovery from the token, a file and a grown 16 KiB header
+  (data and old passphrase kept), another enrolment's file refused, the
+  token's JSON changed.
 - Fuzz targets: `fvlt` (the vault's header and index) and `fluks` (the
   token's JSON and its record).
 - FIDO2 is built and its refusal without an authenticator tested; a real
