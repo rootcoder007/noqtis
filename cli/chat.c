@@ -932,7 +932,8 @@ static int mail(cl *c) {
       nqgr *g = NULL;
       int r;
       if (e->d_name[0] == '.' || strstr(e->d_name, ".tmp") != NULL) continue;
-      snprintf(p, sizeof p, "%s/%s", kd, e->d_name);
+      if ((size_t)snprintf(p, sizeof p, "%s/%s", kd, e->d_name) >= sizeof p)
+        continue; /* a name too long for the path: not one of ours */
       if (unseal(c, p, &sec) != 0) continue;
       r = nqgrjoin(&g, c->id, c->idn, sec.p, sec.n, a.p + at, n);
       bfree(&sec);
@@ -978,7 +979,8 @@ static int recvall(cl *c) {
     nqgr *g = NULL;
     nqgrinf i;
     if (e->d_name[0] == '.' || strchr(e->d_name, '.') != NULL) continue;
-    snprintf(f, sizeof f, "%s/%s", p, e->d_name);
+    if ((size_t)snprintf(f, sizeof f, "%s/%s", p, e->d_name) >= sizeof f)
+      continue; /* a name too long for the path: not one of ours */
     if (gloadp(c, f, &g) != NCOK) continue;
     nqgrinfo(g, &i);
     memcpy(id, i.gid, i.gidn);
