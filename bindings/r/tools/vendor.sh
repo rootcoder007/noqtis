@@ -7,6 +7,9 @@
 # (configure and configure.win make Makevars of them) with the object list, so the package builds on its own (no system
 # libnoqtis). Run from anywhere; rerun after any change to the library.
 set -eu
+# globs sort by the locale; C gives the same order everywhere (CI runs C)
+LC_ALL=C
+export LC_ALL
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 top=$(cd "$here/../.." && pwd)

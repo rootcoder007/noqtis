@@ -50,8 +50,8 @@ OBJECTS = \
   der/wr.o \
   der/x509.o \
   drbg/drbg.o \
-  ed/ed448.o \
   ed/ed.o \
+  ed/ed448.o \
   frodo/kem.o \
   hash/a2.o \
   hash/b2b.o \

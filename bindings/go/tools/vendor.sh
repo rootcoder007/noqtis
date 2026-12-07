@@ -9,6 +9,9 @@
 # is committed. Run from anywhere; rerun after any change to the library
 # (go.yml fails when the copy is out of date).
 set -eu
+# globs sort by the locale; C gives the same order everywhere (CI runs C)
+LC_ALL=C
+export LC_ALL
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 top=$(cd "$here/../.." && pwd)
