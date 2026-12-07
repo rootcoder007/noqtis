@@ -113,7 +113,7 @@ jobs:
             -DNQTLS=ON -DNQOSSL=OFF
           # the HTTP client, the test proxy and the tool too, so that the GET
           # and proxy cases run against LibreSSL as well
-          cmake --build build -j4 --target tlcli tlget pxy hget noqtis
+          cmake --build build -j4 --target tlcli tlget pxy hget nqcli
       - name: test
         run: |
           # full paths: srv.sh runs the tools from other directories
