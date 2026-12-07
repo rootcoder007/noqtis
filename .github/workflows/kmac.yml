@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# The macOS kernel extension (kernel/macos): built from the SDK's
+# Kernel.framework for arm64e and x86_64 with -Werror and 1024-byte frames,
+# then checked without loading it (plist, ad hoc signature, both slices,
+# kmutil's symbol resolution against the runner's kernel collections).
+# Hosted runners cannot load a kext, so the glue runs in user space with
+# the allocator and random source swapped: the known answers of
+# nqselftest (ML-KEM, ML-DSA, X-Wing's X25519, and the rest of the
+# freestanding set). macOS runners cost minutes, so on a private
+# repository this runs weekly and on demand, as ci.yml's macOS jobs.
+name: kmac
+
+on:
+  push:
+    branches: [main]
+    paths: [src/**, include/**, CMakeLists.txt, kernel/macos/**, .github/workflows/kmac.yml]
+  pull_request:
+    paths: [src/**, include/**, CMakeLists.txt, kernel/macos/**, .github/workflows/kmac.yml]
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kext:
+    if: >
+      github.event_name != 'push' && github.event_name != 'pull_request' ||
+      !github.event.repository.private
+    name: kext ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # kmutil checks the runner's own architecture: arm64e on the
+        # Apple silicon runners, x86_64 on the Intel one
+        os: [macos-14, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the SDK's kernel headers and kext libraries
+        run: |
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          echo "$sdk"; sw_vers; xcrun clang --version
+          k=$sdk/System/Library/Frameworks/Kernel.framework/Headers
+          ls "$k/IOKit/IOLib.h" "$k/sys/random.h" "$k/mach/kmod.h" \
+             "$sdk/usr/lib/libkmod.a" "$sdk/usr/lib/libcc_kext.a"
+          grep -n 'read_random' "$k/sys/random.h"
+          grep -n 'IOMallocZero' "$k/IOKit/IOLib.h"
+      - name: build the kext, arm64e and x86_64
+        run: make -C kernel/macos
+      - name: check it without loading
+        run: make -C kernel/macos check
+      - name: undefined symbols of each slice
+        run: |
+          for a in arm64e x86_64; do
+            echo "$a:"; nm -u -arch $a kernel/macos/b/nqmac.kext/Contents/MacOS/nqmac
+          done
+      - name: the glue in user space, with the known answers
+        run: make -C kernel/macos tmac
