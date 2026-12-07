@@ -61,8 +61,9 @@ no() {
 
 # flip <file> <offset>: the byte at offset, changed
 flip() {
-  v=$(od -An -tu1 -j "$2" -N1 "$1" | tr -d ' ')
-  v=$(((v + 1) % 256))
+  # awk reads the number: OpenBSD's od pads it with zeros (082, octal to
+  # ksh), and NetBSD's sh refused the number od wrote there
+  v=$(od -An -tu1 -j "$2" -N1 "$1" | awk '{print ($1 + 1) % 256}')
   printf "\\$(printf %o "$v")" | dd of="$1" bs=1 seek="$2" conv=notrunc 2>/dev/null
 }
 

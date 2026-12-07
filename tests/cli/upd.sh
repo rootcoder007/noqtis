@@ -281,8 +281,11 @@ EOF
   # no ssh-keygen: refused unless NOQTIS_VERIFY=0
   rel gh 99.0.0
   mkdir -p "$w/tools"
-  for t in sh mktemp rm curl awk sed head cut sha256sum shasum sha256 openssl; do
-    p=$(command -v "$t" 2>/dev/null) && ln -sf "$p" "$w/tools/$t"
+  # printf too: OpenBSD's ksh has it only as a program
+  for t in sh mktemp rm curl awk sed head cut printf sha256sum shasum sha256 \
+    openssl; do
+    # a path, not the name of a builtin
+    p=$(command -v "$t" 2>/dev/null) && case $p in /*) ln -sf "$p" "$w/tools/$t" ;; esac
   done
   up "no ssh-keygen" 1 "$pb" PATH="$w/tools"
   has "no ssh-keygen" "$w/err" "ssh-keygen (OpenSSH) is needed"
