@@ -162,6 +162,87 @@ int ncisdir(const char *path) {
 #endif
 }
 
+int ncfstat(FILE *f, uint64_t *size, int64_t *mtime) {
+#ifdef _WIN32
+  struct _stat64 st;
+  if (_fstat64(_fileno(f), &st) != 0 || !(st.st_mode & _S_IFREG))
+    return NCUSE;
+#else
+  struct stat st;
+  if (fstat(fileno(f), &st) != 0 || !S_ISREG(st.st_mode))
+    return NCUSE;
+#endif
+  if (st.st_size < 0)
+    return NCUSE;
+  *size = (uint64_t)st.st_size;
+  *mtime = (int64_t)st.st_mtime;
+  return NCOK;
+}
+
+static int addf(char ***v, size_t *n, size_t *cap, const char *p);
+
+static int bystr(const void *a, const void *b) {
+  return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+int ncls(const char *dir, char ***names, size_t *n) {
+  char **v = NULL;
+  size_t nv = 0, cap = 0;
+  int rc = NCOK;
+#ifdef _WIN32
+  char pat[4200];
+  wchar_t *w;
+  WIN32_FIND_DATAW fd;
+  HANDLE h;
+  snprintf(pat, sizeof pat, "%s/*", dir);
+  if ((w = wide(pat)) == NULL)
+    return NCUSE;
+  h = FindFirstFileW(w, &fd);
+  free(w);
+  if (h != INVALID_HANDLE_VALUE) {
+    do {
+      char nm[1024];
+      if (fd.dwFileAttributes &
+          (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT |
+           FILE_ATTRIBUTE_DEVICE))
+        continue;
+      if (WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, nm, sizeof nm,
+                              NULL, NULL) <= 0)
+        continue;
+      rc = addf(&v, &nv, &cap, nm);
+    } while (rc == NCOK && FindNextFileW(h, &fd));
+    FindClose(h);
+  }
+#else
+  DIR *d = opendir(dir);
+  struct dirent *e;
+  if (d == NULL)
+    return NCUSE;
+  while (rc == NCOK && (e = readdir(d)) != NULL) {
+    struct stat st;
+    if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+      continue;
+    /* the entry itself, never what a link points to */
+    if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0 ||
+        !S_ISREG(st.st_mode))
+      continue;
+    rc = addf(&v, &nv, &cap, e->d_name);
+  }
+  closedir(d);
+#endif
+  if (rc != NCOK) {
+    while (nv > 0)
+      free(v[--nv]);
+    free(v);
+    return NCUSE;
+  }
+  if (nv > 1)
+    qsort(v, nv, sizeof v[0], bystr);
+  *names = v;
+  *n = nv;
+  return NCOK;
+}
+
 static int rmpath(const char *path) {
 #ifdef _WIN32
   wchar_t *p = wide(path);

@@ -82,6 +82,21 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 900)
 endif()
+# noqtis vault and recovery: round trips, factors (a key file, the
+# software token's key), recovery, rekey and tampering
+# (tests/cli/vault.sh, POSIX sh)
+if(NOT WIN32)
+  set(NQVTOK "")
+  if(NQTOK)
+    set(NQVTOK $<TARGET_FILE:nqtok>)
+  endif()
+  add_test(NAME tvault COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/vault.sh
+           $<TARGET_FILE:nqcli> ${NQVTOK})
+  set_tests_properties(tvault PROPERTIES
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
+    TIMEOUT 900)
+endif()
 # the tool driven by a program: help --json, --json and NOQTIS_ERRORS
 # (tests/cli/json.sh, POSIX sh)
 if(NOT WIN32)

@@ -1,0 +1,263 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-VAULT 1
+.Os
+.Sh NAME
+.Nm noqtis-vault
+.Nd an encrypted folder in one file, on any system
+.Sh SYNOPSIS
+.Nm noqtis vault
+.Cm create
+.Ar vault
+.Fl -pass-fd Ar n
+.Op Ar enrol
+.Op Fl -recovery-pub Ar key.pub
+.Op Fl -weak
+.Op Fl -gpus Ar n
+.Op Fl -force
+.Nm noqtis vault
+.Cm add
+.Ar vault
+.Fl -pass-fd Ar n
+.Op Ar open
+.Op Fl -as Ar name
+.Op Fl -force
+.Ar path ...
+.Nm noqtis vault
+.Cm list
+.Ar vault
+.Fl -pass-fd Ar n
+.Op Ar open
+.Op Fl -json
+.Nm noqtis vault
+.Cm extract
+.Ar vault
+.Fl -pass-fd Ar n
+.Op Ar open
+.Op Fl C Ar dir
+.Op Fl -force
+.Op Ar name ...
+.Nm noqtis vault
+.Cm rekey
+.Ar vault
+.Fl -pass-fd Ar n
+.Op Ar open
+.Fl -new-pass-fd Ar n
+.Op Ar new-enrol
+.Op Fl -recovery-pub Ar key.pub
+.Nm noqtis vault
+.Cm recover
+.Ar vault
+.Fl -recovery-key Ar key
+.Op Fl -pass-fd Ar n
+.Fl -new-pass-fd Ar n
+.Op Ar new-enrol
+.Pp
+where
+.Ar enrol
+is
+.Bd -ragged -offset indent
+.Op Fl -key-file Ar file
+.Op Fl -token-module Ar module Fl -token-label Ar label | Fl -token-id Ar hex Op Fl -token-slot Ar n Op Fl -pin-fd Ar n
+.Op Fl -fido2 Op Fl -fido2-dev Ar path Op Fl -fido2-pin-fd Ar n
+.Op Fl -kdf-mib Ar MiB
+.Op Fl -kdf-ms Ar ms
+.Ed
+.Pp
+.Ar new-enrol
+is the same with
+.Li new-
+after the two dashes:
+.Fl -new-key-file ,
+.Fl -new-token-module ,
+.Fl -new-token-label ,
+.Fl -new-token-id ,
+.Fl -new-token-slot ,
+.Fl -new-pin-fd ,
+.Fl -new-fido2 ,
+.Fl -new-fido2-dev ,
+.Fl -new-fido2-pin-fd ,
+.Fl -new-kdf-mib ,
+.Fl -new-kdf-ms ;
+and
+.Ar open
+is
+.Bd -ragged -offset indent
+.Op Fl -key-file Ar file
+.Op Fl -pin-fd Ar n
+.Op Fl -fido2-dev Ar path
+.Op Fl -fido2-pin-fd Ar n
+.Op Fl -weak
+.Ed
+.Sh DESCRIPTION
+.Nm noqtis vault
+keeps files and folders encrypted in one file that any system with
+.Xr noqtis 1
+opens: Windows, macOS, Linux and the BSDs, with no kernel driver and
+no administrator rights.
+It is meant for what full-disk encryption does not cover (a folder on a
+shared or synced disk, a backup, a USB stick passed between systems) and
+as a portable alternative where BitLocker or FileVault is not at hand.
+.Pp
+The contents, the file names and the sizes are encrypted; what shows is
+the vault's total size.
+Each file is a stream of 64 KiB chunks under ChaCha20-Poly1305 (the STREAM
+construction,
+.Xr nqkfeini 3 )
+with a key of its own; a chunk changed, cut, repeated or moved to
+another place or file fails its tag, and nothing is extracted from a
+vault that fails one.
+.Pp
+The vault's key is random and kept in an unlock record
+.Pq Xr nqunlk 3 :
+under the passphrase, through Argon2id with at least 1 GiB of memory
+and as many passes as take about a second on the machine that enrols
+.Pq Fl -kdf-ms ,
+and under every factor enrolled with it, each one needed:
+.Bl -tag -width Ds
+.It Fl -key-file Ar file
+a file of at least 32 random bytes (64 from
+.Pa /dev/urandom ,
+say), kept apart from the vault;
+.It Fl -token-module , Fl -token-label No or Fl -token-id
+an ML-KEM key, or an Ed25519 key the token signs with deterministically,
+on a PKCS #11 token
+.Pq Xr noqtis-token 1 ;
+its PIN from
+.Fl -pin-fd .
+The record keeps the module's path, the token's serial and the key's ID,
+so opening needs only the PIN;
+.It Fl -fido2
+a FIDO2 authenticator with the hmac-secret extension, through libfido2
+(when noqtis was built with it): two touches to enrol, one to open.
+.El
+.Pp
+.Cm create
+writes an empty vault.
+.Cm add
+adds files, and folders with everything under them, named in the vault
+by the last component of the path given and what is under it
+.Pf ( Fl -as
+names one file); a name already there is refused unless
+.Fl -force
+replaces it.
+.Cm list
+prints each file's size, modification time (UTC) and name.
+.Cm extract
+writes the files named (a name also takes everything under it), or all,
+into
+.Ar dir
+(default: the working folder), owner-only.
+It first checks every chunk of what it will write, and writes only when
+all pass; each file is written under a temporary name and renamed when
+whole.
+.Cm rekey
+keeps the vault's key and contents and writes a new unlock record: a new
+passphrase, other factors, a new Argon2id cost.
+.Cm recover
+opens the vault with the recovery key instead, and writes a new unlock
+record the same way, for when the passphrase or a factor is lost.
+.Pp
+Every change writes a new file beside the vault and renames it over the
+old one, owner-only: an interrupted command leaves the vault as it was.
+Nothing is decrypted to a temporary file.
+.Ss The passphrase check
+When a passphrase is set
+.Pq Cm create , rekey , recover ,
+the tool estimates how many guesses an attacker needs to try every
+passphrase like it (digits only, a dictionary word with a capital,
+substitutions and a few digits or symbols after it, words of a 7776-word
+list, or random characters of the classes it uses; repeats and runs
+count as little) and prints the worst case at the real Argon2id cost
+just measured: on this machine, on one GPU, and on
+.Fl -gpus
+GPUs (default 100).
+A GPU is taken to move 2 TB a second through its memory and each guess
+to move three times the Argon2id memory for each pass.
+Under 100 years on that attacker the passphrase is refused;
+.Fl -weak
+keeps it.
+The estimate cannot know what the attacker knows of you: a passphrase
+from your life is weaker than it says.
+.Pp
+.Fl -weak
+also allows
+.Fl -kdf-mib
+under 1024 when enrolling, and opens a vault whose unlock record has
+less than 1 GiB (refused otherwise, so a record written weak by mistake
+does not pass unseen).
+.Ss Recovery
+.Fl -recovery-pub
+seals the vault's key to a recovery key of
+.Xr noqtis-recovery 1 ,
+a max profile KEM key (X448, ML-KEM-1024 and FrodoKEM-1344, with HQC-256
+when made so): whoever holds its secret key opens the vault with
+.Cm recover ,
+and nobody else learns anything from the sealed key, also with a quantum
+computer, while any one of those parts holds.
+Keep the recovery secret key offline.
+.Cm rekey
+keeps the sealed key unless
+.Fl -recovery-pub
+gives another.
+.Sh FORMAT
+.Bd -literal -offset indent
+"NQVT" 01 id[16] BE32(rl) record BE32(cl) recovery mac[32]
+salt[32] BE64(il) index body
+.Ed
+.Pp
+The record is the unlock record of the 32-byte vault key VK; recovery is
+VK under
+.Xr nqkseal 3
+with the context
+.Li noqtis-vault-1
+and the id, or empty; mac is HMAC-SHA-256 under
+HMAC-SHA-256(VK, "noqtis-vault-1 header") of the bytes before it.
+The index is a STREAM of 64 KiB chunks under
+HMAC-SHA-256(VK, "noqtis-vault-1 index" || id || salt), with a fresh salt
+at every write, holding "NQVI", the number of files and, for each, its
+name's length (16 bits), name, size, modification time (64 bits each) and
+a random 32-byte fid; the body is each file's STREAM in that order, under
+HMAC-SHA-256(VK, "noqtis-vault-1 file" || id || fid).
+.Sh EXIT STATUS
+0 on success; 1 when the passphrase, a factor or the recovery key is
+wrong, or the vault is changed, cut or not a vault; 2 for a usage, file
+or library error, and for a passphrase the check refuses.
+.Sh EXAMPLES
+A vault with a key file and a recovery key, then a folder in and out:
+.Bd -literal -offset indent
+$ head -c 64 /dev/urandom > /media/usb/vault.key
+$ noqtis recovery keygen -o rec.key --no-pass     # store rec.key offline
+$ noqtis vault create docs.nqv --pass-fd 3 --key-file /media/usb/vault.key \e
+      --recovery-pub rec.key.pub 3< pass.txt
+$ noqtis vault add docs.nqv --pass-fd 3 --key-file /media/usb/vault.key \e
+      taxes 3< pass.txt
+$ noqtis vault extract docs.nqv --pass-fd 3 --key-file /media/usb/vault.key \e
+      -C restored taxes/2026 3< pass.txt
+.Ed
+.Pp
+The USB key lost: the recovery key, and a new passphrase alone.
+.Bd -literal -offset indent
+$ noqtis vault recover docs.nqv --recovery-key rec.key --new-pass-fd 3 \e
+      3< newpass.txt
+.Ed
+.Sh SEE ALSO
+.Xr noqtis 1 ,
+.Xr noqtis-luks 1 ,
+.Xr noqtis-recovery 1 ,
+.Xr noqtis-token 1 ,
+.Xr nqkfeini 3 ,
+.Xr nqunlk 3
+.Pp
+.Pa docs/guides/disk-and-vault.md :
+what this protects against, and what it does not.
+.Sh CAVEATS
+A copy of the vault made earlier opens as it was: noqtis cannot tell an
+old vault from the newest (a rollback).
+Two commands writing one vault at once: the last rename wins.
+The total size of the body shows, and so does the time of the last
+change.
+The time a guess takes here is processor time of noqtis's own
+Argon2id, whose lanes run one after another; an attacker's runs them at
+once.

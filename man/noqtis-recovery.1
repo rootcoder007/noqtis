@@ -1,0 +1,94 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-RECOVERY 1
+.Os
+.Sh NAME
+.Nm noqtis-recovery
+.Nd post-quantum recovery keys: make, wrap, unwrap
+.Sh SYNOPSIS
+.Nm noqtis recovery
+.Cm keygen
+.Fl o Ar key
+.Fl -pass-fd Ar n | Fl -no-pass
+.Op Fl -with-hqc
+.Op Fl -weak
+.Op Fl -gpus Ar n
+.Op Fl -force
+.Nm noqtis recovery
+.Cm wrap
+.Fl p Ar key.pub
+.Fl o Ar out
+.Op Fl -force
+.Ar secret
+.Nm noqtis recovery
+.Cm unwrap
+.Fl k Ar key
+.Op Fl -pass-fd Ar n
+.Fl o Ar out
+.Op Fl -force
+.Ar wrapped
+.Sh DESCRIPTION
+A recovery key opens what a passphrase and its hardware factors lock
+when they are lost: a vault
+.Pq Xr noqtis-vault 1
+or a LUKS2 volume
+.Pq Xr noqtis-luks 1 .
+It is a key pair of the max profile KEM
+.Pq Xr noqtis-profiles 7 :
+X448, ML-KEM-1024 and FrodoKEM-1344, and HQC-256 with
+.Fl -with-hqc ,
+combined so that the wrapped key stays secret while any one of them
+holds, against a quantum computer too.
+Recovery needs that secret key and nothing else: no passphrase of the
+vault, no token, no network.
+Keep the secret key offline (printed, on a USB stick in a safe), and the
+public key where vaults and volumes are made.
+.Pp
+.Cm keygen
+writes the secret key to
+.Ar key
+(owner-only) and the public key to
+.Ar key Ns .pub ,
+as
+.Xr noqtis-keygen 1
+does.
+The secret key is under the passphrase read from
+.Fl -pass-fd
+(Argon2id, 64 MiB, 3 passes), which the passphrase check of
+.Xr noqtis-vault 1
+estimates and refuses below its floor unless
+.Fl -weak ;
+or under none with
+.Fl -no-pass ,
+for a key whose safety is where it is kept.
+.Pp
+.Cm wrap
+seals the file
+.Ar secret
+to the recovery public key, as
+.Xr nqkseal 3
+with the context
+.Li noqtis-recovery-1 ;
+.Cm unwrap
+opens it with the secret key and writes it to
+.Ar out ,
+owner-only.
+A changed wrapping, or another recovery key, is refused and nothing is
+written.
+.Sh EXIT STATUS
+0 on success; 1 when the recovery key does not open the wrapping; 2 for
+a usage, file or library error, and for a passphrase the check refuses.
+.Sh EXAMPLES
+.Bd -literal -offset indent
+$ noqtis recovery keygen -o rec.key --no-pass
+$ noqtis recovery wrap -p rec.key.pub -o vault.key.rec vault.key
+$ noqtis recovery unwrap -k rec.key -o vault.key vault.key.rec
+.Ed
+.Sh SEE ALSO
+.Xr noqtis-keygen 1 ,
+.Xr noqtis-luks 1 ,
+.Xr noqtis-vault 1 ,
+.Xr nqkseal 3 ,
+.Xr nqunlk 3 ,
+.Xr noqtis-profiles 7

@@ -59,6 +59,77 @@ _noqtis_cmd() {
         '--pass-fd=[read the passphrase from descriptor]:fd:' \
         '--pass-env=[read the passphrase from variable]:name:_parameters' \
         '(-f --force)'{-f,--force}'[replace an existing certificate]' ;;
+    vault)
+      _arguments \
+        '--pass-fd=[read the passphrase from descriptor]:fd:' \
+        '--new-pass-fd=[read the new passphrase from descriptor]:fd:' \
+        '--recovery-key=[recovery secret key]:key:_files' \
+        '--recovery-pub=[recovery public key]:key.pub:_files' \
+        '(-C --dir)'{-C,--dir=}'[folder to extract to]:dir:_files -/' \
+        '--as=[name in the vault]:name:' \
+        '--json[print JSON]' \
+        '--weak[keep a weak passphrase or open a weak vault]' \
+        '--gpus=[GPUs the passphrase check assumes]:n:' \
+        '(-f --force)'{-f,--force}'[replace existing files]' \
+        '--key-file=[key file]:key-file:' \
+        '--token-module=[token module]:token-module:' \
+        '--token-slot=[token slot]:token-slot:' \
+        '--token-label=[token label]:token-label:' \
+        '--token-id=[token id]:token-id:' \
+        '--pin-fd=[pin fd]:pin-fd:' \
+        '--fido2[fido2]' \
+        '--fido2-dev=[fido2 dev]:fido2-dev:' \
+        '--fido2-pin-fd=[fido2 pin fd]:fido2-pin-fd:' \
+        '--kdf-mib=[kdf mib]:kdf-mib:' \
+        '--kdf-ms=[kdf ms]:kdf-ms:' \
+        '--new-key-file=[new key file]:new-key-file:' \
+        '--new-token-module=[new token module]:new-token-module:' \
+        '--new-token-slot=[new token slot]:new-token-slot:' \
+        '--new-token-label=[new token label]:new-token-label:' \
+        '--new-token-id=[new token id]:new-token-id:' \
+        '--new-pin-fd=[new pin fd]:new-pin-fd:' \
+        '--new-fido2[new fido2]' \
+        '--new-fido2-dev=[new fido2 dev]:new-fido2-dev:' \
+        '--new-fido2-pin-fd=[new fido2 pin fd]:new-fido2-pin-fd:' \
+        '--new-kdf-mib=[new kdf mib]:new-kdf-mib:' \
+        '--new-kdf-ms=[new kdf ms]:new-kdf-ms:' \
+        '1:command:(create add list extract rekey recover)' \
+        '*:file:_files' ;;
+    recovery)
+      _arguments \
+        '(-o --out)'{-o,--out=}'[output]:out:_files' \
+        '(-p --pub)'{-p,--pub=}'[recovery public key]:key.pub:_files' \
+        '(-k --key)'{-k,--key=}'[recovery secret key]:key:_files' \
+        '--pass-fd=[read the passphrase from descriptor]:fd:' \
+        '--with-hqc[add HQC-256]' \
+        '--no-pass[no passphrase on the secret key]' \
+        '--weak[keep a weak passphrase]' \
+        '--gpus=[GPUs the passphrase check assumes]:n:' \
+        '(-f --force)'{-f,--force}'[replace an existing output]' \
+        '1:command:(keygen wrap unwrap)' \
+        '2:file:_files' ;;
+    luks)
+      _arguments \
+        '--pass-fd=[read the passphrase from descriptor]:fd:' \
+        '--luks-pass-fd=[read a passphrase of the volume from descriptor]:fd:' \
+        '--recovery-key=[recovery secret key]:key:_files' \
+        '--recovery-pub=[recovery public key]:key.pub:_files' \
+        '--token=[token number]:n:' \
+        '--weak[keep a weak passphrase]' \
+        '--gpus=[GPUs the passphrase check assumes]:n:' \
+        '--key-file=[key file]:key-file:' \
+        '--token-module=[token module]:token-module:' \
+        '--token-slot=[token slot]:token-slot:' \
+        '--token-label=[token label]:token-label:' \
+        '--token-id=[token id]:token-id:' \
+        '--pin-fd=[pin fd]:pin-fd:' \
+        '--fido2[fido2]' \
+        '--fido2-dev=[fido2 dev]:fido2-dev:' \
+        '--fido2-pin-fd=[fido2 pin fd]:fido2-pin-fd:' \
+        '--kdf-mib=[kdf mib]:kdf-mib:' \
+        '--kdf-ms=[kdf ms]:kdf-ms:' \
+        '1:command:(enroll open list remove)' \
+        '*:device:_files' ;;
     token)
       _arguments \
         '(-m --module)'{-m,--module=}'[PKCS #11 module]:module:_files' \
@@ -463,7 +534,7 @@ _noqtis_cmd() {
 
 _arguments -C \
   '(- :)'{-V,--version}'[print the version]' \
-  '1:command:((keygen\:"make a key pair" passwd\:"change a secret key'"'"'s passphrase" keys\:"the key store" cert\:"make or show a certificate" pgp\:"OpenPGP keys, signatures and messages" gpg\:"gpg for git, apt and rpm" gpgv\:"gpgv for apt" apt\:"sign an apt repository" rpm\:"sign rpm packages and repositories" token\:"keys on a PKCS #11 token" smime\:"sign or encrypt mail" armor\:"write a file as text" dearmor\:"read the bytes an armored file holds" sign\:"sign a file" box\:"seal a file to an ML-KEM key" unbox\:"open a boxed file"
+  '1:command:((keygen\:"make a key pair" passwd\:"change a secret key'"'"'s passphrase" keys\:"the key store" cert\:"make or show a certificate" pgp\:"OpenPGP keys, signatures and messages" gpg\:"gpg for git, apt and rpm" gpgv\:"gpgv for apt" apt\:"sign an apt repository" rpm\:"sign rpm packages and repositories" token\:"keys on a PKCS #11 token" vault\:"an encrypted folder in one file" recovery\:"post-quantum recovery keys" luks\:"unlock a LUKS2 volume with noqtis" smime\:"sign or encrypt mail" armor\:"write a file as text" dearmor\:"read the bytes an armored file holds" sign\:"sign a file" box\:"seal a file to an ML-KEM key" unbox\:"open a boxed file"
     verify\:"verify a signature" enc\:"encapsulate a shared secret"
     dec\:"decapsulate a shared secret" hash\:"print or check digests"
     seal\:"seal a folder" check\:"check a sealed folder"

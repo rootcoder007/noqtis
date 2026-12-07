@@ -23,7 +23,7 @@ _noqtis() {
   cur=${COMP_WORDS[COMP_CWORD]}
   prev=${COMP_WORDS[COMP_CWORD-1]}
   if [ "$COMP_CWORD" -eq 1 ]; then
-    COMPREPLY=($(compgen -W "keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token armor dearmor hash seal check
+    COMPREPLY=($(compgen -W "keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token vault recovery luks armor dearmor hash seal check
       prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain chat get algs selftest update version -V
       --version" -- "$cur"))
     return
@@ -75,6 +75,9 @@ _noqtis() {
     enc) opts="-p --pub -o --out --profile --stdout -f --force" ;;
     keys) opts="list find add certify addcert trust export bundle import fetch rm path --store --url -n --name -e --email --card -k --key -o --out --pass-fd --pass-env -f --force" ;;
     cert) opts="-k --key -n --name -e --email --days --issuer --kem --show -o --out --pass-fd --pass-env -f --force" ;;
+    vault) opts="create add list extract rekey recover --pass-fd --new-pass-fd --recovery-key --recovery-pub -C --dir --as --json --weak --gpus -f --force --key-file --token-module --token-slot --token-label --token-id --pin-fd --fido2 --fido2-dev --fido2-pin-fd --kdf-mib --kdf-ms --new-pass-fd --new-key-file --new-token-module --new-token-slot --new-token-label --new-token-id --new-pin-fd --new-fido2 --new-fido2-dev --new-fido2-pin-fd --new-kdf-mib --new-kdf-ms" ;;
+    recovery) opts="keygen wrap unwrap -o --out -p --pub -k --key --pass-fd --with-hqc --no-pass --weak --gpus -f --force" ;;
+    luks) opts="enroll open list remove --pass-fd --luks-pass-fd --recovery-key --recovery-pub --token --weak --gpus --key-file --token-module --token-slot --token-label --token-id --pin-fd --fido2 --fido2-dev --fido2-pin-fd --kdf-mib --kdf-ms" ;;
     token) opts="list keys keygen pub sign dec -m --module --slot -n --label --id -a --alg -c --ctx -o --out --pin-fd --pin-env -f --force" ;;
     gpg | gpgv) opts="-u --local-user --default-key -b --detach-sign -s --sign --clearsign --clear-sign -a --armor --no-armor --verify -o --output --status-fd --keyid-format --pinentry-mode --passphrase-fd --passphrase-file --homedir --keyring --trust-model --digest-algo --signatures --yes -q --quiet -v --verbose --batch --no-tty --no-verbose --no-secmem-warning --no-permission-warning --no-greeting --no-auto-check-trustdb --no-default-keyring --ignore-time-conflict --version --dump-options" ;;
     apt) opts="sign hook install remove -k --key --homedir --passphrase-fd --link --conf" ;;

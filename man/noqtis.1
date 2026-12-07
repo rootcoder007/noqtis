@@ -95,6 +95,20 @@ See
 Keys on a PKCS #11 token: list, make, sign, decapsulate.
 See
 .Xr noqtis-token 1 .
+.It Cm vault
+An encrypted folder in one file, on any system: names and sizes
+encrypted, unlocked by a passphrase through Argon2id and hardware
+factors, with a post-quantum recovery key.
+See
+.Xr noqtis-vault 1 .
+.It Cm recovery
+Post-quantum recovery keys (the max profile KEM): make, wrap, unwrap.
+See
+.Xr noqtis-recovery 1 .
+.It Cm luks
+Unlock a LUKS2 volume with noqtis: a keyslot and a cryptsetup token.
+See
+.Xr noqtis-luks 1 .
 .It Cm smime
 Sign, verify, encrypt or decrypt mail (S/MIME, CMS).
 See
@@ -737,10 +751,12 @@ results: FAILED (1 of 23 checks failed)
 .Xr noqtis-inspect 1 ,
 .Xr noqtis-keygen 1 ,
 .Xr noqtis-keys 1 ,
+.Xr noqtis-luks 1 ,
 .Xr noqtis-pack 1 ,
 .Xr noqtis-passwd 1 ,
 .Xr noqtis-pgp 1 ,
 .Xr noqtis-prove 1 ,
+.Xr noqtis-recovery 1 ,
 .Xr noqtis-report 1 ,
 .Xr noqtis-reveal 1 ,
 .Xr noqtis-revoke 1 ,
@@ -756,6 +772,7 @@ results: FAILED (1 of 23 checks failed)
 .Xr noqtis-token 1 ,
 .Xr noqtis-unbox 1 ,
 .Xr noqtis-update 1 ,
+.Xr noqtis-vault 1 ,
 .Xr noqtis-verify 1 ,
 .Xr noqtis-version 1 ,
 .Xr noqtis 3 ,

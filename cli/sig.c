@@ -5,6 +5,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define NCSEEDX 256 /* longest seed accepted */
 #define NCCTXX 255  /* longest context string (FIPS 204/205) */
@@ -341,6 +342,8 @@ done:
  * none, written over the file by a rename (ncclose), so a failure
  * leaves the old file whole. */
 int ncpasswd(int argc, char **argv) {
+  ncuo u = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+            NULL, 0, 0};
   const char *kp = NULL, *kv = NULL;
   int help = 0, np, none = 0, rc, ret = NCUSE, kdf, okdf = 0;
   ncpw old = {NULL, NULL}, new = {NULL, NULL};
@@ -351,12 +354,15 @@ int ncpasswd(int argc, char **argv) {
     {'\0', "new-pass-fd", 1, &new.fd, NULL},
     {'\0', "new-pass-env", 1, &new.env, NULL},
     {'\0', "no-pass", 0, NULL, &none},
-    {'\0', "kdf", 1, &kv, NULL}
+    {'\0', "kdf", 1, &kv, NULL},
+    {'\0', "weak", 0, NULL, &u.weak},
+    {'\0', "gpus", 1, &u.gpus, NULL}
   };
   uint8_t *npw = NULL;
   size_t nn = 0;
   nckey k = {{0, 0, NULL}, 1, NULL, 0};
   FILE *f;
+  clock_t c0, c1;
 
   if (ncargs("passwd", argc, argv, o, sizeof o / sizeof o[0], &np,
              &help) != NCOK)
@@ -421,8 +427,30 @@ int ncpasswd(int argc, char **argv) {
     ncwfail("passwd", kp, 1);
     goto done;
   }
+  c0 = clock();
   rc = npw != NULL ? nckwrp(f, &k.a, kdf, npw, nn, k.b, k.n)
                    : nckwr(f, &k.a, 1, k.b, k.n);
+  c1 = clock();
+  /* the new passphrase checked at the cost just measured; refused, the
+   * file is left as it was */
+  if (rc == NQOK && npw != NULL) {
+    double ms = c0 != (clock_t)-1 && c1 != (clock_t)-1
+                    ? (double)(c1 - c0) * 1000.0 / CLOCKS_PER_SEC
+                    : 0;
+    int chk = kdf == NQPWPB
+                  ? ncpwchk("passwd", npw, nn, "PBKDF2-HMAC-SHA-256 x 600000",
+                            ncgpupb(NQPWI), ms, &u)
+                  : ncpwchk("passwd", npw, nn, "Argon2id 64 MiB x 3 passes",
+                            ncgpua2(NQPWM, NQPWT), ms, &u);
+    if (chk != NCOK) {
+      ncclose(f, kp, 1);
+      goto done;
+    }
+  } else if (u.weak || u.gpus != NULL) {
+    ncmsg("passwd", "--weak and --gpus go with a new passphrase");
+    ncclose(f, kp, 1);
+    goto done;
+  }
   if (ncclose(f, kp, rc != NQOK) != 0 || rc != NQOK) {
     if (rc == NQEMEM)
       nclib("passwd", "the secret key under the passphrase (Argon2id "

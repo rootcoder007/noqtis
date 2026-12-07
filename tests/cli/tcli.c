@@ -2540,7 +2540,12 @@ static void tpass(void) {
   want(2, "passwd -k q.pk.pub --no-pass", NULL);
   want(2, "passwd -k q.none --no-pass", NULL);
   want(0, "sign -k q.pk -o q.psig --force --pass-env NQTPW q.m", NULL);
-  want(0, "passwd -k q.pk --pass-env NQTPW --new-pass-env NQTPW2", NULL);
+  /* the new passphrase is checked: three words fall short of the floor
+   * without --weak, and the file is left as it was */
+  want(2, "passwd -k q.pk --pass-env NQTPW --new-pass-env NQTPW2", NULL);
+  ok(has("q.err", "3 words") && has("q.err", "refused"),
+     "passwd: a short new passphrase is estimated and refused");
+  want(0, "passwd --weak -k q.pk --pass-env NQTPW --new-pass-env NQTPW2", NULL);
   ok(has("q.out", "the new passphrase"), "passwd says what it did");
 #ifndef _WIN32
   ok(priv("q.pk"), "passwd writes the key owner-only");
@@ -2553,20 +2558,20 @@ static void tpass(void) {
   ok(has("q.out", "no passphrase"), "passwd --no-pass says so");
   want(0, "sign -k q.pk -o q.psig --force q.m", NULL);
   want(0, "verify -p q.pk.pub -s q.psig q.m", NULL);
-  want(0, "passwd -k q.pk --new-pass-env NQTPW", NULL);
+  want(0, "passwd --weak -k q.pk --new-pass-env NQTPW", NULL);
   want(2, "sign -k q.pk -o q.psig --force q.m", NULL);
   want(0, "sign -k q.pk -o q.psig --force --pass-env NQTPW q.m", NULL);
   want(0, "verify -p q.pk.pub -s q.psig q.m", NULL);
   want(0, "passwd --help", NULL);
   ok(has("q.out", "usage: noqtis passwd"), "passwd --help");
   /* a KEM key too */
-  want(0, "passwd -k q.ek --pass-env NQTPW --new-pass-env NQTPW2", NULL);
+  want(0, "passwd --weak -k q.ek --pass-env NQTPW --new-pass-env NQTPW2", NULL);
   want(0, "dec -k q.ek -o q.ess2 --force --pass-env NQTPW2 q.ect", NULL);
   ok(same("q.ess", "q.ess2"), "dec after passwd gives the secret");
 #ifndef _WIN32
   wrs("q.pw", "a long pass phrase 1\n");
   wrs("q.pw2", "a third pass phrase\n");
-  want(0, "passwd -k q.pk --pass-fd 3 --new-pass-fd 4 3<q.pw 4<q.pw2", NULL);
+  want(0, "passwd --weak -k q.pk --pass-fd 3 --new-pass-fd 4 3<q.pw 4<q.pw2", NULL);
   want(0, "sign -k q.pk -o q.psig --force --pass-fd 3 q.m 3<q.pw2", NULL);
   remove("q.pw");
   remove("q.pw2");
@@ -2597,28 +2602,28 @@ static void tpass(void) {
      "keygen: --kdf without a passphrase");
   /* passwd without --kdf keeps the file's KDF; with it, the one named;
    * a key under none gets Argon2id */
-  want(0, "passwd -k q.pb --pass-env NQTPW --new-pass-env NQTPW2", NULL);
+  want(0, "passwd --weak -k q.pb --pass-env NQTPW --new-pass-env NQTPW2", NULL);
   ok(has("q.pb", "sec\nTlFQVwEC"), "passwd: a PBKDF2 key stays PBKDF2");
   ok(has("q.out", "(PBKDF2)"), "passwd says PBKDF2 protects it");
-  want(0, "passwd -k q.pb2 --pass-env NQTPW --new-pass-env NQTPW2", NULL);
+  want(0, "passwd --weak -k q.pb2 --pass-env NQTPW --new-pass-env NQTPW2", NULL);
   ok(has("q.pb2", "sec\nTlFQVwEB"), "passwd: an Argon2id key stays Argon2id");
   ok(has("q.out", "(Argon2id)"), "passwd says Argon2id protects it");
-  want(0, "passwd -k q.pb --pass-env NQTPW2 --new-pass-env NQTPW "
+  want(0, "passwd --weak -k q.pb --pass-env NQTPW2 --new-pass-env NQTPW "
           "--kdf argon2id", NULL);
   ok(has("q.pb", "sec\nTlFQVwEB"), "passwd --kdf argon2id");
   ok(has("q.out", "(Argon2id)"), "passwd --kdf argon2id says so");
   want(0, "passwd -k q.pb2 --pass-env NQTPW2 --no-pass", NULL);
   ok(!has("q.pb2", "sec\nTlFQVw"), "passwd --no-pass: no header");
-  want(0, "passwd -k q.pb2 --new-pass-env NQTPW", NULL);
+  want(0, "passwd --weak -k q.pb2 --new-pass-env NQTPW", NULL);
   ok(has("q.pb2", "sec\nTlFQVwEB"), "passwd: a plain key gets Argon2id");
   want(0, "passwd -k q.pb2 --pass-env NQTPW --no-pass", NULL);
-  want(0, "passwd -k q.pb2 --new-pass-env NQTPW --kdf pbkdf2", NULL);
+  want(0, "passwd --weak -k q.pb2 --new-pass-env NQTPW --kdf pbkdf2", NULL);
   ok(has("q.pb2", "sec\nTlFQVwEC"), "passwd: a plain key, --kdf pbkdf2");
-  want(0, "passwd -k q.pb --pass-env NQTPW --new-pass-env NQTPW2 --kdf pbkdf2",
+  want(0, "passwd --weak -k q.pb --pass-env NQTPW --new-pass-env NQTPW2 --kdf pbkdf2",
        NULL);
   ok(has("q.pb", "sec\nTlFQVwEC"), "passwd --kdf pbkdf2");
   ok(has("q.out", "(PBKDF2)"), "passwd --kdf pbkdf2 says so");
-  want(0, "passwd -k q.pb --pass-env NQTPW2 --new-pass-env NQTPW", NULL);
+  want(0, "passwd --weak -k q.pb --pass-env NQTPW2 --new-pass-env NQTPW", NULL);
   ok(has("q.pb", "sec\nTlFQVwEC"), "passwd: still PBKDF2 after --kdf");
   want(0, "sign -k q.pb -o q.psig --force --pass-env NQTPW q.m", NULL);
   want(0, "verify -p q.pb.pub -s q.psig q.m", NULL);

@@ -508,6 +508,75 @@ int nckdf(const char *cmd, const char *s, int *kdf);
 int nchalg(const char *name, nqhalg *h);
 const char *nchname(nqhalg h);
 
+/* ---- unlocking (unl.c): vault, luks, recovery ---- */
+
+/* The factor options: those that enrol a factor (key file, token key,
+ * FIDO2, the Argon2id cost) and those that answer one when a record is
+ * opened (key file, token PIN, FIDO2 device and PIN). NCUEN(u, P) and
+ * NCUOP(u) are their ncopt entries, P a prefix ("" or "new-"). */
+typedef struct {
+  const char *kf, *mod, *slot, *label, *id, *pinfd, *fdev, *fpinfd;
+  const char *mib, *ms, *gpus;
+  int fido, weak;
+} ncuo;
+#define NCUEN(u, P)                                                         \
+  {'\0', P "key-file", 1, &(u).kf, NULL},                                   \
+  {'\0', P "token-module", 1, &(u).mod, NULL},                              \
+  {'\0', P "token-slot", 1, &(u).slot, NULL},                               \
+  {'\0', P "token-label", 1, &(u).label, NULL},                             \
+  {'\0', P "token-id", 1, &(u).id, NULL},                                   \
+  {'\0', P "pin-fd", 1, &(u).pinfd, NULL},                                  \
+  {'\0', P "fido2", 0, NULL, &(u).fido},                                    \
+  {'\0', P "fido2-dev", 1, &(u).fdev, NULL},                                \
+  {'\0', P "fido2-pin-fd", 1, &(u).fpinfd, NULL},                           \
+  {'\0', P "kdf-mib", 1, &(u).mib, NULL},                                   \
+  {'\0', P "kdf-ms", 1, &(u).ms, NULL}
+#define NCUOP(u)                                                            \
+  {'\0', "key-file", 1, &(u).kf, NULL},                                     \
+  {'\0', "pin-fd", 1, &(u).pinfd, NULL},                                    \
+  {'\0', "fido2-dev", 1, &(u).fdev, NULL},                                  \
+  {'\0', "fido2-pin-fd", 1, &(u).fpinfd, NULL}
+/* Prints how long the passphrase pw would hold against an exhaustive
+ * search at the key derivation cost (named in cost; gpu guesses a
+ * second on one GPU, ms milliseconds a guess here) and refuses it
+ * (NCUSE) below the floor unless u->weak. ncgpua2 and ncgpupb give a
+ * GPU's guesses a second for Argon2id (m KiB, t passes) and PBKDF2-
+ * HMAC-SHA-256 (iters). */
+int ncpwchk(const char *cmd, const uint8_t *pw, size_t n, const char *cost,
+            double gpu, double ms, const ncuo *u);
+double ncgpua2(uint32_t m, uint32_t t);
+double ncgpupb(uint32_t iters);
+/* The unlock record of key under pw and the factors u enrols (Argon2id
+ * calibrated here, the passphrase checked first): a new buffer in *rec
+ * (free it). NCOK or NCUSE, with why printed. */
+int ncukmk(const char *cmd, const ncuo *u, const uint8_t *pw, size_t pwn,
+           const uint8_t *key, size_t klen, uint8_t **rec, size_t *recn);
+/* Opens rec with pw and the factors it names, asked through u: NCOK
+ * with the key, NCBAD for a wrong passphrase or factor, NCUSE. */
+int ncukopen(const char *cmd, const ncuo *u, const uint8_t *pw, size_t pwn,
+             const uint8_t *rec, size_t n, uint8_t *key, size_t cap,
+             size_t *klen);
+/* msg sealed to the recovery public key at pub (a max profile KEM key,
+ * nqkseal) under the context ctx: a new buffer in *out; and opened with
+ * the recovery secret key at keyp (its passphrase from pwo) */
+int ncrcvwrap(const char *cmd, const char *pub, const uint8_t *ctx,
+              size_t cn, const uint8_t *msg, size_t n, uint8_t **out,
+              size_t *on);
+int ncrcvopen(const char *cmd, const char *keyp, const ncpw *pwo,
+              const uint8_t *ctx, size_t cn, const uint8_t *in, size_t n,
+              uint8_t *msg, size_t cap, size_t *mn);
+int ncrecovery(int argc, char **argv);
+int ncvault(int argc, char **argv);
+/* the vault's parsers for fuzz/fvlt.c: an index (b[0] odd) or a header */
+int ncvfz(const uint8_t *b, size_t n);
+int ncluks(int argc, char **argv);
+/* the size and modification time of the open regular file f: NCOK, or
+ * NCUSE when it is not a regular file or cannot be asked */
+int ncfstat(FILE *f, uint64_t *size, int64_t *mtime);
+/* the regular files directly in the folder dir (no links), sorted, as
+ * new strings in a new array (free each and the array): NCOK or NCUSE */
+int ncls(const char *dir, char ***names, size_t *n);
+
 /* ---- commands ---- */
 
 int nckeygen(int argc, char **argv);

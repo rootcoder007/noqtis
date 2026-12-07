@@ -2,7 +2,7 @@
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # fish completion for noqtis(1).
 
-set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain chat get algs selftest update version
+set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token vault recovery luks armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain chat get algs selftest update version
 set -l algs ML-DSA-44 ML-DSA-65 ML-DSA-87 SLH-DSA-SHA2-128s SLH-DSA-SHA2-128f \
     SLH-DSA-SHA2-192s SLH-DSA-SHA2-192f SLH-DSA-SHA2-256s SLH-DSA-SHA2-256f \
     SLH-DSA-SHAKE-128s SLH-DSA-SHAKE-128f SLH-DSA-SHAKE-192s \
@@ -60,6 +60,71 @@ complete -c noqtis -n "__fish_seen_subcommand_from smime" -l detached -d 'keep t
 complete -c noqtis -n "__fish_seen_subcommand_from smime" -l der -d 'write the CMS structure (DER)'
 complete -c noqtis -n "__fish_seen_subcommand_from smime" -l text -d 'the content is text'
 complete -c noqtis -n "__fish_seen_subcommand_from smime" -l entity -d 'the file is a MIME entity'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a vault -d "an encrypted folder in one file"
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -a "create add list extract rekey recover"
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l pass-fd -x -d 'read the passphrase from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-pass-fd -x -d 'read the new passphrase from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l recovery-key -x -d 'recovery secret key'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l recovery-pub -x -d 'recovery public key'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l as -x -d 'name in the vault'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l json -d 'print JSON'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l weak -d 'keep a weak passphrase or open a weak vault'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l gpus -x -d 'GPUs the passphrase check assumes'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -s C -l dir -r -F -d 'folder to extract to'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -s f -l force -d 'replace existing files'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l key-file -x -d 'key file'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l token-module -x -d 'token module'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l token-slot -x -d 'token slot'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l token-label -x -d 'token label'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l token-id -x -d 'token id'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l pin-fd -x -d 'pin fd'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l fido2 -d 'fido2'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l fido2-dev -x -d 'fido2 dev'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l fido2-pin-fd -x -d 'fido2 pin fd'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l kdf-mib -x -d 'kdf mib'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l kdf-ms -x -d 'kdf ms'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-key-file -x -d 'new key file'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-token-module -x -d 'new token module'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-token-slot -x -d 'new token slot'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-token-label -x -d 'new token label'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-token-id -x -d 'new token id'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-pin-fd -x -d 'new pin fd'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-fido2 -d 'new fido2'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-fido2-dev -x -d 'new fido2 dev'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-fido2-pin-fd -x -d 'new fido2 pin fd'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-kdf-mib -x -d 'new kdf mib'
+complete -c noqtis -n "__fish_seen_subcommand_from vault" -l new-kdf-ms -x -d 'new kdf ms'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a recovery -d "post-quantum recovery keys"
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -a "keygen wrap unwrap"
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -l pass-fd -x -d 'read the passphrase from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -l with-hqc -d 'add HQC-256'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -l no-pass -d 'no passphrase on the secret key'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -l weak -d 'keep a weak passphrase'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -l gpus -x -d 'GPUs the passphrase check assumes'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s o -l out -r -F -d 'output file'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s p -l pub -r -F -d 'recovery public key'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s k -l key -r -F -d 'recovery secret key'
+complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s f -l force -d 'replace an existing output'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a luks -d "unlock a LUKS2 volume with noqtis"
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -a "enroll open list remove"
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l pass-fd -x -d 'read the passphrase from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l luks-pass-fd -x -d 'read a passphrase of the volume from descriptor'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l recovery-key -x -d 'recovery secret key'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l recovery-pub -x -d 'recovery public key'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l token -x -d 'token number'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l weak -d 'keep a weak passphrase'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l gpus -x -d 'GPUs the passphrase check assumes'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l key-file -x -d 'key file'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l token-module -x -d 'token module'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l token-slot -x -d 'token slot'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l token-label -x -d 'token label'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l token-id -x -d 'token id'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l pin-fd -x -d 'pin fd'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l fido2 -d 'fido2'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l fido2-dev -x -d 'fido2 dev'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l fido2-pin-fd -x -d 'fido2 pin fd'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l kdf-mib -x -d 'kdf mib'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l kdf-ms -x -d 'kdf ms'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a token -d "keys on a PKCS #11 token"
 complete -c noqtis -n "__fish_seen_subcommand_from token" -a "list keys keygen pub sign dec"
 complete -c noqtis -n "__fish_seen_subcommand_from token" -s m -l module -r -F -d 'PKCS #11 module'
