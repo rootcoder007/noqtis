@@ -4,13 +4,16 @@
  * and Argon2d and Argon2i, which differ from it only in how a block
  * chooses the block it mixes with, for the RFC's other test vectors.
  *
- * The lanes are filled one after another in one thread, slice by slice,
- * which gives the bytes the RFC's parallel order gives: a segment reads
- * only its own lane's earlier blocks and other lanes' finished slices.
- * The memory (m KiB, rounded down to 4p blocks as the RFC says) is
+ * The p segments of a slice run on threads of their own where the
+ * build has them (NQA2THR: POSIX threads, or Windows'), at most A2THR at
+ * once, and all of a slice ends before the next starts: a segment reads
+ * only its own lane's earlier blocks and other lanes' finished slices,
+ * so the bytes are the RFC's whatever the order. Without threads (the
+ * freestanding build, WebAssembly, a thread that cannot be made) the
+ * lanes run one after another in this one, to the same bytes. The
+ * memory (m KiB, rounded down to 4p blocks as the RFC says) is
  * allocated once with nqmal, wiped and freed with nqfree before return;
- * the working blocks live in one structure on the stack, wiped once at
- * the end. Argon2id's second half chooses blocks by the data, as the
+ * each thread's working blocks live on its stack, wiped when it ends. Argon2id's second half chooses blocks by the data, as the
  * RFC designs it: its memory access pattern (a cache side channel)
  * depends on the password there, the trade the RFC makes against
  * time-memory attacks. */
@@ -19,6 +22,14 @@
 #include "core/int.h"
 #include "hash/h.h"
 
+#if defined(NQA2THR) && defined(_WIN32)
+#include <windows.h>
+#elif defined(NQA2THR)
+#include <pthread.h>
+#endif
+
+#define A2THR 16u /* threads at once, at most */
+
 #define QW 128   /* 64-bit words in a block of 1024 bytes */
 #define A2VER 0x13
 
@@ -26,16 +37,19 @@ typedef struct {
   uint64_t v[QW];
 } blk;
 
+/* what every segment shares */
 typedef struct {
   blk *b;          /* m' blocks: lane l, column j at b[l * q + j] */
   uint32_t q;      /* columns per lane */
   uint32_t mm;     /* m', the number of blocks */
   uint32_t t, p;
   int y;
-  blk r, z, adr, inp, zero;  /* G's working blocks, addresses */
+} a2m;
+
+/* one thread's working blocks: G's, and the addresses */
+typedef struct {
+  blk r, z, adr, inp, zero;
   uint64_t g[16];
-  uint8_t by[1024];
-  uint8_t h0[72];  /* H0 || LE32(column) || LE32(lane) */
 } a2w;
 
 static uint64_t rotr(uint64_t x, unsigned n) {
@@ -148,48 +162,117 @@ static void nxt(a2w *w) {
 }
 
 /* one segment: pass r, slice s, lane l (section 3.4) */
-static void seg(a2w *w, uint32_t r, uint32_t s, uint32_t l) {
-  uint32_t sl = w->q / 4, i, st = 0;
-  int di = w->y == 1 || (w->y == 2 && r == 0 && s < 2);
+static void seg(const a2m *a, a2w *w, uint32_t r, uint32_t s, uint32_t l) {
+  uint32_t sl = a->q / 4, i, st = 0;
+  int di = a->y == 1 || (a->y == 2 && r == 0 && s < 2);
   if (di) {
     memset(&w->inp, 0, sizeof w->inp);
     w->inp.v[0] = r;
     w->inp.v[1] = l;
     w->inp.v[2] = s;
-    w->inp.v[3] = w->mm;
-    w->inp.v[4] = w->t;
-    w->inp.v[5] = (uint64_t)w->y;
+    w->inp.v[3] = a->mm;
+    w->inp.v[4] = a->t;
+    w->inp.v[5] = (uint64_t)a->y;
   }
   if (r == 0 && s == 0) {
     st = 2; /* the first two columns are made from H0 */
     if (di) nxt(w);
   }
   for (i = st; i < sl; i++) {
-    uint32_t col = s * sl + i, cur = l * w->q + col;
-    uint32_t prv = col == 0 ? l * w->q + w->q - 1 : cur - 1;
+    uint32_t col = s * sl + i, cur = l * a->q + col;
+    uint32_t prv = col == 0 ? l * a->q + a->q - 1 : cur - 1;
     uint32_t rl, area, start;
     uint64_t rnd, x;
     if (di) {
       if (i % QW == 0) nxt(w);
       rnd = w->adr.v[i % QW];
     } else {
-      rnd = w->b[prv].v[0];
+      rnd = a->b[prv].v[0];
     }
-    rl = r == 0 && s == 0 ? l : (uint32_t)((rnd >> 32) % w->p);
+    rl = r == 0 && s == 0 ? l : (uint32_t)((rnd >> 32) % a->p);
     /* the blocks it may reference (section 3.4.1.2) */
     if (r == 0) {
       area = rl == l ? col - 1 : s * sl - (uint32_t)(i == 0);
     } else {
-      area = rl == l ? w->q - sl + i - 1 : w->q - sl - (uint32_t)(i == 0);
+      area = rl == l ? a->q - sl + i - 1 : a->q - sl - (uint32_t)(i == 0);
     }
     x = rnd & 0xffffffffu;
     x = (x * x) >> 32;
     x = ((uint64_t)area * x) >> 32;
     start = r == 0 || s == 3 ? 0 : (s + 1) * sl;
-    gfn(w, &w->b[prv],
-        &w->b[rl * w->q + (start + (area - 1 - (uint32_t)x)) % w->q],
-        &w->b[cur], r > 0);
+    gfn(w, &a->b[prv],
+        &a->b[rl * a->q + (start + (area - 1 - (uint32_t)x)) % a->q],
+        &a->b[cur], r > 0);
   }
+}
+
+/* the lanes l0, l0 + step, ... of slice s of pass r, on one thread */
+typedef struct {
+  const a2m *a;
+  uint32_t r, s, l0, step;
+} a2job;
+
+static void lanes(const a2job *j) {
+  a2w w;
+  uint32_t l;
+  memset(&w, 0, sizeof w);
+  for (l = j->l0; l < j->a->p; l += j->step) seg(j->a, &w, j->r, j->s, l);
+  nqwipe(&w, sizeof w);
+}
+
+#if defined(NQA2THR) && defined(_WIN32)
+static DWORD WINAPI lanet(LPVOID x) {
+  lanes((const a2job *)x);
+  return 0;
+}
+#elif defined(NQA2THR)
+static void *lanet(void *x) {
+  lanes((const a2job *)x);
+  return NULL;
+}
+#endif
+
+/* slice s of pass r: every lane, then back */
+static void slice(const a2m *a, uint32_t r, uint32_t s) {
+  uint32_t n = a->p < A2THR ? a->p : A2THR, i;
+  a2job j[A2THR];
+#if defined(NQA2THR) && defined(_WIN32)
+  HANDLE h[A2THR];
+#elif defined(NQA2THR)
+  pthread_t h[A2THR];
+  int ok[A2THR];
+#endif
+  for (i = 0; i < n; i++) {
+    j[i].a = a;
+    j[i].r = r;
+    j[i].s = s;
+    j[i].l0 = i;
+    j[i].step = n;
+  }
+#if defined(NQA2THR) && defined(_WIN32)
+  for (i = 1; i < n; i++) {
+    h[i] = CreateThread(NULL, 0, lanet, &j[i], 0, NULL);
+    if (h[i] == NULL) lanes(&j[i]); /* no thread: here, in turn */
+  }
+  lanes(&j[0]);
+  for (i = 1; i < n; i++) {
+    if (h[i] != NULL) {
+      (void)WaitForSingleObject(h[i], INFINITE);
+      (void)CloseHandle(h[i]);
+    }
+  }
+#elif defined(NQA2THR)
+  for (i = 1; i < n; i++) {
+    ok[i] = pthread_create(&h[i], NULL, lanet, &j[i]) == 0;
+    if (!ok[i]) lanes(&j[i]);
+  }
+  lanes(&j[0]);
+  for (i = 1; i < n; i++) {
+    if (ok[i]) (void)pthread_join(h[i], NULL);
+  }
+#else
+  for (i = 0; i < n; i++) lanes(&j[i]);
+#endif
 }
 
 static void a32(nqb2ctx *c, size_t v) {
@@ -208,8 +291,10 @@ int nqa2(int y, const uint8_t *pw, size_t pwlen, const uint8_t *salt,
          size_t slen, const uint8_t *key, size_t klen, const uint8_t *ad,
          size_t alen, uint32_t t, uint32_t m, uint32_t p, uint8_t *out,
          size_t outlen) {
-  a2w w;
+  a2m w;
+  blk last;
   nqb2ctx c;
+  uint8_t by[1024], h0[72]; /* H0 || LE32(column) || LE32(lane) */
   size_t bytes;
   uint32_t l, r, s;
   if (out == NULL || (pw == NULL && pwlen > 0) || salt == NULL ||
@@ -250,31 +335,33 @@ int nqa2(int y, const uint8_t *pw, size_t pwlen, const uint8_t *salt,
   if (klen > 0) nqb2upd(&c, key, klen);
   a32(&c, alen);
   if (alen > 0) nqb2upd(&c, ad, alen);
-  nqb2fin(&c, w.h0);
+  nqb2fin(&c, h0);
   for (l = 0; l < p; l++) {
-    nqst32l(w.h0 + 68, l);
-    nqst32l(w.h0 + 64, 0);
-    hp(w.by, 1024, w.h0, 72);
-    ldblk(&w.b[l * w.q], w.by);
-    nqst32l(w.h0 + 64, 1);
-    hp(w.by, 1024, w.h0, 72);
-    ldblk(&w.b[l * w.q + 1], w.by);
+    nqst32l(h0 + 68, l);
+    nqst32l(h0 + 64, 0);
+    hp(by, 1024, h0, 72);
+    ldblk(&w.b[l * w.q], by);
+    nqst32l(h0 + 64, 1);
+    hp(by, 1024, h0, 72);
+    ldblk(&w.b[l * w.q + 1], by);
   }
   for (r = 0; r < t; r++) {
-    for (s = 0; s < 4; s++) {
-      for (l = 0; l < p; l++) seg(&w, r, s, l);
-    }
+    for (s = 0; s < 4; s++) slice(&w, r, s);
   }
   /* C, the XOR of the last column, and the tag H'(C) */
-  w.r = w.b[w.q - 1];
+  last = w.b[w.q - 1];
   for (l = 1; l < p; l++) {
     unsigned i;
-    for (i = 0; i < QW; i++) w.r.v[i] ^= w.b[l * w.q + w.q - 1].v[i];
+    for (i = 0; i < QW; i++) last.v[i] ^= w.b[l * w.q + w.q - 1].v[i];
   }
-  stblk(w.by, &w.r);
-  hp(out, (uint32_t)outlen, w.by, sizeof w.by);
+  stblk(by, &last);
+  hp(out, (uint32_t)outlen, by, sizeof by);
   nqfree(w.b, bytes);
   nqwipe(&w, sizeof w);
+  nqwipe(&last, sizeof last);
+  nqwipe(by, sizeof by);
+  nqwipe(h0, sizeof h0);
+  nqwipe(&c, sizeof c);
   return NQOK;
 }
 

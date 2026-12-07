@@ -268,14 +268,20 @@ if(NQTLS AND NOT NQFREE)
   endif()
 endif()
 # and, outside Windows, POSIX threads: the name lookup runs on a thread
-# of its own so that the request's deadline bounds it (src/web/net.c)
+# of its own so that the request's deadline bounds it (src/web/net.c),
+# and Argon2id's lanes run side by side (src/hash/a2.c, NQA2THR; on
+# Windows with its own threads). The freestanding build and WebAssembly
+# run the lanes one after another, to the same bytes.
 set(NQTHR OFF)
-if(NQTLS AND NOT NQFREE AND NOT WIN32 AND NOT EMSCRIPTEN
+if(NOT NQFREE AND NOT WIN32 AND NOT EMSCRIPTEN
    AND NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
   set(THREADS_PREFER_PTHREAD_FLAG ON)
   find_package(Threads REQUIRED)
   set(NQTHR ON)
   list(APPEND NQNETLIBS Threads::Threads)
+endif()
+if(NQTHR OR (WIN32 AND NOT NQFREE))
+  target_compile_definitions(nqobj PRIVATE NQA2THR)
 endif()
 if(NQNETLIBS)
   target_link_libraries(noqtis PRIVATE ${NQNETLIBS})
@@ -312,7 +318,8 @@ if(NQLUKS AND NOT NQFREE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_options(nqluks PRIVATE ${NQWARN})
     target_compile_definitions(nqluks PRIVATE NQBUILD)
     target_link_libraries(nqluks PRIVATE PkgConfig::CRYPTSETUP
-                          ${CMAKE_DL_LIBS})
+                          ${CMAKE_DL_LIBS} Threads::Threads)
+    target_compile_definitions(nqluks PRIVATE NQA2THR)
     if(NQFIDOLIB)
       target_compile_definitions(nqluks PRIVATE NQFIDO)
       target_link_libraries(nqluks PRIVATE ${NQFIDOLIB})

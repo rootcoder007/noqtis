@@ -108,8 +108,11 @@ r = ceil(T / 32) - 2, followed by H^(T-32r)(Vr).
 The memory is allocated once, through the allocator of
 .Xr nqsetal 3 ,
 and is wiped and freed before the call returns, on every path.
-The lanes are filled one after another in the calling thread; the
-result is the one the RFC's parallel order gives.
+The p segments of each slice run on threads of their own (POSIX
+threads, or Windows'), at most 16 at once, and a slice ends before the
+next begins; the freestanding build, WebAssembly, and a thread that
+cannot be made run them one after another in the calling thread.
+Either way the result is the one the RFC's parallel order gives.
 The second half of the first pass and all later passes read memory at
 places that depend on the password, as Argon2id is designed to; a
 process that shares a cache with an attacker can leak timing there.
