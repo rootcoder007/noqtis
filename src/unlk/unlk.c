@@ -471,40 +471,16 @@ int nqukp11(nqp11 *p, const nqp11k *k, const char *module, nqukf *f) {
   }
 }
 
-int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
-  char mod[256];
+/* the key of f's public part on the token in slot, through a session of
+ * its own: NQOK with f's secret, NQEARG when the token has no such key */
+static int p11slot(const char *mod, unsigned long slot, const char *pin,
+                   size_t pinlen, const p11pub *q, nqukf *f) {
   nqp11 *p = NULL;
-  nqp11t t[16];
   nqp11k *k = NULL;
-  size_t nt = 0, nk = 0, i, j;
-  int rc, any;
-  p11pub q;
-  if (f == NULL) return NQEARG;
-  rc = p11parse(f, &q);
+  size_t nk = 0, i;
+  int rc = nqp11open(mod, &p);
   if (rc != NQOK) return rc;
-  memcpy(mod, q.mod, q.modlen);
-  mod[q.modlen] = '\0';
-  if (strlen(mod) != q.modlen) return NQEDEC;
-  rc = nqp11open(mod, &p);
-  if (rc != NQOK) return rc;
-  rc = nqp11toks(p, t, 16, &nt);
-  if (rc == NQEBUF) {
-    nt = 16;
-    rc = NQOK;
-  }
-  /* the token of that serial; a blank serial: the only token */
-  any = 1;
-  for (i = 0; i < 16; i++) any &= q.serial[i] == ' ';
-  for (i = 0; rc == NQOK && i < nt; i++) {
-    uint8_t s[16];
-    memset(s, ' ', 16);
-    for (j = 0; j < 16 && t[i].serial[j] != '\0'; j++) {
-      s[j] = (uint8_t)t[i].serial[j];
-    }
-    if (any ? nt == 1 : memcmp(s, q.serial, 16) == 0) break;
-  }
-  if (rc == NQOK && i == nt) rc = NQEARG;
-  if (rc == NQOK) rc = nqp11login(p, t[i].slot, pin, pin != NULL ? pinlen : 0);
+  rc = nqp11login(p, slot, pin, pin != NULL ? pinlen : 0);
   if (rc == NQOK) {
     k = (nqp11k *)nqmal(64 * sizeof *k);
     if (k == NULL) rc = NQEMEM;
@@ -518,8 +494,8 @@ int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
   }
   if (rc == NQOK) {
     for (i = 0; i < nk; i++) {
-      if (k[i].idlen == q.idlen && memcmp(k[i].id, q.id, q.idlen) == 0 &&
-          k[i].alg == q.alg && (k[i].kem != 0) == (q.type == PKEM)) {
+      if (k[i].idlen == q->idlen && memcmp(k[i].id, q->id, q->idlen) == 0 &&
+          k[i].alg == q->alg && (k[i].kem != 0) == (q->type == PKEM)) {
         break;
       }
     }
@@ -528,6 +504,48 @@ int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
   if (k != NULL) nqfree(k, 64 * sizeof *k);
   nqp11close(p);
   return rc;
+}
+
+int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
+  char mod[256];
+  nqp11 *p = NULL;
+  nqp11t t[16];
+  size_t nt = 0, i, j;
+  int rc, any, last = NQEARG;
+  p11pub q;
+  if (f == NULL) return NQEARG;
+  f->has = 0;
+  rc = p11parse(f, &q);
+  if (rc != NQOK) return rc;
+  memcpy(mod, q.mod, q.modlen);
+  mod[q.modlen] = '\0';
+  if (strlen(mod) != q.modlen) return NQEDEC;
+  rc = nqp11open(mod, &p);
+  if (rc != NQOK) return rc;
+  rc = nqp11toks(p, t, 16, &nt);
+  if (rc == NQEBUF) {
+    nt = 16;
+    rc = NQOK;
+  }
+  nqp11close(p);
+  if (rc != NQOK) return rc;
+  /* the token of that serial; a blank serial (several tokens were
+   * present at enrolment): each token in turn, the first that has the
+   * key; a wrong PIN on any is said */
+  any = 1;
+  for (i = 0; i < 16; i++) any &= q.serial[i] == ' ';
+  for (i = 0; i < nt; i++) {
+    uint8_t s[16];
+    memset(s, ' ', 16);
+    for (j = 0; j < 16 && t[i].serial[j] != '\0'; j++) {
+      s[j] = (uint8_t)t[i].serial[j];
+    }
+    if (!any && memcmp(s, q.serial, 16) != 0) continue;
+    rc = p11slot(mod, t[i].slot, pin, pinlen, &q, f);
+    if (rc == NQOK) return NQOK;
+    if (rc == NQEVRFY || last == NQEARG) last = rc;
+  }
+  return last;
 }
 
 /* ---- FIDO2 ---- */
