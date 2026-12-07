@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# kern.yml -- the Linux kernel modules of kernel/linux: noqtis.ko (the
+# freestanding algorithms with NQKERN) and nqtest.ko (its known answers).
+# build: both modules with warnings as errors (a stack frame over 1024
+# bytes is one), against the runner's own kernel headers and against the
+# latest stable kernel from kernel.org (defconfig, modules_prepare).
+# boot: the runner's kernel in a virtual machine (virtme-ng), both
+# modules loaded, and the kernel log checked for the self-test's and the
+# known answers' lines.
+name: kern
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "kernel/linux/**"
+      - "src/**"
+      - "include/noqtis.h"
+      - "CMakeLists.txt"
+      - "tests/vectors/**"
+      - ".github/workflows/kern.yml"
+  pull_request:
+    paths:
+      - "kernel/linux/**"
+      - "src/**"
+      - "include/noqtis.h"
+      - "CMakeLists.txt"
+      - "tests/vectors/**"
+      - ".github/workflows/kern.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kern-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build (${{ matrix.kernel }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kernel: [runner, stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the runner's kernel headers
+        if: matrix.kernel == 'runner'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "linux-headers-$(uname -r)"
+          echo "KDIR=/lib/modules/$(uname -r)/build" >> "$GITHUB_ENV"
+      - name: the latest stable kernel, prepared for modules
+        if: matrix.kernel == 'stable'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flex bison bc libelf-dev libssl-dev jq
+          v=$(curl -fsSL https://www.kernel.org/releases.json | jq -r .latest_stable.version)
+          echo "kernel $v"
+          curl -fsSL "https://cdn.kernel.org/pub/linux/kernel/v${v%%.*}.x/linux-$v.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/linux-$v"
+          make -s defconfig
+          make -s -j"$(nproc)" modules_prepare
+          echo "KDIR=$RUNNER_TEMP/linux-$v" >> "$GITHUB_ENV"
+          # no vmlinux, so no Module.symvers: the kernel's own symbols
+          # are unknown to modpost, which then only warns
+          echo "KBUILD_MODPOST_WARN=1" >> "$GITHUB_ENV"
+      - name: build, with warnings as errors
+        run: make -C kernel/linux KDIR="$KDIR" KCFLAGS=-Werror
+      - name: what was built
+        run: |
+          modinfo kernel/linux/noqtis.ko
+          modinfo kernel/linux/nqtest.ko
+
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: headers, virtme-ng and KVM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "linux-headers-$(uname -r)" virtme-ng qemu-system-x86
+          # the runner's kernel image is readable by root alone
+          sudo chmod 0644 "/boot/vmlinuz-$(uname -r)"
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+              sudo tee /etc/udev/rules.d/99-kvm.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+      - name: build
+        run: make -C kernel/linux KCFLAGS=-Werror
+      - name: load both modules in a virtual machine
+        run: |
+          vng --run "/boot/vmlinuz-$(uname -r)" --user root --memory 2G \
+            --exec "insmod kernel/linux/noqtis.ko; insmod kernel/linux/nqtest.ko; dmesg" |
+            tee kern.log
+      - name: the self-test and every known answer passed
+        run: |
+          grep -E 'noqtis|nqtest' kern.log
+          grep -q 'noqtis .*: self-test passed' kern.log
+          grep -q 'nqtest: all [0-9]* known answers passed' kern.log
+          ! grep -q 'nqtest: .*FAIL' kern.log
