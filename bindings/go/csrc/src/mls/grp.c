@@ -1529,7 +1529,7 @@ static int pcommit(nqgr *g, const pmv *m, int *gone) {
   uint8_t cs[NQLHMAX], th[NQLHMAX], tag[NQLHMAX];
   uint32_t s = m->s;
   nqlw w = {0}, gc = {0};
-  nqlleaf nl;
+  nqlleaf nl = {0};
   const uint8_t *lraw = NULL;
   size_t lrawn = 0;
   int rc = NQOK, path;
@@ -1828,7 +1828,7 @@ static int join(nqgr **out, const uint8_t *id, size_t idn,
     rc = wopen(c, isk.p, ref, wel, wn, &dg, &ginfo, &gs, &g->e);
   else if (rc == NQOK)
     rc = wfz(c, fgs, fgsn, fgi, fgin, &dg, &ginfo, &gs, &g->e);
-  giv v;
+  giv v = {0};
   memset(&v, 0, sizeof v);
   if (rc == NQOK) rc = gip(c, &ginfo, &v);
   if (rc == NQOK) rc = gsp(c, &gs, &v);
@@ -2121,7 +2121,7 @@ int nqlwvt(uint16_t cs, const uint8_t *isk, const uint8_t *kp, size_t kpn,
   nqlw dg = {0}, gi = {0};
   nqlr gs, t0;
   nqlep e;
-  giv v;
+  giv v = {0};
   int rc;
   if (c == NULL || c->kem == 0 || c->sig == 0 || kpn < 4) return NQENOSUP;
   rc = nqlref(c, "MLS 1.0 KeyPackage Reference", kp + 4, kpn - 4, ref);
@@ -2155,7 +2155,7 @@ int nqltkt(uint16_t cs_, const uint8_t *gid, size_t gn, uint64_t ep,
   nqgr *n;
   props *p;
   nqlr r = {up, upn, NQOK}, nodes;
-  nqlleaf nl;
+  nqlleaf nl = {0};
   const uint8_t *lraw = up;
   int rc = NQOK;
   if (c == NULL || c->kem == 0 || gn > NAMEMAX) return NQENOSUP;

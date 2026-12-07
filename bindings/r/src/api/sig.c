@@ -84,7 +84,7 @@ static int sizes(nqsalg alg, nqssz *sz) {
   }
   if (iscs(alg)) {
     const csp *c = csof(alg);
-    nqssz a, b;
+    nqssz a = {0}, b = {0};
     rc = sizes(c->slh, &a);
     if (rc == NQOK) rc = sizes(c->md, &b);
     if (rc != NQOK) return rc;
