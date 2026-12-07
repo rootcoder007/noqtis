@@ -45,3 +45,9 @@ if(NOT WIN32)
   install(FILES completions/noqtis.fish
     DESTINATION ${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d)
 endif()
+# noqtis luks (cli/luks.c) where libcryptsetup was found
+if(NQLUKSON)
+  target_compile_definitions(nqcli PRIVATE NQLUKS)
+  target_include_directories(nqcli PRIVATE ${PROJECT_SOURCE_DIR}/luks)
+  target_link_libraries(nqcli PRIVATE PkgConfig::CRYPTSETUP)
+endif()

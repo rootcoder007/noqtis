@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# Runs tests/cli/luks.sh as root in a privileged Fedora container (the
+# device mapper and loop devices of the host; dm_crypt loaded from its
+# modules): the tree is built there with libcryptsetup and libfido2.
+#   tests/cli/luks.ctr [docker|podman]   (from the source root, as a user
+#                                         whose engine runs privileged
+#                                         containers as root)
+set -eu
+eng=${1:-docker}
+top=$(cd "$(dirname "$0")/../.." && pwd)
+"$eng" build -q -t nqluks - <<'EOC' >/dev/null
+FROM registry.fedoraproject.org/fedora:44
+RUN dnf -y install gcc cmake make pkgconf-pkg-config cryptsetup cryptsetup-devel \
+    softhsm opensc libfido2-devel util-linux kmod && dnf clean all
+EOC
+exec "$eng" run --rm --privileged -v /lib/modules:/lib/modules:ro -v /dev:/dev \
+  -v "$top:/src:ro" nqluks sh -c '
+modprobe dm_crypt 2>/dev/null || true
+cmake -S /src -B /b -DNQTLS=OFF -DNQOSSL=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake --build /b -j4 --target nqcli nqluks >/dev/null
+cd /tmp && sh /src/tests/cli/luks.sh /b/bin/noqtis /b/libcryptsetup-token-noqtis.so'

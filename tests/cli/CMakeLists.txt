@@ -97,6 +97,15 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 900)
 endif()
+# noqtis luks and the token plugin end to end on LUKS2 volumes in files
+# (tests/cli/luks.sh): root, cryptsetup and the device mapper, so it
+# exits 77 (skipped) elsewhere; tests/cli/luks.ctr runs it in a
+# privileged container
+if(NQLUKSON)
+  add_test(NAME tluks COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/luks.sh
+           $<TARGET_FILE:nqcli> $<TARGET_FILE:nqluks>)
+  set_tests_properties(tluks PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+endif()
 # the tool driven by a program: help --json, --json and NOQTIS_ERRORS
 # (tests/cli/json.sh, POSIX sh)
 if(NOT WIN32)

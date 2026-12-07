@@ -295,10 +295,11 @@ static const nccmd cmds[] = {
    "  See noqtis-recovery(1).\n"},
   {"luks", ncluks, "unlock a LUKS2 volume with noqtis (cryptsetup token)",
    "usage: noqtis luks enroll <device> --pass-fd <n> --luks-pass-fd <n>\n"
-   "                          [enrol] [--recovery-pub <p>] [--weak]\n"
-   "                          [--gpus <n>]\n"
-   "       noqtis luks open <device> <name> --pass-fd <n> [open]\n"
+   "                          [enrol] [--recovery-pub <p> [--recovery-out <f>]]\n"
+   "                          [--weak] [--gpus <n>] [--force]\n"
+   "       noqtis luks open <device> <name> --pass-fd <n> [open] [--token <n>]\n"
    "       noqtis luks open <device> <name> --recovery-key <k> [--pass-fd <n>]\n"
+   "                        [--recovery-in <f>] [--token <n>]\n"
    "       noqtis luks list <device>\n"
    "       noqtis luks remove <device> --token <n>\n"
    "  (enrol and open as for `noqtis vault`)\n"

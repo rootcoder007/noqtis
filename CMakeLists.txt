@@ -288,6 +288,45 @@ if(NOT NQFREE AND CMAKE_DL_LIBS)
   target_link_libraries(noqtis PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
+# LUKS2 (noqtis luks, and cryptsetup's token plugin
+# libcryptsetup-token-noqtis.so, luks/): where libcryptsetup and its
+# header are found, on Linux. The plugin is made from the library's
+# sources again, as position-independent code, and exports only the six
+# functions of cryptsetup's token ABI (luks/tok.map).
+option(NQLUKS "noqtis luks and the cryptsetup token plugin, when found" ON)
+set(NQLUKSON OFF)
+if(NQLUKS AND NOT NQFREE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(CRYPTSETUP QUIET IMPORTED_TARGET libcryptsetup>=2.4)
+  endif()
+  if(CRYPTSETUP_FOUND)
+    set(NQLUKSON ON)
+    set(NQLUKSDIR "${CMAKE_INSTALL_FULL_LIBDIR}/cryptsetup" CACHE PATH
+        "where cryptsetup looks for token plugins")
+    add_library(nqluks MODULE ${PROJECT_SOURCE_DIR}/luks/tok.c
+                ${PROJECT_SOURCE_DIR}/luks/tj.c ${NQSRC})
+    target_include_directories(nqluks PRIVATE ${PROJECT_SOURCE_DIR}/include
+                               ${PROJECT_SOURCE_DIR}/src
+                               ${PROJECT_SOURCE_DIR}/luks)
+    target_compile_options(nqluks PRIVATE ${NQWARN})
+    target_compile_definitions(nqluks PRIVATE NQBUILD)
+    target_link_libraries(nqluks PRIVATE PkgConfig::CRYPTSETUP
+                          ${CMAKE_DL_LIBS})
+    if(NQFIDOLIB)
+      target_compile_definitions(nqluks PRIVATE NQFIDO)
+      target_link_libraries(nqluks PRIVATE ${NQFIDOLIB})
+    endif()
+    target_link_options(nqluks PRIVATE
+      "-Wl,--version-script=${PROJECT_SOURCE_DIR}/luks/tok.map")
+    set_target_properties(nqluks PROPERTIES PREFIX ""
+      OUTPUT_NAME libcryptsetup-token-noqtis C_VISIBILITY_PRESET hidden
+      LINK_DEPENDS ${PROJECT_SOURCE_DIR}/luks/tok.map)
+    install(TARGETS nqluks LIBRARY DESTINATION ${NQLUKSDIR})
+    message(STATUS "noqtis: LUKS2 token plugin (libcryptsetup ${CRYPTSETUP_VERSION})")
+  endif()
+endif()
+
 # the data layer (nqd/), on the public API only; the tool needs it
 if(NQDATA)
   add_subdirectory(nqd)

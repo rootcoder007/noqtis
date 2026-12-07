@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
+/* the token plugin ABI of cryptsetup: it looks the six functions up at
+ * this version (dlvsym) */
+CRYPTSETUP_TOKEN_1.0 {
+  global:
+    cryptsetup_token_open;
+    cryptsetup_token_open_pin;
+    cryptsetup_token_buffer_free;
+    cryptsetup_token_validate;
+    cryptsetup_token_dump;
+    cryptsetup_token_version;
+  local:
+    *;
+};

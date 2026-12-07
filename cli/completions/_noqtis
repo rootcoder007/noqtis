@@ -112,6 +112,9 @@ _noqtis_cmd() {
       _arguments \
         '--pass-fd=[read the passphrase from descriptor]:fd:' \
         '--luks-pass-fd=[read a passphrase of the volume from descriptor]:fd:' \
+        '--recovery-out=[file for the recovery wrapping]:file:_files' \
+        '--recovery-in=[file of the recovery wrapping]:file:_files' \
+        '(-f --force)'{-f,--force}'[replace an existing file]' \
         '--recovery-key=[recovery secret key]:key:_files' \
         '--recovery-pub=[recovery public key]:key.pub:_files' \
         '--token=[token number]:n:' \

@@ -1,0 +1,189 @@
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 6, 2026
+.Dt NOQTIS-LUKS 1
+.Os
+.Sh NAME
+.Nm noqtis-luks
+.Nd unlock a LUKS2 volume with noqtis: a keyslot and a cryptsetup token
+.Sh SYNOPSIS
+.Nm noqtis luks
+.Cm enroll
+.Ar device
+.Fl -pass-fd Ar n
+.Fl -luks-pass-fd Ar n
+.Op Fl -key-file Ar file
+.Op Fl -token-module Ar module Fl -token-label Ar label | Fl -token-id Ar hex Op Fl -token-slot Ar n Op Fl -pin-fd Ar n
+.Op Fl -fido2 Op Fl -fido2-dev Ar path Op Fl -fido2-pin-fd Ar n
+.Op Fl -kdf-mib Ar MiB
+.Op Fl -kdf-ms Ar ms
+.Op Fl -recovery-pub Ar key.pub Op Fl -recovery-out Ar file
+.Op Fl -weak
+.Op Fl -gpus Ar n
+.Op Fl -force
+.Nm noqtis luks
+.Cm open
+.Ar device name
+.Fl -pass-fd Ar n
+.Op Fl -key-file Ar file
+.Op Fl -pin-fd Ar n
+.Op Fl -fido2-dev Ar path
+.Op Fl -fido2-pin-fd Ar n
+.Op Fl -token Ar n
+.Op Fl -weak
+.Nm noqtis luks
+.Cm open
+.Ar device name
+.Fl -recovery-key Ar key
+.Op Fl -pass-fd Ar n
+.Op Fl -recovery-in Ar file
+.Op Fl -token Ar n
+.Nm noqtis luks
+.Cm list
+.Ar device
+.Nm noqtis luks
+.Cm remove
+.Ar device
+.Fl -token Ar n
+.Sh DESCRIPTION
+.Nm noqtis luks
+unlocks a LUKS2 volume (dm-crypt, Linux) with a passphrase made
+expensive to guess and, when enrolled, hardware factors, without a TPM
+and without trusting a hardware counter.
+.Pp
+The design answers the weakness that broke BitLocker's PIN on AMD fTPM
+machines (CVE-2026-43613): the disk cipher held, but a six-digit PIN
+was guarded only by the TPM's failed-attempt counter, and rolling back
+the flash that keeps the counter made the PIN an exhaustive search of
+about twenty days.
+Here every guess costs a full Argon2id run with at least 1 GiB of memory
+on any machine the attacker owns; the PKCS #11 or FIDO2 factor adds its
+secret to that, and never replaces it.
+.Pp
+.Cm enroll
+adds to the volume a keyslot whose passphrase P is 64 random bytes
+(PBKDF2 at cryptsetup's floor of 1000 iterations: P is a key, so a slow
+keyslot KDF would add nothing), and a LUKS2 token of type
+.Li noqtis
+that keeps P in an unlock record
+.Pq Xr nqunlk 3 :
+under the passphrase of
+.Fl -pass-fd
+through Argon2id (1 GiB and about a second on this machine, or
+.Fl -kdf-mib
+and
+.Fl -kdf-ms ) ,
+and under every factor given: a key file, a key on a PKCS #11 token
+(an ML-KEM key, or an Ed25519 key the token signs with
+deterministically; its PIN from
+.Fl -pin-fd ) ,
+a FIDO2 authenticator's hmac-secret.
+Each enrolled factor is needed.
+A passphrase the strength check of
+.Xr noqtis-vault 1
+refuses is refused here too, unless
+.Fl -weak .
+.Fl -luks-pass-fd
+reads a passphrase the volume opens with now (to add the keyslot).
+.Pp
+.Fl -recovery-pub
+also seals P to a recovery key
+.Pq Xr noqtis-recovery 1 ,
+bound to the volume's UUID.
+The max profile KEM's ciphertext is some 23 KiB (31 KiB in the token's
+base64): a LUKS2 header of the default 16 KiB metadata has a JSON area
+of 12 KiB and cannot hold it, and enroll says so.
+Give
+.Fl -recovery-out Ar file
+to keep the wrapping in a file instead (kept with the recovery key), or
+format the volume with
+.Fl -luks2-metadata-size Li 128k
+or more.
+.Pp
+.Cm open
+opens the volume as
+.Pa /dev/mapper/ Ns Ar name
+through cryptsetup's token plugin, giving it the passphrase and what the
+factors need
+.Pf ( Fl -key-file ,
+the token's PIN on
+.Fl -pin-fd ,
+the FIDO2 device and PIN).
+The PKCS #11 module, token and key are those the record names.
+With
+.Fl -recovery-key
+it opens with the recovery secret key instead (its passphrase from
+.Fl -pass-fd
+when it has one), from the wrapping in the token or in the file of
+.Fl -recovery-in .
+.Cm list
+prints the noqtis tokens and their keyslots;
+.Cm remove
+takes out a token and its keyslot, never the volume's last keyslot.
+.Ss cryptsetup itself
+Installed in cryptsetup's token folder
+.Pq Pa /usr/lib64/cryptsetup No on Fedora ,
+.Pa /usr/lib/x86_64-linux-gnu/cryptsetup No on Debian ,
+.Pa libcryptsetup-token-noqtis.so
+lets cryptsetup, systemd-cryptsetup and the initramfs open the volume:
+.Bd -literal -offset indent
+# cryptsetup open --token-only --token-type noqtis /dev/sda2 root
+Enter token PIN:          (the passphrase)
+.Ed
+.Pp
+From one prompt the plugin can open a record of the passphrase alone,
+or with a FIDO2 authenticator that needs no PIN; a key file or a PKCS
+#11 PIN cannot come through it, and such records answer that what they
+need is not here: open those with
+.Nm noqtis luks open .
+.Ic cryptsetup luksDump
+shows each noqtis token's factors, Argon2id cost and whether it holds a
+recovery wrapping.
+The plugin refuses a record under 1 GiB of Argon2id memory, and the
+token's JSON is checked strictly (the fields of version 1 and no other,
+strict base64, a record that parses) both when it is written while the
+plugin is loaded and before every open.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev NOQTIS_CRYPTSETUP_TOKENS
+A folder to load token plugins from instead of cryptsetup's own (as
+cryptsetup's
+.Fl -external-tokens-path ) .
+.El
+.Sh EXIT STATUS
+0 on success; 1 for a wrong passphrase, factor or recovery key, or a
+changed token; 2 for usage or other errors, and for a passphrase the
+check refuses.
+.Sh EXAMPLES
+Enroll a passphrase and a YubiKey's FIDO2 factor, with a recovery key
+kept apart, then open:
+.Bd -literal -offset indent
+# noqtis recovery keygen -o /media/safe/rec.key --no-pass
+# noqtis luks enroll /dev/nvme0n1p3 --pass-fd 3 --luks-pass-fd 4 \e
+      --fido2 --recovery-pub /media/safe/rec.key.pub \e
+      --recovery-out /media/safe/nvme0n1p3.rec 3< new.txt 4< old.txt
+# cryptsetup open --token-only --token-type noqtis /dev/nvme0n1p3 data
+.Ed
+.Pp
+The authenticator lost:
+.Bd -literal -offset indent
+# noqtis luks open /dev/nvme0n1p3 data --recovery-key /media/safe/rec.key \e
+      --recovery-in /media/safe/nvme0n1p3.rec
+.Ed
+.Sh SEE ALSO
+.Xr noqtis-recovery 1 ,
+.Xr noqtis-token 1 ,
+.Xr noqtis-vault 1 ,
+.Xr nqunlk 3 ,
+.Xr cryptsetup 8
+.Pp
+.Pa docs/guides/disk-and-vault.md :
+the threat model, and how this differs from a TPM-only BitLocker.
+.Sh CAVEATS
+This protects data at rest: a powered-off or locked-out machine stolen
+or imaged.
+It does not protect against an evil maid who changes the unencrypted
+boot partition, the initramfs or the firmware to record the passphrase
+next time, nor against malware or a cold-boot attack on a running
+machine whose key is in memory.
+Measured or secure boot, and a boot partition you check, address those.

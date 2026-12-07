@@ -1,0 +1,262 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# noqtis luks and the token plugin end to end, on LUKS2 volumes in
+# files: enroll; open through cryptsetup itself (the plugin, a 1 GiB
+# record) and through noqtis luks open; a wrong passphrase refused; a
+# key file and a SoftHSM2 token key as factors, each left out, wrong or
+# absent; recovery with the recovery key, from the token and from a
+# file kept apart; the token's JSON changed (refused, by validate and
+# by open); list, remove, and the last keyslot kept. Needs root,
+# cryptsetup, the dm-crypt module, softhsm2-util and pkcs11-tool: run
+# it in a privileged container (tests/cli/luks.ctr), else it exits 77
+# (skipped). FIDO2 needs an authenticator and is not here. POSIX sh.
+#   tests/cli/luks.sh <noqtis> <libcryptsetup-token-noqtis.so>
+set -u
+nq=$1
+plug=$2
+case $nq in /*) ;; *) nq=$(pwd)/$nq ;; esac
+case $plug in /*) ;; *) plug=$(pwd)/$plug ;; esac
+[ "$(id -u)" = 0 ] || { echo "luks: not root, skipped"; exit 77; }
+for c in cryptsetup softhsm2-util pkcs11-tool losetup; do
+  command -v $c >/dev/null 2>&1 || { echo "luks: no $c, skipped"; exit 77; }
+done
+[ -e /dev/mapper/control ] || { echo "luks: no device mapper, skipped"; exit 77; }
+w=${TMPDIR:-/tmp}/nqluks.$$
+rm -rf "$w"
+mkdir -p "$w/tok" || exit 2
+names=""
+cleanup() {
+  for m in $names; do cryptsetup close "$m" 2>/dev/null; done
+  rm -rf "$w"
+}
+trap cleanup EXIT INT TERM
+cd "$w" || exit 2
+cp "$plug" tok/libcryptsetup-token-noqtis.so
+export NOQTIS_CRYPTSETUP_TOKENS="$w/tok"
+X="--external-tokens-path $w/tok"
+n=0
+bad=0
+
+ok() {
+  want=$1
+  what=$2
+  shift 2
+  n=$((n + 1))
+  "$@" >"$w/out" 2>"$w/err"
+  got=$?
+  if [ "$got" != "$want" ]; then
+    bad=$((bad + 1))
+    echo "FAIL $what: exit $got, expected $want" >&2
+    sed 's/^/  out: /' "$w/out" >&2
+    sed 's/^/  err: /' "$w/err" >&2
+  fi
+}
+has() {
+  n=$((n + 1))
+  grep -q -- "$2" "$1" || { bad=$((bad + 1)); echo "FAIL $3: no \"$2\" in $1" >&2; sed 's/^/  /' "$1" >&2; }
+}
+isopen() {
+  n=$((n + 1))
+  if [ "$2" = yes ]; then
+    [ -b "/dev/mapper/$1" ] || { bad=$((bad + 1)); echo "FAIL $3: $1 not open" >&2; }
+  else
+    [ ! -e "/dev/mapper/$1" ] || { bad=$((bad + 1)); echo "FAIL $3: $1 is open" >&2; }
+  fi
+}
+shut() { cryptsetup close "$1" 2>/dev/null; }
+# nok <what> <command...>: any exit but 0 (cryptsetup's own codes)
+nok() {
+  what=$1
+  shift
+  n=$((n + 1))
+  if "$@" >"$w/out" 2>"$w/err"; then
+    bad=$((bad + 1))
+    echo "FAIL $what: exit 0, expected a refusal" >&2
+  fi
+}
+
+P='correct horse battery staple luks'
+Q='not the passphrase of this volume'
+printf %s "old volume passphrase" > old
+# a volume: LUKS2 in a file, a passphrase keyslot (PBKDF2 at its floor,
+# so the test runs fast); $2: the metadata size
+mkvol() {
+  rm -f "$1"
+  truncate -s 40M "$1"
+  cryptsetup luksFormat -q --type luks2 --pbkdf pbkdf2 \
+    --pbkdf-force-iterations 1000 --luks2-metadata-size "$2" \
+    --key-file old "$1" >/dev/null 2>&1
+}
+# nq luks with the passphrase $1 on descriptor 3 and the old one on 4
+lk() {
+  pp=$1
+  shift
+  "$nq" luks "$@" 3<<EOF 4<old
+$pp
+EOF
+}
+names="nqa nqb nqc nqd nqe nqf"
+
+mkvol v1.img 16k || { echo "luks: luksFormat failed (no loop devices?), skipped"; exit 77; }
+mkvol v2.img 256k
+
+# a passphrase alone, at 1 GiB: cryptsetup opens it through the plugin
+ok 2 "a weak passphrase refused" sh -c "echo 123456 | '$nq' luks enroll v1.img --pass-fd 0 --luks-pass-fd 4 4<old"
+has err "refused" "the check refuses"
+ok 0 "enroll" lk "$P" enroll v1.img --pass-fd 3 --luks-pass-fd 4
+has out "token 0, keyslot 1" "enroll names the token and keyslot"
+ok 0 "list" "$nq" luks list v1.img
+has out "token 0: noqtis, keyslot 1" "list"
+ok 0 "luksDump runs the plugin's dump" cryptsetup luksDump $X v1.img
+has out "Argon2id:   1024 MiB" "the dump names the cost"
+ok 0 "cryptsetup open through the token" sh -c "printf '%s' '$P' | cryptsetup open $X --token-only --token-type noqtis v1.img nqa"
+isopen nqa yes "cryptsetup opened it"
+shut nqa
+nok "cryptsetup, a wrong passphrase" sh -c "printf '%s' '$Q' | cryptsetup open $X --token-only --token-type noqtis --tries 1 v1.img nqa"
+isopen nqa no "not opened"
+ok 0 "noqtis luks open" lk "$P" open v1.img nqb --pass-fd 3
+isopen nqb yes "noqtis luks open opened it"
+shut nqb
+ok 1 "noqtis luks open, a wrong passphrase" lk "$Q" open v1.img nqb --pass-fd 3
+has err "wrong passphrase" "says so"
+isopen nqb no "not opened"
+
+# the token's JSON changed: a byte of the record, an unknown field, a
+# version; refused by validate (import) and by open
+cryptsetup token export --token-id 0 v1.img > t.json
+# a base64 letter of the record near its end (the tag) changed
+sed -E 's/("noqtis-unlock":"[^"]*)A(.....")/\1B\2/; t; s/("noqtis-unlock":"[^"]*)[^A](.....")/\1A\2/' t.json > t2.json
+sed 's/"noqtis-version":1/"noqtis-version":2/' t.json > t3.json
+sed 's/"type":"noqtis",/"type":"noqtis","extra":1,/' t.json > t4.json
+ok 0 "remove the token to put another" cryptsetup token remove --token-id 0 v1.img
+nok "a changed version refused on import (validate)" cryptsetup token import $X --token-id 0 --json-file t3.json v1.img
+nok "an unknown field refused on import" cryptsetup token import $X --token-id 0 --json-file t4.json v1.img
+# without the plugin cryptsetup takes it; the plugin then refuses it
+ok 0 "a changed tag in" cryptsetup token import --token-id 0 --json-file t2.json v1.img
+ok 1 "open refuses the changed record" lk "$P" open v1.img nqb --pass-fd 3
+isopen nqb no "not opened"
+ok 0 "remove it" cryptsetup token remove --token-id 0 v1.img
+ok 0 "a changed version in (no plugin)" cryptsetup token import --token-id 0 --json-file t3.json v1.img
+ok 2 "open refuses a token of another version" lk "$P" open v1.img nqb --pass-fd 3
+has err "accepts" "says why"
+ok 0 "remove it" cryptsetup token remove --token-id 0 v1.img
+ok 0 "the original back" cryptsetup token import --token-id 0 --json-file t.json v1.img
+ok 0 "opens again" lk "$P" open v1.img nqb --pass-fd 3
+shut nqb
+
+# remove; the last keyslot is kept
+ok 0 "remove the token and its keyslot" "$nq" luks remove v1.img --token 0
+ok 0 "list" "$nq" luks list v1.img
+has out "no noqtis token" "gone"
+nok "the keyslot is gone too" sh -c "printf '%s' '$P' | cryptsetup open $X --token-only v1.img nqa"
+ok 0 "enroll again (weak, 8 MiB)" lk "$P" enroll v1.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak
+ok 0 "kill the old keyslot" cryptsetup luksKillSlot -q v1.img 0
+ok 2 "the last keyslot is not removed" "$nq" luks remove v1.img --token 0
+has err "last" "says why"
+nok "cryptsetup refuses a record under 1 GiB" sh -c "printf '%s' '$P' | cryptsetup open $X --token-only --token-type noqtis --tries 1 v1.img nqa"
+ok 1 "noqtis without --weak too" lk "$P" open v1.img nqb --pass-fd 3
+ok 0 "noqtis with --weak opens it" lk "$P" open v1.img nqb --pass-fd 3 --weak
+shut nqb
+
+# a key file as the second factor
+mkvol v1.img 16k
+head -c 64 /dev/urandom > kf
+head -c 64 /dev/urandom > kf2
+ok 0 "enroll with a key file" lk "$P" enroll v1.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --key-file kf
+ok 2 "the key file left out" lk "$P" open v1.img nqc --pass-fd 3 --weak
+has err "key file" "asks for it"
+ok 1 "another key file" lk "$P" open v1.img nqc --pass-fd 3 --weak --key-file kf2
+isopen nqc no "not opened"
+nok "cryptsetup alone cannot give a key file" sh -c "printf '%s' '$P' | cryptsetup open $X --token-only --token-type noqtis --tries 1 v1.img nqc"
+ok 0 "both" lk "$P" open v1.img nqc --pass-fd 3 --weak --key-file kf
+isopen nqc yes "opened"
+shut nqc
+
+# a SoftHSM2 token's Ed25519 key as the second factor
+export SOFTHSM2_CONF="$w/softhsm2.conf"
+mkdir -p "$w/hsm"
+echo "directories.tokendir = $w/hsm" > "$SOFTHSM2_CONF"
+mod=
+for m in /usr/lib64/pkcs11/libsofthsm2.so /usr/lib/softhsm/libsofthsm2.so \
+  /usr/lib/*/softhsm/libsofthsm2.so; do
+  [ -f "$m" ] && { mod=$m; break; }
+done
+if [ -n "$mod" ]; then
+  hs=$(softhsm2-util --init-token --free --label nq --pin 1234 --so-pin 5678 |
+    sed -n 's/.*to slot \([0-9]*\).*/\1/p')
+  pkcs11-tool --module "$mod" --login --pin 1234 --keypairgen \
+    --key-type EC:edwards25519 --label lk --id 01 >/dev/null 2>&1
+  ok 0 "enroll with the token" sh -c "'$nq' luks enroll v2.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --token-module '$mod' --token-slot $hs --token-label lk --pin-fd 5 3<<EOF 4<old 5<<EOG
+$P
+EOF
+1234
+EOG"
+  has err "PKCS #11" "the factor named"
+  ok 0 "open with the PIN" sh -c "'$nq' luks open v2.img nqd --pass-fd 3 --weak --pin-fd 5 3<<EOF 5<<EOG
+$P
+EOF
+1234
+EOG"
+  isopen nqd yes "opened with the token"
+  shut nqd
+  ok 1 "a wrong PIN" sh -c "'$nq' luks open v2.img nqd --pass-fd 3 --weak --pin-fd 5 3<<EOF 5<<EOG
+$P
+EOF
+0000
+EOG"
+  isopen nqd no "not opened"
+  ok 1 "the token, a wrong passphrase" sh -c "'$nq' luks open v2.img nqd --pass-fd 3 --weak --pin-fd 5 3<<EOF 5<<EOG
+$Q
+EOF
+1234
+EOG"
+  # the token absent: another token folder, empty
+  mkdir -p "$w/hsm2"
+  echo "directories.tokendir = $w/hsm2" > "$w/softhsm2b.conf"
+  ok 2 "the token absent" sh -c "SOFTHSM2_CONF='$w/softhsm2b.conf' '$nq' luks open v2.img nqd --pass-fd 3 --weak --pin-fd 5 3<<EOF 5<<EOG
+$P
+EOF
+1234
+EOG"
+  has err "not here" "says the token is not here"
+  isopen nqd no "not opened without the token"
+  ok 0 "remove it" "$nq" luks remove v2.img --token 0
+else
+  echo "luks: no libsofthsm2.so, the token checks skipped" >&2
+fi
+
+# recovery: in the token (a header of 256 KiB holds it), and in a file
+# (the default 16 KiB header does not)
+ok 0 "a recovery key" "$nq" recovery keygen -o rk --no-pass
+ok 0 "another" "$nq" recovery keygen -o rk2 --no-pass
+ok 0 "enroll with recovery in the token" lk "$P" enroll v2.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --key-file kf --recovery-pub rk.pub
+has out "with a recovery key" "says so"
+ok 0 "recovery open" "$nq" luks open v2.img nqe --recovery-key rk
+isopen nqe yes "opened by the recovery key alone"
+shut nqe
+ok 1 "another recovery key" "$nq" luks open v2.img nqe --recovery-key rk2
+isopen nqe no "not opened"
+mkvol v3.img 16k
+ok 2 "recovery does not fit a 16 KiB header" lk "$P" enroll v3.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --recovery-pub rk.pub
+has err "recovery-out" "names --recovery-out"
+ok 0 "list" "$nq" luks list v3.img
+has out "no noqtis token" "no token stays"
+ok 0 "dump" cryptsetup luksDump v3.img
+n=$((n + 1))
+if grep -q "^  1: luks2" out; then bad=$((bad + 1)); echo "FAIL the keyslot stayed" >&2; fi
+ok 0 "enroll with the wrapping in a file" lk "$P" enroll v3.img --pass-fd 3 --luks-pass-fd 4 --kdf-mib 8 --weak --recovery-pub rk.pub --recovery-out v3.rec
+ok 2 "recovery without the file" "$nq" luks open v3.img nqf --recovery-key rk
+has err "recovery-in" "names --recovery-in"
+ok 0 "recovery with the file" "$nq" luks open v3.img nqf --recovery-key rk --recovery-in v3.rec
+isopen nqf yes "opened"
+shut nqf
+cp v3.rec v3x.rec
+printf 'x' | dd of=v3x.rec bs=1 seek=200 conv=notrunc 2>/dev/null
+ok 1 "a changed wrapping file" "$nq" luks open v3.img nqf --recovery-key rk --recovery-in v3x.rec
+# the wrapping of another volume: bound to its UUID
+ok 1 "another volume's wrapping" "$nq" luks open v2.img nqf --recovery-key rk --recovery-in v3.rec
+isopen nqf no "not opened"
+
+echo "luks: $n checks, $bad failed"
+[ "$bad" = 0 ]

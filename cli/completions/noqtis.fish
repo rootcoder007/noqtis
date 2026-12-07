@@ -107,6 +107,9 @@ complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s k -l key -r -F -
 complete -c noqtis -n "__fish_seen_subcommand_from recovery" -s f -l force -d 'replace an existing output'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a luks -d "unlock a LUKS2 volume with noqtis"
 complete -c noqtis -n "__fish_seen_subcommand_from luks" -a "enroll open list remove"
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l recovery-out -r -F -d 'file for the recovery wrapping'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -l recovery-in -r -F -d 'file of the recovery wrapping'
+complete -c noqtis -n "__fish_seen_subcommand_from luks" -s f -l force -d 'replace an existing file'
 complete -c noqtis -n "__fish_seen_subcommand_from luks" -l pass-fd -x -d 'read the passphrase from descriptor'
 complete -c noqtis -n "__fish_seen_subcommand_from luks" -l luks-pass-fd -x -d 'read a passphrase of the volume from descriptor'
 complete -c noqtis -n "__fish_seen_subcommand_from luks" -l recovery-key -x -d 'recovery secret key'
