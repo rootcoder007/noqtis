@@ -27,6 +27,8 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <direct.h>
+#include <stddef.h>
+#include <wchar.h>
 #include <fcntl.h>
 #include <io.h>
 #include <sys/stat.h>
@@ -83,9 +85,40 @@ FILE *ncfopen(const char *path, const char *mode) {
 #ifdef _WIN32
   wchar_t *p = wide(path), *m = wide(mode);
   FILE *f = NULL;
-  if (p != NULL && m != NULL)
-    f = _wfopen(p, m);
-  ncerr = f == NULL ? (errno != 0 ? errno : EINVAL) : 0;
+  if (p != NULL && m != NULL &&
+      (strcmp(mode, "rb") == 0 || strcmp(mode, "r+b") == 0)) {
+    /* a file to read (or update) shared for deleting too, as on POSIX:
+     * another noqtis may rename a new file over it meanwhile (a vault
+     * writer while a second one waits on this one) */
+    int rw = mode[1] == '+';
+    HANDLE h = CreateFileW(p, GENERIC_READ | (rw ? GENERIC_WRITE : 0),
+                           FILE_SHARE_READ | FILE_SHARE_WRITE |
+                               FILE_SHARE_DELETE,
+                           NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+      DWORD e = GetLastError();
+      ncerr = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? ENOENT
+              : e == ERROR_ACCESS_DENIED || e == ERROR_SHARING_VIOLATION
+                  ? EACCES
+                  : EIO;
+    } else {
+      int fd = _open_osfhandle((intptr_t)h, (rw ? _O_RDWR : _O_RDONLY) |
+                                                _O_BINARY);
+      if (fd < 0) {
+        CloseHandle(h);
+        ncerr = EIO;
+      } else if ((f = _fdopen(fd, mode)) == NULL) {
+        ncerr = errno != 0 ? errno : EIO;
+        _close(fd);
+      } else {
+        ncerr = 0;
+      }
+    }
+  } else {
+    if (p != NULL && m != NULL)
+      f = _wfopen(p, m);
+    ncerr = f == NULL ? (errno != 0 ? errno : EINVAL) : 0;
+  }
   free(p);
   free(m);
   return f;
@@ -248,20 +281,45 @@ int nclockw(const char *cmd, FILE *f, const char *path) {
   /* a byte far past the end, so readers of the file are not held */
   HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
   OVERLAPPED o;
-  (void)path;
-  memset(&o, 0, sizeof o);
-  o.OffsetHigh = 0x40000000u;
-  if (LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1,
-                 0, &o))
-    return NCOK;
-  ncmsg(cmd, "waiting for another noqtis writing %s", ncesc(path));
-  memset(&o, 0, sizeof o);
-  o.OffsetHigh = 0x40000000u;
-  if (!LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &o)) {
-    ncerr = EIO;
-    return NCUSE;
+  {
+    BY_HANDLE_FILE_INFORMATION a, b;
+    wchar_t *wp;
+    HANDLE n;
+    int same;
+    memset(&o, 0, sizeof o);
+    o.OffsetHigh = 0x40000000u;
+    if (!LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+                    0, 1, 0, &o)) {
+      ncmsg(cmd, "waiting for another noqtis writing %s", ncesc(path));
+      memset(&o, 0, sizeof o);
+      o.OffsetHigh = 0x40000000u;
+      if (!LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &o)) {
+        ncerr = EIO;
+        return NCUSE;
+      }
+    }
+    /* the file locked must still be the one of that name: the writer
+     * waited on may have renamed a new one over it */
+    wp = wide(path);
+    n = wp != NULL ? CreateFileW(wp, 0,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE |
+                                     FILE_SHARE_DELETE,
+                                 NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                                 NULL)
+                   : INVALID_HANDLE_VALUE;
+    free(wp);
+    if (n == INVALID_HANDLE_VALUE) {
+      ncerr = EIO;
+      return NCUSE;
+    }
+    same = GetFileInformationByHandle(h, &a) &&
+           GetFileInformationByHandle(n, &b) &&
+           a.dwVolumeSerialNumber == b.dwVolumeSerialNumber &&
+           a.nFileIndexHigh == b.nFileIndexHigh &&
+           a.nFileIndexLow == b.nFileIndexLow;
+    CloseHandle(n);
+    return same ? NCOK : NCBAD;
   }
-  return NCOK;
 #else
   struct flock l;
   struct stat a, b;
@@ -1260,11 +1318,62 @@ static int mvnew(int d, const char *t, const char *p) {
  * only with force, and never through a link at that name. It is named in
  * the folder it was made in, by descriptor where it has one, so a folder
  * on the way swapped for a link meanwhile does not take it elsewhere. */
+#ifdef _WIN32
+/* FILE_RENAME_INFO with its Flags (FileRenameInfoEx, Windows 10 1709),
+ * laid out as the SDK's: older headers lack the flags */
+typedef struct {
+  DWORD flags;
+  HANDLE root;
+  DWORD len;
+  WCHAR name[1];
+} ncren;
+
+/* t renamed over p with POSIX semantics: also over a file open elsewhere
+ * (shared for deleting), as rename(2) does; where the volume cannot (FAT,
+ * older Windows) 0, and the caller renames the old way */
+static int posixmv(const wchar_t *t, const wchar_t *p) {
+  wchar_t full[32768];
+  DWORD fl = GetFullPathNameW(p, 32768, full, NULL);
+  size_t n, sz;
+  ncren *ri;
+  HANDLE h;
+  int ok = 0;
+  if (fl == 0 || fl >= 32768)
+    return 0;
+  n = wcslen(full) * sizeof(wchar_t);
+  sz = offsetof(ncren, name) + n + sizeof(wchar_t);
+  if ((ri = (ncren *)calloc(1, sz)) == NULL)
+    return 0;
+  ri->flags = 0x1 | 0x2; /* REPLACE_IF_EXISTS | POSIX_SEMANTICS */
+  ri->len = (DWORD)n;
+  memcpy(ri->name, full, n);
+  h = CreateFileW(t, DELETE | SYNCHRONIZE,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (h != INVALID_HANDLE_VALUE) {
+    ok = SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)22, ri,
+                                    (DWORD)sz) != 0;
+    CloseHandle(h);
+  }
+  free(ri);
+  return ok;
+}
+
+int ncmvopen(FILE *f) {
+  DWORD fl = 0;
+  HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
+  /* FILE_SUPPORTS_POSIX_UNLINK_RENAME */
+  return GetVolumeInformationByHandleW(h, NULL, 0, NULL, NULL, &fl, NULL, 0) &&
+         (fl & 0x400u) != 0;
+}
+#endif
+
 static int place(int i) {
 #ifdef _WIN32
   wchar_t *wt = wide(pnd[i]), *wp = wide(pfin[i]);
   int ok = wt != NULL && wp != NULL &&
-           MoveFileExW(wt, wp, pfrc[i] ? MOVEFILE_REPLACE_EXISTING : 0);
+           ((pfrc[i] && posixmv(wt, wp)) ||
+            MoveFileExW(wt, wp, pfrc[i] ? MOVEFILE_REPLACE_EXISTING : 0));
   free(wt);
   free(wp);
   return ok ? NCOK : NCUSE;

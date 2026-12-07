@@ -581,6 +581,11 @@ int ncls(const char *dir, char ***names, size_t *n);
  * another process that holds it: NCOK, NCBAD when path was renamed over
  * meanwhile (open it again), NCUSE (ncerr says why). Closing f lets go. */
 int nclockw(const char *cmd, FILE *f, const char *path);
+#ifdef _WIN32
+/* 1 when the volume of the open file f renames over a file still open
+ * elsewhere (POSIX semantics: NTFS on Windows 10 1709 and later) */
+int ncmvopen(FILE *f);
+#endif
 
 /* ---- commands ---- */
 

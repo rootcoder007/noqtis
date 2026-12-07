@@ -486,10 +486,10 @@ has err "was changed" "and said"
 
 # two writers at once: the second waits for the first. The first holds
 # the lock while it waits for its passphrase on standard input, given
-# once the second says it waits. On POSIX both files are then in the
-# vault (no rename lost the other's); on Windows, where nothing renames
-# over a file open elsewhere, the first fails with nothing changed and
-# the second then writes (noqtis-vault(1))
+# once the second says it waits. Both files are then in the vault: no
+# rename lost the other's, on Windows too (NTFS renames over the file
+# the second holds open, and the second, seeing a new file there, opens
+# that one)
 ok 0 "a vault for two writers" v create lk.nqv --pass-fd 3 $W
 {
   i=0
@@ -516,20 +516,11 @@ wait "$p2"
 e2=$?
 n=$((n + 1))
 [ "$e2" = 0 ] || { bad=$((bad + 1)); echo "FAIL the second writer: exit $e2" >&2; sed 's/^/  /' lk2.err >&2; }
+n=$((n + 1))
+[ "$e1" = 0 ] || { bad=$((bad + 1)); echo "FAIL the first writer: exit $e1" >&2; sed 's/^/  /' lk1.err >&2; }
 ok 0 "the vault after both" v list lk.nqv --pass-fd 3 --weak
+has out "a.txt" "the first writer's file"
 has out "empty" "the second writer's file"
-if [ -z "$win" ]; then
-  n=$((n + 1))
-  [ "$e1" = 0 ] || { bad=$((bad + 1)); echo "FAIL the first writer: exit $e1" >&2; sed 's/^/  /' lk1.err >&2; }
-  has out "a.txt" "the first writer's file"
-else
-  n=$((n + 1))
-  if [ "$e1" = 0 ]; then
-    grep -q "a.txt" out || { bad=$((bad + 1)); echo "FAIL the first writer said done, its file is not there" >&2; }
-  elif grep -q "a.txt" out; then
-    bad=$((bad + 1)); echo "FAIL the first writer failed, its file is there" >&2
-  fi
-fi
 
 # while it waits for the passphrase: no core file, and on Linux no
 # other process of the user reads its memory or environment

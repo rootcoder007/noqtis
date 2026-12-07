@@ -156,8 +156,9 @@ resumes it. The volume opens with the kept passphrase throughout.
 `vault add`, `rekey` and `recover` lock the vault file (`fcntl`, or
 `LockFileEx` on Windows) from reading it until the new file is renamed
 over it: a second writer waits, says so, and then works on what the
-first wrote. On Windows, where nothing renames over a file open
-elsewhere, the first may fail with the vault left as it was.
+first wrote. On Windows the same holds on NTFS, which renames over a
+file still open elsewhere (Windows 10 1709 and later); on FAT or exFAT,
+which cannot, the first may fail with the vault left as it was.
 
 ## Threat model
 

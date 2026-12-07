@@ -201,8 +201,10 @@ locks the vault file
 .Fn LockFileEx
 on Windows) from reading it to the rename: a second one waits, saying
 so, and then works on what the first wrote.
-On Windows, where no file open elsewhere is renamed over, the first may
-instead fail with nothing changed.
+On Windows the same holds on NTFS (Windows 10 1709 and later rename
+over a file still open elsewhere); on a volume that cannot (FAT, exFAT)
+the first writer lets go of the lock before its rename, which then
+fails with nothing changed while the second holds the vault open.
 .Ss Rollback
 The header counts the writes, under its MAC.
 The highest count opened or written of each vault is kept in

@@ -787,10 +787,12 @@ done:
   nqwipe(ik, sizeof ik);
   ncfree(ib, bn, 1);
 #ifdef _WIN32
-  /* the old vault closed before the new one is renamed over it (Windows
-   * renames over no open file): its lock goes with it */
-  if (old != NULL) {
+  /* where the volume renames over a file still open (NTFS), the lock is
+   * held until the new vault is in place, as elsewhere; on one that
+   * cannot (FAT) the old vault is closed first, its lock with it */
+  if (old != NULL && !ncmvopen(old)) {
     fclose(old);
+    old = NULL;
     v->f = NULL;
   }
 #endif
