@@ -108,9 +108,7 @@ uint32_t nqmdchk(const int32_t a[NQMDN], int32_t b);
 
 /* ---- packing ---- */
 
-/* n bits per coefficient, 32 n bytes, little-endian bit order */
-void nqmdbpk(uint8_t *r, const uint32_t v[NQMDN], unsigned n);
-void nqmdbun(uint32_t v[NQMDN], const uint8_t *a, unsigned n);
+/* the bit packings of FIPS 204, little-endian bit order */
 void nqmdt1p(uint8_t *r, const int32_t a[NQMDN]);
 void nqmdt1u(int32_t a[NQMDN], const uint8_t *r);
 void nqmdt0p(uint8_t *r, const int32_t a[NQMDN]);
@@ -125,9 +123,9 @@ void nqmdw1p(const nqmdp *p, uint8_t *r, const int32_t a[NQMDN]);
 
 /* w[i] = sum_j A[i][j] v[j] (NTT domain, Montgomery), A from rho, and the
  * same for a second vector pair when w1 is not NULL; A is sampled one
- * entry at a time, never stored */
+ * entry at a time into the caller's scratch polynomial a, never stored */
 void nqmdmat(const nqmdp *p, const uint8_t rho[32], nqmdpl *w0,
-             const nqmdpl *v0, nqmdpl *w1, const nqmdpl *v1);
+             const nqmdpl *v0, nqmdpl *w1, const nqmdpl *v1, nqmdpl *a);
 
 /* ---- signing cores (mu already computed) ---- */
 
