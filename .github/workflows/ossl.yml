@@ -111,11 +111,13 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNQWERROR=ON \
             -DNQTLS=ON -DNQOSSL=OFF
-          cmake --build build -j4 --target tlcli
+          # the HTTP client, the test proxy and the tool too, so that the GET
+          # and proxy cases run against LibreSSL as well
+          cmake --build build -j4 --target tlcli tlget pxy hget noqtis
       - name: test
         run: |
-          OPENSSL="$RUNNER_TEMP/lssl/bin/openssl" sh tests/tls/srv.sh \
-            build/tlcli | tee srv.log
+          OPENSSL="$RUNNER_TEMP/lssl/bin/openssl" NQPXY=build/pxy NQHGET=build/hget \
+            sh tests/tls/srv.sh build/tlcli build/tlget on build/bin/noqtis | tee srv.log
           grep -q "the peer is LibreSSL $LV" srv.log
           grep -q ", 0 failed," srv.log
 

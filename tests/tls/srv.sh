@@ -258,6 +258,18 @@ getc() {
   pat=$2
   shift 2
   n=$((n + 1))
+  # LibreSSL's s_server -WWW and -www end the reply by closing without a
+  # close_notify; a reply that ends so may have been cut short, and the
+  # library refuses it. With that peer, a case that should succeed must
+  # meet that refusal instead
+  if [ $lib = libressl ]; then
+    case $pat in
+    "ok "*)
+      pat="fail: *without close_notify*"
+      name="$name (no close_notify from LibreSSL: refused)"
+      ;;
+    esac
+  fi
   out=$("$@" 2>&1 | head -1)
   case $out in
   $pat) echo "ok   $name: $out" ;;
@@ -346,13 +358,23 @@ if [ -n "$nq" ] && [ "$tlson" = on ]; then
   serve $c -www -tls1_2 -no_ems && check "get, TLS 1.2 no EMS" "<HTML>*" get --ca $r $u:$port/
   serve $c -www -tls1_2 -no_ems && check "get --ems, TLS 1.2 no EMS" "noqtis get: *extended master secret*" get --ems --ca $r $u:$port/
   serve $c -www -tls1_2 && check "get --no-fallback, TLS 1.2" "noqtis get: *protocol_version*" get --no-fallback --ca $r $u:$port/
-  serve $c -www && check "get -o -i" "HTTP/1.0 200 ok*" get -i -o "$tmp/body" --ca $r $u:$port/
+  if [ $lib = libressl ]; then
+    echo "skip (LibreSSL's -www reply has no status line for -i): get -o -i"
+    skips=$((skips + 1))
+  else
+    serve $c -www && check "get -o -i" "HTTP/1.0 200 ok*" get -i -o "$tmp/body" --ca $r $u:$port/
+  fi
   serve -cert $pki/old.pem -key $pki/ec.key -cert_chain $pki/inter.pem -www && check "get, expired" "noqtis get: *expired*" get --ca $r $u:$port/
   serve $c -www && check "get, system anchors only" "noqtis get: *no valid path*" get $u:$port/
   check "get, http:// without --plain" "noqtis get: *http:// URL, without TLS*" get http://localhost:1/
   check "get, no URL" "noqtis get: give one URL" get
   # through a proxy (tests/tls/pxy.c, NQPXY): CONNECT for https
-  if [ -n "${NQPXY:-}" ]; then
+  if [ -n "${NQPXY:-}" ] && [ $lib = libressl ]; then
+    # the proxy cases read whole replies through the tunnel, which a
+    # LibreSSL server ends without a close_notify
+    echo "skip (LibreSSL's s_server ends replies without close_notify): the https_proxy cases"
+    skips=$((skips + 1))
+  elif [ -n "${NQPXY:-}" ]; then
     pb="noqtis get:"
     # getk: getc, then the server stopped
     getk() {
