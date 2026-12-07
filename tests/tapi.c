@@ -115,7 +115,9 @@ static void snames1(void) {
 /* The argument errors of one algorithm (cheap: nothing is signed). */
 static void serr(nqsalg a, size_t i) {
   const size_t p = ssz[i][0], s = ssz[i][1], g = ssz[i][2];
-  uint8_t seed[96], rnd[64], ctx[256];
+  /* the longest seed (the max composite's 96 + 32 + 57 bytes) and the
+   * byte past it the length checks pass: nqskgd reads what it is told */
+  uint8_t seed[96 + 32 + 57 + 1], rnd[64], ctx[256];
   const uint8_t m[3] = {1, 2, 3};
   size_t out = 7;
   fill(seed, sizeof seed, 1);

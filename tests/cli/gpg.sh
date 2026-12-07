@@ -12,6 +12,9 @@
 # does not is refused. POSIX sh only.
 #   tests/cli/gpg.sh <noqtis>
 set -u
+# the clock is the test's own: a builder's SOURCE_DATE_EPOCH (Nix,
+# melange) would put "now" before the keys were made
+unset SOURCE_DATE_EPOCH
 nq=$1
 case $nq in /*) ;; *) nq=$(pwd)/$nq ;; esac
 # the OpenPGP samples: RFC 9980 appendix A.4, and a key past its expiry
@@ -133,15 +136,15 @@ ok 0 "clearsign with a alone" "$nq" gpg -u "$fa" --clearsign -o one.in \
 ok 1 "one cleartext signature of two" "$nq" gpgv --keyring ./ring.asc one.in
 
 # one signature broken: a's good one, and b's over other text
-printf 'Origin: other\n' > Other
-ok 0 "b signs another file" "$nq" gpg -u "$fb" -ab -o other.asc Other
+printf 'Origin: other\n' > Release2
+ok 0 "b signs another file" "$nq" gpg -u "$fb" -ab -o other.asc Release2
 cat one.asc other.asc > badone.asc
 ok 1 "one signature bad" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
   badone.asc Release
 has out "^\[GNUPG:\] BADSIG [0-9a-f]\{16\} Repo B" "BADSIG"
 hasnt out "GOODSIG" "no GOODSIG beside a bad one"
 ok 0 "b clearsigns the other" "$nq" gpg -u "$fb" --clearsign -o other.in \
-  Other
+  Release2
 {
   cat one.in
   sed -n '/^-----BEGIN PGP SIGNATURE-----/,/^-----END PGP SIGNATURE-----/p' \

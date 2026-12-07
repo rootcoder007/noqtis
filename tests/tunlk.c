@@ -358,7 +358,7 @@ static int copy(const char *a, const char *b) {
 #endif
 
 static void p11(void) {
-  char tok[1024];
+  char tok[1024], mod[1100];
   nqp11 *p = NULL;
   nqp11k kk, ke, ko;
   nqukf f, g, h;
@@ -369,7 +369,18 @@ static void p11(void) {
   snprintf(tok, sizeof tok, "%s/tunlk.%ld.tok", d, (long)time(NULL));
   remove(tok);
   env("NQTOKFILE", tok);
-  NQTEQI(nqp11open(NQTOKPATH, &p), NQOK);
+  /* the module the records name: a copy in the temporary folder, owned
+   * by whoever runs the test and writable by no one else, as the loader
+   * wants (as root, a build tree another user owns is refused, rightly) */
+  snprintf(mod, sizeof mod, "%s.mod.so", tok);
+#ifndef _WIN32
+  remove(mod);
+  NQTCHK(copy(NQTOKPATH, mod));
+  NQTEQI(chmod(mod, 0700), 0);
+#else
+  snprintf(mod, sizeof mod, "%s", NQTOKPATH);
+#endif
+  NQTEQI(nqp11open(mod, &p), NQOK);
   if (p == NULL) return;
   NQTEQI(nqp11login(p, 0, "1234", 4), NQOK);
   NQTEQI(nqp11gen(p, 1, NQMLKEM768, "unlock-kem", &kk), NQOK);
@@ -378,7 +389,7 @@ static void p11(void) {
   /* an ML-KEM key: enrol, then the record opens with it alone */
   memset(&f, 0, sizeof f);
   NQTEQI(nqukp11(p, &kk, NULL, &f), NQEARG); /* no module named */
-  NQTEQI(nqukp11(p, &kk, NQTOKPATH, &f), NQOK);
+  NQTEQI(nqukp11(p, &kk, mod, &f), NQOK);
   NQTCHK(f.kind == NQUKP11 && f.has && f.publen > 1088);
   NQTEQI(nqukseal(pw, sizeof pw - 1, M, 1, 1, &f, 1, key, 32, rec,
                   sizeof rec, &n),
@@ -398,7 +409,7 @@ static void p11(void) {
    * would not open again; a token that signs as RFC 8032 does (SoftHSM2,
    * tests/cli/luks.sh) is taken */
   memset(&f, 0, sizeof f);
-  NQTEQI(nqukp11(p, &ke, NQTOKPATH, &f), NQENOSUP);
+  NQTEQI(nqukp11(p, &ke, mod, &f), NQENOSUP);
   NQTCHK(!f.has && f.publen == 0);
   nqp11close(p);
   /* the whole way from the record: the module named there, the token
@@ -443,6 +454,9 @@ static void p11(void) {
   g.pub[0] = 9;
   NQTEQI(nqukp11at("1234", 4, &g), NQEDEC);
   remove(tok);
+#ifndef _WIN32
+  remove(mod);
+#endif
 }
 #endif
 

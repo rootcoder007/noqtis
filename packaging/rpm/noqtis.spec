@@ -52,6 +52,7 @@ export NQSLSUB=8 NQFAST=1
 %{_libdir}/libnqd.so.0{,.*}
 %{_bindir}/noqtis
 %{_mandir}/man1/*
+%{_mandir}/man7/*
 %{_datadir}/bash-completion/completions/noqtis
 %dir %{_datadir}/zsh
 %dir %{_datadir}/zsh/site-functions

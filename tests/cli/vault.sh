@@ -48,9 +48,14 @@ has() {
   n=$((n + 1))
   grep -q -- "$2" "$1" || { bad=$((bad + 1)); echo "FAIL $3: no \"$2\" in $1" >&2; sed 's/^/  /' "$1" >&2; }
 }
+# same <a> <b> <what>: cmp, or (no diffutils) their CRCs
 same() {
   n=$((n + 1))
-  cmp -s "$1" "$2" || { bad=$((bad + 1)); echo "FAIL $3: files differ" >&2; }
+  if command -v cmp >/dev/null 2>&1; then
+    cmp -s "$1" "$2"
+  else
+    [ -f "$1" ] && [ -f "$2" ] && [ "$(cksum < "$1")" = "$(cksum < "$2")" ]
+  fi || { bad=$((bad + 1)); echo "FAIL $3: files differ" >&2; }
 }
 no() {
   n=$((n + 1))
@@ -64,11 +69,14 @@ empty() {
 }
 # flip <file> <offset>
 flip() {
-  v=$(od -An -tu1 -j "$2" -N1 "$1" | tr -d ' ')
-  v=$(((v + 1) % 256))
+  # awk reads the number (OpenBSD's od pads it with zeros, octal to ksh;
+  # macOS's writes a second, empty line), as in prof.sh
+  v=$(od -An -tu1 -j "$2" -N1 "$1" | awk 'NF { print ($1 + 1) % 256; exit }')
   printf "\\$(printf %o "$v")" | dd of="$1" bs=1 seek="$2" conv=notrunc 2>/dev/null
 }
 size() { wc -c < "$1" | tr -d ' '; }
+# hc <n> <file>: its first n bytes (OpenBSD's head has no -c)
+hc() { dd if="$2" bs="$1" count=1 2>/dev/null; }
 # a passphrase on descriptor 3
 P='correct horse battery staple vault'
 Q='another five words for rekey'
@@ -179,15 +187,15 @@ for off in 0 4 5 22 30 60 90 120 200 $((sz / 2)) $((sz - 40)) $((sz - 1)); do
   fi
 done
 cp v.nqv t.nqv
-head -c $((sz - 1)) v.nqv > t.nqv
+hc $((sz - 1)) v.nqv > t.nqv
 rm -rf ot; mkdir ot
 ok 1 "cut by a byte" v extract t.nqv --pass-fd 3 --weak -C ot
-head -c $((sz - 70000)) v.nqv > t.nqv
+hc $((sz - 70000)) v.nqv > t.nqv
 ok 1 "cut by a chunk" v extract t.nqv --pass-fd 3 --weak -C ot
 cp v.nqv t.nqv
 printf 'x' >> t.nqv
 ok 1 "a byte after the end" v extract t.nqv --pass-fd 3 --weak -C ot
-ok 1 "the header only" sh -c "head -c 60 v.nqv > h.nqv && '$nq' vault list h.nqv --pass-fd 3 --weak 3<<EOF
+ok 1 "the header only" sh -c "dd if=v.nqv bs=60 count=1 2>/dev/null > h.nqv && '$nq' vault list h.nqv --pass-fd 3 --weak 3<<EOF
 $P
 EOF"
 ok 1 "not a vault" sh -c "echo hello > nv && '$nq' vault list nv --pass-fd 3 --weak 3<<EOF
@@ -202,7 +210,7 @@ ok 0 "add two" v add sw.nqv --pass-fd 3 --weak s/1 s/2
 sz=$(size sw.nqv)
 a=$((sz - 232))
 b=$((sz - 116))
-head -c "$a" sw.nqv > sw2.nqv
+hc "$a" sw.nqv > sw2.nqv
 tail -c 116 sw.nqv >> sw2.nqv
 dd if=sw.nqv bs=1 skip="$a" count=116 2>/dev/null >> sw2.nqv
 n=$((n + 1))
@@ -214,7 +222,7 @@ ok 1 "two bodies swapped" v extract sw2.nqv --pass-fd 3 --weak -C ot
 # a key file as a second factor
 dd if=/dev/urandom of=kf bs=64 count=1 2>/dev/null
 dd if=/dev/urandom of=kf2 bs=64 count=1 2>/dev/null
-head -c 16 kf > kfs
+hc 16 kf > kfs
 ok 2 "a short key file refused" v create k.nqv --pass-fd 3 $W --key-file kfs
 ok 0 "create with a key file" v create k.nqv --pass-fd 3 $W --key-file kf
 has err "key file" "the factor is named"
@@ -273,7 +281,12 @@ ok 1 "the new passphrase, the old key file" vq list k.nqv --pass-fd 3 --weak --k
 ok 0 "the new ones" vq list k.nqv --pass-fd 3 --weak --key-file kf2
 ok 2 "rekey without --new-pass-fd" v rekey k.nqv --pass-fd 3 --weak
 
-# a PKCS #11 token key as the factor
+# a PKCS #11 token key as the factor; the module the record names is a
+# copy here, writable by no one else, as the loader wants (as root, a
+# build tree another user owns is refused, rightly)
+if [ -n "$tok" ]; then
+  cp "$tok" "$w/tok.so" && chmod 700 "$w/tok.so" && tok=$w/tok.so
+fi
 if [ -n "$tok" ]; then
   export NQTOKFILE="$w/tok.keys"
   ok 0 "a token key" sh -c "echo 1234 | '$nq' token keygen -m '$tok' --pin-fd 0 -a ML-KEM-768 -n vaultkey"
