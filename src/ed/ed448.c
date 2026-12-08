@@ -39,7 +39,7 @@ static void p0(pt *p) {
 
 /* r = p + q (r may be p or q) */
 static void padd(pt *r, const pt *p, const pt *q) {
-  fe a, b, c, d, e, f, g, h;
+  fe a, b, c, d, e, f; /* g lives in d, h in a (kernel stack frames) */
   mul(a, p->x, q->x);
   mul(b, p->y, q->y);
   mul(c, p->t, q->t);
@@ -51,12 +51,12 @@ static void padd(pt *r, const pt *p, const pt *q) {
   sub(e, e, a);
   sub(e, e, b);
   add(f, d, c); /* D - d T1 T2 */
-  sub(g, d, c);
-  sub(h, b, a);
+  sub(d, d, c); /* g */
+  sub(a, b, a); /* h */
   mul(r->x, e, f);
-  mul(r->y, g, h);
-  mul(r->t, e, h);
-  mul(r->z, f, g);
+  mul(r->y, d, a);
+  mul(r->t, e, a);
+  mul(r->z, f, d);
 }
 
 static void pcmov(pt *r, const pt *q, uint32_t bit) {
