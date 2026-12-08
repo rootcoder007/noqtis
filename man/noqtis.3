@@ -391,6 +391,29 @@ that use the DLL define
 (the CMake package and
 .Pa noqtis.pc
 do it).
+.Pp
+On x86-64 the AVX2 code (ML-KEM and ML-DSA transforms, four SHAKE
+sponges at once, FrodoKEM's products, eight SHA-256 compressions at
+once, the masking gadgets) and the SHA-extension code for SHA-256 are
+compiled into every build and chosen at run time, when the processor
+and the operating system support them; the rest of the library stays
+baseline x86-64.
+On arm64 SHA-256 uses the ARMv8 SHA-256 instructions where present.
+A freestanding or kernel build
+.Pq Dv NQFREE , NQKERN ,
+a MemorySanitizer build and a build with
+.Fl DNQNOVEC
+in the compiler flags have the portable C alone.
+Every vector path gives the same bytes as the portable C, which the
+tests and a differential fuzz target check.
+.Sh ENVIRONMENT
+.Bl -tag -width NOQTIS_NOSIMD
+.It Ev NOQTIS_NOSIMD
+Any value but empty or
+.Ql 0
+forces the portable C everywhere; it is read once, at the first call
+that asks which vector units may run.
+.El
 .Sh FILES
 .Bl -tag -width Ds -compact
 .It Pa include/noqtis.h

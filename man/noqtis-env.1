@@ -137,7 +137,21 @@ as a copy of another machine's
 .Pa /etc
 and
 .Pa /var/lib ;
-no program is run then
+no program is run then.
+Every path is resolved inside
+.Ar dir ,
+as in a chroot: a symbolic link or
+.Pa ..
+never leads out of it (on Linux 5.6 and later through
+.Xr openat2 2 ;
+elsewhere, or where that call is refused, a link on the way is not
+followed at all).
+Only a regular file is read: a FIFO or a device in place of one is
+passed over, never waited on.
+Without
+.Fl -root
+the system's own files are read as named, with the same regular-file
+check.
 .El
 .Pp
 With a folder,

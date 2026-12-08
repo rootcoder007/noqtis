@@ -81,8 +81,10 @@ would run after the lists were taken).
 A source whose
 .Li Signed-By
 keyring holds no key of noqtis (the archive of the distribution, signed
-with RSA or Ed25519) is handed with the same arguments to
-.Pa /usr/bin/gpgv ,
+with RSA or Ed25519) is handed with the same arguments to the system's gpgv
+.Pf ( Pa /usr/bin/gpgv-sq ,
+else
+.Pa /usr/bin/gpgv ) ,
 so it is checked as before; that is why the hook asks for the
 .Sy gpgv
 package, which the apt of Debian 13 no longer depends on (it depends on
@@ -95,6 +97,19 @@ group or by others (a noqtis installed into a home folder, as
 does by default, or into
 .Pa /tmp ) :
 install it where only root writes first.
+The folders of
+.Fl -link
+and
+.Fl -conf
+are checked the same way: run as root,
+.Pa /
+and every folder on the way must be owned by root and writable by no
+group or others, or nothing is made.
+They are opened one at a time from
+.Pa /
+without following a link, and the link is made under a temporary name
+in the folder held and renamed over its name, so the name never points
+elsewhere half way.
 .Fl -link
 must be an absolute path without quotes, backslashes or control
 characters, as it goes between quotes into the configuration file, and

@@ -45,6 +45,13 @@ descriptor
 or the variable named by
 .Fl -pass-env ,
 never from the command line.
+The folder must belong to the user and be open to no group or others
+(mode 0700, as
+.Cm init
+makes it); a folder that is not, or a symbolic link, is refused and
+nothing is written in it.
+Every file in it is reached from the folder by descriptor, without
+following a link, and written through a new temporary name.
 .Bl -tag -width publish
 .It Cm relay
 Runs the relay until stopped: a store-and-forward server that keeps

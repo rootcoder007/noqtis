@@ -162,6 +162,12 @@ by the last component of the path given and what is under it
 names one file); a name already there is refused unless
 .Fl -force
 replaces it.
+Under a folder added no symbolic link is followed: each folder and file
+is reached from the folder given by descriptor, and a file must be a
+regular file.
+When the vault is written each file is opened the same way again, and
+the write is refused if it is no longer the same file (device and
+inode; volume and file index on Windows).
 .Cm list
 prints each file's size, modification time (UTC) and name.
 .Cm extract
@@ -193,6 +199,23 @@ a copy of the old header can still open later copies.
 .Pp
 Every change writes a new file beside the vault and renames it over the
 old one, owner-only: an interrupted command leaves the vault as it was.
+A vault named through a symbolic link is refused.
+The new file is synced to the disk before the rename
+.Pf ( Xr fsync 2 ;
+.Dv F_FULLFSYNC
+on macOS,
+.Fn FlushFileBuffers
+on Windows) and its folder after, so that after a power cut the name
+holds the old vault or the new one.
+.Cm extract
+syncs each file it writes over an existing one before the rename, and
+the folders of new files once at the end (on Linux one
+.Xr syncfs 2
+per file system).
+This has a cost: on btrfs,
+.Cm extract Fl -force
+over 2000 small files took 19 s instead of 5.2 s, while an extract of
+2000 new files took 2.6 s instead of 2.4 s.
 Nothing is decrypted to a temporary file.
 A command that writes
 .Pq Cm add , rekey , recover

@@ -47,6 +47,13 @@ to one core
 .Pq Xr taskset 1
 and keep the machine idle for numbers that can be compared.
 docs/perf.md compares noqtis with other libraries.
+.Pp
+The library picks its vector code when it first runs: on x86-64 the
+AVX2 paths when the processor and the operating system support them,
+and the SHA extensions for SHA-256; on arm64 the ARMv8 SHA-256
+instructions.
+.Ev NOQTIS_NOSIMD Ns =1
+times the portable C instead; the results are the same either way.
 .Bl -tag -width Ds
 .It Fl -seconds Ar n
 How long each operation runs (default 1; a decimal number above 0, up
@@ -56,6 +63,14 @@ Print one line of JSON: version, seconds, message (bytes signed),
 hashed (bytes per hash call) and results, each with alg, op,
 ops_per_s, ns_per_op, cycles_per_op (x86-64 only) and, for a hash,
 mb_per_s.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width NOQTIS_NOSIMD
+.It Ev NOQTIS_NOSIMD
+any value but empty or
+.Ql 0
+turns every vector path off; see
+.Xr noqtis 1 .
 .El
 .Sh EXIT STATUS
 0 when every operation ran, 2 on a usage error or when one failed (the

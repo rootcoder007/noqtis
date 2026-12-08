@@ -640,6 +640,15 @@ for 2 and
 for 3.
 Unset, or any other value: messages are lines of text,
 .Ql noqtis <command>: <message> .
+.It Ev NOQTIS_NOSIMD
+Any value but empty or
+.Ql 0
+makes the library use its portable C everywhere, in place of the
+vector code it would choose at run time (AVX2 and the SHA extensions on
+x86-64, the SHA-256 instructions on arm64).
+Every result is the same either way; only the speed changes.
+It is read once, when the library first asks which vector units it
+may use.
 .It Ev NOQTIS_PROGRESS
 .Cm seal ,
 .Cm check
