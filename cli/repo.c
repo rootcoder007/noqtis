@@ -7,6 +7,9 @@
  * signs packages through rpmsign and a repository's repomd.xml.
  */
 #ifndef _WIN32
+#if defined(__linux__)
+#define _GNU_SOURCE /* O_PATH, for hookdir */
+#endif
 #define _POSIX_C_SOURCE 200809L /* symlinkat, mkdtemp, setenv */
 #define _XOPEN_SOURCE 700 /* realpath */
 /* NetBSD hides POSIX 2008 calls (symlink) under that alone */
@@ -241,6 +244,16 @@ static int asroot(uid_t *ru) {
   return geteuid() == 0;
 }
 
+/* how hookdir opens each folder on the way: to walk from, not to read.
+ * O_PATH where there is one, as a sandbox may let a folder deep down be
+ * written while / itself cannot be read (Homebrew's Landlock sandbox on
+ * Linux grants reading beneath each folder in /, not / itself) */
+#ifdef O_PATH
+#define HKOPEN (O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+#else
+#define HKOPEN (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+#endif
+
 /* The folder of the absolute path, its links resolved (realpath) and
  * then opened from / one component at a time with O_NOFOLLOW, so what
  * was looked at is what is held; with mk the last folder is made when it
@@ -277,7 +290,7 @@ static int hookdir(const char *path, int mk, int root, uid_t ru, char *bn,
     if (strcmp(r, "/") != 0) strcat(r, "/");
     strcat(r, p + 1);
   }
-  fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  fd = open("/", HKOPEN);
   s = r;
   for (;;) {
     struct stat st;
@@ -293,10 +306,16 @@ static int hookdir(const char *path, int mk, int root, uid_t ru, char *bn,
     while (*s == '/') s++;
     if (*s == '\0') return fd;
     if ((e = strchr(s, '/')) != NULL) *e = '\0';
-    nfd = openat(fd, s, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    nfd = openat(fd, s, HKOPEN);
     if (nfd < 0 && errno == ENOENT && mk && e == NULL &&
         mkdirat(fd, s, 0755) == 0)
-      nfd = openat(fd, s, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+      nfd = openat(fd, s, HKOPEN);
+    if (nfd < 0) {
+      int er = errno;
+      close(fd);
+      errno = er;
+      return -1;
+    }
     close(fd);
     fd = nfd;
     s = e != NULL ? e + 1 : s + strlen(s);
@@ -338,7 +357,10 @@ static int hook(int on, const char *link, const char *conf) {
     int rc = NCOK;
     if ((d = hookdir(link, 0, root, ru, bn, sizeof bn)) < 0 && errno == EPERM)
       return hookno(link, conf);
-    if (d >= 0 && fstatat(d, bn, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+    if (d < 0 && errno != ENOENT) {
+      ncmsg("apt", "cannot remove %s: %s", ncesc(link), strerror(errno));
+      rc = NCUSE;
+    } else if (d >= 0 && fstatat(d, bn, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
         !S_ISLNK(st.st_mode)) {
       ncmsg("apt", "%s is not a link: left alone", ncesc(link));
       rc = NCUSE;
@@ -350,7 +372,8 @@ static int hook(int on, const char *link, const char *conf) {
       close(d);
     if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn)) < 0 && errno == EPERM)
       return hookno(link, conf);
-    if (d >= 0 && unlinkat(d, bn, 0) != 0 && errno != ENOENT) {
+    if ((d < 0 && errno != ENOENT) ||
+        (d >= 0 && unlinkat(d, bn, 0) != 0 && errno != ENOENT)) {
       ncmsg("apt", "cannot remove %s: %s", conf, strerror(errno));
       rc = NCUSE;
     }
@@ -382,7 +405,7 @@ static int hook(int on, const char *link, const char *conf) {
    * made */
   if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn)) < 0) {
     if (errno == EPERM) return hookno(link, conf);
-    ncwfail("apt", conf, 1);
+    ncmsg("apt", "cannot write %s: %s", ncesc(conf), strerror(errno));
     return NCUSE;
   }
   close(d);
