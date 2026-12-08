@@ -275,7 +275,7 @@ static void files(void) {
     snprintf(o, sizeof o, "%s", at("out/data"));
     snprintf(v, sizeof v, "%s", at("vic"));
     NQTEQI(rename(o, v), 0);
-    NQTEQI(symlink(v, o), 0);
+    NQTEQI(symlink("../vic", o), 0); /* relative: WASI refuses absolute */
     NQTEQI(nqdunpack(at("s1.nqb"), at("out"), 1, why, sizeof why), NQOK);
     NQTCHK(qdread(at("vic/b.csv"), 1 << 20, &b, &bn2) == NQOK);
     if (b != NULL)
