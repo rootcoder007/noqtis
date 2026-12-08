@@ -131,8 +131,15 @@ of
 .Fn nqpgpsign
 and
 .Fn nqpgpenc
-is the time written into the signature or the message; whether a key
-given to them has expired is judged by the system clock, whatever
+is the time written into the signature or the message, in seconds since
+1970; 0 is now
+.Ev ( SOURCE_DATE_EPOCH
+when it is set).
+A time before the signing key was made is refused with
+.Dv NQEARG ,
+as no signature of that time verifies.
+Whether a key given to them has expired is judged by the system clock,
+whatever
 .Fa at
 is.
 .Fn nqpgpvrfy
@@ -252,7 +259,13 @@ for a bad argument and for a key that cannot do what is asked (for
 .Fn nqpgpstrip ,
 one that is not secret; for
 .Fn nqpgpjoin ,
-a secret part of another certificate);
+a secret part of another certificate; for
+.Fn nqpgpsign
+and
+.Fn nqpgpenc ,
+an
+.Fa at
+before the signing key was made);
 .Dv NQEDEC
 for what is not OpenPGP;
 .Dv NQENOSUP

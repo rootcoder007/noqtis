@@ -11,6 +11,7 @@
  * opened by each and by none; armor there and back; a key under a
  * passphrase; the refusals. */
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "noqtis.h"
@@ -491,6 +492,27 @@ static void targs(void) {
   NQTEQI(nqpgpsign(NULL, 0, NULL, 0, (const uint8_t *)"a", 1, NQPGPINLINE, T0,
                    big, sizeof big, &n),
          NQEARG);
+  /* at 0 is now, not 1970: before the key was made, which never
+   * verified; a time before the key is refused */
+  {
+    int64_t t = 0;
+    /* a builder's SOURCE_DATE_EPOCH (Nix: 1980) is "now" too */
+    if (getenv("SOURCE_DATE_EPOCH") == NULL) {
+      NQTEQI(nqpgpsign(sec, sn, NULL, 0, (const uint8_t *)"a", 1,
+                       NQPGPDETACHED, 0, big, sizeof big, &n),
+             NQOK);
+      NQTEQI(nqpgpvrfy(pub, pn, big, n, (const uint8_t *)"a", 1, NULL, 0,
+                       &on, &t),
+             NQOK);
+      NQTCHK(t >= T0);
+    }
+    NQTEQI(nqpgpsign(sec, sn, NULL, 0, (const uint8_t *)"a", 1,
+                     NQPGPDETACHED, T0 - 1, big, sizeof big, &n),
+           NQEARG);
+    NQTEQI(nqpgpenc(certs, cl, 1, NULL, 0, sec, sn, NULL, 0,
+                    (const uint8_t *)"a", 1, T0 - 1, big, sizeof big, &n),
+           NQEARG);
+  }
   NQTEQI(nqpgpenc(certs, cl, 1, NULL, 0, NULL, 0, NULL, 0, (const uint8_t *)
                   "a", 1, T0, big, sizeof big, &n),
          NQOK);

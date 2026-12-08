@@ -1359,8 +1359,10 @@ NQAPI int nqsmdec(nqkalg alg, const uint8_t *sk, size_t sklen,
  * of the three under the certificate cert: msg is what a detached
  * signature signs (NULL otherwise); the data comes back in out, and
  * *at gets the signature's time. The at of nqpgpsign and nqpgpenc is
- * the time written into the signature or message; whether a key given
- * to them has expired is judged by the system clock. nqpgpvrfy and
+ * the time written into the signature or message, 0 for now
+ * (SOURCE_DATE_EPOCH when set), never before the signing key was made
+ * (NQEARG: such a signature would not verify); whether a key given to
+ * them has expired is judged by the system clock. nqpgpvrfy and
  * nqpgpdec judge the signer's key at the time its signature states.
  *
  * nqpgpenc encrypts msg to the encryption subkeys of nc certificates

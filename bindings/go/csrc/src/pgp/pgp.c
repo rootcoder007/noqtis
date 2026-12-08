@@ -701,6 +701,10 @@ static void subpkt(nqdw *w, int type, const uint8_t *d, size_t n) {
   nqdwraw(w, d, n);
 }
 
+/* the time a signature or a message is given: at, or for 0 now
+ * (SOURCE_DATE_EPOCH when set, as for every time written) */
+static int64_t when(int64_t at) { return at == 0 ? nqcnow() : at; }
+
 /* a Signature packet of the type by the key k with the secret material
  * sec, at the time at, over the pieces x, with the salt (32 bytes,
  * SHA2-512) and the extra hashed subpackets ex; appended to out */
@@ -713,6 +717,8 @@ static int mksig(nqdw *out, int type, const pkey *k, const uint8_t *sec,
   int rc;
   if (sn == 0) return NQENOSUP;
   if (at < 0 || at > 0xffffffffll) return NQEARG;
+  /* a signature older than its key never verifies (vrfy1) */
+  if (at < (int64_t)k->created) return NQEARG;
   nqdwini(&h);
   nqdwini(&b);
   /* the fields that are hashed: version, type, algorithms, the hashed
@@ -1723,6 +1729,7 @@ int nqpgpsign(const uint8_t *key, size_t kn, const uint8_t *pw, size_t pwlen,
       mode < NQPGPINLINE || mode > NQPGPCLEAR)
     return NQEARG;
   if (kn > PGPMAX || n > PGPMAX) return NQELIM;
+  at = when(at);
   rc = certread(key, kn, nqcreal(), &c);
   if (rc != NQOK) return rc;
   nqdwini(&w);
@@ -2354,6 +2361,7 @@ int nqpgpenc(const uint8_t *const *certs, const size_t *certlens, size_t nc,
   size_t i;
   int rc;
   if (outlen != NULL) *outlen = 0;
+  at = when(at);
   if (outlen == NULL || (msg == NULL && n != 0) ||
       (out == NULL && cap != 0) || (nc != 0 && (certs == NULL ||
                                                certlens == NULL)) ||
