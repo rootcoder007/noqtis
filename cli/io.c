@@ -598,6 +598,25 @@ int ncrdx(const char *path, int sec, size_t max, uint8_t **buf,
   f = std ? stdin : ncfopen(path, "rb");
   if (f == NULL)
     return NQEIO;
+  {
+    /* a regular file already larger than max is refused before a byte
+     * of it is read, not after max bytes are held */
+#ifdef _WIN32
+    struct _stat64 st;
+    int k = _fstat64(_fileno(f), &st);
+#else
+    struct stat st;
+    int k = fstat(fileno(f), &st);
+#endif
+    if (k == 0 && (st.st_mode & S_IFMT) == S_IFREG && st.st_size > 0 &&
+        (unsigned long long)st.st_size > (unsigned long long)max) {
+      if (!std)
+        fclose(f);
+      ncerr = LIMIT;
+      nclim = max;
+      return NQELIM;
+    }
+  }
   /* no stdio buffer holds a copy of a secret */
   if (sec && !std)
     setvbuf(f, NULL, _IONBF, 0);

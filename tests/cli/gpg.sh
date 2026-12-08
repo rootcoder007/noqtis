@@ -529,6 +529,21 @@ awk 'x == 0 && $0 == "" { $0 = " \t"; x = 1 } { print }' InRelease > ws.in
 ok 0 "a cleartext signature, its headers ended by white space" "$nq" \
   gpgv --keyring ./ring.asc ws.in
 
+# a file already larger than 1 GiB is refused before it is read (1 GiB
+# of it was read first, 2 GiB of memory)
+if truncate -s 1025M huge 2>/dev/null; then
+  ok 2 "clearsign 1025 MiB, unread" "$nq" gpg -u "$fa" --clearsign \
+    -o huge.in huge
+  has err "larger than 1 GiB, the limit for cleartext signatures" \
+    "the reason, before reading"
+  if [ -x /usr/bin/time ]; then
+    ok 2 "sign 1025 MiB, its memory" /usr/bin/time -f %M -o rss.h "$nq" \
+      gpg -u "$fa" --sign -o huge.gpg huge
+    ok 0 "sign 1025 MiB, little memory" test "$(tail -n 1 rss.h)" -lt 204800
+  fi
+  rm -f huge
+fi
+
 # run as gpg and gpgv by name; rpm's command line
 ln -s "$nq" bin/gpg
 ln -s "$nq" bin/gpgv
