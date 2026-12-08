@@ -538,221 +538,39 @@ static int parentat(const char *dir, const char *rel, int *pfd,
   return NQOK;
 }
 #else
-/* ---- Windows: the same, handle by handle ----
- *
- * Each folder on the way to rel is opened relative to the one above it
- * (NtCreateFile with a root folder, as openat), with
- * FILE_OPEN_REPARSE_POINT, and refused when it is a reparse point (a
- * link or a junction): what is looked at is the handle then used, so
- * nothing can be swapped in between, as with GetFileAttributesW on a
- * path before. A temporary file is renamed by its handle, relative to
- * its folder's (FileRenameInfoEx). NtCreateFile is taken from ntdll at
- * run time: no import library is needed for it. */
-#ifndef FILE_OPEN
-#define FILE_OPEN 0x1
-#endif
-#ifndef FILE_CREATE
-#define FILE_CREATE 0x2
-#endif
-#ifndef FILE_DIRECTORY_FILE
-#define FILE_DIRECTORY_FILE 0x1
-#endif
-#ifndef FILE_NON_DIRECTORY_FILE
-#define FILE_NON_DIRECTORY_FILE 0x40
-#endif
-#ifndef FILE_SYNCHRONOUS_IO_NONALERT
-#define FILE_SYNCHRONOUS_IO_NONALERT 0x20
-#endif
-#ifndef FILE_OPEN_REPARSE_POINT
-#define FILE_OPEN_REPARSE_POINT 0x200000
-#endif
-#ifndef OBJ_CASE_INSENSITIVE
-#define OBJ_CASE_INSENSITIVE 0x40
-#endif
-
-typedef struct {
-  USHORT len, max;
-  PWSTR buf;
-} wus; /* UNICODE_STRING */
-typedef struct {
-  ULONG len;
-  HANDLE root;
-  wus *name;
-  ULONG attr;
-  PVOID sd, qos;
-} woa; /* OBJECT_ATTRIBUTES */
-typedef struct {
-  union {
-    LONG st;
-    PVOID p;
-  } u;
-  ULONG_PTR info;
-} wio; /* IO_STATUS_BLOCK */
-typedef LONG(NTAPI *wcf)(PHANDLE, ACCESS_MASK, woa *, wio *, PLARGE_INTEGER,
-                         ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
-/* FILE_RENAME_INFO with its Flags (FileRenameInfoEx), as the SDK lays
- * it out: older headers lack the flags */
-typedef struct {
-  DWORD flags;
-  HANDLE root;
-  DWORD len;
-  WCHAR name[1];
-} wren_t;
-
-/* the name nm opened under the folder root, never through a reparse
- * point at nm itself; INVALID_HANDLE_VALUE on failure */
-static HANDLE wat(HANDLE root, const wchar_t *nm, ACCESS_MASK acc,
-                  ULONG disp, ULONG opt) {
-  static wcf cf;
-  static int got;
-  wus us;
-  woa oa;
-  wio io;
-  HANDLE h = INVALID_HANDLE_VALUE;
-  size_t n = wcslen(nm);
-  if (!got) {
-    HMODULE m = GetModuleHandleW(L"ntdll.dll");
-    cf = m != NULL ? (wcf)(void (*)(void))GetProcAddress(m, "NtCreateFile")
-                   : NULL;
-    got = 1;
-  }
-  if (cf == NULL || n == 0 || n > 32000)
-    return INVALID_HANDLE_VALUE;
-  us.len = us.max = (USHORT)(n * sizeof(wchar_t));
-  us.buf = (PWSTR)(uintptr_t)nm; /* read only */
-  memset(&oa, 0, sizeof oa);
-  oa.len = sizeof oa;
-  oa.root = root;
-  oa.name = &us;
-  oa.attr = OBJ_CASE_INSENSITIVE;
-  if (cf(&h, acc | SYNCHRONIZE, &oa, &io, NULL, FILE_ATTRIBUTE_NORMAL,
-         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, disp,
-         opt | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT, NULL,
-         0) < 0)
-    return INVALID_HANDLE_VALUE;
-  return h;
-}
-
-/* 1 when h is a reparse point or a device, or is not (dir 1) or is (dir
- * 0) a folder, or cannot be asked */
-static int wbad(HANDLE h, int dir) {
-  BY_HANDLE_FILE_INFORMATION fi;
-  if (!GetFileInformationByHandle(h, &fi) ||
-      (fi.dwFileAttributes &
-       (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DEVICE)) != 0)
-    return 1;
-  return dir != ((fi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
-}
-
-/* NQEARG when nm is in root but could not be opened as asked (a reparse
- * point, or a file where a folder is wanted), NQEIO when it is not
- * there, as whyat */
-static int wwhy(HANDLE root, const wchar_t *nm) {
-  HANDLE h = wat(root, nm, FILE_READ_ATTRIBUTES, FILE_OPEN, 0);
-  if (h == INVALID_HANDLE_VALUE)
-    return NQEIO;
-  CloseHandle(h);
-  return NQEARG;
-}
-
-/* The folder that holds rel's last component, opened from dir one
- * component at a time (dir itself, the folder the caller named, may be
- * a link), and that component in UTF-16 (last: 256 wide characters) */
-static int wparent(const char *dir, const char *rel, HANDLE *ph,
-                   wchar_t *last) {
-  wchar_t w[WMAX];
-  const char *s = rel, *e;
-  HANDLE h;
-  if (!wide(dir != NULL && *dir ? dir : ".", w))
-    return NQEIO;
-  h = CreateFileW(w, FILE_LIST_DIRECTORY | FILE_TRAVERSE |
-                         FILE_READ_ATTRIBUTES | SYNCHRONIZE,
-                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                  NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
-  if (h == INVALID_HANDLE_VALUE)
-    return NQEIO;
-  for (;;) {
-    size_t n;
-    int k;
-    HANDLE nh;
-    e = strchr(s, '/');
-    n = e != NULL ? (size_t)(e - s) : strlen(s);
-    k = n == 0 || n >= 256 ? 0
-                           : MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-                                                 s, (int)n, last, 255);
-    if (k <= 0) {
-      CloseHandle(h);
-      return NQEARG;
+/* NQEARG when a folder on the way to rel, or rel itself, is a reparse
+ * point (a link or junction), NQEIO when one is missing; mustfile: rel
+ * must exist (2: and be a folder) */
+static int noreparse(const char *dir, const char *rel, int mustfile) {
+  char p[4200];
+  size_t dl = strlen(dir), i;
+  if (dl + 1 + strlen(rel) >= sizeof p)
+    return NQELIM;
+  memcpy(p, dir, dl);
+  p[dl] = '/';
+  for (i = 0;; i++) {
+    char c = rel[i];
+    if (c == '/' || c == '\0') {
+      wchar_t w[WMAX];
+      DWORD a;
+      p[dl + 1 + i] = '\0';
+      a = wide(p, w) ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES;
+      if (a == INVALID_FILE_ATTRIBUTES) {
+        if (c == '\0' && !mustfile)
+          return NQOK;
+        return NQEIO;
+      }
+      if ((a & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
+          ((c == '/' || mustfile == 2) &&
+           (a & FILE_ATTRIBUTE_DIRECTORY) == 0) ||
+          (c == '\0' && mustfile != 2 &&
+           (a & FILE_ATTRIBUTE_DIRECTORY) != 0))
+        return NQEARG;
+      if (c == '\0')
+        return NQOK;
     }
-    last[k] = 0;
-    if (e == NULL) {
-      *ph = h;
-      return NQOK;
-    }
-    nh = wat(h, last, FILE_LIST_DIRECTORY | FILE_TRAVERSE |
-                          FILE_READ_ATTRIBUTES,
-             FILE_OPEN, FILE_DIRECTORY_FILE);
-    if (nh == INVALID_HANDLE_VALUE) {
-      int rc = wwhy(h, last);
-      CloseHandle(h);
-      return rc;
-    }
-    CloseHandle(h);
-    if (wbad(nh, 1)) {
-      CloseHandle(nh);
-      return NQEARG;
-    }
-    h = nh;
-    s = e + 1;
+    p[dl + 1 + i] = c;
   }
-}
-
-/* the open file h named nm in the folder root (replacing a file of that
- * name with rep): POSIX semantics where the volume has them, the old
- * rename elsewhere */
-static int wmv(HANDLE h, HANDLE root, const wchar_t *nm, int rep) {
-  size_t n = wcslen(nm) * sizeof(wchar_t);
-  size_t sz = offsetof(wren_t, name) + n + sizeof(wchar_t);
-  wren_t *ri = (wren_t *)calloc(1, sz);
-  int ok = 0;
-  if (ri == NULL)
-    return 0;
-  ri->root = root;
-  ri->len = (DWORD)n;
-  memcpy(ri->name, nm, n);
-  /* REPLACE_IF_EXISTS | POSIX_SEMANTICS (FileRenameInfoEx, 22) */
-  ri->flags = (rep ? 0x1u : 0u) | 0x2u;
-  ok = SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)22, ri,
-                                  (DWORD)sz) != 0;
-  if (!ok) {
-    /* FileRenameInfo (3): ReplaceIfExists is the first byte */
-    ri->flags = rep ? 1u : 0u;
-    ok = SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)3, ri,
-                                    (DWORD)sz) != 0;
-  }
-  free(ri);
-  return ok;
-}
-
-/* the open file h deleted when it is closed (FileDispositionInfo) */
-static void wdel(HANDLE h) {
-  BOOLEAN d = TRUE;
-  (void)SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)4, &d,
-                                   sizeof d);
-}
-
-/* a FILE on the open handle h (taken over) */
-static FILE *wfile(HANDLE h, int rd) {
-  int fd = _open_osfhandle((intptr_t)h,
-                           (rd ? _O_RDONLY : _O_WRONLY) | _O_BINARY);
-  FILE *f;
-  if (fd < 0) {
-    CloseHandle(h);
-    return NULL;
-  }
-  if ((f = _fdopen(fd, rd ? "rb" : "wb")) == NULL)
-    _close(fd);
-  return f;
 }
 #endif
 
@@ -764,22 +582,38 @@ int qdopen(const char *dir, const char *rel, FILE **f) {
     return rc;
 #ifdef _WIN32
   {
-    HANDLE ph, h;
-    wchar_t nm[256];
-    if ((rc = wparent(dir, rel, &ph, nm)) != NQOK)
+    wchar_t w[WMAX];
+    HANDLE h;
+    BY_HANDLE_FILE_INFORMATION fi;
+    int fd;
+    if ((rc = noreparse(dir != NULL && *dir ? dir : ".", rel, 1)) != NQOK)
       return rc;
-    /* the name itself, never a reparse point's target, checked on the
+    if (!wide(p, w))
+      return NQEIO;
+    /* the path itself, never a reparse point's target, checked on the
      * open handle */
-    h = wat(ph, nm, GENERIC_READ, FILE_OPEN, FILE_NON_DIRECTORY_FILE);
-    rc = h == INVALID_HANDLE_VALUE ? wwhy(ph, nm) : NQOK;
-    CloseHandle(ph);
+    h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
+                    NULL);
     if (h == INVALID_HANDLE_VALUE)
-      return rc;
-    if (wbad(h, 0)) {
+      return NQEIO;
+    if (!GetFileInformationByHandle(h, &fi) ||
+        (fi.dwFileAttributes &
+         (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY |
+          FILE_ATTRIBUTE_DEVICE)) != 0) {
       CloseHandle(h);
       return NQEARG;
     }
-    return (*f = wfile(h, 1)) != NULL ? NQOK : NQEIO;
+    fd = _open_osfhandle((intptr_t)h, _O_RDONLY | _O_BINARY);
+    if (fd < 0) {
+      CloseHandle(h);
+      return NQEIO;
+    }
+    if ((*f = _fdopen(fd, "rb")) == NULL) {
+      _close(fd);
+      return NQEIO;
+    }
+    return NQOK;
   }
 #else
   {
@@ -820,15 +654,9 @@ FILE *qdfnewat(const char *dir, const char *rel) {
   if (qdjoin(dir, rel, p, sizeof p) != NQOK)
     return NULL;
 #ifdef _WIN32
-  {
-    HANDLE ph, h;
-    wchar_t nm[256];
-    if (wparent(dir, rel, &ph, nm) != NQOK)
-      return NULL;
-    h = wat(ph, nm, GENERIC_WRITE, FILE_CREATE, FILE_NON_DIRECTORY_FILE);
-    CloseHandle(ph);
-    return h != INVALID_HANDLE_VALUE ? wfile(h, 0) : NULL;
-  }
+  if (noreparse(dir != NULL && *dir ? dir : ".", rel, 0) != NQOK)
+    return NULL;
+  return qdfnew(p);
 #else
   {
     int pfd, fd;
@@ -853,63 +681,9 @@ int qdwriteat(const char *dir, const char *rel, const char *b, size_t len) {
   if ((rc = qdjoin(dir, rel, p, sizeof p)) != NQOK)
     return rc;
 #ifdef _WIN32
-  {
-    HANDLE ph, h;
-    wchar_t nm[256], tw[64];
-    char tmp[40], tp[4200];
-    const char *sl = strrchr(p, '/');
-    size_t dl = sl != NULL ? (size_t)(sl - p) + 1 : 0, done = 0;
-    unsigned j;
-    int bad = 0;
-    if ((rc = wparent(dir, rel, &ph, nm)) != NQOK)
-      return rc;
-    /* the file itself may be new or a plain file, never a link */
-    h = wat(ph, nm, FILE_READ_ATTRIBUTES, FILE_OPEN, 0);
-    if (h != INVALID_HANDLE_VALUE) {
-      bad = wbad(h, 0);
-      CloseHandle(h);
-      if (bad) {
-        CloseHandle(ph);
-        return NQEARG;
-      }
-    }
-    /* a new file, never one left there or a link planted in its place */
-    for (j = 0, h = INVALID_HANDLE_VALUE;
-         j < 16 && h == INVALID_HANDLE_VALUE; j++) {
-      tmpnm(tmp, sizeof tmp, j);
-      if (dl + strlen(tmp) >= sizeof tp ||
-          MultiByteToWideChar(CP_UTF8, 0, tmp, -1, tw, 64) <= 0) {
-        CloseHandle(ph);
-        return NQELIM;
-      }
-      memcpy(tp, p, dl);
-      strcpy(tp + dl, tmp);
-      tmpev(NQTPRE, tp);
-      h = wat(ph, tw, GENERIC_WRITE | DELETE, FILE_CREATE,
-              FILE_NON_DIRECTORY_FILE);
-      tmpev(h != INVALID_HANDLE_VALUE ? NQTNEW : NQTNOT, tp);
-    }
-    if (h == INVALID_HANDLE_VALUE) {
-      CloseHandle(ph);
-      return NQEIO;
-    }
-    while (!bad && done < len) {
-      DWORD k = 0, want = len - done > 0x40000000u ? 0x40000000u
-                                                   : (DWORD)(len - done);
-      if (!WriteFile(h, b + done, want, &k, NULL) || k == 0)
-        bad = 1;
-      done += k;
-    }
-    /* on the disk before it gets its name, renamed by its handle in
-     * the folder held */
-    bad = bad || !FlushFileBuffers(h) || !wmv(h, ph, nm, 1);
-    if (bad)
-      wdel(h);
-    CloseHandle(h);
-    tmpev(NQTEND, tp);
-    CloseHandle(ph);
-    return bad ? NQEIO : NQOK;
-  }
+  if ((rc = noreparse(dir != NULL && *dir ? dir : ".", rel, 0)) != NQOK)
+    return rc;
+  return qdwrite(p, b, len);
 #else
   {
     int pfd, fd, bad = 0;
@@ -975,18 +749,11 @@ int qdwriteat(const char *dir, const char *rel, const char *b, size_t len) {
 int qdmkdirat(const char *dir, const char *rel) {
 #ifdef _WIN32
   char p[4200];
-  wchar_t nm[256];
-  HANDLE ph, h;
   int rc;
   if ((rc = qdjoin(dir, rel, p, sizeof p)) != NQOK ||
-      (rc = wparent(dir, rel, &ph, nm)) != NQOK)
+      (rc = noreparse(dir != NULL && *dir ? dir : ".", rel, 0)) != NQOK)
     return rc;
-  h = wat(ph, nm, FILE_READ_ATTRIBUTES, FILE_CREATE, FILE_DIRECTORY_FILE);
-  CloseHandle(ph);
-  if (h == INVALID_HANDLE_VALUE)
-    return NQEIO;
-  CloseHandle(h);
-  return NQOK;
+  return qdmkdir(p);
 #else
   int pfd, rc;
   const char *last;
@@ -1001,22 +768,24 @@ int qdmkdirat(const char *dir, const char *rel) {
 int qdrmat(const char *dir, const char *rel, int isdir) {
 #ifdef _WIN32
   char p[4200];
-  wchar_t nm[256];
-  HANDLE ph, h;
   int rc;
-  if ((rc = qdjoin(dir, rel, p, sizeof p)) != NQOK ||
-      (rc = wparent(dir, rel, &ph, nm)) != NQOK)
+  if ((rc = qdjoin(dir, rel, p, sizeof p)) != NQOK)
     return rc;
-  /* the entry itself: a link or junction there is removed, never
-   * followed */
-  h = wat(ph, nm, DELETE | FILE_READ_ATTRIBUTES, FILE_OPEN,
-          isdir ? FILE_DIRECTORY_FILE : FILE_NON_DIRECTORY_FILE);
-  CloseHandle(ph);
-  if (h == INVALID_HANDLE_VALUE)
-    return NQEIO;
-  wdel(h);
-  CloseHandle(h);
-  return NQOK;
+  /* the folders on the way, not the entry itself: a link there is
+   * removed, not followed */
+  {
+    const char *sl = strrchr(rel, '/');
+    char up[4200];
+    if (sl != NULL) {
+      if ((size_t)(sl - rel) >= sizeof up)
+        return NQELIM;
+      memcpy(up, rel, (size_t)(sl - rel));
+      up[sl - rel] = '\0';
+      if ((rc = noreparse(dir != NULL && *dir ? dir : ".", up, 2)) != NQOK)
+        return rc;
+    }
+  }
+  return qdrm(p, isdir);
 #else
   int pfd, rc;
   const char *last;

@@ -49,7 +49,14 @@ static unsigned probe(void) {
   __cpuidex(r, 7, 0);
   b = (unsigned)r[1];
 #endif
+  /* GCC for MinGW does not align the stack to 32 bytes for the AVX2
+   * values it keeps there (GCC bug 54412): an aligned store to one
+   * faults on Windows, so that compiler keeps to the portable C */
+#if !(defined(__MINGW32__) && !defined(__clang__))
   if ((x & 6u) == 6u && (b & (1u << 5))) f |= NQCAVX2; /* EBX 5: AVX2 */
+#else
+  (void)x;
+#endif
   if (c != 0 && (b & (1u << 29))) f |= NQCSHA;         /* EBX 29: SHA */
   return f;
 }
