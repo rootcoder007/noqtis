@@ -329,7 +329,12 @@ static int pbuild(int argc, char **argv) {
       ncmsg("pack build", "cannot write beside %s%s", out, ncwhy());
       return pundo(was, argv[0], NCUSE);
     }
-    if ((rc = ncbwr("pack build", argv[0], !nof, tmp, 1)) != NCOK) {
+    /* a plaintext copy until boxed: owner-only from its creation,
+     * whatever the umask, as ncbget's */
+    ncpriv(1);
+    rc = ncbwr("pack build", argv[0], !nof, tmp, 1);
+    ncpriv(0);
+    if (rc != NCOK) {
       ncdrop(sl);
       return pundo(was, argv[0], rc);
     }
@@ -512,7 +517,11 @@ static int punpack(int argc, char **argv) {
       ncdrop(bsl);
     return NCUSE;
   }
+  /* decrypted files are the owner's alone, as unbox and dec write them */
+  if (kp != NULL)
+    ncpriv(1);
   rc = nqdunpack(in, t, 0, why, sizeof why);
+  ncpriv(0);
   if (bsl >= 0)
     ncdrop(bsl);
   if (rc != NQOK) {

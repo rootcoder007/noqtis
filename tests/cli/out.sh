@@ -253,6 +253,56 @@ ok 0 "pack unpack" "$nq" pack unpack "$w/keep.nqb" "$d/un"
 ok 0 "the unpacked capsule checks" "$nq" check -p "$w/sk.pub" "$d/un"
 notmp "$d" "pack unpack"
 
+# pack build --to: the plain bundle, written beside -o before it is
+# boxed, is owner-only from its creation whatever the umask; the
+# recipient key read from a FIFO holds the build once the bundle is
+# written. pack unpack --key writes the decrypted folder owner-only.
+case $(uname -s 2>/dev/null) in
+MINGW* | MSYS* | CYGWIN*) ;;
+*)
+  d=$w/pto
+  mkdir "$d"
+  cp -R "$c" "$d/p"
+  mkfifo "$d/to.pub"
+  # held open here: neither side ever waits on the other to open it
+  exec 9<>"$d/to.pub"
+  (umask 022 && exec "$nq" pack build -k "$w/sk" --to "$d/to.pub" \
+    -o "$d/b.box" "$d/p") >"$w/out" 2>"$w/err" 9>&- &
+  pid=$!
+  started "$d" b.box
+  sleep 1
+  n=$((n + 1))
+  m=$(ls -l "$d"/.noqtis.*.tmp 2>/dev/null)
+  case $m in
+  -rw-------*) ;;
+  *)
+    bad=$((bad + 1))
+    echo "FAIL pack build --to: the plain bundle is not owner-only: $m" >&2
+    ;;
+  esac
+  cat "$w/k.pub" >&9
+  exec 9>&-
+  wait $pid
+  r=$?
+  n=$((n + 1))
+  [ $r = 0 ] && [ -s "$d/b.box" ] ||
+    { bad=$((bad + 1)); echo "FAIL pack build --to: $(cat "$w/err")" >&2; }
+  notmp "$d" "pack build --to"
+  ok 0 "pack unpack --key" sh -c 'umask 022 && exec "$@"' sh \
+    "$nq" pack unpack --key "$w/k" "$d/b.box" "$d/u"
+  for x in "$d/u" "$d/u/noqtis.json"; do
+    n=$((n + 1))
+    case $(ls -ld "$x") in
+    drwx------* | -rw-------*) ;;
+    *)
+      bad=$((bad + 1))
+      echo "FAIL pack unpack --key: not owner-only: $(ls -ld "$x")" >&2
+      ;;
+    esac
+  done
+  ;;
+esac
+
 # two outputs: the first is not named until the second is written (N4)
 d=$w/two
 mkdir "$d"
