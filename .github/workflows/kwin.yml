@@ -9,6 +9,16 @@
 # run in a user-mode harness instead: the same glue (nqwin.c, the heap
 # for pool) and the same tests (nqkat.c) over the NQKERN library built
 # for user mode. The driver itself is uploaded, for a test machine.
+#
+# kload loads it in a real Windows kernel: the Windows Server 2022
+# evaluation in QEMU with KVM on an ubuntu runner, test signing and
+# Driver Verifier on (kernel/windows/vm/vm.sh). The driver runs the
+# self-test and the known answers at DriverEntry and leaves its results
+# in its service key, where nqrun.ps1 reads them and sends them to the
+# runner over the virtual machine's serial port. winimg installs that
+# machine from Microsoft's ISO (about 30 minutes) and caches the disk
+# (about 5 GB) for a quarter, in parallel with kwin; with the cache,
+# kload takes about 10 minutes.
 name: kwin
 
 on:
@@ -43,7 +53,9 @@ jobs:
           echo "CMake: $c"
           echo "vcxproj: $v"
           [ -n "$c" ] && [ "$c" = "$v" ]
+          # shellcheck disable=SC2016 # CMake's ${...}, not the shell's
           grep -q 'list(REMOVE_ITEM NQSRC ${PROJECT_SOURCE_DIR}/src/core/json.c)' CMakeLists.txt
+          # shellcheck disable=SC2016
           grep -q 'list(APPEND NQSRC ${PROJECT_SOURCE_DIR}/src/aead/aes.c)' CMakeLists.txt
       - name: the WDK and SDK from nuget.org
         working-directory: kernel/windows
@@ -76,3 +88,119 @@ jobs:
             kernel/windows/out/nqtest.sys
             kernel/windows/out/nqtest.pdb
             kernel/windows/out/noqtis.lib
+
+  winimg:
+    if: >
+      github.event_name != 'push' && github.event_name != 'pull_request' ||
+      !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    env:
+      # Windows Server 2022 evaluation, en-US, from the Evaluation Center
+      # (go.microsoft.com/fwlink/p/?LinkID=2195280)
+      WINISO: https://software-static.download.prss.microsoft.com/sg/download/888969d5-f34g-4e03-ac9d-1f9786c66749/SERVER_EVAL_x64FRE_en-us.iso
+      WINSHA: 3e4fa6d8507b554856fc9ca6079cc402df11a8b79344871669f0251535255325
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the image's cache key
+        id: key
+        env:
+          H: ${{ hashFiles('kernel/windows/vm/autounattend.xml', 'kernel/windows/vm/prep.ps1', 'kernel/windows/vm/boot.ps1') }}
+        run: |
+          # a new install each quarter: an evaluation runs for 180 days
+          q=$(date -u +%Y)q$(( ($(date -u +%-m) + 2) / 3 ))
+          echo "key=nqwin-ws2022-$q-$H" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: have
+        with:
+          path: /mnt/nqwin/win.qcow2
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: KVM, QEMU and room for the install
+        if: steps.have.outputs.cache-hit != 'true'
+        run: |
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso
+          # the ISO, the installed disk and its compressed copy need
+          # about 25 GB at once
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo mkdir -p /mnt/nqwin
+          sudo chown "$(id -u):$(id -g)" /mnt/nqwin
+          df -h / /mnt/nqwin
+      - name: the Windows Server 2022 evaluation ISO
+        if: steps.have.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o /mnt/nqwin/ws2022.iso "$WINISO"
+          echo "$WINSHA  /mnt/nqwin/ws2022.iso" | sha256sum -c -
+      - name: install it, unattended, as a driver test machine
+        if: steps.have.outputs.cache-hit != 'true'
+        run: |
+          kernel/windows/vm/vm.sh img /mnt/nqwin /mnt/nqwin/ws2022.iso
+          rm /mnt/nqwin/ws2022.iso
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.have.outputs.cache-hit != 'true'
+        with:
+          path: /mnt/nqwin/win.qcow2
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: winimg-log
+          path: /mnt/nqwin/prep.log
+
+  kload:
+    needs: [kwin, winimg]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: KVM and QEMU
+        run: |
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils xorriso
+          sudo mkdir -p /mnt/nqwin
+          sudo chown "$(id -u):$(id -g)" /mnt/nqwin
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /mnt/nqwin/win.qcow2
+          key: ${{ needs.winimg.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nqtest
+          path: drv
+      - name: load nqtest.sys in Windows, twice, under Driver Verifier
+        run: kernel/windows/vm/vm.sh run /mnt/nqwin drv/nqtest.sys
+      - name: the self-test and every known answer passed, in the kernel
+        run: |
+          l=/mnt/nqwin/run.log
+          grep -q '^nqtest: self-test: ok' "$l"
+          test "$(grep -c '^nqtest: noqtis .*: all known answers match' "$l")" = 2
+          test "$(grep -c '^unload [12]: STOPPED' "$l")" = 2
+          # per load: the self-test and five known answers, each ok
+          test "$(grep -c '^nqtest: .*: ok$' "$l")" = 12
+          bad=$(grep '^nqtest: ' "$l" | grep -v -e ': ok$' -e '^nqtest: noqtis .*: all known answers match$' || :)
+          [ -z "$bad" ] || { echo "$bad"; exit 1; }
+          grep -q '^nqrun: end PASS' "$l"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: kload-log
+          path: /mnt/nqwin/*.log
+          if-no-files-found: ignore

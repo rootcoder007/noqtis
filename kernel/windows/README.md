@@ -12,8 +12,11 @@ NQKERNFRAME (1024 bytes). The folder also has:
   allocator to non-paged pool and its random source to `BCryptGenRandom`,
   then runs the self-test.
 - `nqtest/`, a WDM test driver, `nqtest.sys`. It runs the self-test and a
-  few known answers at `DriverEntry` and logs them with `DbgPrintEx`.
+  few known answers at `DriverEntry` and logs them with `DbgPrintEx`
+  and in its service key in the registry.
 - `harn.c`, the same steps as a user-mode program, for CI.
+- `vm/`, a Windows virtual machine for CI that loads `nqtest.sys` in a
+  real kernel.
 
 | file | what |
 | --- | --- |
@@ -22,6 +25,9 @@ NQKERNFRAME (1024 bytes). The folder also has:
 | `nqkat.c` | the known answers: ML-KEM-512 and ML-DSA-44 key generation (NIST ACVP), X25519 (RFC 7748), round trips |
 | `nqtest/` | the test driver |
 | `harn.c` | the user-mode harness |
+| `vm/vm.sh` | builds the test machine (`img`) and runs the driver in it (`run`), with QEMU and KVM |
+| `vm/autounattend.xml`, `vm/prep.ps1`, `vm/boot.ps1` | the unattended install and the machine's set-up |
+| `vm/nqrun.ps1` | the test inside the machine |
 | `packages.config`, `Directory.Build.props` | the WDK and SDK from nuget.org |
 
 ## Build
@@ -141,26 +147,68 @@ tells you what is left [10, 11].
    `nqwin.c` (built with `NQWUSER`: the process heap in place of pool)
    and `nqkat.c`, then runs it. The self-test and every known answer
    must pass;
-5. uploads `nqtest.sys`.
+5. uploads `nqtest.sys`;
+6. loads it in Windows (`winimg` and `kload`, below).
 
-**CI does not load the driver.** Loading an unsigned or test-signed
-driver needs test signing turned on and a reboot, which a hosted runner
-cannot do. So CI shows that the kernel build compiles and links, and
-that the glue's logic and the known answers hold in user mode. It does
-not show that they hold in the kernel. The kernel-only parts (pool
-allocation, `BCryptGenRandom` through `cng.lib`, the IRQL check) are
-compiled there but run only on a test machine. To run it on one:
+### The driver in a real kernel
+
+A hosted Windows runner cannot load the driver: that needs test signing
+turned on and a reboot. So `kload`, on an ubuntu runner with KVM, boots
+Windows Server 2022 (the evaluation from Microsoft's Evaluation Center,
+whose ISO's SHA-256 the workflow checks) in QEMU, with no network, and
+loads the driver there. `vm/vm.sh` does it, and runs the same way on any
+Linux machine with KVM, QEMU and xorriso:
+
+```
+vm/vm.sh img /work SERVER_EVAL_x64FRE_en-us.iso   # once: /work/win.qcow2
+vm/vm.sh run /work out/nqtest.sys                 # each test
+```
+
+- `img` installs Server Core unattended (`autounattend.xml`; the
+  administrator's password is random and thrown away), and at the first
+  logon `prep.ps1` turns on test signing (`bcdedit /set testsigning on`,
+  which the next boot applies; BIOS boot, so no Secure Boot), puts
+  Driver Verifier's standard checks on `nqtest.sys`, asks for a kernel
+  memory dump on a bug check, and installs `boot.ps1` as a start-up task.
+  The disk, compressed, is the base image. `winimg` caches it for the
+  quarter (an evaluation runs 180 days) and while the set-up files are
+  unchanged. A fresh install takes about 30 minutes; `winimg` runs beside
+  `kwin`, so it seldom delays `kload`.
+- `run` boots a copy of the base image with the driver and `nqrun.ps1`
+  on a CD. At boot, `boot.ps1` runs `nqrun.ps1` as SYSTEM: it trusts the
+  driver's test certificate, `sc create nqtest type= kernel`, then twice
+  `sc start nqtest`, reads `Result` and `Status` from the service's key
+  (the driver writes them at `DriverEntry`), `sc stop nqtest`; then `sc
+  delete nqtest` and shuts down. Each line goes out on the machine's
+  serial port, which is a file on the runner (`run.log`, uploaded as
+  `kload-log`). About 5 minutes, 10 with the cache restore.
+- A bug check restarts Windows, which ends QEMU (`-no-reboot`) before
+  `nqrun: end`. `vm.sh` then boots the machine once more to report the
+  bug check (System event 1001) and the dump, and fails. A hang ends at
+  20 minutes.
+- `kload` passes when the self-test and all five known answers report
+  ok on both loads, both unloads end in STOPPED, and nothing reports a
+  failure. Driver Verifier would have bug-checked on a pool leak at
+  unload, an IRQL error or a misused DDI.
+
+To load it on a test machine of your own:
 
 ```
 bcdedit /set testsigning on        (then reboot)
 sc create nqtest type= kernel binPath= C:\path\to\nqtest.sys
 sc start nqtest
+reg query HKLM\SYSTEM\CurrentControlSet\Services\nqtest /v Result
 ```
 
-Its output is in the kernel debugger or DebugView. Passing tests print at
-`DPFLTR_INFO_LEVEL`, which the default debug-print filter hides; failures
-and the summary print at `DPFLTR_ERROR_LEVEL`. `sc start` fails when a
-test fails. Then `sc stop nqtest` and `sc delete nqtest`.
+`DbgPrintEx` also writes each line for a kernel debugger or DebugView.
+Passing tests print at `DPFLTR_INFO_LEVEL`, which the default
+debug-print filter hides; failures and the summary print at
+`DPFLTR_ERROR_LEVEL`. `sc start` fails when a test fails. Then `sc stop
+nqtest` and `sc delete nqtest`.
+
+Not covered: Windows 10 and 11 client editions, Windows on Arm, a
+machine with Secure Boot and memory integrity (HVCI) on, and a driver
+signed for release instead of test-signed.
 
 ## The known answers
 
