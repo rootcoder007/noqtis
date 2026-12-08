@@ -168,8 +168,19 @@ EOF
     fi
     rm -f "$w/inst"
     env "$@" "$nqt" update $a >"$w/out" 2>"$w/err" </dev/null
-    is "$m: status" "$?" "$s"
+    r=$?
     alive
+    # run as root (a CI container), --insecure is refused whatever the
+    # case: the refusal is checked and up returns 1, so that the case's
+    # own checks are skipped
+    if [ -n "$a" ] && [ "$(id -u)" = 0 ]; then
+      is "$m, as root: status" "$r" 1
+      has "$m, as root" "$w/err" "--insecure is refused when run as root"
+      none "$m, as root" "$w/inst"
+      return 1
+    fi
+    is "$m: status" "$r" "$s"
+    return 0
   }
   # chk <what> <want status>: version --check
   chk() {
@@ -293,9 +304,10 @@ EOF
   up "signed by another, NOQTIS_VERIFY=0" 1 "$pb" NOQTIS_VERIFY=0
   has "signed by another, NOQTIS_VERIFY=0" "$w/err" "does not verify; nothing was changed"
   none "signed by another, NOQTIS_VERIFY=0" "$w/inst"
-  up "signed by another, --insecure" 0 --insecure "$pb"
-  has "signed by another, --insecure" "$w/inst" "--prefix $w/pfx"
-  has "signed by another, --insecure" "$w/err" "WARNING: --insecure"
+  up "signed by another, --insecure" 0 --insecure "$pb" && {
+    has "signed by another, --insecure" "$w/inst" "--prefix $w/pfx"
+    has "signed by another, --insecure" "$w/err" "WARNING: --insecure"
+  }
   rel gh 99.0.0
   printf '0000  noqtis-99.0.1-x.tar.gz\n' >>"$www/gh/latest/download/SHA256SUMS"
   up "SHA256SUMS changed" 1 "$pb"
@@ -306,8 +318,8 @@ EOF
   up "install.sh changed" 1 "$pb"
   has "install.sh changed" "$w/err" "install.sh does not match SHA256SUMS"
   none "install.sh changed" "$w/inst"
-  up "install.sh changed, --insecure" 1 --insecure "$pb"
-  has "install.sh changed, --insecure" "$w/err" "install.sh does not match"
+  up "install.sh changed, --insecure" 1 --insecure "$pb" &&
+    has "install.sh changed, --insecure" "$w/err" "install.sh does not match"
   rel gh 99.0.0
   d=$www/gh/latest/download
   grep -v install.sh "$d/SHA256SUMS" >"$w/s" && mv "$w/s" "$d/SHA256SUMS"
@@ -328,8 +340,8 @@ EOF
   up "no ssh-keygen" 1 "$pb" PATH="$w/tools"
   has "no ssh-keygen" "$w/err" "ssh-keygen (OpenSSH) is needed"
   none "no ssh-keygen" "$w/inst"
-  up "no ssh-keygen, --insecure" 0 --insecure "$pb" PATH="$w/tools"
-  has "no ssh-keygen, --insecure" "$w/inst" "--prefix $w/pfx"
+  up "no ssh-keygen, --insecure" 0 --insecure "$pb" PATH="$w/tools" &&
+    has "no ssh-keygen, --insecure" "$w/inst" "--prefix $w/pfx"
   # never a release older than this copy, whatever the redirect said, and
   # whether SHA256SUMS is in text or in binary form
   for st in "" "*"; do
@@ -414,8 +426,8 @@ EOF
   up "post-quantum: no SHA256SUMS.asc" 1 "$pb" "$rk"
   has "post-quantum: no SHA256SUMS.asc" "$w/err" "has no post-quantum signature"
   none "post-quantum: no SHA256SUMS.asc" "$w/inst"
-  up "post-quantum: no SHA256SUMS.asc, --insecure" 0 --insecure "$pb" "$rk"
-  has "post-quantum: no SHA256SUMS.asc, --insecure" "$w/inst" "--prefix $w/pfx"
+  up "post-quantum: no SHA256SUMS.asc, --insecure" 0 --insecure "$pb" "$rk" &&
+    has "post-quantum: no SHA256SUMS.asc, --insecure" "$w/inst" "--prefix $w/pfx"
   # the release keys built in (packaging/release-keys.asc) are required
   # too: this release, signed by none of them, is refused
   if [ -s "$(dirname "$0")/../../packaging/release-keys.asc" ]; then
