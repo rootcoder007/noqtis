@@ -237,6 +237,8 @@ endif()
 
 if(NQSHARED)
   add_library(noqtis SHARED ${NQOBJS})
+  # the soname is the major version alone, 0 through every 0.x release:
+  # none of them breaks the ABI of an earlier one (packaging/abi.sh)
   set_target_properties(noqtis PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR})

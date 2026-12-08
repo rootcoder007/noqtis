@@ -33,6 +33,7 @@ Package: noqtis
 Section: utils
 Architecture: any
 Depends: libnoqtis0 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Recommends: gpgv
 Description: post-quantum signing, KEMs and sealed input records (command)
  noqtis records the exact files a result came from and signs that record
  with a post-quantum signature (ML-DSA, SLH-DSA, or a hybrid with
