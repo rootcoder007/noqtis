@@ -171,7 +171,9 @@ static int ropen(const ectx *e, const char *p, int fl) {
       return fd;
   }
 #endif
-  fd = fcntl(e->rfd, F_DUPFD_CLOEXEC, 0);
+  /* the root again, as a new descriptor: openat of "." (WASI has no
+   * F_DUPFD_CLOEXEC) */
+  fd = openat(e->rfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   while (fd >= 0) {
     size_t k;
     int last;
@@ -199,15 +201,14 @@ static int ropen(const ectx *e, const char *p, int fl) {
   return -1;
 }
 
-/* the regular file p, open and blocking again; -1 otherwise (sz: its
- * size) */
+/* the regular file p, open; -1 otherwise (sz: its size) */
 static int rreg(const ectx *e, const char *p, uint64_t *sz) {
   struct stat st;
-  int fd = ropen(e, p, O_RDONLY | O_NONBLOCK), fl;
+  int fd = ropen(e, p, O_RDONLY | O_NONBLOCK);
   if (fd < 0)
     return -1;
-  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
-      (fl = fcntl(fd, F_GETFL)) < 0 || fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) != 0) {
+  /* O_NONBLOCK stays: reading a regular file never waits */
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
     close(fd);
     return -1;
   }
