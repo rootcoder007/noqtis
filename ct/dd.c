@@ -47,6 +47,7 @@
 #include "mldsa/mldsa.h"
 #include "mlkem/mlkem.h"
 #include "mlkem/ring.h"
+#include "xdh/xdh.h"
 #include "st.h"
 #include "md1.h"
 
@@ -211,6 +212,39 @@ static void re4kg(const tg *t, const uint8_t *in) {
 static void re4sign(const tg *t, const uint8_t *in) {
   (void)t;
   nqe4sign(in, gm, sizeof gm, NULL, 0, ob);
+  sink += ob[0];
+}
+
+/* ---- Ed25519 (ed/ed.c) and X25519, X448 (xdh/): the secret key or
+ * scalar fixed against random ones; the comb and the ladders ---- */
+
+static void redkg(const tg *t, const uint8_t *in) {
+  (void)t;
+  nqedkg(in, ob);
+  sink += ob[0];
+}
+
+static void redsign(const tg *t, const uint8_t *in) {
+  (void)t;
+  nqedsign(in, gm, sizeof gm, NULL, 0, 0, ob);
+  sink += ob[0];
+}
+
+static void rx25519(const tg *t, const uint8_t *in) {
+  if (t->a) {
+    (void)nqx25519b(ob, in);
+  } else {
+    (void)nqx25519(ob, in, gm);
+  }
+  sink += ob[0];
+}
+
+static void rx448(const tg *t, const uint8_t *in) {
+  if (t->a) {
+    (void)nqx448b(ob, in);
+  } else {
+    (void)nqx448(ob, in, gm);
+  }
   sink += ob[0];
 }
 
@@ -691,6 +725,19 @@ static const tg tgs[] = {
      0, NQE4SK, 1, 4, pfix, re4kg, NULL},
     {"ed448", "ed", "Ed448 sign, 64-byte message: fixed vs random secret "
      "key", 0, NQE4SK, 1, 4, pfix, re4sign, NULL},
+    /* Ed25519, X25519, X448 */
+    {"ed25519kg", "ed", "Ed25519 key generation: fixed vs random secret "
+     "key", 0, NQEDSK, 1, 4, pfix, redkg, NULL},
+    {"ed25519", "ed", "Ed25519 sign, 64-byte message: fixed vs random "
+     "secret key", 0, NQEDSK, 1, 4, pfix, redsign, NULL},
+    {"x25519", "xdh", "X25519 with a fixed point: fixed vs random scalar",
+     0, NQX25519, 4, 1, pfix, rx25519, NULL},
+    {"x25519b", "xdh", "X25519 public key (the comb): fixed vs random "
+     "scalar", 1, NQX25519, 4, 1, pfix, rx25519, NULL},
+    {"x448", "xdh", "X448 with a fixed point: fixed vs random scalar", 0,
+     NQX448, 4, 1, pfix, rx448, NULL},
+    {"x448b", "xdh", "X448 public key (the comb): fixed vs random scalar",
+     1, NQX448, 4, 1, pfix, rx448, NULL},
     /* ML-KEM */
     {"mlkem512", "mlkem", "ML-KEM-512 masked decaps: one key vs other "
      "keys (same rho), valid ciphertexts", 2, MKK(2), 1, 8, pmkk, rmkd,
