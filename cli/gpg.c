@@ -885,9 +885,11 @@ static int apok(int a) {
 }
 
 /* a key past the expiry its self-signature states: its signatures no
- * longer count (EXPKEYSIG, which apt refuses) */
+ * longer count (EXPKEYSIG, which apt refuses). By the system clock, as
+ * gpgv judges it: SOURCE_DATE_EPOCH sets only times written, and one
+ * that is not a number (ncnow's -1) once let every key live */
 static int expired(const gkey *k) {
-  return k->f.expires != 0 && ncnow() >= k->f.expires;
+  return k->f.expires != 0 && (int64_t)time(NULL) >= k->f.expires;
 }
 
 /* the keys of the keyring, each once (a key and its certificate may

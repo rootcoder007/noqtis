@@ -302,10 +302,16 @@ ok 0 "and its certificate verifies that" "$nq" gpgv \
   --keyring "$v/rfc9980-a4.pub.asc" a4.asc testing
 
 # a key past its expiry (made here, its expiry of 2025-01-02T00:30:00Z
-# set by sq 1.5): its signature of 2025-01-01T01:00:00Z counts while the
-# key lives, never after (it once gave GOODSIG)
-ok 0 "a key before its expiry" env SOURCE_DATE_EPOCH=1735700000 "$nq" \
-  gpgv --keyring "$v/exp87.pub.asc" "$v/exp87.sig.asc" testing
+# set by sq 1.5): its signature of 2025-01-01T01:00:00Z does not count
+# (it once gave GOODSIG). Expiry is by the system clock, as gpgv has
+# it: SOURCE_DATE_EPOCH, a time to write, does not move it, nor does
+# one that is not a number (which once let every key live)
+ok 1 "a key past its expiry, SOURCE_DATE_EPOCH before it" env \
+  SOURCE_DATE_EPOCH=1735700000 "$nq" gpgv --keyring "$v/exp87.pub.asc" \
+  "$v/exp87.sig.asc" testing
+ok 1 "a key past its expiry, SOURCE_DATE_EPOCH not a number" env \
+  SOURCE_DATE_EPOCH=x "$nq" gpgv --keyring "$v/exp87.pub.asc" \
+  "$v/exp87.sig.asc" testing
 ok 1 "a key past its expiry" "$nq" gpgv --status-fd 1 \
   --keyring "$v/exp87.pub.asc" "$v/exp87.sig.asc" testing
 has out "^\[GNUPG:\] EXPKEYSIG [0-9a-f]\{16\} Expired <e@example.org>\$" \

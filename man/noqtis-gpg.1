@@ -222,7 +222,9 @@ A keyring that holds no key, or none that signed, never passes, also
 with
 .Fl -signatures .
 A key past the expiry its self-signature gives, at the time of the
-check, signs nothing: its signatures get
+check by the system clock
+.Ev ( SOURCE_DATE_EPOCH
+does not move it), signs nothing: its signatures get
 .Li EXPKEYSIG
 and do not count, as gpgv's do not for apt.
 A revoked key is not read, so its signatures get
