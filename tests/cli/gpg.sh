@@ -146,6 +146,25 @@ if [ "${NOQTIS_TEST_BIG:-}" = 1 ] && truncate -s 1025M big 2>/dev/null; then
   rm -f big
 fi
 
+# a signed message (--sign), binary and armored: verified in place,
+# -o writes its content (the binary one was taken for a detached
+# signature of the file of its name without .gpg)
+ok 0 "gpg --sign, binary" "$nq" gpg -u "$fa" --sign -o signed.gpg Release
+ok 0 "gpg --sign, armored" "$nq" gpg -u "$fa" --sign -a -o signed.asc \
+  Release
+ok 0 "gpg --verify a binary signed message" "$nq" gpg --status-fd 1 \
+  --keyring ./home/a.pub --verify -o signed.out signed.gpg
+has out "^\[GNUPG:\] GOODSIG " "GOODSIG of a binary signed message"
+ok 0 "its content" sh -c \
+  "[ \"\$('$nq' hash < signed.out)\" = \"\$('$nq' hash < Release)\" ]"
+cp signed.gpg signed.bin
+ok 0 "a binary signed message of another name" "$nq" gpgv \
+  --keyring ./home/a.pub signed.bin
+ok 0 "gpg --verify an armored signed message" "$nq" gpg \
+  --keyring ./home/a.pub --verify signed.asc
+ok 1 "a binary signed message under another key" "$nq" gpgv \
+  --keyring ./home/b.pub signed.bin
+
 # one of the two keys
 ok 0 "sign with a alone" "$nq" gpg -u "$fa" -ab -o one.asc Release
 ok 1 "one signature of two" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \

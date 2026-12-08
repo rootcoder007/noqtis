@@ -102,6 +102,22 @@ static int pkthdr(const uint8_t *p, size_t n, size_t at, int *tag,
   return NQOK;
 }
 
+/* whether the packets at p are a signed message (a one-pass signature,
+ * literal or compressed data among them) rather than signatures alone,
+ * which are a detached signature */
+static int ismsg(const uint8_t *p, size_t n) {
+  size_t at = 0, hl, bl;
+  int tag;
+  while (at < n && (p[at] & 0x80) != 0) {
+    /* the tag of the header, whatever its length is */
+    tag = p[at] & 0x40 ? p[at] & 0x3f : (p[at] >> 2) & 0x0f;
+    if (tag == 4 || tag == 8 || tag == 11) return 1;
+    if (pkthdr(p, n, at, &tag, &hl, &bl) != NQOK) return 0;
+    at += hl + bl;
+  }
+  return 0;
+}
+
 /* the armor blocks labelled "-----BEGIN PGP <label>" in t (n bytes)
  * turned to binary and appended to *o (a buffer of cap, grown); the
  * count of blocks, or -1 on a block that does not decode */
@@ -1100,9 +1116,11 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     free(t);
     goto done;
   }
-  if (dp == NULL && sn >= 27 &&
-      memcmp(s, "-----BEGIN PGP MESSAGE-----", 27) == 0) {
-    /* a signed message: one signature, by any key of the keyring */
+  if (dp == NULL &&
+      ((sn >= 27 && memcmp(s, "-----BEGIN PGP MESSAGE-----", 27) == 0) ||
+       ismsg(s, sn))) {
+    /* a signed message, armored or binary: one signature, by any key of
+     * the keyring */
     uint8_t *o = (uint8_t *)malloc(sn + 1);
     size_t on = 0;
     int i, rc = NQEDEC;

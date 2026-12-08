@@ -174,8 +174,11 @@ which git waits for.
 .Nm noqtis gpgv ,
 which does nothing else) reads
 .Ar sig :
-a cleartext signature, a signed message, or a detached signature,
-armored (one block or more) or binary, of
+a cleartext signature, a signed message (armored or binary, checked
+where it is;
+.Fl o
+writes its content), or a detached signature, armored (one block or
+more) or binary, of
 .Ar file
 .Pf ( Fl
 for standard input) or, when no file is given and the name ends in
