@@ -65,10 +65,9 @@ the C relies on: the reductions, roundings, NTT and encodings. Neither
 is a proof of the whole C program, and each README says where its proofs
 stop.
 
-Nobody outside the project has audited the code yet. An independent
-audit has been applied for through OSTIF, and
+Nobody outside the project has audited the code yet.
 [docs/review/scope.md](docs/review/scope.md) sets out a first, bounded
-scope for one: key-file and sealed-record parsing, algorithm identity and
+scope for an independent audit: key-file and sealed-record parsing, algorithm identity and
 malformed input, with a published method and a reproducer for every
 finding.
 

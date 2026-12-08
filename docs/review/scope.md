@@ -6,8 +6,7 @@
 NOQTIS 0.3.0 is an alpha: its cryptography is written from scratch, it is
 tested heavily, and no one outside the project has audited it. This page
 is a bounded scope for a first independent review, written so that a
-reviewer, or an organisation funding one (an application to OSTIF is in),
-can quote it as it is. It follows a reviewer's suggestion: a scoped review
+reviewer, or an organisation funding one, can quote it as it is. It follows a reviewer's suggestion: a scoped review
 with a published method and reproducible findings is worth more than a
 general endorsement, and key-file and sealed-record parsing, algorithm
 identity and malformed input make a good starting scope.

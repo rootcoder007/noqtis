@@ -1,6 +1,6 @@
 # Security
 
-An independent audit has been applied for through OSTIF.
+No independent audit has been published yet.
 
 ## Reporting a vulnerability
 
