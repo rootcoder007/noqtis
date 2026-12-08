@@ -156,12 +156,18 @@ EOF
   # tag <version>: what the page of the latest release redirects to
   tag() { printf '%s/gh/tag/v%s\n' "$U" "$1" >"$www/gh/latest.302"; }
   # up <what> <want status> [<env>...]: noqtis update, as <exe>
+  # (--insecure first among them: given to update, not to env)
   up() {
     m=$1
     s=$2
     shift 2
+    a=
+    if [ "${1:-}" = --insecure ]; then
+      a=--insecure
+      shift
+    fi
     rm -f "$w/inst"
-    env "$@" "$nqt" update >"$w/out" 2>"$w/err" </dev/null
+    env "$@" "$nqt" update $a >"$w/out" 2>"$w/err" </dev/null
     is "$m: status" "$?" "$s"
     alive
   }
@@ -282,8 +288,14 @@ EOF
   up "signed by another" 1 "$pb"
   has "signed by another" "$w/err" "does not verify; nothing was changed"
   none "signed by another" "$w/inst"
-  up "signed by another, NOQTIS_VERIFY=0" 0 "$pb" NOQTIS_VERIFY=0
-  has "signed by another, NOQTIS_VERIFY=0" "$w/inst" "--prefix $w/pfx"
+  # the environment no longer turns the check off: only the command
+  # line does, with a warning
+  up "signed by another, NOQTIS_VERIFY=0" 1 "$pb" NOQTIS_VERIFY=0
+  has "signed by another, NOQTIS_VERIFY=0" "$w/err" "does not verify; nothing was changed"
+  none "signed by another, NOQTIS_VERIFY=0" "$w/inst"
+  up "signed by another, --insecure" 0 --insecure "$pb"
+  has "signed by another, --insecure" "$w/inst" "--prefix $w/pfx"
+  has "signed by another, --insecure" "$w/err" "WARNING: --insecure"
   rel gh 99.0.0
   printf '0000  noqtis-99.0.1-x.tar.gz\n' >>"$www/gh/latest/download/SHA256SUMS"
   up "SHA256SUMS changed" 1 "$pb"
@@ -294,8 +306,8 @@ EOF
   up "install.sh changed" 1 "$pb"
   has "install.sh changed" "$w/err" "install.sh does not match SHA256SUMS"
   none "install.sh changed" "$w/inst"
-  up "install.sh changed, NOQTIS_VERIFY=0" 1 "$pb" NOQTIS_VERIFY=0
-  has "install.sh changed, NOQTIS_VERIFY=0" "$w/err" "install.sh does not match"
+  up "install.sh changed, --insecure" 1 --insecure "$pb"
+  has "install.sh changed, --insecure" "$w/err" "install.sh does not match"
   rel gh 99.0.0
   d=$www/gh/latest/download
   grep -v install.sh "$d/SHA256SUMS" >"$w/s" && mv "$w/s" "$d/SHA256SUMS"
@@ -304,7 +316,7 @@ EOF
   up "install.sh not listed" 1 "$pb"
   has "install.sh not listed" "$w/err" "install.sh does not match SHA256SUMS"
   none "install.sh not listed" "$w/inst"
-  # no ssh-keygen: refused unless NOQTIS_VERIFY=0
+  # no ssh-keygen: refused unless --insecure
   rel gh 99.0.0
   mkdir -p "$w/tools"
   # printf too: OpenBSD's ksh has it only as a program
@@ -316,8 +328,8 @@ EOF
   up "no ssh-keygen" 1 "$pb" PATH="$w/tools"
   has "no ssh-keygen" "$w/err" "ssh-keygen (OpenSSH) is needed"
   none "no ssh-keygen" "$w/inst"
-  up "no ssh-keygen, NOQTIS_VERIFY=0" 0 "$pb" PATH="$w/tools" NOQTIS_VERIFY=0
-  has "no ssh-keygen, NOQTIS_VERIFY=0" "$w/inst" "--prefix $w/pfx"
+  up "no ssh-keygen, --insecure" 0 --insecure "$pb" PATH="$w/tools"
+  has "no ssh-keygen, --insecure" "$w/inst" "--prefix $w/pfx"
   # never a release older than this copy, whatever the redirect said, and
   # whether SHA256SUMS is in text or in binary form
   for st in "" "*"; do
@@ -402,8 +414,8 @@ EOF
   up "post-quantum: no SHA256SUMS.asc" 1 "$pb" "$rk"
   has "post-quantum: no SHA256SUMS.asc" "$w/err" "has no post-quantum signature"
   none "post-quantum: no SHA256SUMS.asc" "$w/inst"
-  up "post-quantum: no SHA256SUMS.asc, NOQTIS_VERIFY=0" 0 "$pb" "$rk" NOQTIS_VERIFY=0
-  has "post-quantum: no SHA256SUMS.asc, NOQTIS_VERIFY=0" "$w/inst" "--prefix $w/pfx"
+  up "post-quantum: no SHA256SUMS.asc, --insecure" 0 --insecure "$pb" "$rk"
+  has "post-quantum: no SHA256SUMS.asc, --insecure" "$w/inst" "--prefix $w/pfx"
   # the release keys built in (packaging/release-keys.asc) are required
   # too: this release, signed by none of them, is refused
   if [ -s "$(dirname "$0")/../../packaging/release-keys.asc" ]; then

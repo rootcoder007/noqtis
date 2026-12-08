@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 .\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-.Dd December 6, 2026
+.Dd December 8, 2026
 .Dt NOQTIS-UPDATE 1
 .Os
 .Sh NAME
@@ -8,6 +8,7 @@
 .Nd install the newest release of noqtis in place of this one
 .Sh SYNOPSIS
 .Nm noqtis update
+.Op Fl -insecure
 .Sh DESCRIPTION
 .Nm noqtis update
 asks for the newest release and, when it is later than the running
@@ -62,14 +63,24 @@ A release older than the running copy is never installed.
 On Windows the running program is renamed aside for the installer and
 put back if the installer fails.
 .El
-.Sh ENVIRONMENT
-.Bl -tag -width NOQTIS_SSHKEY
-.It Ev NOQTIS_VERIFY
-0: do not check who signed
+.Sh OPTIONS
+.Bl -tag -width insecure
+.It Fl -insecure
+do not check who signed
 .Pa SHA256SUMS ,
-neither the post-quantum nor the SSH signature.
-.It Ev NOQTIS_SSHKEY
-another release key, as an allowed-signers line.
+neither the post-quantum nor the SSH signature, and say so in a
+warning.
+Refused when run as root or set-ID.
+The environment never turns the check off and never names another
+release key:
+.Ev NOQTIS_VERIFY
+and
+.Ev NOQTIS_SSHKEY
+are taken out of the installer's environment, and are read by
+.Pa install.sh
+and
+.Pa install.ps1
+only when they are run by hand.
 .El
 .Sh EXIT STATUS
 0 when this copy is up to date or was replaced, 1 when it was not.

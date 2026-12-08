@@ -936,7 +936,7 @@ static const nccmd cmds[] = {
    "          results (alg, op, ops_per_s, ns_per_op, cycles_per_op on\n"
    "          x86-64, mb_per_s for a hash)\n"},
   {"update", ncupd, "install the newest release in place of this one",
-   "usage: noqtis update\n"
+   "usage: noqtis update [--insecure]\n"
    "  Installs the newest release the way this copy came. Homebrew is\n"
    "  upgraded with brew upgrade noqtis; a copy that a system package, Nix,\n"
    "  Snap, winget or Scoop owns is left to that manager, which is named.\n"
@@ -944,7 +944,8 @@ static const nccmd cmds[] = {
    "  by the newest release's installer, from GitHub or, when GitHub\n"
    "  cannot be reached, from https://noqtis.dev/rel; it\n"
    "  runs only once it matches the release's SHA256SUMS and, on Unix,\n"
-   "  SHA256SUMS matches its SSH signature (NOQTIS_VERIFY=0 skips that).\n"
+   "  SHA256SUMS matches its SSH signature and its post-quantum ones.\n"
+   "  --insecure skips who signed it, with a warning (never as root).\n"
    "  Exit 0 when up to date or updated, 1 otherwise.\n"},
   {"version", ncver, "print the version",
    "usage: noqtis version [--check | --json]\n"
@@ -1234,10 +1235,20 @@ static int noargs(const char *cmd, int argc, char **argv, int *json) {
 }
 
 static int ncupd(int argc, char **argv) {
-  int rc = noargs("update", argc, argv, NULL);
+  int insec = 0, np, help = 0;
+  ncopt o[] = {{'\0', "insecure", 0, NULL, &insec}};
+  int rc = ncargs("update", argc, argv, o, 1, &np, &help);
   if (rc != NCOK)
-    return rc < 0 ? NCOK : rc;
-  return ncupdself();
+    return rc;
+  if (help) {
+    ncuse(stdout, "update");
+    return NCOK;
+  }
+  if (np != 0) {
+    ncmsg("update", "unexpected argument %s", argv[0]);
+    return NCUSE;
+  }
+  return ncupdself(insec);
 }
 
 static int ncver(int argc, char **argv) {

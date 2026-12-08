@@ -70,7 +70,7 @@ int ncupdnow(void);
 /* `noqtis update`: installs the newest release in place of this copy, or
  * names the package manager that owns it. Returns only on failure, or
  * when this copy is up to date or is replaced on Windows. */
-int ncupdself(void);
+int ncupdself(int insec);
 /* Prints the usage of cmd to f; 0 if cmd is unknown. */
 int ncuse(FILE *f, const char *cmd);
 /* Prints "noqtis <cmd>: <what>: <nqerr(rc)>" and returns NCUSE. */

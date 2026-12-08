@@ -369,9 +369,34 @@ static char *b64u16(const char *s) {
 }
 #endif
 
-int ncupdself(void) {
+/* the release key, as an allowed-signers line: the one built in; in a
+ * build with NQTEST (tests/cli/upd.sh) NOQTIS_SSHKEY may name another.
+ * A release build never takes it from the environment, which would let
+ * whatever set the environment choose who may sign an update. */
+static const char *signer(void) {
+#ifdef NQTEST
+  const char *e = getenv("NOQTIS_SSHKEY");
+  if (e != NULL && *e != '\0')
+    return e;
+#endif
+  return NCSIGNER;
+}
+
+int ncupdself(int insec) {
   char v[NCVMAX + 1], exe[NCPATH], prefix[NCPATH];
   char *e, *f;
+  if (insec) {
+#ifndef _WIN32
+    /* never for root or a set-ID run: what installs as root is checked */
+    if (geteuid() == 0 || getuid() != geteuid() || getgid() != getegid()) {
+      ncmsg("update", "--insecure is refused when run as root or set-ID");
+      return NCBAD;
+    }
+#endif
+    fprintf(stderr, "noqtis: WARNING: --insecure: who signed the release "
+            "is NOT checked; anyone who can answer for GitHub or the "
+            "mirror can install a program in place of this one\n");
+  }
   latest(10, v);
   if (v[0] != '\0' && !later(v, nqver())) {
     printf("noqtis %s is up to date\n", nqver());
@@ -433,7 +458,7 @@ int ncupdself(void) {
         "if(-not $base){throw 'neither GitHub nor noqtis.dev could be reached'};"
         "$w=Get-Content \"$t\\S\"|ForEach-Object{$p=$_ -split '\\s+';if($p[1] -eq 'install.ps1' -or $p[1] -eq '*install.ps1'){$p[0]}}|Select-Object -First 1;"
         "if($w -ne (Get-FileHash \"$t\\i.ps1\" -Algorithm SHA256).Hash.ToLower()){throw 'install.ps1 does not match SHA256SUMS; nothing was changed'};"
-        "if($env:NQUPDKEYS -and $env:NOQTIS_VERIFY -ne '0'){"
+        "if($env:NQUPDKEYS -and $env:NQUPDINSEC -ne '1'){"
         "try{Invoke-WebRequest -UseBasicParsing \"$base/latest/download/SHA256SUMS.asc\" -OutFile \"$t\\S.asc\"}"
         "catch{throw 'the release has no post-quantum signature (SHA256SUMS.asc); nothing was changed'};"
         "& $env:NQUPDEXE gpgv --signatures 2 --keyring $env:NQUPDKEYS \"$t\\S.asc\" \"$t\\S\"|Out-Null;"
@@ -452,7 +477,12 @@ int ncupdself(void) {
       return NCBAD;
     }
     enc = b64u16(ps);
-    if (enc == NULL || _putenv_s("NOQTIS_PREFIX", prefix) != 0) {
+    /* what the installer is told comes from the command line, never
+     * from the environment this program was given */
+    if (enc == NULL || _putenv_s("NOQTIS_PREFIX", prefix) != 0 ||
+        _putenv_s("NQUPDINSEC", insec ? "1" : "") != 0 ||
+        _putenv_s("NOQTIS_VERIFY", insec ? "0" : "") != 0 ||
+        _putenv_s("NOQTIS_SSHKEY", "") != 0) {
       free(enc);
       MoveFileExA(old, exe, MOVEFILE_REPLACE_EXISTING);
       ncmsg("update", "out of memory");
@@ -502,7 +532,7 @@ int ncupdself(void) {
         "  echo \"noqtis: $b did not answer; trying the next source\" >&2\n"
         "done\n"
         "[ -n \"$base\" ] || { echo 'noqtis: neither GitHub nor noqtis.dev could be reached' >&2; exit 1; }\n"
-        "if [ \"${NOQTIS_VERIFY:-1}\" != 0 ]; then\n"
+        "if [ \"$8\" != 0 ]; then\n"
         "  if [ -n \"$6\" ]; then\n"
         "    curl -fsSL --connect-timeout 15 -o \"$t/S.asc\" \"$base/latest/download/SHA256SUMS.asc\" ||\n"
         "      { echo 'noqtis: the release has no post-quantum signature (SHA256SUMS.asc); nothing was changed' >&2; exit 1; }\n"
@@ -511,11 +541,11 @@ int ncupdself(void) {
         "      { echo 'noqtis: the post-quantum signatures of SHA256SUMS do not verify; nothing was changed' >&2; exit 1; }\n"
         "  fi\n"
         "  if command -v ssh-keygen >/dev/null 2>&1; then\n"
-        "    printf '%s\\n' \"${NOQTIS_SSHKEY:-$2}\" > \"$t/a\"\n"
+        "    printf '%s\\n' \"$2\" > \"$t/a\"\n"
         "    ssh-keygen -Y verify -f \"$t/a\" -I noqtis -n file -s \"$t/S.sig\" < \"$t/S\" >/dev/null 2>&1 ||\n"
         "      { echo 'noqtis: the signature of SHA256SUMS does not verify; nothing was changed' >&2; exit 1; }\n"
         "  elif [ -z \"$6\" ]; then\n"
-        "    echo 'noqtis: ssh-keygen (OpenSSH) is needed to check who signed the release; install it, or set NOQTIS_VERIFY=0' >&2; exit 1\n"
+        "    echo 'noqtis: ssh-keygen (OpenSSH) is needed to check who signed the release; install it, or run noqtis update --insecure' >&2; exit 1\n"
         "  fi\n"
         "fi\n"
         "w=$(awk '$2==\"install.sh\"||$2==\"*install.sh\"{print $1}' \"$t/S\")\n"
@@ -528,6 +558,11 @@ int ncupdself(void) {
       "if [ -n \"$nv\" ] && ! awk -v a=\"$nv\" -v b=\"$3\" 'BEGIN{n=split(a,x,\".\");m=split(b,y,\".\");for(i=1;i<=(n>m?n:m);i++){if(x[i]+0>y[i]+0)exit 0;if(x[i]+0<y[i]+0)exit 1};exit 1}'; then\n"
       "  echo \"noqtis $3 is up to date (the newest release found is $nv)\" >&2; exit 0\n"
       "fi\n"
+        "# the installer checks the archive itself: with the key and the\n"
+        "# choice this program made, not what its environment said\n"
+        "unset NOQTIS_VERIFY NOQTIS_SSHKEY\n"
+        "[ \"$8\" != 0 ] || export NOQTIS_VERIFY=0\n"
+        "[ -z \"$9\" ] || export NOQTIS_SSHKEY=\"$9\"\n"
         "NOQTIS_BASE=$base sh \"$t/i.sh\" --prefix \"$1\"\n";
     const char *gh = relurl(), *mir = mirurl();
     char *rk = relkeys(), me[NCPATH];
@@ -539,8 +574,9 @@ int ncupdself(void) {
       return NCBAD;
     }
     COVOUT();
-    execl("/bin/sh", "sh", "-c", sh, "sh", prefix, NCSIGNER, nqver(), gh,
-          mir, rk != NULL ? rk : "", rk != NULL ? me : "", (char *)NULL);
+    execl("/bin/sh", "sh", "-c", sh, "sh", prefix, signer(), nqver(), gh,
+          mir, rk != NULL ? rk : "", rk != NULL ? me : "", insec ? "0" : "1",
+          strcmp(signer(), NCSIGNER) != 0 ? signer() : "", (char *)NULL);
     COVBACK();
     free(rk);
     ncmsg("update", "/bin/sh could not be run");
@@ -549,7 +585,8 @@ int ncupdself(void) {
 #endif
 }
 #else
-int ncupdself(void) {
+int ncupdself(int insec) {
+  (void)insec;
   ncmsg("update", "this build cannot update itself");
   return NCBAD;
 }
