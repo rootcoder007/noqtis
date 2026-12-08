@@ -204,6 +204,10 @@ A cleartext signature is read as apt reads one: nothing may come before
 or after it, nothing but blank lines may come between its signature
 blocks, and a line of the text that starts with a dash must be
 escaped.
+Its armor headers end at the first line of white space alone, as for
+gpg, apt and dpkg, and each must be a
+.Li Hash:
+line: any other is refused (exit status 2), as GnuPG refuses it.
 .Pp
 The verification passes when the signatures of at least
 .Ar n

@@ -1251,7 +1251,9 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
   while (e < n && in[e] != '\n') e++;
   if (e - i < sizeof hd - 1 || memcmp(in, hd, sizeof hd - 1) != 0)
     return NQEDEC;
-  /* armor headers up to an empty line */
+  /* armor headers up to a line of white space alone (as gpg, apt and
+   * dpkg end them), each a Hash: line: any other header, which GnuPG
+   * refuses ("invalid clearsig header"), is refused */
   for (;;) {
     size_t b;
     i = e + 1;
@@ -1259,9 +1261,11 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
     for (e = i; e < n && in[e] != '\n'; e++)
       ;
     b = e;
-    while (b > i && (in[b - 1] == '\r' || in[b - 1] == ' ')) b--;
+    while (b > i && (in[b - 1] == '\r' || in[b - 1] == ' ' ||
+                     in[b - 1] == '\t'))
+      b--;
     if (b == i) break;
-    if (in[i] == '-') return NQEDEC;
+    if (b - i < 5 || memcmp(in + i, "Hash:", 5) != 0) return NQEDEC;
   }
   for (;;) {
     size_t b, a;
@@ -1358,8 +1362,9 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     int rc = clearsplit((const char *)s, sn, &t, &tn, &bin, &bn);
     if (rc != NQOK) {
       ncmsg(gme, "%s is not a cleartext signature as apt and RFC 9580 "
-            "section 7 have it (text before or after it, an unescaped "
-            "line starting with a dash, or a broken armor)", ncesc(sp));
+            "section 7 have it (text before or after it, an armor header "
+            "other than Hash:, an unescaped line starting with a dash, "
+            "or a broken armor)", ncesc(sp));
       st("NODATA 3");
     } else {
       ret = gvrfy(r, bin, bn, (const uint8_t *)t, tn, NULL, 1);

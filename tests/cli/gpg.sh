@@ -508,6 +508,27 @@ hasnt out "GOODSIG" "no GOODSIG for the signed message"
 ok 0 "a damaged key, a signed message, --signatures 1" "$nq" gpgv \
   --signatures 1 --homedir kd2 signed.gpg
 
+# cleartext armor headers: Hash: alone, as GnuPG takes them, up to a
+# line of white space alone (a tab there ended them for apt and dpkg,
+# not here, and the lines after it were taken as headers and left
+# out of the signed text)
+{ head -n 1 InRelease; printf '\t\nOrigin: Evil\n'; tail -n +2 InRelease; } \
+  > tab.in
+ok 1 "a cleartext signature, a tab line in its headers" "$nq" gpgv \
+  --keyring ./ring.asc tab.in
+{ head -n 1 InRelease; printf 'Comment: x\n'; tail -n +2 InRelease; } \
+  > cmt.in
+ok 2 "a cleartext signature, a Comment header" "$nq" gpgv \
+  --keyring ./ring.asc cmt.in
+has err "an armor header other than Hash:" "the header refused, said"
+{ head -n 1 InRelease; printf 'Hash: SHA512\n'; tail -n +2 InRelease; } \
+  > hash.in
+ok 0 "a cleartext signature, a second Hash header" "$nq" gpgv \
+  --keyring ./ring.asc hash.in
+awk 'x == 0 && $0 == "" { $0 = " \t"; x = 1 } { print }' InRelease > ws.in
+ok 0 "a cleartext signature, its headers ended by white space" "$nq" \
+  gpgv --keyring ./ring.asc ws.in
+
 # run as gpg and gpgv by name; rpm's command line
 ln -s "$nq" bin/gpg
 ln -s "$nq" bin/gpgv
