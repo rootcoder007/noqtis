@@ -108,6 +108,21 @@ static void pmul(nqmkpoly *r, const nqmkpoly *a, const nqmkpoly *b) {
   }
 }
 
+/* r += a * b, pair by pair: the sums of nqmkadd without a whole
+ * product polynomial on the stack */
+static void pmac(nqmkpoly *r, const nqmkpoly *a, const nqmkpoly *b) {
+  int16_t t[2];
+  int i, j;
+  for (i = 0; i < 128; i++) {
+    const int16_t z = (int16_t)(i & 1 ? -zetas[64 + i / 2] : zetas[64 + i / 2]);
+    bmul(t, &a->c[2 * i], &b->c[2 * i], z);
+    for (j = 0; j < 2; j++) {
+      r->c[2 * i + j] = (int16_t)(r->c[2 * i + j] + t[j]);
+    }
+  }
+  nqwipe(t, sizeof t);
+}
+
 void nqmkadd(nqmkpoly *r, const nqmkpoly *a, const nqmkpoly *b) {
   int i;
   for (i = 0; i < 256; i++) r->c[i] = (int16_t)(a->c[i] + b->c[i]);
@@ -129,15 +144,10 @@ void nqmkcan(nqmkpoly *a) {
 }
 
 void nqmkdot(nqmkpoly *r, const nqmkpoly *a, const nqmkpoly *b, int k) {
-  nqmkpoly t;
   int i;
   pmul(r, &a[0], &b[0]);
-  for (i = 1; i < k; i++) {
-    pmul(&t, &a[i], &b[i]);
-    nqmkadd(r, r, &t);
-  }
+  for (i = 1; i < k; i++) pmac(r, &a[i], &b[i]);
   pred(r);
-  nqwipe(&t, sizeof t);
 }
 
 /* ---- encodings ---- */
@@ -354,9 +364,11 @@ static int pkenc(const nqmkprm *p, uint8_t *ct, const uint8_t *ek,
 
 int nqmkpke(const nqmkprm *p, uint8_t *ct, const uint8_t *ek,
             const uint8_t m[32], const uint8_t r[32]) {
-  pkst w;
-  int bad = pkenc(p, ct, ek, m, r, &w);
-  nqwipe(&w, sizeof w);
+  NQWK(pkst, w);
+  int bad;
+  if (NQWKNO(w)) return NQEMEM;
+  bad = pkenc(p, ct, ek, m, r, w);
+  NQWKEND(w);
   return bad;
 }
 
@@ -387,11 +399,11 @@ static void pkdec(const nqmkprm *p, uint8_t m[32], const uint8_t *dk,
 
 int nqmkekc(int k, const uint8_t *ek, size_t eklen) {
   nqmkprm p;
-  nqmkpoly t[NQMKKX];
-  int bad;
+  nqmkpoly t; /* one row at a time: ek is public */
+  int i, bad = 0;
   if (nqmkpar(k, &p) != NQOK || ek == NULL) return NQEARG;
   if (eklen != p.ek) return NQEDEC;
-  bad = nqmkekd(t, ek, k);
+  for (i = 0; i < k; i++) bad |= nqmkekd(&t, ek + 384 * i, 1);
   return bad ? NQEDEC : NQOK;
 }
 
@@ -411,7 +423,6 @@ int nqmkdkc(int k, const uint8_t *dk, size_t dklen) {
 int nqmkkgd(int k, const uint8_t *seed, size_t seedlen, uint8_t *ek,
             size_t eklen, uint8_t *dk, size_t dklen) {
   nqmkprm p;
-  pkst w;
   if (nqmkpar(k, &p) != NQOK || seed == NULL || ek == NULL ||
       dk == NULL) {
     return NQEARG;
@@ -426,8 +437,16 @@ int nqmkkgd(int k, const uint8_t *seed, size_t seedlen, uint8_t *ek,
     memset(dk, 0, dklen);
     return NQEARG;
   }
-  pkekg(&p, ek, dk, seed, &w);
-  nqwipe(&w, sizeof w);
+  {
+    NQWK(pkst, w);
+    if (NQWKNO(w)) {
+      memset(ek, 0, eklen);
+      memset(dk, 0, dklen);
+      return NQEMEM;
+    }
+    pkekg(&p, ek, dk, seed, w);
+    NQWKEND(w);
+  }
   memcpy(dk + 384 * k, ek, p.ek);
   nqs3(256, ek, p.ek, dk + 384 * k + p.ek);
   /* z, the implicit-rejection secret */
@@ -456,7 +475,6 @@ int nqmkencd(int k, const uint8_t *ek, size_t eklen, const uint8_t *m,
              size_t mlen, uint8_t *ct, size_t ctlen, uint8_t *ss,
              size_t sslen) {
   nqmkprm p;
-  pkst w;
   int rc = NQOK;
   if (nqmkpar(k, &p) != NQOK || ek == NULL || m == NULL || ct == NULL ||
       ss == NULL) {
@@ -474,13 +492,21 @@ int nqmkencd(int k, const uint8_t *ek, size_t eklen, const uint8_t *m,
     memset(ss, 0, sslen);
     return rc;
   }
-  /* (K, r) = G(m || H(ek)) */
-  memcpy(w.in, m, 32);
-  nqs3(256, ek, p.ek, w.in + 32);
-  nqs3(512, w.in, 64, w.g);
-  (void)pkenc(&p, ct, ek, m, w.g + 32, &w); /* ek checked above */
-  memcpy(ss, w.g, 32);
-  nqwipe(&w, sizeof w);
+  {
+    NQWK(pkst, w);
+    if (NQWKNO(w)) {
+      memset(ct, 0, ctlen);
+      memset(ss, 0, sslen);
+      return NQEMEM;
+    }
+    /* (K, r) = G(m || H(ek)) */
+    memcpy(w->in, m, 32);
+    nqs3(256, ek, p.ek, w->in + 32);
+    nqs3(512, w->in, 64, w->g);
+    (void)pkenc(&p, ct, ek, m, w->g + 32, w); /* ek checked above */
+    memcpy(ss, w->g, 32);
+    NQWKEND(w);
+  }
   return NQOK;
 }
 
@@ -515,7 +541,6 @@ typedef struct {
 int nqmkdecp(int k, const uint8_t *dk, size_t dklen, const uint8_t *ct,
              size_t ctlen, uint8_t *ss, size_t sslen) {
   nqmkprm p;
-  dpst s;
   const uint8_t *ek, *h, *z;
   uint8_t diff = 0, mk;
   unsigned nz;
@@ -533,29 +558,38 @@ int nqmkdecp(int k, const uint8_t *dk, size_t dklen, const uint8_t *ct,
     memset(ss, 0, sslen);
     return rc;
   }
-  ek = dk + 384 * k;
-  h = ek + p.ek;
-  z = h + 32;
-  pkdec(&p, s.m, dk, ct, &s.w);
-  memcpy(s.in, s.m, 32);
-  memcpy(s.in + 32, h, 32);
-  nqs3(512, s.in, 64, s.g);
-  /* K-bar = J(z || c) */
-  memcpy(s.j, z, 32);
-  memcpy(s.j + 32, ct, p.ct);
-  nqshk(256, s.j, 32 + p.ct, s.kb, 32);
-  bad = pkenc(&p, s.ct2, ek, s.m, s.g + 32, &s.w);
-  /* the re-encryption either matched or not: no branch, no early exit */
-  diff = (uint8_t)bad;
-  for (i = 0; i < p.ct; i++) diff = (uint8_t)(diff | (s.ct2[i] ^ ct[i]));
-  nz = diff;
-  nz |= nz >> 4;
-  nz |= nz >> 2;
-  nz |= nz >> 1;
-  mk = (uint8_t)nqmkop(0u - (nz & 1u)); /* 0xff when they differ */
-  for (i = 0; i < 32; i++) {
-    ss[i] = (uint8_t)((s.g[i] & (uint8_t)~mk) | (s.kb[i] & mk));
+  {
+    NQWK(dpst, s);
+    if (NQWKNO(s)) {
+      memset(ss, 0, sslen);
+      return NQEMEM;
+    }
+    ek = dk + 384 * k;
+    h = ek + p.ek;
+    z = h + 32;
+    pkdec(&p, s->m, dk, ct, &s->w);
+    memcpy(s->in, s->m, 32);
+    memcpy(s->in + 32, h, 32);
+    nqs3(512, s->in, 64, s->g);
+    /* K-bar = J(z || c) */
+    memcpy(s->j, z, 32);
+    memcpy(s->j + 32, ct, p.ct);
+    nqshk(256, s->j, 32 + p.ct, s->kb, 32);
+    bad = pkenc(&p, s->ct2, ek, s->m, s->g + 32, &s->w);
+    /* the re-encryption either matched or not: no branch, no early exit */
+    diff = (uint8_t)bad;
+    for (i = 0; i < p.ct; i++) {
+      diff = (uint8_t)(diff | (s->ct2[i] ^ ct[i]));
+    }
+    nz = diff;
+    nz |= nz >> 4;
+    nz |= nz >> 2;
+    nz |= nz >> 1;
+    mk = (uint8_t)nqmkop(0u - (nz & 1u)); /* 0xff when they differ */
+    for (i = 0; i < 32; i++) {
+      ss[i] = (uint8_t)((s->g[i] & (uint8_t)~mk) | (s->kb[i] & mk));
+    }
+    NQWKEND(s);
   }
-  nqwipe(&s, sizeof s);
   return NQOK;
 }

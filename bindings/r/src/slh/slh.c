@@ -68,7 +68,8 @@ int nqslkgd(nqsalg alg, const uint8_t *seed, size_t seedlen,
     memset(sk, 0, p->sk);
     return NQERNG;
   }
-  c.wsec = ws->b;
+  c.w = ws;
+  c.v = &ws->v;
   memset(a, 0, sizeof a);
   nqsalay(a, p->d - 1);
   nqsltrh(&c, 0, a, 0, p->hp, 0, root, NULL);
@@ -140,7 +141,8 @@ static int sgn(const nqslp *p, const uint8_t *sk, const uint8_t *pre,
     NQWKEND(ws);
     return NQERNG;
   }
-  c.wsec = ws->b;
+  c.w = ws;
+  c.v = &ws->v;
   /* R, the signature's first field, goes to sig only once msg has been
    * read for the last time (by H_msg), so sig may overlap msg */
   nqslpm(p, sk + n, rnd, pre, prelen, msg, msglen, r);
@@ -195,7 +197,8 @@ static int sgn(const nqslp *p, const uint8_t *sk, const uint8_t *pre,
   }
 }
 
-/* 1 when sig (p->sig bytes) verifies; pk checked. */
+/* NQOK when sig (p->sig bytes) verifies, NQEVRFY when not, NQEMEM
+ * without its work area; pk checked. */
 static int vfy(const nqslp *p, const uint8_t *pk, const uint8_t *pre,
                size_t prelen, const uint8_t *msg, size_t msglen,
                const uint8_t *sig) {
@@ -204,7 +207,11 @@ static int vfy(const nqslp *p, const uint8_t *pk, const uint8_t *pre,
   uint64_t tree;
   uint32_t leaf;
   unsigned n = p->n;
+  int ok;
+  NQWK(nqslvw, vw);
+  if (NQWKNO(vw)) return NQEMEM;
   (void)nqslini(&c, p, pk, NULL); /* no masks: cannot fail */
+  c.v = vw;
   nqslhm(p, sig, pk, pre, prelen, msg, msglen, dg);
   dsplit(p, dg, &tree, &leaf);
   memset(a, 0, sizeof a);
@@ -212,8 +219,10 @@ static int vfy(const nqslp *p, const uint8_t *pk, const uint8_t *pre,
   nqsatype(a, NQSLFT);
   nqsakp(a, leaf);
   nqslffs(&c, sig + n, dg, a, fpk);
-  return nqslhvf(&c, fpk, sig + n + (size_t)p->k * (p->a + 1) * n, tree,
-                 leaf, pk + n);
+  ok = nqslhvf(&c, fpk, sig + n + (size_t)p->k * (p->a + 1) * n, tree,
+               leaf, pk + n);
+  NQWKEND(vw);
+  return ok ? NQOK : NQEVRFY;
 }
 
 /* The checks every signing call shares. */
@@ -256,7 +265,7 @@ int nqslvrfi(nqsalg alg, const uint8_t *pk, size_t pklen,
   const nqslp *p = nqslpar(alg);
   int rc = vfchk(p, pk, pklen, msg, msglen, sig, siglen);
   if (rc != NQOK) return rc;
-  return vfy(p, pk, NULL, 0, msg, msglen, sig) ? NQOK : NQEVRFY;
+  return vfy(p, pk, NULL, 0, msg, msglen, sig);
 }
 
 /* ---- the external interface: M' (algorithms 22 to 25) ---- */
@@ -381,7 +390,5 @@ int nqslvrfy(nqsalg alg, const uint8_t *pk, size_t pklen,
   if (rc != NQOK) return rc;
   rc = mpre(ctx, ctxlen, ph, msg, msglen, pre, &prelen, &use);
   if (rc != NQOK) return rc;
-  return vfy(p, pk, pre, prelen, use ? msg : NULL, use ? msglen : 0, sig)
-             ? NQOK
-             : NQEVRFY;
+  return vfy(p, pk, pre, prelen, use ? msg : NULL, use ? msglen : 0, sig);
 }

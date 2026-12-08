@@ -48,46 +48,46 @@ static void part(nqmctx *c, const uint8_t *p, size_t len) {
   if (len > 0) nqmupd(c, p, len);
 }
 
-/* HMAC_DRBG_Update (10.1.2.2) with provided_data = a || b || e. */
-static void upd(nqdrbg *d, const uint8_t *a, size_t al, const uint8_t *b,
-                size_t bl, const uint8_t *e, size_t el) {
-  nqmctx c;
+/* HMAC_DRBG_Update (10.1.2.2) with provided_data = a || b || e. c is
+ * the caller's HMAC state, one for the whole request (nqmfin wipes it):
+ * a state for each step made a frame over 1 KiB, too much for kernels */
+static void upd(nqmctx *c, nqdrbg *d, const uint8_t *a, size_t al,
+                const uint8_t *b, size_t bl, const uint8_t *e, size_t el) {
   uint8_t r;
   for (r = 0; r < 2; r++) {
-    mac(&c, d, d->v, d->n, &r, 1);
-    part(&c, a, al);
-    part(&c, b, bl);
-    part(&c, e, el);
+    mac(c, d, d->v, d->n, &r, 1);
+    part(c, a, al);
+    part(c, b, bl);
+    part(c, e, el);
     /* the new Key: nqmini has already taken the old one */
-    nqmfin(&c, d->k);
-    mac(&c, d, d->v, d->n, NULL, 0);
-    nqmfin(&c, d->v);
+    nqmfin(c, d->k);
+    mac(c, d, d->v, d->n, NULL, 0);
+    nqmfin(c, d->v);
     if (al + bl + el == 0) break;
   }
 }
 
 /* Reseed algorithm (10.1.2.4). */
-static void res(nqdrbg *d, const uint8_t *ent, size_t entlen,
+static void res(nqmctx *c, nqdrbg *d, const uint8_t *ent, size_t entlen,
                 const uint8_t *add, size_t addlen) {
-  upd(d, ent, entlen, add, addlen, NULL, 0);
+  upd(c, d, ent, entlen, add, addlen, NULL, 0);
   d->rc = 1;
 }
 
 /* Generate algorithm (10.1.2.5), steps 2 to 7; the checks are done. */
-static void gen(nqdrbg *d, uint8_t *out, size_t outlen, const uint8_t *add,
-                size_t addlen) {
-  nqmctx c;
+static void gen(nqmctx *c, nqdrbg *d, uint8_t *out, size_t outlen,
+                const uint8_t *add, size_t addlen) {
   size_t m;
-  if (addlen > 0) upd(d, add, addlen, NULL, 0, NULL, 0);
+  if (addlen > 0) upd(c, d, add, addlen, NULL, 0, NULL, 0);
   while (outlen > 0) {
-    mac(&c, d, d->v, d->n, NULL, 0);
-    nqmfin(&c, d->v);
+    mac(c, d, d->v, d->n, NULL, 0);
+    nqmfin(c, d->v);
     m = outlen < d->n ? outlen : d->n;
     memcpy(out, d->v, m);
     out += m;
     outlen -= m;
   }
-  upd(d, add, addlen, NULL, 0, NULL, 0);
+  upd(c, d, add, addlen, NULL, 0, NULL, 0);
   d->rc++;
 }
 
@@ -112,6 +112,7 @@ static int fail(uint8_t *out, size_t outlen, int rc) {
 int nqdini(nqdrbg *d, nqhalg alg, const uint8_t *ent, size_t entlen,
            const uint8_t *non, size_t nonlen, const uint8_t *ps,
            size_t pslen, int pr) {
+  nqmctx c;
   int rc;
   if (d == NULL) return NQEARG;
   nqwipe(d, sizeof *d);
@@ -124,7 +125,7 @@ int nqdini(nqdrbg *d, nqhalg alg, const uint8_t *ent, size_t entlen,
   d->alg = alg;
   d->n = nqhlen(alg);
   memset(d->v, 1, d->n);
-  upd(d, ent, entlen, non, nonlen, ps, pslen);
+  upd(&c, d, ent, entlen, non, nonlen, ps, pslen);
   d->rc = 1;
   d->pr = pr != 0;
   d->ok = NQDLIVE;
@@ -150,18 +151,20 @@ int nqdseed(nqdrbg *d, nqhalg alg, const uint8_t *ps, size_t pslen,
 
 int nqdres(nqdrbg *d, const uint8_t *ent, size_t entlen,
            const uint8_t *add, size_t addlen) {
+  nqmctx c;
   int rc;
   if (d == NULL) return NQEARG;
   if (!live(d)) return NQESTATE;
   rc = chkent(ent, entlen);
   if (rc == NQOK) rc = chkopt(add, addlen);
   if (rc != NQOK) return rc;
-  res(d, ent, entlen, add, addlen);
+  res(&c, d, ent, entlen, add, addlen);
   return NQOK;
 }
 
 int nqdgen(nqdrbg *d, uint8_t *out, size_t outlen, const uint8_t *add,
            size_t addlen) {
+  nqmctx c;
   uint8_t e[NQDENT];
   int rc = chkgen(d, out, outlen, add, addlen);
   if (rc != NQOK) return rc;
@@ -172,25 +175,26 @@ int nqdgen(nqdrbg *d, uint8_t *out, size_t outlen, const uint8_t *add,
       nqwipe(e, sizeof e);
       return fail(out, outlen, rc);
     }
-    res(d, e, sizeof e, add, addlen);
+    res(&c, d, e, sizeof e, add, addlen);
     nqwipe(e, sizeof e);
     add = NULL;
     addlen = 0;
   } else if (d->rc > NQDMAXR) {
     return fail(out, outlen, NQESTATE);
   }
-  gen(d, out, outlen, add, addlen);
+  gen(&c, d, out, outlen, add, addlen);
   return NQOK;
 }
 
 int nqdgenp(nqdrbg *d, uint8_t *out, size_t outlen, const uint8_t *add,
             size_t addlen, const uint8_t *ent, size_t entlen) {
+  nqmctx c;
   int rc = chkgen(d, out, outlen, add, addlen);
   if (rc == NQOK) rc = chkent(ent, entlen);
   if (rc != NQOK) return rc;
   if (!d->pr) return fail(out, outlen, NQESTATE);
-  res(d, ent, entlen, add, addlen);
-  gen(d, out, outlen, NULL, 0);
+  res(&c, d, ent, entlen, add, addlen);
+  gen(&c, d, out, outlen, NULL, 0);
   return NQOK;
 }
 

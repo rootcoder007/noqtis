@@ -35,47 +35,53 @@ typedef struct {
   uint8_t sb[128];   /* rho || rho' || K */
   uint8_t pre[34];
   nqmdpl s1[NQMDL], s1h[NQMDL], s2[NQMDK], t[NQMDK], t0[NQMDK];
+  nqmdpl tp; /* scratch: an entry of A, then t0 in pkof */
 } kgws;
 
-static void kgint(const nqmdp *p, const uint8_t *xi, uint8_t *pk,
-                  uint8_t *sk) {
-  kgws w;
-  const uint8_t *rho = w.sb, *rhop = w.sb + 32, *key = w.sb + 96;
+static int kgint(const nqmdp *p, const uint8_t *xi, uint8_t *pk,
+                 uint8_t *sk) {
+  NQWK(kgws, w);
+  const uint8_t *rho, *rhop, *key;
   uint8_t *q;
   unsigned i;
-  memcpy(w.pre, xi, 32);
-  w.pre[32] = (uint8_t)p->k;
-  w.pre[33] = (uint8_t)p->l;
-  nqshk(256, w.pre, sizeof w.pre, w.sb, sizeof w.sb);
-  NQMDPUB(w.sb, 32); /* rho is in the public key */
-  for (i = 0; i < p->l; i++) nqmdeta(p, w.s1[i].c, rhop, (uint16_t)i);
+  if (NQWKNO(w)) return NQEMEM;
+  rho = w->sb;
+  rhop = w->sb + 32;
+  key = w->sb + 96;
+  memcpy(w->pre, xi, 32);
+  w->pre[32] = (uint8_t)p->k;
+  w->pre[33] = (uint8_t)p->l;
+  nqshk(256, w->pre, sizeof w->pre, w->sb, sizeof w->sb);
+  NQMDPUB(w->sb, 32); /* rho is in the public key */
+  for (i = 0; i < p->l; i++) nqmdeta(p, w->s1[i].c, rhop, (uint16_t)i);
   for (i = 0; i < p->k; i++) {
-    nqmdeta(p, w.s2[i].c, rhop, (uint16_t)(p->l + i));
+    nqmdeta(p, w->s2[i].c, rhop, (uint16_t)(p->l + i));
   }
   for (i = 0; i < p->l; i++) {
-    w.s1h[i] = w.s1[i];
-    nqmdntt(w.s1h[i].c);
+    w->s1h[i] = w->s1[i];
+    nqmdntt(w->s1h[i].c);
   }
-  nqmdmat(p, rho, w.t, w.s1h, NULL, NULL);
+  nqmdmat(p, rho, w->t, w->s1h, NULL, NULL, &w->tp);
   for (i = 0; i < p->k; i++) {
     unsigned j;
-    nqmdred(w.t[i].c);
-    nqmdint(w.t[i].c);
-    for (j = 0; j < NQMDN; j++) w.t[i].c[j] += w.s2[i].c[j];
-    nqmdcadd(w.t[i].c);
-    p2r(w.t[i].c, w.t0[i].c);
+    nqmdred(w->t[i].c);
+    nqmdint(w->t[i].c);
+    for (j = 0; j < NQMDN; j++) w->t[i].c[j] += w->s2[i].c[j];
+    nqmdcadd(w->t[i].c);
+    p2r(w->t[i].c, w->t0[i].c);
   }
   memcpy(pk, rho, 32);
-  for (i = 0; i < p->k; i++) nqmdt1p(pk + 32 + 320 * i, w.t[i].c);
+  for (i = 0; i < p->k; i++) nqmdt1p(pk + 32 + 320 * i, w->t[i].c);
   /* sk = rho || K || tr || s1 || s2 || t0 */
   memcpy(sk, rho, 32);
   memcpy(sk + 32, key, 32);
   nqshk(256, pk, p->pk, sk + 64, 64);
   q = sk + 128;
-  for (i = 0; i < p->l; i++, q += 32 * p->etab) nqmdetp(p, q, w.s1[i].c);
-  for (i = 0; i < p->k; i++, q += 32 * p->etab) nqmdetp(p, q, w.s2[i].c);
-  for (i = 0; i < p->k; i++, q += 416) nqmdt0p(q, w.t0[i].c);
-  nqwipe(&w, sizeof w);
+  for (i = 0; i < p->l; i++, q += 32 * p->etab) nqmdetp(p, q, w->s1[i].c);
+  for (i = 0; i < p->k; i++, q += 32 * p->etab) nqmdetp(p, q, w->s2[i].c);
+  for (i = 0; i < p->k; i++, q += 416) nqmdt0p(q, w->t0[i].c);
+  NQWKEND(w);
+  return NQOK;
 }
 
 /* The public key of sk (t = A s1 + s2, rounded), for the check after
@@ -89,7 +95,6 @@ static void kgint(const nqmdp *p, const uint8_t *xi, uint8_t *pk,
 static int pkof(const nqmdp *p, const uint8_t *sk, uint8_t *pk,
                 uint32_t *d) {
   NQWK(kgws, w);
-  nqmdpl r0;
   uint8_t rho[32], key[32];
   unsigned i, j;
   uint32_t x = 0;
@@ -106,15 +111,15 @@ static int pkof(const nqmdp *p, const uint8_t *sk, uint8_t *pk,
       w->s1h[i] = w->s1[i];
       nqmdntt(w->s1h[i].c);
     }
-    nqmdmat(p, rho, w->t, w->s1h, NULL, NULL);
+    nqmdmat(p, rho, w->t, w->s1h, NULL, NULL, &w->tp);
     for (i = 0; i < p->k; i++) {
       nqmdred(w->t[i].c);
       nqmdint(w->t[i].c);
       for (j = 0; j < NQMDN; j++) w->t[i].c[j] += w->s2[i].c[j];
       nqmdcadd(w->t[i].c);
-      p2r(w->t[i].c, r0.c);
+      p2r(w->t[i].c, w->tp.c);
       for (j = 0; j < NQMDN; j++) {
-        x |= (uint32_t)(r0.c[j] ^ w->t0[i].c[j]);
+        x |= (uint32_t)(w->tp.c[j] ^ w->t0[i].c[j]);
       }
     }
     memcpy(pk, rho, 32);
@@ -122,7 +127,6 @@ static int pkof(const nqmdp *p, const uint8_t *sk, uint8_t *pk,
   }
   *d = x;
   NQWKEND(w);
-  nqwipe(&r0, sizeof r0);
   nqwipe(key, sizeof key);
   return rc;
 }
@@ -133,8 +137,7 @@ int nqmdkgd(int alg, const uint8_t *xi, size_t xilen, uint8_t *pk,
   if (p == NULL || xi == NULL || pk == NULL || sk == NULL) return NQEARG;
   if (xilen != NQMDSEED) return NQEARG;
   if (pklen < p->pk || sklen < p->sk) return NQEBUF;
-  kgint(p, xi, pk, sk);
-  return NQOK;
+  return kgint(p, xi, pk, sk);
 }
 
 int nqmdkg(int alg, uint8_t *pk, size_t pklen, uint8_t *sk, size_t sklen) {
@@ -144,7 +147,7 @@ int nqmdkg(int alg, uint8_t *pk, size_t pklen, uint8_t *sk, size_t sklen) {
   if (p == NULL || pk == NULL || sk == NULL) return NQEARG;
   if (pklen < p->pk || sklen < p->sk) return NQEBUF;
   rc = nqrand(xi, sizeof xi);
-  if (rc == NQOK) kgint(p, xi, pk, sk);
+  if (rc == NQOK) rc = kgint(p, xi, pk, sk);
   nqwipe(xi, sizeof xi);
   return rc;
 }
@@ -297,7 +300,8 @@ int nqmdspl(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
       w->z[i] = w->y[i];
       nqmdntt(w->z[i].c);
     }
-    nqmdmat(p, w->rho, w->w1, w->z, NULL, NULL);
+    /* h is free until c s2: it holds the entries of A */
+    nqmdmat(p, w->rho, w->w1, w->z, NULL, NULL, &w->h[0]);
     for (i = 0; i < p->k; i++) {
       nqmdred(w->w1[i].c);
       nqmdint(w->w1[i].c);
@@ -384,45 +388,51 @@ static int hun(const nqmdp *p, uint8_t *h, const uint8_t *y) {
 
 typedef struct {
   uint8_t wb[NQMDK * 192], c2[64], hb[NQMDK * NQMDN];
-  nqmdpl z[NQMDL], t1[NQMDK], w[NQMDK], cp;
+  nqmdpl z[NQMDL], t1[NQMDK], w[NQMDK], cp, tp;
   nqkctx c;
 } vws;
 
 static int vmu(const nqmdp *p, const uint8_t *pk, const uint8_t *mu,
                const uint8_t *sig) {
-  vws w;
+  NQWK(vws, w);
   unsigned i, j;
   size_t w1len = (size_t)p->k * 32 * p->w1b;
   const uint8_t *hs = sig + p->ctl + (size_t)p->l * 32 * p->zb;
   int rc = NQEVRFY;
-  if (hun(p, w.hb, hs)) return NQEDEC;
+  if (NQWKNO(w)) return NQEMEM;
+  if (hun(p, w->hb, hs)) {
+    rc = NQEDEC;
+    goto out;
+  }
   for (i = 0; i < p->l; i++) {
-    nqmdzu(p, w.z[i].c, sig + p->ctl + (size_t)i * 32 * p->zb);
+    nqmdzu(p, w->z[i].c, sig + p->ctl + (size_t)i * 32 * p->zb);
   }
-  if (vchk(w.z, p->l, p->g1 - p->beta)) return NQEVRFY;
-  for (i = 0; i < p->k; i++) nqmdt1u(w.t1[i].c, pk + 32 + 320 * i);
-  nqmdchal(p, w.cp.c, sig);
-  nqmdntt(w.cp.c);
-  for (i = 0; i < p->l; i++) nqmdntt(w.z[i].c);
-  nqmdmat(p, pk, w.w, w.z, NULL, NULL);
+  if (vchk(w->z, p->l, p->g1 - p->beta)) goto out;
+  for (i = 0; i < p->k; i++) nqmdt1u(w->t1[i].c, pk + 32 + 320 * i);
+  nqmdchal(p, w->cp.c, sig);
+  nqmdntt(w->cp.c);
+  for (i = 0; i < p->l; i++) nqmdntt(w->z[i].c);
+  nqmdmat(p, pk, w->w, w->z, NULL, NULL, &w->tp);
   for (i = 0; i < p->k; i++) {
-    for (j = 0; j < NQMDN; j++) w.t1[i].c[j] *= 1 << 13;
-    nqmdntt(w.t1[i].c);
-    nqmdpw(w.t1[i].c, w.cp.c, w.t1[i].c);
-    for (j = 0; j < NQMDN; j++) w.w[i].c[j] -= w.t1[i].c[j];
-    nqmdred(w.w[i].c);
-    nqmdint(w.w[i].c);
-    nqmdcadd(w.w[i].c);
+    for (j = 0; j < NQMDN; j++) w->t1[i].c[j] *= 1 << 13;
+    nqmdntt(w->t1[i].c);
+    nqmdpw(w->t1[i].c, w->cp.c, w->t1[i].c);
+    for (j = 0; j < NQMDN; j++) w->w[i].c[j] -= w->t1[i].c[j];
+    nqmdred(w->w[i].c);
+    nqmdint(w->w[i].c);
+    nqmdcadd(w->w[i].c);
     for (j = 0; j < NQMDN; j++) {
-      w.w[i].c[j] = nqmduse(p, w.w[i].c[j], w.hb[i * NQMDN + j]);
+      w->w[i].c[j] = nqmduse(p, w->w[i].c[j], w->hb[i * NQMDN + j]);
     }
-    nqmdw1p(p, w.wb + i * 32 * p->w1b, w.w[i].c);
+    nqmdw1p(p, w->wb + i * 32 * p->w1b, w->w[i].c);
   }
-  nqshkini(&w.c, 256);
-  nqkabs(&w.c, mu, NQMDMU);
-  nqkabs(&w.c, w.wb, w1len);
-  nqksqz(&w.c, w.c2, p->ctl);
-  if (nqcteq(w.c2, sig, p->ctl)) rc = NQOK;
+  nqshkini(&w->c, 256);
+  nqkabs(&w->c, mu, NQMDMU);
+  nqkabs(&w->c, w->wb, w1len);
+  nqksqz(&w->c, w->c2, p->ctl);
+  if (nqcteq(w->c2, sig, p->ctl)) rc = NQOK;
+out:
+  NQWKEND(w);
   return rc;
 }
 
@@ -442,6 +452,10 @@ static int sgchk(const nqmdp *p, const uint8_t *sk, size_t sklen,
   if (siglen < p->sig) return NQEBUF;
   return NQOK;
 }
+
+typedef struct {
+  uint8_t pk[NQMDPKMAX], tr[64];
+} sgws;
 
 /* signs mu; rnd NULL draws it from nqrand */
 static int sgmu(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
@@ -469,10 +483,17 @@ static int sgmu(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
      * three verdicts hold. */
     static const uint32_t tg[3] = {NQVTA, NQVTB, NQVTC};
     volatile uint32_t v[3] = {0, 0, 0};
-    uint8_t pk[NQMDPKMAX], tr[64];
+    NQWK(sgws, w);
+    uint8_t *pk, *tr;
     uint32_t dt = 1;
     int rk;
-    memset(pk, 0, sizeof pk);
+    if (NQWKNO(w)) {
+      rc = NQEMEM;
+      goto out;
+    }
+    pk = w->pk;
+    tr = w->tr;
+    memset(pk, 0, sizeof w->pk);
     rk = pkof(p, sk, pk, &dt);
     /* what the check works on is public once the signature is out */
     NQMDPUB(pk, p->pk);
@@ -481,7 +502,7 @@ static int sgmu(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
     if (NQFLT(NQFSIG)) sig[p->sig / 2] ^= 1;
     if (!NQFLT(NQFV1)) v[0] = nqvok(rk | vmu(p, pk, mu, sig), NQVTA);
     if (!NQFLT(NQFV2)) v[1] = nqvok(rk | vmu2(p, pk, mu, sig), NQVTB);
-    nqshk(256, pk, p->pk, tr, sizeof tr);
+    nqshk(256, pk, p->pk, tr, sizeof w->tr);
     if (!NQFLT(NQFV3)) {
       v[2] = nqvok(rk, nqvif(nqcteq(tr, sk + 64, 64), NQVTC)) &
              ~nqctmask(dt);
@@ -493,8 +514,9 @@ static int sgmu(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
     NQMDPUB(&rk, sizeof rk);
     NQMDPUB(&rc, sizeof rc);
     if (rk != NQOK) rc = rk;
-    nqwipe(pk, sizeof pk);
+    NQWKEND(w);
   }
+out:
   nqwipe(r, sizeof r);
   if (rc != NQOK) {
     memset(sig, 0, p->sig);

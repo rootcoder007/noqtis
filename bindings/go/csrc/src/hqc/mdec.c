@@ -230,6 +230,7 @@ static void mginv(mw z, const mw a, nqmrg *g) {
 /* ---- Reed-Solomon decoding on shares ---- */
 
 typedef struct {
+  uint32_t e[255];
   mw c[NQHQN1], syn[2 * NQHQD], sg[NQHQD + 1], sgc[NQHQD + 1],
       xsp[NQHQD + 1], z[NQHQD + 1], so[NQHQD + 1], m[NQHQK];
   mw dsg, dsgp, pp, dp, d, dd;
@@ -364,26 +365,25 @@ static void mrscor(const nqhqp *p, rsst *s, const uint32_t *e, nqmrg *g) {
   }
 }
 
-/* msg (k bytes, in shares) from the codeword cw (n1 bytes, in shares) */
-static void mrsd(const nqhqp *p, uint8_t *m0, uint8_t *m1,
-                 const uint8_t *c0, const uint8_t *c1, nqmrg *g) {
-  uint32_t e[255];
-  rsst s;
+/* msg (k bytes, in shares) from the codeword cw (n1 bytes, in shares);
+ * s is the state, off the stack */
+static NQHQNI void mrsd(const nqhqp *p, uint8_t *m0, uint8_t *m1,
+                 const uint8_t *c0, const uint8_t *c1, rsst *s, nqmrg *g) {
   size_t i;
-  gexp(e);
-  memset(&s, 0, sizeof s);
+  memset(s, 0, sizeof *s);
+  gexp(s->e);
   for (i = 0; i < p->n1; i++) {
-    s.c[i][0] = c0[i];
-    s.c[i][1] = c1[i];
+    s->c[i][0] = c0[i];
+    s->c[i][1] = c1[i];
   }
-  mrssyn(p, &s, e);
-  mrselp(p, &s, g);
-  mrscor(p, &s, e, g);
+  mrssyn(p, s, s->e);
+  mrselp(p, s, g);
+  mrscor(p, s, s->e, g);
   for (i = 0; i < p->k; i++) {
-    m0[i] = (uint8_t)op(s.m[i][0]);
-    m1[i] = (uint8_t)op(s.m[i][1]);
+    m0[i] = (uint8_t)op(s->m[i][0]);
+    m1[i] = (uint8_t)op(s->m[i][1]);
   }
-  nqwipe(&s, sizeof s);
+  nqwipe(s, sizeof *s);
 }
 
 /* ---- Reed-Muller decoding on shares ---- */
@@ -414,11 +414,13 @@ static void a2b(mw z, uint32_t a0, uint32_t a1, nqmrg *g) {
 }
 
 /* nqhqrmd of code.c on shares: cw0 ^ cw1 is the received word, the
- * bytes in shares */
-static void mrmd(const nqhqp *p, uint8_t *o0, uint8_t *o1,
-                 const uint64_t *cw0, const uint64_t *cw1, nqmrg *g) {
+ * bytes in shares; hh the sums, off the stack: h0 = hh[0..2), h1 =
+ * hh[2..4) */
+static NQHQNI void mrmd(const nqhqp *p, uint8_t *o0, uint8_t *o1,
+                 const uint64_t *cw0, const uint64_t *cw1,
+                 uint32_t (*hh)[128], nqmrg *g) {
   const size_t mult = p->n2 / 128;
-  uint32_t h0[2][128], h1[2][128];
+  uint32_t (*const h0)[128] = hh, (*const h1)[128] = hh + 2;
   size_t i, c;
   for (i = 0; i < p->n1; i++) {
     mw bab, bv, bp, v, av, neg, gt, t, qp, pos;
@@ -471,8 +473,7 @@ static void mrmd(const nqhqp *p, uint8_t *o0, uint8_t *o1,
     o0[i] = (uint8_t)op(bp[0] ^ (pos[0] & 128u));
     o1[i] = (uint8_t)op(bp[1] ^ (pos[1] & 128u));
   }
-  nqwipe(h0, sizeof h0);
-  nqwipe(h1, sizeof h1);
+  nqwipe(hh, 4 * sizeof hh[0]);
 }
 
 /* ---- re-encryption on shares ---- */
@@ -564,10 +565,11 @@ static void mwsup(const nqhqp *p, uint64_t *v0, uint64_t *v1, mw *sup,
   }
 }
 
-/* fws of kem.c on shares: buf0 ^ buf1 is the 4 w bytes it draws */
+/* fws of kem.c on shares: buf0 ^ buf1 is the 4 w bytes it draws; sup
+ * (NQHQWM entries) the positions, off the stack */
 static void mfws(const nqhqp *p, uint64_t *v0, uint64_t *v1, size_t w,
-                 const uint8_t *buf0, const uint8_t *buf1, nqmrg *g) {
-  mw sup[NQHQWM];
+                 const uint8_t *buf0, const uint8_t *buf1, mw *sup,
+                 nqmrg *g) {
   size_t i, j;
   for (i = 0; i < w; i++) {
     const uint32_t c = p->n - (uint32_t)i;
@@ -604,7 +606,7 @@ static void mfws(const nqhqp *p, uint64_t *v0, uint64_t *v1, size_t w,
     mmux(sup[i], found, ip, sup[i], g);
   }
   mwsup(p, v0, v1, sup, w, g);
-  nqwipe(sup, sizeof sup);
+  nqwipe(sup, NQHQWM * sizeof *sup);
 }
 
 /* the XOF stream of theta, read in order */
@@ -645,9 +647,9 @@ static void macc(mq acc, const uint64_t *x0, const uint64_t *x1,
 }
 
 /* the vectors one stage holds, reused stage to stage, with the small
- * buffers and nqhqmul's scratch: about 220 KB, off the stack (NQWK) */
+ * buffers and nqhqmul's scratch: about 250 KB, off the stack (NQWK) */
 typedef struct {
-  uint64_t mt[NQHQMT];             /* nqhqmul's scratch */
+  uint64_t mt[NQHQXT];             /* nqhqexp's and nqhqmul's scratch */
   uint64_t q0[NQHQNW], q1[NQHQNW]; /* r1, then r2 s */
   uint8_t jin[32 + NQHQK + NQHQCTM + 1];
   uint64_t p0[NQHQNW], p1[NQHQNW]; /* y; then r2 */
@@ -662,13 +664,16 @@ typedef struct {
   uint8_t ek[NQHQPKM], sig[NQHQK];
   uint8_t fb0[4 * NQHQWM], fb1[4 * NQHQWM];
   uint8_t ji1[32 + NQHQK];
+  rsst rs;                         /* the RS decoder's state */
+  uint32_t hh[4][128];             /* the RM decoder's sums */
+  mw sup[NQHQWM];                  /* the sampler's positions */
 } mdst;
 
 /* the vector of fws drawn from the stream's next 4 w bytes */
 static void mdraw(const nqhqp *p, xst *x, mdst *s, uint64_t *v0,
                   uint64_t *v1, size_t w, nqmrg *g) {
   xtake(x, s->fb0, s->fb1, 4 * w);
-  mfws(p, v0, v1, w, s->fb0, s->fb1, g);
+  mfws(p, v0, v1, w, s->fb0, s->fb1, s->sup, g);
 }
 
 int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
@@ -719,8 +724,8 @@ int nqhqmdec(const nqhqp *p, const uint8_t *sk, const uint8_t *ct,
     s->b1[i] = s->a1[i];
   }
   /* ---- m' ---- */
-  mrmd(p, s->rw0, s->rw1, s->b0, s->b1, g);
-  mrsd(p, s->m0, s->m1, s->rw0, s->rw1, g);
+  mrmd(p, s->rw0, s->rw1, s->b0, s->b1, s->hh, g);
+  mrsd(p, s->m0, s->m1, s->rw0, s->rw1, &s->rs, g);
   /* ---- (K', theta) = G(H(ek) || m' || salt || 0) ---- */
   nqhqhek(p, hek, ek);
   memset(s->gi1, 0, sizeof s->gi1);

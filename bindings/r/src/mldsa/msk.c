@@ -38,6 +38,14 @@
 #define MB 25 /* width of the bitsliced arithmetic: 2q < 2^24 */
 #define MX 26
 
+/* Kept out of line where a caller's frame would otherwise collect the
+ * locals of every gadget inlined into it (kernel stacks are small). */
+#if defined(__GNUC__) || defined(__clang__)
+#define NOINL __attribute__((__noinline__))
+#else
+#define NOINL
+#endif
+
 /* ---- randomness ---- */
 
 typedef struct {
@@ -230,17 +238,16 @@ static void ssel(bs *z, const uint32_t s[2], const bs *x, const bs *y,
   bclr(z, MB);
 }
 
-/* T mod q for T in [0, 2q) */
-static void sredq(bs *o, const bs *t, rng *r) {
+/* T mod q for T in [0, 2q); tm is the caller's scratch */
+static void sredq(bs *o, const bs *t, bs *tm, rng *r) {
   int32_t nq[32];
   uint32_t s[2];
-  bs tm;
   int j;
   for (j = 0; j < 32; j++) nq[j] = (1 << MB) - MQ;
-  saddp(&tm, t, nq, MB, r);
+  saddp(tm, t, nq, MB, r);
   sless1(s, t, MQ, r);
-  ssel(o, s, t, &tm, r);
-  nqwipe(&tm, sizeof tm);
+  ssel(o, s, t, tm, r);
+  nqwipe(tm, sizeof *tm);
 }
 
 /* bit 0 of o: the AND of the 32 lanes of x */
@@ -258,53 +265,54 @@ static void sall(uint32_t o[2], const uint32_t x[2], rng *r) {
   o[1] = opq(a[1] & 1u);
 }
 
-/* lane j: (x_j - lo_j) mod q < w_j, x shared as a0 + a1 in [0, q) */
+/* lane j: (x_j - lo) mod q < w, x shared as a0 + a1 in [0, q) */
 static void sinint(uint32_t o[2], const int32_t a0[32], const int32_t a1[32],
-                   const int32_t lo[32], const int32_t w[32], rng *r) {
-  int32_t s0[32], cqw[32];
+                   int32_t lo, int32_t w, bs *t, rng *r) {
+  int32_t s0[32];
   uint32_t a[2], b[2], c[2], nb[2], d[2];
-  bs t;
   int j;
-  for (j = 0; j < 32; j++) s0[j] = caddm(a0[j] - lo[j]);
-  ssum(&t, s0, a1, r);
-  for (j = 0; j < 32; j++) cqw[j] = MQ + w[j];
-  sless(a, &t, w, r);     /* T < w */
-  sless1(b, &t, MQ, r);   /* T < q */
-  sless(c, &t, cqw, r);   /* T < q + w */
+  /* t: the caller's scratch; lo and w are the same in every lane */
+  for (j = 0; j < 32; j++) s0[j] = caddm(a0[j] - lo);
+  ssum(t, s0, a1, r);
+  sless1(a, t, w, r);      /* T < w */
+  sless1(b, t, MQ, r);     /* T < q */
+  sless1(c, t, MQ + w, r); /* T < q + w */
   not2(nb, b);
   and2(d, nb, c, ru(r));
   xor2(o, a, d);
   nqwipe(s0, sizeof s0);
-  nqwipe(&t, sizeof t);
+  nqwipe(t, sizeof *t);
 }
+
+typedef struct {
+  int32_t rr[32], nr[32];
+  bs m, y, z, tm;
+} b2ws;
 
 /* Boolean shares of values below q to arithmetic shares mod q: a1 is
  * fresh, a0 = (v - a1) mod q is formed in the Boolean domain, and only
  * then recombined (it is uniform whatever v is) */
-static void b2a(int32_t a0[32], int32_t a1[32], const bs *v, rng *r) {
-  int32_t rr[32], nr[32];
-  bs m, y, z;
+static void b2a(int32_t a0[32], int32_t a1[32], const bs *v, b2ws *x,
+                rng *r) {
+  int32_t *rr = x->rr, *nr = x->nr; /* x: the caller's scratch */
+  bs *m = &x->m, *y = &x->y, *z = &x->z;
   int j, b;
   for (j = 0; j < 32; j++) {
     rr[j] = rq(r);
     nr[j] = MQ - rr[j];
   }
-  bsh(&m, nr, r);
-  sadd(&y, v, &m, MB, r);
-  sredq(&z, &y, r);
+  bsh(m, nr, r);
+  sadd(y, v, m, MB, r);
+  sredq(z, y, &x->tm, r);
   for (j = 0; j < 32; j++) {
     uint32_t val = 0;
     for (b = 0; b < MB; b++) {
-      val |= (((z.w[b][0] ^ z.w[b][1]) >> j) & 1u) << b;
+      val |= (((z->w[b][0] ^ z->w[b][1]) >> j) & 1u) << b;
     }
     a0[j] = (int32_t)val;
   }
   for (j = 0; j < 32; j++) a1[j] = rr[j];
-  nqwipe(rr, sizeof rr);
-  nqwipe(nr, sizeof nr);
-  nqwipe(&m, sizeof m);
-  nqwipe(&y, sizeof y);
-  nqwipe(&z, sizeof z);
+  nqwipe(x, sizeof *x);
 }
 
 /* ---- ML-DSA gadgets ---- */
@@ -313,25 +321,22 @@ static void b2a(int32_t a0[32], int32_t a1[32], const bs *v, rng *r) {
  * that reaches q - 1, so HighBits(a) = floor(b' / (2 gamma2)) for every
  * a, the interval Decompose folds to 0 included */
 static void bprime(bs *bp, const int32_t *a0, const int32_t *a1,
-                   int32_t g2, rng *r) {
-  bs t, a, b, bm;
+                   int32_t g2, bs x[4], rng *r) {
   int32_t c[32], nc[32];
   uint32_t s[2];
   int j;
-  ssum(&t, a0, a1, r);
-  sredq(&a, &t, r);
+  /* x: the caller's scratch, T, T mod q, b and b - (q - 1) */
+  ssum(&x[0], a0, a1, r);
+  sredq(&x[1], &x[0], &x[2], r);
   for (j = 0; j < 32; j++) {
     c[j] = g2 - 1;
     nc[j] = (1 << MB) - (MQ - 1);
   }
-  saddp(&b, &a, c, MB, r);
-  saddp(&bm, &b, nc, MB, r);
-  sless1(s, &b, MQ - 1, r);
-  ssel(bp, s, &b, &bm, r);
-  nqwipe(&t, sizeof t);
-  nqwipe(&a, sizeof a);
-  nqwipe(&b, sizeof b);
-  nqwipe(&bm, sizeof bm);
+  saddp(&x[2], &x[1], c, MB, r);
+  saddp(&x[3], &x[2], nc, MB, r);
+  sless1(s, &x[2], MQ - 1, r);
+  ssel(bp, s, &x[2], &x[3], r);
+  nqwipe(x, 4 * sizeof *x);
 }
 
 /* HighBits per lane, by a binary search whose comparisons each reveal
@@ -356,9 +361,9 @@ static void revhb(int32_t *w1, const bs *bp, int32_t g2, rng *r) {
 
 /* lane j set when LowBits(v) lies inside +-(gamma2 - beta - 1), given
  * HighBits(v) = w1 (the r0 check); fails when HighBits(v) differs */
-static void lowok(uint32_t o[2], const bs *bp, const int32_t *w1,
-                  int32_t g2, int32_t beta, rng *r) {
-  int32_t lo[32], hi[32];
+NOINL static void lowok(uint32_t o[2], const bs *bp, const int32_t *w1,
+                  int32_t g2, int32_t beta, int32_t lh[2][32], rng *r) {
+  int32_t *lo = lh[0], *hi = lh[1]; /* the caller's scratch */
   uint32_t a[2], b[2], na[2];
   int j;
   for (j = 0; j < 32; j++) {
@@ -397,20 +402,14 @@ static int okrev(const allok *k, rng *r) {
 
 /* ||a||_inf < bnd (centred) over n polynomials held as shares in [0, q) */
 static int normok(const nqmdpl *a0, const nqmdpl *a1, unsigned n,
-                  int32_t bnd, rng *r) {
-  int32_t lo[32], w[32];
+                  int32_t bnd, bs *t, rng *r) {
   allok k;
   unsigned i, g;
-  int j;
-  for (j = 0; j < 32; j++) {
-    lo[j] = MQ - bnd + 1;
-    w[j] = 2 * bnd - 1;
-  }
   okini(&k);
   for (i = 0; i < n; i++) {
     for (g = 0; g < NQMDN; g += 32) {
       uint32_t o[2];
-      sinint(o, a0[i].c + g, a1[i].c + g, lo, w, r);
+      sinint(o, a0[i].c + g, a1[i].c + g, MQ - bnd + 1, 2 * bnd - 1, t, r);
       okadd(&k, o, r);
     }
   }
@@ -548,19 +547,26 @@ static void spm(uint8_t *out0, uint8_t *out1, size_t outlen,
 /* y for one polynomial: SHAKE256(rho'' || nonce) through the masked
  * sponge, unpacked bit by bit on each share (linear over GF(2)),
  * converted to arithmetic shares and mapped to gamma1 - value */
-static void mg1(const nqmdp *p, int32_t *a0, int32_t *a1,
-                const uint8_t rp0[64], const uint8_t rp1[64],
-                uint16_t nonce, rng *r) {
+typedef struct {
   uint8_t in0[66], in1[66], b0[640], b1[640];
   int32_t c0[32], c1[32];
   bs v;
+  b2ws x;
+} mgws;
+
+NOINL static void mg1(const nqmdp *p, int32_t *a0, int32_t *a1,
+                const uint8_t rp0[64], const uint8_t rp1[64],
+                uint16_t nonce, mgws *m, rng *r) {
+  uint8_t *in0 = m->in0, *in1 = m->in1, *b0 = m->b0, *b1 = m->b1;
+  int32_t *c0 = m->c0, *c1 = m->c1;
+  bs *v = &m->v;
   unsigned g, s, b, j;
   memcpy(in0, rp0, 64);
   memcpy(in1, rp1, 64);
   in0[64] = (uint8_t)nonce;
   in0[65] = (uint8_t)(nonce >> 8);
   in1[64] = in1[65] = 0;
-  spm(b0, b1, 32 * (size_t)p->zb, in0, in1, sizeof in0, r);
+  spm(b0, b1, 32 * (size_t)p->zb, in0, in1, sizeof m->in0, r);
   for (g = 0; g < 8; g++) {
     for (s = 0; s < 2; s++) {
       const uint8_t *buf = s ? b1 : b0;
@@ -570,21 +576,15 @@ static void mg1(const nqmdp *p, int32_t *a0, int32_t *a1,
           size_t pos = (size_t)(32 * g + j) * p->zb + b;
           w |= (((uint32_t)buf[pos >> 3] >> (pos & 7u)) & 1u) << j;
         }
-        v.w[b][s] = w;
+        v->w[b][s] = w;
       }
-      for (b = p->zb; b < MX; b++) v.w[b][s] = 0;
+      for (b = p->zb; b < MX; b++) v->w[b][s] = 0;
     }
-    b2a(c0, c1, &v, r);
+    b2a(c0, c1, v, &m->x, r);
     for (j = 0; j < 32; j++) a0[32 * g + j] = caddm(p->g1 - c0[j]);
     for (j = 0; j < 32; j++) a1[32 * g + j] = caddm(-c1[j]);
   }
-  nqwipe(in0, sizeof in0);
-  nqwipe(in1, sizeof in1);
-  nqwipe(b0, sizeof b0);
-  nqwipe(b1, sizeof b1);
-  nqwipe(c0, sizeof c0);
-  nqwipe(c1, sizeof c1);
-  nqwipe(&v, sizeof v);
+  nqwipe(m, sizeof *m);
 }
 
 /* TVLA build: every coefficient of n share polynomials to the hook */
@@ -619,7 +619,10 @@ typedef struct {
   nqmdpl s1[2][NQMDL], s2[2][NQMDK], t0[2][NQMDK];
   nqmdpl y[2][NQMDL], z[2][NQMDL], w[2][NQMDK], u[2][NQMDK];
   nqmdpl w1[NQMDK], cp;
-  bs bp;
+  nqmdpl tp; /* scratch: an entry of A, a product in lin */
+  bs bp, bx[4];
+  int32_t lh[2][32];
+  mgws mg;
   uint8_t hb[NQMDK * NQMDN], wb[NQMDK * 192];
   uint8_t rho[32], key[32], k0[32], k1[32], in0[128], in1[128];
   uint8_t rp0[64], rp1[64];
@@ -630,19 +633,18 @@ typedef struct {
 /* every polynomial of a vector through one share's linear step:
  * d = intt(c * a) (+ e unless NULL, - when neg), canonical */
 static void lin(nqmdpl *d, const nqmdpl *cp, const nqmdpl *a,
-                const nqmdpl *e, int neg, unsigned n) {
-  nqmdpl t;
+                const nqmdpl *e, int neg, unsigned n, nqmdpl *t) {
   unsigned i, j;
   for (i = 0; i < n; i++) {
-    nqmdpw(t.c, cp->c, a[i].c);
-    nqmdint(t.c);
+    nqmdpw(t->c, cp->c, a[i].c);
+    nqmdint(t->c);
     for (j = 0; j < NQMDN; j++) {
-      int32_t x = t.c[j];
+      int32_t x = t->c[j];
       if (e != NULL) x = neg ? e[i].c[j] - x : e[i].c[j] + x;
       d[i].c[j] = canon(x);
     }
   }
-  nqwipe(&t, sizeof t);
+  nqwipe(t, sizeof *t);
 }
 
 static int smk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
@@ -688,7 +690,7 @@ static int smk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
     NQLKST(3);
     for (i = 0; i < p->l; i++) {
       mg1(p, W->y[0][i].c, W->y[1][i].c, W->rp0, W->rp1,
-          (uint16_t)(att * p->l + i), r);
+          (uint16_t)(att * p->l + i), &W->mg, r);
     }
     NQLKP(W->y[0], p->l);
     NQLKP(W->y[1], p->l);
@@ -700,7 +702,7 @@ static int smk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
         nqmdntt(W->z[s][i].c);
       }
     }
-    nqmdmat(p, W->rho, W->w[0], W->z[0], W->w[1], W->z[1]);
+    nqmdmat(p, W->rho, W->w[0], W->z[0], W->w[1], W->z[1], &W->tp);
     for (s = 0; s < 2; s++) {
       for (i = 0; i < p->k; i++) {
         nqmdred(W->w[s][i].c);
@@ -714,7 +716,7 @@ static int smk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
     NQLKST(5);
     for (i = 0; i < p->k; i++) {
       for (g = 0; g < NQMDN; g += 32) {
-        bprime(&W->bp, W->w[0][i].c + g, W->w[1][i].c + g, p->g2, r);
+        bprime(&W->bp, W->w[0][i].c + g, W->w[1][i].c + g, p->g2, W->bx, r);
         revhb(W->w1[i].c + g, &W->bp, p->g2, r);
       }
       nqmdw1p(p, W->wb + i * 32 * p->w1b, W->w1[i].c);
@@ -728,31 +730,37 @@ static int smk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
     nqmdntt(W->cp.c);
     /* z = y + c s1 */
     NQLKST(6);
-    for (s = 0; s < 2; s++) lin(W->z[s], &W->cp, W->s1[s], W->y[s], 0, p->l);
+    for (s = 0; s < 2; s++) {
+      lin(W->z[s], &W->cp, W->s1[s], W->y[s], 0, p->l, &W->tp);
+    }
     NQLKP(W->z[0], p->l);
     NQLKP(W->z[1], p->l);
-    if (!normok(W->z[0], W->z[1], p->l, p->g1 - p->beta, r)) continue;
+    if (!normok(W->z[0], W->z[1], p->l, p->g1 - p->beta, W->bx, r)) continue;
     /* v = w - c s2 (in w), and the r0 check on its low bits */
     NQLKST(7);
-    for (s = 0; s < 2; s++) lin(W->w[s], &W->cp, W->s2[s], W->w[s], 1, p->k);
+    for (s = 0; s < 2; s++) {
+      lin(W->w[s], &W->cp, W->s2[s], W->w[s], 1, p->k, &W->tp);
+    }
     NQLKP(W->w[0], p->k);
     NQLKP(W->w[1], p->k);
     okini(&ok);
     for (i = 0; i < p->k; i++) {
       for (g = 0; g < NQMDN; g += 32) {
         uint32_t o[2];
-        bprime(&W->bp, W->w[0][i].c + g, W->w[1][i].c + g, p->g2, r);
-        lowok(o, &W->bp, W->w1[i].c + g, p->g2, p->beta, r);
+        bprime(&W->bp, W->w[0][i].c + g, W->w[1][i].c + g, p->g2, W->bx, r);
+        lowok(o, &W->bp, W->w1[i].c + g, p->g2, p->beta, W->lh, r);
         okadd(&ok, o, r);
       }
     }
     if (!okrev(&ok, r)) continue;
     /* c t0 */
     NQLKST(8);
-    for (s = 0; s < 2; s++) lin(W->u[s], &W->cp, W->t0[s], NULL, 0, p->k);
+    for (s = 0; s < 2; s++) {
+      lin(W->u[s], &W->cp, W->t0[s], NULL, 0, p->k, &W->tp);
+    }
     NQLKP(W->u[0], p->k);
     NQLKP(W->u[1], p->k);
-    if (!normok(W->u[0], W->u[1], p->k, p->g2, r)) continue;
+    if (!normok(W->u[0], W->u[1], p->k, p->g2, W->bx, r)) continue;
     /* the hint: HighBits(w - c s2 + c t0) against w1 */
     NQLKST(9);
     for (s = 0; s < 2; s++) {
@@ -765,7 +773,7 @@ static int smk(const nqmdp *p, const uint8_t *sk, const uint8_t mu[64],
     for (i = 0; i < p->k; i++) {
       for (g = 0; g < NQMDN; g += 32) {
         int32_t hu[32];
-        bprime(&W->bp, W->u[0][i].c + g, W->u[1][i].c + g, p->g2, r);
+        bprime(&W->bp, W->u[0][i].c + g, W->u[1][i].c + g, p->g2, W->bx, r);
         revhb(hu, &W->bp, p->g2, r);
         for (j = 0; j < 32; j++) {
           uint8_t b = (uint8_t)(hu[j] != W->w1[i].c[g + j]);

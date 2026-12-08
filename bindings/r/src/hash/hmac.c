@@ -128,11 +128,17 @@ int nqhmac(nqhalg alg, const uint8_t *key, size_t keylen,
   return NQOK;
 }
 
+/* PBKDF2's two HMAC states and blocks, off the stack in the kernel
+ * build */
+typedef struct {
+  nqmctx base, c;
+  uint8_t u[NQHMAX], t[NQHMAX];
+} pbst;
+
 int nqpbkdf2(nqhalg alg, const uint8_t *pw, size_t pwlen,
              const uint8_t *salt, size_t slen, uint32_t iters, uint8_t *out,
              size_t outlen) {
-  nqmctx base, c;
-  uint8_t u[NQHMAX], t[NQHMAX], be[4];
+  uint8_t be[4];
   size_t d = nqhlen(alg), off = 0, k, n;
   uint32_t blk = 1, j;
   int rc;
@@ -142,28 +148,29 @@ int nqpbkdf2(nqhalg alg, const uint8_t *pw, size_t pwlen,
       iters < 1 || iters > NQPBIMAX) {
     return NQEARG;
   }
-  /* the pads of the password once; each HMAC starts from a copy */
-  rc = nqmini(&base, alg, pw, pwlen);
-  while (rc == NQOK && off < outlen) {
-    nqst32b(be, blk++);
-    c = base;
-    nqmupd(&c, salt, slen);
-    nqmupd(&c, be, 4);
-    nqmfin(&c, u);
-    memcpy(t, u, d);
-    for (j = 1; j < iters; j++) {
-      c = base;
-      nqmupd(&c, u, d);
-      nqmfin(&c, u);
-      for (k = 0; k < d; k++) t[k] ^= u[k];
+  {
+    NQWK(pbst, w);
+    if (NQWKNO(w)) return NQEMEM;
+    /* the pads of the password once; each HMAC starts from a copy */
+    rc = nqmini(&w->base, alg, pw, pwlen);
+    while (rc == NQOK && off < outlen) {
+      nqst32b(be, blk++);
+      w->c = w->base;
+      nqmupd(&w->c, salt, slen);
+      nqmupd(&w->c, be, 4);
+      nqmfin(&w->c, w->u);
+      memcpy(w->t, w->u, d);
+      for (j = 1; j < iters; j++) {
+        w->c = w->base;
+        nqmupd(&w->c, w->u, d);
+        nqmfin(&w->c, w->u);
+        for (k = 0; k < d; k++) w->t[k] ^= w->u[k];
+      }
+      n = outlen - off < d ? outlen - off : d;
+      memcpy(out + off, w->t, n);
+      off += n;
     }
-    n = outlen - off < d ? outlen - off : d;
-    memcpy(out + off, t, n);
-    off += n;
+    NQWKEND(w);
   }
-  nqwipe(&base, sizeof base);
-  nqwipe(&c, sizeof c);
-  nqwipe(u, sizeof u);
-  nqwipe(t, sizeof t);
   return rc;
 }

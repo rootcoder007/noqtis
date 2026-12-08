@@ -153,7 +153,9 @@ static void finv(fe h, const fe z) {
 int nqx25519(uint8_t *out, const uint8_t *k, const uint8_t *u) {
   static const fe a24 = {121665};
   uint8_t e[32], z = 0;
-  fe x1, x2, z2, x3, z3, a, aa, b, bb, ee, c, d, da, cb;
+  /* nine field elements: each product lands in a temporary that is
+   * dead by then (a small stack for kernels) */
+  fe x1, x2, z2, x3, z3, a, b, c, d;
   uint32_t sw = 0;
   int t, i;
   if (out == NULL || k == NULL || u == NULL) return NQEARG;
@@ -175,23 +177,23 @@ int nqx25519(uint8_t *out, const uint8_t *k, const uint8_t *u) {
     fswap(z2, z3, sw);
     sw = kt;
     fadd(a, x2, z2);
-    fmul(aa, a, a);
     fsub(b, x2, z2);
-    fmul(bb, b, b);
-    fsub(ee, aa, bb);
     fadd(c, x3, z3);
     fsub(d, x3, z3);
-    fmul(da, d, a);
-    fmul(cb, c, b);
-    fadd(x3, da, cb);
+    fmul(d, d, a); /* DA */
+    fmul(c, c, b); /* CB */
+    fmul(a, a, a); /* AA */
+    fmul(b, b, b); /* BB */
+    fadd(x3, d, c);
     fmul(x3, x3, x3);
-    fsub(z3, da, cb);
+    fsub(z3, d, c);
     fmul(z3, z3, z3);
     fmul(z3, z3, x1);
-    fmul(x2, aa, bb);
-    fmul(z2, a24, ee);
-    fadd(z2, z2, aa);
-    fmul(z2, z2, ee);
+    fsub(z2, a, b); /* E */
+    fmul(x2, a, b);
+    fmul(b, a24, z2);
+    fadd(b, b, a);
+    fmul(z2, b, z2);
   }
   fswap(x2, x3, sw);
   fswap(z2, z3, sw);
@@ -205,14 +207,9 @@ int nqx25519(uint8_t *out, const uint8_t *k, const uint8_t *u) {
   nqwipe(x3, sizeof x3);
   nqwipe(z3, sizeof z3);
   nqwipe(a, sizeof a);
-  nqwipe(aa, sizeof aa);
   nqwipe(b, sizeof b);
-  nqwipe(bb, sizeof bb);
-  nqwipe(ee, sizeof ee);
   nqwipe(c, sizeof c);
   nqwipe(d, sizeof d);
-  nqwipe(da, sizeof da);
-  nqwipe(cb, sizeof cb);
   NQXPUB(&z, sizeof z);
   return z == 0 ? NQEVRFY : NQOK;
 }

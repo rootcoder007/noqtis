@@ -74,7 +74,7 @@ static void wcmp(const nqslc *c, const uint8_t *a, uint32_t kp,
 /* The WOTS+ secrets of every chain of key pair kp, in one batch. */
 static void wsks(const nqslc *c, const uint8_t *a, uint32_t kp,
                  uint8_t *out) {
-  uint8_t s[NQSLLMX * 32];
+  uint8_t *const s = c->w->adr;
   unsigned i;
   for (i = 0; i < c->p->len; i++) {
     uint8_t *q = s + 32 * (size_t)i;
@@ -90,7 +90,7 @@ static void wsks(const nqslc *c, const uint8_t *a, uint32_t kp,
  * pair, in batches of NQMSBL addresses. */
 static void wskg(const nqslc *c, const uint8_t *a, uint32_t kp,
                  unsigned nk, uint8_t *out) {
-  uint8_t s[NQMSBL * 32];
+  uint8_t *const s = c->w->adr;
   const unsigned len = c->p->len, n = c->p->n, tot = nk * len;
   unsigned at, j;
   for (at = 0; at < tot; at += NQMSBL) {
@@ -109,7 +109,7 @@ static void wskg(const nqslc *c, const uint8_t *a, uint32_t kp,
 /* wots_pkGen (algorithm 6), from the key pair's secrets sec. */
 static void wpks(const nqslc *c, const uint8_t *a, uint32_t kp,
                  const uint8_t *sec, uint8_t *out) {
-  uint8_t tops[NQSLLMX * NQSLNMX], h[32];
+  uint8_t *const tops = c->v->tops, h[32];
   unsigned i, n = c->p->n;
   memcpy(tops, sec, (size_t)c->p->len * n);
   for (i = 0; i < c->p->len; i++) {
@@ -118,13 +118,13 @@ static void wpks(const nqslc *c, const uint8_t *a, uint32_t kp,
     chn(c, x, 0, 15, h);
   }
   wcmp(c, a, kp, tops, out);
-  nqwipe(tops, sizeof tops);
+  nqwipe(tops, sizeof c->v->tops);
 }
 
 /* wots_sign (algorithm 10). */
 static void wsg(const nqslc *c, const uint8_t *a, uint32_t kp,
                 const uint8_t *msg, uint8_t *sig) {
-  uint32_t dig[NQSLLMX];
+  uint32_t *const dig = c->v->dig;
   uint8_t h[32];
   unsigned i, n = c->p->n;
   wdig(c->p, msg, dig);
@@ -139,8 +139,8 @@ static void wsg(const nqslc *c, const uint8_t *a, uint32_t kp,
 /* wots_pkFromSig (algorithm 8). */
 static void wfs(const nqslc *c, const uint8_t *a, uint32_t kp,
                 const uint8_t *sig, const uint8_t *msg, uint8_t *out) {
-  uint8_t tops[NQSLLMX * NQSLNMX], h[32];
-  uint32_t dig[NQSLLMX];
+  uint8_t *const tops = c->v->tops, h[32];
+  uint32_t *const dig = c->v->dig;
   unsigned i, n = c->p->n;
   wdig(c->p, msg, dig);
   memcpy(tops, sig, (size_t)c->p->len * n);
@@ -163,7 +163,7 @@ static void nda(const uint8_t *a, int fors, uint8_t *na) {
 /* The FORS secrets at indices g .. g + cnt - 1, in one batch. */
 static void fsks(const nqslc *c, const uint8_t *a, uint32_t g,
                  unsigned cnt, uint8_t *out) {
-  uint8_t s[NQMSBL * 32];
+  uint8_t *const s = c->w->adr;
   uint32_t kp = nqsagkp(a);
   unsigned i;
   for (i = 0; i < cnt; i++) {
@@ -192,8 +192,7 @@ static void flf(const nqslc *c, const uint8_t *a, uint32_t g,
 void nqsltrh(const nqslc *c, int fors, const uint8_t *a, uint32_t base,
              unsigned ht, uint32_t leaf, uint8_t *root, uint8_t *auth) {
   uint8_t stk[(NQSLHMX + 1) * NQSLNMX], buf[2 * NQSLNMX], na[32];
-  uint8_t sec[NQMSBL * NQSLNMX];
-  uint8_t *wsec = c->wsec; /* NQSLWS bytes */
+  uint8_t *const sec = c->w->sec, *const wsec = c->w->b;
   unsigned sh[NQSLHMX + 1], sp = 0, z, n = c->p->n;
   uint32_t i, nl = (uint32_t)1 << ht;
   if (n == 0 || n > NQSLNMX) return; /* table rows have n <= NQSLNMX */
@@ -235,8 +234,11 @@ void nqsltrh(const nqslc *c, int fors, const uint8_t *a, uint32_t base,
   memcpy(root, stk, n);
   nqwipe(stk, sizeof stk);
   nqwipe(buf, sizeof buf);
-  nqwipe(sec, sizeof sec);
-  if (!fors) nqwipe(wsec, NQSLWS);
+  if (fors) {
+    nqwipe(sec, sizeof c->w->sec);
+  } else {
+    nqwipe(wsec, sizeof c->w->b);
+  }
 }
 
 /* The root from a node at height 0, index g, and its authentication path
@@ -267,8 +269,8 @@ static void aup(const nqslc *c, int fors, const uint8_t *a, uint32_t g,
 void nqslfsg(const nqslc *c, const uint8_t *md, const uint8_t *a,
              uint8_t *sig, uint8_t *pk) {
   const nqslp *p = c->p;
-  uint32_t idx[NQSLKMX];
-  uint8_t roots[NQSLKMX * NQSLNMX], s[32];
+  uint32_t *const idx = c->v->idx;
+  uint8_t *const roots = c->v->roots, s[32];
   unsigned i, n = p->n;
   uint32_t kp = nqsagkp(a);
   b2b(md, p->a, p->k, idx);
@@ -287,14 +289,14 @@ void nqslfsg(const nqslc *c, const uint8_t *md, const uint8_t *a,
   nqsatype(s, NQSLFR);
   nqsakp(s, kp);
   nqslth(c, s, roots, p->k, pk);
-  nqwipe(roots, sizeof roots);
+  nqwipe(roots, sizeof c->v->roots);
 }
 
 void nqslffs(const nqslc *c, const uint8_t *sig, const uint8_t *md,
              const uint8_t *a, uint8_t *pk) {
   const nqslp *p = c->p;
-  uint32_t idx[NQSLKMX];
-  uint8_t roots[NQSLKMX * NQSLNMX], s[32], lf[NQSLNMX];
+  uint32_t *const idx = c->v->idx;
+  uint8_t *const roots = c->v->roots, s[32], lf[NQSLNMX];
   unsigned i, n = p->n;
   uint32_t kp = nqsagkp(a);
   b2b(md, p->a, p->k, idx);

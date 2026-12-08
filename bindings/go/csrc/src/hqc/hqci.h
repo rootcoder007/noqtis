@@ -41,6 +41,17 @@ typedef struct {
 /* the parameters of alg; NULL when alg is not an HQC set */
 const nqhqp *nqhqpar(nqkalg alg);
 
+/* Keeps a helper out of line: inlined into its caller, the locals of
+ * the decoders would add up to more than a kernel stack frame (1 KiB)
+ * should hold. */
+#if defined(__GNUC__) || defined(__clang__)
+#define NQHQNI __attribute__((__noinline__))
+#elif defined(_MSC_VER)
+#define NQHQNI __declspec(noinline)
+#else
+#define NQHQNI
+#endif
+
 /* Tells a constant-time checker that a secret-derived value may be
  * public. Used only where the specification accepts it: whether a draw of
  * the key-generation sampler is kept (it was below the rejection threshold
@@ -51,7 +62,9 @@ const nqhqp *nqhqpar(nqkalg alg);
 
 /* kem.c, for the masked decapsulation: the public h of ek's seed, H(ek),
  * and the key pair again from the 32-byte decapsulation key (seed_kem):
- * ek (public), y and sigma (secret), unmasked but constant time */
+ * ek (public), y and sigma (secret), unmasked but constant time. The
+ * scratch t of nqhqexp is NQHQXT words: nqhqmul's, then three vectors. */
+#define NQHQXT (NQHQMT + 3 * NQHQNW)
 void nqhqpubh(const nqhqp *p, uint64_t *h, const uint8_t *seed);
 void nqhqhek(const nqhqp *p, uint8_t hek[32], const uint8_t *ek);
 void nqhqexp(const nqhqp *p, const uint8_t *dk, uint8_t *ek, uint64_t *y,

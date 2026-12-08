@@ -12,11 +12,12 @@
  * freestanding build, WebAssembly, a thread that cannot be made) the
  * lanes run one after another in this one, to the same bytes. The
  * memory (m KiB, rounded down to 4p blocks as the RFC says) is
- * allocated once with nqmal, wiped and freed with nqfree before return;
- * each thread's working blocks live on its stack, wiped when it ends. Argon2id's second half chooses blocks by the data, as the
- * RFC designs it: its memory access pattern (a cache side channel)
- * depends on the password there, the trade the RFC makes against
- * time-memory attacks. */
+ * allocated once with nqmal, wiped and freed with nqfree before return,
+ * and each thread's working blocks and the last column with it (off the
+ * stack, for kernels). Argon2id's second half chooses blocks by the
+ * data, as the RFC designs it: its memory access pattern (a cache side
+ * channel) depends on the password there, the trade the RFC makes
+ * against time-memory attacks. */
 #include <string.h>
 
 #include "core/int.h"
@@ -37,20 +38,30 @@ typedef struct {
   uint64_t v[QW];
 } blk;
 
-/* what every segment shares */
-typedef struct {
-  blk *b;          /* m' blocks: lane l, column j at b[l * q + j] */
-  uint32_t q;      /* columns per lane */
-  uint32_t mm;     /* m', the number of blocks */
-  uint32_t t, p;
-  int y;
-} a2m;
-
 /* one thread's working blocks: G's, and the addresses */
 typedef struct {
   blk r, z, adr, inp, zero;
   uint64_t g[16];
 } a2w;
+
+/* nqa2's own: H0's state, C and its bytes, then one a2w for each
+ * thread */
+typedef struct {
+  nqb2ctx c;
+  blk last;
+  uint8_t by[1024];
+  a2w w[];
+} a2x;
+
+/* what every segment shares */
+typedef struct {
+  blk *b;          /* m' blocks: lane l, column j at b[l * q + j] */
+  a2w *w;          /* thread i's working blocks at w[i] */
+  uint32_t q;      /* columns per lane */
+  uint32_t mm;     /* m', the number of blocks */
+  uint32_t t, p;
+  int y;
+} a2m;
 
 static uint64_t rotr(uint64_t x, unsigned n) {
   return (x >> n) | (x << (64 - n));
@@ -213,11 +224,11 @@ typedef struct {
 } a2job;
 
 static void lanes(const a2job *j) {
-  a2w w;
+  a2w *w = &j->a->w[j->l0]; /* job i starts at lane i */
   uint32_t l;
-  memset(&w, 0, sizeof w);
-  for (l = j->l0; l < j->a->p; l += j->step) seg(j->a, &w, j->r, j->s, l);
-  nqwipe(&w, sizeof w);
+  memset(w, 0, sizeof *w);
+  for (l = j->l0; l < j->a->p; l += j->step) seg(j->a, w, j->r, j->s, l);
+  nqwipe(w, sizeof *w);
 }
 
 #if defined(NQA2THR) && defined(_WIN32)
@@ -292,10 +303,9 @@ int nqa2(int y, const uint8_t *pw, size_t pwlen, const uint8_t *salt,
          size_t alen, uint32_t t, uint32_t m, uint32_t p, uint8_t *out,
          size_t outlen) {
   a2m w;
-  blk last;
-  nqb2ctx c;
-  uint8_t by[1024], h0[72]; /* H0 || LE32(column) || LE32(lane) */
-  size_t bytes;
+  a2x *x;
+  uint8_t h0[72]; /* H0 || LE32(column) || LE32(lane) */
+  size_t bytes, xb;
   uint32_t l, r, s;
   if (out == NULL || (pw == NULL && pwlen > 0) || salt == NULL ||
       (key == NULL && klen > 0) || (ad == NULL && alen > 0) || y < 0 ||
@@ -317,33 +327,38 @@ int nqa2(int y, const uint8_t *pw, size_t pwlen, const uint8_t *salt,
   /* m KiB must fit in a size_t (not so on a 32-bit platform for 4 GiB) */
   bytes = (size_t)w.mm * sizeof(blk);
   if (bytes / sizeof(blk) != w.mm) return NQELIM;
-  w.b = (blk *)nqmal(bytes);
+  /* one allocation: the blocks, then nqa2's own (blk keeps it aligned) */
+  xb = sizeof *x + (p < A2THR ? p : A2THR) * sizeof(a2w);
+  if (bytes > SIZE_MAX - xb) return NQELIM;
+  w.b = (blk *)nqmal(bytes + xb);
   if (w.b == NULL) return NQEMEM;
+  x = (a2x *)(void *)(w.b + w.mm);
+  w.w = x->w;
   /* H0 (section 3.2) */
-  (void)nqb2ini(&c, 64, NULL, 0);
-  a32(&c, p);
-  a32(&c, outlen);
-  a32(&c, m);
-  a32(&c, t);
-  a32(&c, A2VER);
-  a32(&c, (size_t)y);
-  a32(&c, pwlen);
-  if (pwlen > 0) nqb2upd(&c, pw, pwlen);
-  a32(&c, slen);
-  nqb2upd(&c, salt, slen);
-  a32(&c, klen);
-  if (klen > 0) nqb2upd(&c, key, klen);
-  a32(&c, alen);
-  if (alen > 0) nqb2upd(&c, ad, alen);
-  nqb2fin(&c, h0);
+  (void)nqb2ini(&x->c, 64, NULL, 0);
+  a32(&x->c, p);
+  a32(&x->c, outlen);
+  a32(&x->c, m);
+  a32(&x->c, t);
+  a32(&x->c, A2VER);
+  a32(&x->c, (size_t)y);
+  a32(&x->c, pwlen);
+  if (pwlen > 0) nqb2upd(&x->c, pw, pwlen);
+  a32(&x->c, slen);
+  nqb2upd(&x->c, salt, slen);
+  a32(&x->c, klen);
+  if (klen > 0) nqb2upd(&x->c, key, klen);
+  a32(&x->c, alen);
+  if (alen > 0) nqb2upd(&x->c, ad, alen);
+  nqb2fin(&x->c, h0);
   for (l = 0; l < p; l++) {
     nqst32l(h0 + 68, l);
     nqst32l(h0 + 64, 0);
-    hp(by, 1024, h0, 72);
-    ldblk(&w.b[l * w.q], by);
+    hp(x->by, 1024, h0, 72);
+    ldblk(&w.b[l * w.q], x->by);
     nqst32l(h0 + 64, 1);
-    hp(by, 1024, h0, 72);
-    ldblk(&w.b[l * w.q + 1], by);
+    hp(x->by, 1024, h0, 72);
+    ldblk(&w.b[l * w.q + 1], x->by);
   }
   /* 4 t slices, each the work of every lane: the counts are the
    * parameters, nothing that depends on the passphrase */
@@ -356,19 +371,16 @@ int nqa2(int y, const uint8_t *pw, size_t pwlen, const uint8_t *salt,
   }
   nqpend();
   /* C, the XOR of the last column, and the tag H'(C) */
-  last = w.b[w.q - 1];
+  x->last = w.b[w.q - 1];
   for (l = 1; l < p; l++) {
     unsigned i;
-    for (i = 0; i < QW; i++) last.v[i] ^= w.b[l * w.q + w.q - 1].v[i];
+    for (i = 0; i < QW; i++) x->last.v[i] ^= w.b[l * w.q + w.q - 1].v[i];
   }
-  stblk(by, &last);
-  hp(out, (uint32_t)outlen, by, sizeof by);
-  nqfree(w.b, bytes);
+  stblk(x->by, &x->last);
+  hp(out, (uint32_t)outlen, x->by, sizeof x->by);
+  nqfree(w.b, bytes + xb);
   nqwipe(&w, sizeof w);
-  nqwipe(&last, sizeof last);
-  nqwipe(by, sizeof by);
   nqwipe(h0, sizeof h0);
-  nqwipe(&c, sizeof c);
   return NQOK;
 }
 

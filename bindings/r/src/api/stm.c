@@ -60,7 +60,6 @@ static nqsalg mdof(nqsalg a) {
 /* the start, for sec 1 (sk) or 0 (pk) */
 static int ini(nqsctx *c, nqsalg alg, const uint8_t *key, size_t klen,
                const uint8_t *ctx, size_t ctxlen, int ph, int sec) {
-  sst s;
   nqssz z;
   uint8_t tr[64], oid[NQMDOID];
   int rc;
@@ -81,43 +80,47 @@ static int ini(nqsctx *c, nqsalg alg, const uint8_t *key, size_t klen,
     return NQENOSUP;
   }
   if (ph != 0 && nqmdoid(ph, oid) != NQOK) return NQEARG;
-  memset(&s, 0, sizeof s);
-  s.alg = alg;
-  s.ph = ph;
-  if (ishy(alg)) {
-    memcpy(s.ctx, HYB, HYBL);
-    if (ctxlen > 0) memcpy(s.ctx + HYBL, ctx, ctxlen);
-    s.ctxlen = HYBL + ctxlen;
-  } else {
-    if (ctxlen > 0) memcpy(s.ctx, ctx, ctxlen);
-    s.ctxlen = ctxlen;
-  }
-  rc = nqhash(NQS3256, key, klen, s.kh, sizeof s.kh);
-  if (rc == NQOK && ph != 0) rc = nqhini(&s.h, (nqhalg)ph);
-  if (rc == NQOK && (ismd(alg) || ishy(alg))) {
-    /* mu's prefix: tr || ph? || |ctx| || ctx (|| OID) */
-    nqssz mz;
-    uint8_t pre[2];
-    (void)nqssize(ismd(alg) ? alg : mdof(alg), &mz);
-    if (sec) {
-      memcpy(tr, key + 64, 64);
+  {
+    NQWK(sst, s);
+    if (NQWKNO(s)) return NQEMEM;
+    memset(s, 0, sizeof *s);
+    s->alg = alg;
+    s->ph = ph;
+    if (ishy(alg)) {
+      memcpy(s->ctx, HYB, HYBL);
+      if (ctxlen > 0) memcpy(s->ctx + HYBL, ctx, ctxlen);
+      s->ctxlen = HYBL + ctxlen;
     } else {
-      rc = nqhash(NQSHK256, key, mz.pk, tr, sizeof tr);
+      if (ctxlen > 0) memcpy(s->ctx, ctx, ctxlen);
+      s->ctxlen = ctxlen;
     }
-    pre[0] = (uint8_t)(ph != 0);
-    pre[1] = (uint8_t)s.ctxlen;
-    if (rc == NQOK) rc = nqhini(&s.mu, NQSHK256);
-    if (rc == NQOK) rc = nqhupd(&s.mu, tr, sizeof tr);
-    if (rc == NQOK) rc = nqhupd(&s.mu, pre, 2);
-    if (rc == NQOK) rc = nqhupd(&s.mu, s.ctx, s.ctxlen);
-    if (rc == NQOK && ph != 0) rc = nqhupd(&s.mu, oid, sizeof oid);
+    rc = nqhash(NQS3256, key, klen, s->kh, sizeof s->kh);
+    if (rc == NQOK && ph != 0) rc = nqhini(&s->h, (nqhalg)ph);
+    if (rc == NQOK && (ismd(alg) || ishy(alg))) {
+      /* mu's prefix: tr || ph? || |ctx| || ctx (|| OID) */
+      nqssz mz;
+      uint8_t pre[2];
+      (void)nqssize(ismd(alg) ? alg : mdof(alg), &mz);
+      if (sec) {
+        memcpy(tr, key + 64, 64);
+      } else {
+        rc = nqhash(NQSHK256, key, mz.pk, tr, sizeof tr);
+      }
+      pre[0] = (uint8_t)(ph != 0);
+      pre[1] = (uint8_t)s->ctxlen;
+      if (rc == NQOK) rc = nqhini(&s->mu, NQSHK256);
+      if (rc == NQOK) rc = nqhupd(&s->mu, tr, sizeof tr);
+      if (rc == NQOK) rc = nqhupd(&s->mu, pre, 2);
+      if (rc == NQOK) rc = nqhupd(&s->mu, s->ctx, s->ctxlen);
+      if (rc == NQOK && ph != 0) rc = nqhupd(&s->mu, oid, sizeof oid);
+    }
+    if (rc == NQOK) {
+      s->mag = MAG;
+      s->st = sec ? SGN : VFY;
+      memcpy(c, s, sizeof *s);
+    }
+    NQWKEND(s);
   }
-  if (rc == NQOK) {
-    s.mag = MAG;
-    s.st = sec ? SGN : VFY;
-    memcpy(c, &s, sizeof s);
-  }
-  nqwipe(&s, sizeof s);
   nqwipe(tr, sizeof tr);
   return rc;
 }
@@ -146,20 +149,26 @@ static int load(const nqsctx *c, sst *s, int st) {
 }
 
 int nqsupd(nqsctx *c, const uint8_t *msg, size_t n) {
-  sst s;
   int rc;
   if (c == NULL) return NQEARG;
-  rc = load(c, &s, 0);
-  if (rc != NQOK) return rc;
-  if (msg == NULL && n > 0) {
-    rc = NQEARG;
-  } else if (s.ph != 0) {
-    rc = nqhupd(&s.h, msg, n);
-  } else {
-    rc = nqhupd(&s.mu, msg, n);
+  {
+    NQWK(sst, s);
+    if (NQWKNO(s)) return NQEMEM;
+    rc = load(c, s, 0);
+    if (rc != NQOK) {
+      NQWKEND(s);
+      return rc;
+    }
+    if (msg == NULL && n > 0) {
+      rc = NQEARG;
+    } else if (s->ph != 0) {
+      rc = nqhupd(&s->h, msg, n);
+    } else {
+      rc = nqhupd(&s->mu, msg, n);
+    }
+    if (rc == NQOK) memcpy(c, s, sizeof *s);
+    NQWKEND(s);
   }
-  if (rc == NQOK) memcpy(c, &s, sizeof s);
-  nqwipe(&s, sizeof s);
   return rc;
 }
 
@@ -201,86 +210,92 @@ static int samekey(const sst *s, const uint8_t *key, size_t klen) {
   return ok;
 }
 
-int nqsfin(nqsctx *c, const uint8_t *sk, size_t sklen, const uint8_t *rnd,
-           size_t rndlen, uint8_t *sig, size_t siglen, size_t *outlen) {
+/* the end's state and buffers, off the stack in the kernel build */
+typedef struct {
   sst s;
-  nqssz z;
   uint8_t mu[NQMDMU], dig[NQHMAX], m[2 + CTXMAX + NQMDOID + NQHMAX];
   uint8_t r[32], es[NQEDSIG];
+} fst;
+
+int nqsfin(nqsctx *c, const uint8_t *sk, size_t sklen, const uint8_t *rnd,
+           size_t rndlen, uint8_t *sig, size_t siglen, size_t *outlen) {
+  nqssz z;
   size_t dl = 0, n = 0, want, kl;
   int rc;
   if (outlen != NULL) *outlen = 0;
   if (c == NULL) return NQEARG;
-  rc = load(c, &s, SGN);
-  if (rc != NQOK) return rc;
-  (void)nqssize(s.alg, &z);
+  NQWK(fst, w);
+  if (NQWKNO(w)) return NQEMEM;
+  rc = load(c, &w->s, SGN);
+  if (rc != NQOK) {
+    NQWKEND(w);
+    return rc;
+  }
+  (void)nqssize(w->s.alg, &z);
   /* rnd as nqsignd's (and for Ed25519 any pointer with rndlen 0 asks
    * for RFC 8032's deterministic signature); NULL is nqsign's hedging */
-  want = ismd(s.alg) || ishy(s.alg) ? NQMDRND
-         : s.alg == NQED25519      ? 0
-                                   : nqslpar(s.alg)->n;
+  want = ismd(w->s.alg) || ishy(w->s.alg) ? NQMDRND
+         : w->s.alg == NQED25519            ? 0
+                                            : nqslpar(w->s.alg)->n;
   if (sig == NULL || (rnd == NULL && rndlen != 0) ||
       (rnd != NULL && rndlen != want)) {
     rc = NQEARG;
-  } else if (!samekey(&s, sk, sklen)) {
+  } else if (!samekey(&w->s, sk, sklen)) {
     rc = NQEARG;
   } else if (siglen < z.sig) {
     rc = NQEBUF;
   } else {
-    rc = fin(&s, mu, dig, &dl);
+    rc = fin(&w->s, w->mu, w->dig, &dl);
   }
-  kl = nqsxs(s.alg, sklen);
-  if (rc == NQOK && ismd(s.alg)) {
-    rc = nqmdsmu((int)s.alg, sk, kl, mu, rnd, rndlen, NQMDMASK, sig,
+  kl = nqsxs(w->s.alg, sklen);
+  if (rc == NQOK && ismd(w->s.alg)) {
+    rc = nqmdsmu((int)w->s.alg, sk, kl, w->mu, rnd, rndlen, NQMDMASK, sig,
                  z.sig, &n);
-  } else if (rc == NQOK && s.alg == NQED25519) {
-    rc = rnd == NULL ? nqrand(r, 32) : NQOK;
+  } else if (rc == NQOK && w->s.alg == NQED25519) {
+    rc = rnd == NULL ? nqrand(w->r, 32) : NQOK;
     if (rc == NQOK) {
-      rc = nqedsignz(sk, dig, dl, s.ctx, s.ctxlen, 2, rnd == NULL ? r : NULL,
-                     sig);
+      rc = nqedsignz(sk, w->dig, dl, w->s.ctx, w->s.ctxlen, 2,
+                     rnd == NULL ? w->r : NULL, sig);
     }
     n = NQEDSIG;
-  } else if (rc == NQOK && ishy(s.alg)) {
+  } else if (rc == NQOK && ishy(w->s.alg)) {
     size_t ms = z.sk - NQEDSK, mg = z.sig - NQEDSIG;
-    rc = rnd == NULL ? nqrand(r, 32) : NQOK;
+    rc = rnd == NULL ? nqrand(w->r, 32) : NQOK;
     if (rc == NQOK) {
-      rc = nqedsignz(sk + ms, dig, dl, s.ctx, s.ctxlen, 2,
-                     rnd == NULL ? r : NULL, es);
+      rc = nqedsignz(sk + ms, w->dig, dl, w->s.ctx, w->s.ctxlen, 2,
+                     rnd == NULL ? w->r : NULL, w->es);
     }
     if (rc == NQOK) {
-      rc = nqmdsmu((int)mdof(s.alg), sk, ms, mu, rnd, rndlen, NQMDMASK, sig,
-                   mg, &n);
+      rc = nqmdsmu((int)mdof(w->s.alg), sk, ms, w->mu, rnd, rndlen,
+                   NQMDMASK, sig, mg, &n);
     }
     if (rc == NQOK) {
-      memcpy(sig + mg, es, NQEDSIG);
+      memcpy(sig + mg, w->es, NQEDSIG);
       n += NQEDSIG;
     }
   } else if (rc == NQOK) {
     /* HashSLH-DSA through the internal interface on M'; rnd zero is
      * the deterministic variant (PK.seed), chosen without a branch */
-    const nqslp *p = nqslpar(s.alg);
-    size_t ml = mprime(&s, dig, dl, m);
+    const nqslp *p = nqslpar(w->s.alg);
+    size_t ml = mprime(&w->s, w->dig, dl, w->m);
     if (rnd == NULL) {
-      rc = nqrand(r, p->n);
+      rc = nqrand(w->r, p->n);
     } else {
       uint32_t zz = 0;
       unsigned i;
-      memcpy(r, rnd, p->n);
-      for (i = 0; i < p->n; i++) zz |= r[i];
-      nqcmov(r, sk + 2 * p->n, p->n, (uint8_t)(1u + nqctmask(zz)));
+      memcpy(w->r, rnd, p->n);
+      for (i = 0; i < p->n; i++) zz |= w->r[i];
+      nqcmov(w->r, sk + 2 * p->n, p->n, (uint8_t)(1u + nqctmask(zz)));
     }
     if (rc == NQOK) {
-      rc = nqslsigi(s.alg, sk, kl, m, ml, r, p->n, sig, z.sig, &n);
+      rc = nqslsigi(w->s.alg, sk, kl, w->m, ml, w->r, p->n, sig, z.sig, &n);
     }
   }
   /* a version 2 container: checked after signing (api/sx.h) */
   if (kl != sklen && sig != NULL && siglen >= z.sig) {
-    rc = nqsxend(s.alg, sk, sklen, sig, z.sig, rc);
+    rc = nqsxend(w->s.alg, sk, sklen, sig, z.sig, rc);
   }
-  nqwipe(&s, sizeof s);
-  nqwipe(mu, sizeof mu);
-  nqwipe(r, sizeof r);
-  nqwipe(es, sizeof es);
+  NQWKEND(w);
   /* the context is used up, whatever happened */
   nqwipe(c, sizeof *c);
   if (rc != NQOK) {
@@ -293,37 +308,41 @@ int nqsfin(nqsctx *c, const uint8_t *sk, size_t sklen, const uint8_t *rnd,
 
 int nqvfin(nqsctx *c, const uint8_t *pk, size_t pklen, const uint8_t *sig,
            size_t siglen) {
-  sst s;
   nqssz z;
-  uint8_t mu[NQMDMU], dig[NQHMAX], m[2 + CTXMAX + NQMDOID + NQHMAX];
   size_t dl = 0;
   int rc;
   if (c == NULL) return NQEARG;
-  rc = load(c, &s, VFY);
-  if (rc != NQOK) return rc;
-  (void)nqssize(s.alg, &z);
-  if (sig == NULL || !samekey(&s, pk, pklen)) {
+  NQWK(fst, w);
+  if (NQWKNO(w)) return NQEMEM;
+  rc = load(c, &w->s, VFY);
+  if (rc != NQOK) {
+    NQWKEND(w);
+    return rc;
+  }
+  (void)nqssize(w->s.alg, &z);
+  if (sig == NULL || !samekey(&w->s, pk, pklen)) {
     rc = NQEARG;
   } else if (siglen != z.sig) {
     rc = NQEDEC;
   } else {
-    rc = fin(&s, mu, dig, &dl);
+    rc = fin(&w->s, w->mu, w->dig, &dl);
   }
-  if (rc == NQOK && ismd(s.alg)) {
-    rc = nqmdvmu((int)s.alg, pk, pklen, mu, sig, siglen);
-  } else if (rc == NQOK && s.alg == NQED25519) {
-    rc = nqedvrfy(pk, dig, dl, s.ctx, s.ctxlen, 2, sig);
-  } else if (rc == NQOK && ishy(s.alg)) {
+  if (rc == NQOK && ismd(w->s.alg)) {
+    rc = nqmdvmu((int)w->s.alg, pk, pklen, w->mu, sig, siglen);
+  } else if (rc == NQOK && w->s.alg == NQED25519) {
+    rc = nqedvrfy(pk, w->dig, dl, w->s.ctx, w->s.ctxlen, 2, sig);
+  } else if (rc == NQOK && ishy(w->s.alg)) {
     size_t mp = z.pk - NQEDPK, mg = z.sig - NQEDSIG;
     /* both parts, always, as nqvrfy */
-    int r1 = nqmdvmu((int)mdof(s.alg), pk, mp, mu, sig, mg);
-    int r2 = nqedvrfy(pk + mp, dig, dl, s.ctx, s.ctxlen, 2, sig + mg);
+    int r1 = nqmdvmu((int)mdof(w->s.alg), pk, mp, w->mu, sig, mg);
+    int r2 =
+        nqedvrfy(pk + mp, w->dig, dl, w->s.ctx, w->s.ctxlen, 2, sig + mg);
     rc = r1 != NQOK ? r1 : r2;
   } else if (rc == NQOK) {
-    size_t ml = mprime(&s, dig, dl, m);
-    rc = nqslvrfi(s.alg, pk, pklen, m, ml, sig, siglen);
+    size_t ml = mprime(&w->s, w->dig, dl, w->m);
+    rc = nqslvrfi(w->s.alg, pk, pklen, w->m, ml, sig, siglen);
   }
-  nqwipe(&s, sizeof s);
+  NQWKEND(w);
   nqwipe(c, sizeof *c);
   return rc == NQOK ? NQOK : (rc < 0 ? rc : NQEVRFY);
 }

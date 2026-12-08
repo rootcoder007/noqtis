@@ -38,8 +38,9 @@ const char *nqenv(const char *name, char *b, size_t n);
  * 128 KiB). NQWK(T, v) declares v, a T * to it from nqmal; NQWKNO(v) is
  * 1 when that failed (NQEMEM); NQWKEND(v) wipes and releases it. The
  * freestanding build (NQFREE: no threads, no default allocator) keeps it
- * on the stack, as before. */
-#ifdef NQFREE
+ * on the stack, as before; the kernel build (NQKERN) takes it from the
+ * allocator the caller set with nqsetal, as kernel stacks are small. */
+#if defined(NQFREE) && !defined(NQKERN)
 #define NQWK(T, v) T v##_wk, *const v = &v##_wk
 #define NQWKNO(v) 0
 #define NQWKEND(v) nqwipe((v), sizeof *(v))

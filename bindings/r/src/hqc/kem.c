@@ -180,13 +180,13 @@ static void fwu(const nqhqp *p, nqkctx *x, uint64_t *v, size_t w) {
  * constant-time repair of collisions (encryption) */
 static void fws(const nqhqp *p, nqkctx *x, uint64_t *v, size_t w) {
   uint32_t sup[NQHQWM];
-  uint8_t buf[4 * NQHQWM];
+  uint8_t buf[4];
   size_t i, j;
-  xget(x, buf, 4 * w);
   for (i = 0; i < w; i++) {
-    uint64_t r = (uint64_t)buf[4 * i] | ((uint64_t)buf[4 * i + 1] << 8) |
-                 ((uint64_t)buf[4 * i + 2] << 16) |
-                 ((uint64_t)buf[4 * i + 3] << 24);
+    uint64_t r;
+    xget(x, buf, 4); /* the stream read 4 bytes at a time: the same bytes */
+    r = (uint64_t)buf[0] | ((uint64_t)buf[1] << 8) |
+        ((uint64_t)buf[2] << 16) | ((uint64_t)buf[3] << 24);
     sup[i] = (uint32_t)(i + ((r * (p->n - i)) >> 32));
   }
   for (i = w - 1; i-- > 0;) {
@@ -209,11 +209,12 @@ void nqhqpubh(const nqhqp *p, uint64_t *h, const uint8_t *seed) {
 }
 
 static void pubh(const nqhqp *p, uint64_t *h, const uint8_t *seed) {
-  uint8_t buf[NQHQNB];
   nqkctx x;
   xini(&x, seed, 32);
-  xget(&x, buf, p->nb);
-  b2w(h, p->nw, buf, p->nb);
+  /* squeezed into h itself, then to words in place: word i reads only
+   * its own 8 bytes before it is written */
+  xget(&x, (uint8_t *)h, p->nb);
+  b2w(h, p->nw, (const uint8_t *)h, p->nb);
   h[p->nw - 1] &= p->top;
   nqwipe(&x, sizeof x);
 }
@@ -224,11 +225,17 @@ void nqhqhek(const nqhqp *p, uint8_t hek[32], const uint8_t *ek) {
 
 /* ---- HQC-PKE ---- */
 
+/* The PKE's vectors live in its scratch t, after nqhqmul's NQHQMT words
+ * (off the stack, see NQWK): KT words in all, of which key generation
+ * uses the first NQHQXT. */
+#define KT (NQHQMT + 6 * NQHQNW)
+#define VS (NQHQNW * sizeof(uint64_t))
+
 /* ek = seed_ek || s, s = x + y h; y out when ycp is not NULL */
 static void pkekg(const nqhqp *p, uint8_t *ek, uint64_t *ycp,
                   const uint8_t *spke, uint64_t *t) {
   uint8_t kp[64];
-  uint64_t x[NQHQNW], y[NQHQNW], h[NQHQNW];
+  uint64_t *x = t + NQHQMT, *y = x + NQHQNW, *h = y + NQHQNW;
   nqkctx dx;
   size_t i;
   hsh(kp, 512, 2, spke, 32, NULL, 0, NULL, 0); /* I */
@@ -245,15 +252,15 @@ static void pkekg(const nqhqp *p, uint8_t *ek, uint64_t *ycp,
   w2b(ek + 32, p->nb, h);
   if (ycp != NULL) memcpy(ycp, y, p->nw * 8);
   nqwipe(kp, sizeof kp);
-  nqwipe(x, sizeof x);
-  nqwipe(y, sizeof y);
+  nqwipe(x, VS);
+  nqwipe(y, VS);
 }
 
 /* (u, v) into ct, salt not included */
 static void pkeenc(const nqhqp *p, uint8_t *ct, const uint8_t *ek,
                    const uint8_t *m, const uint8_t *theta, uint64_t *t) {
-  uint64_t h[NQHQNW], s[NQHQNW], r1[NQHQNW], r2[NQHQNW], e[NQHQNW];
-  uint64_t v[NQHQNW];
+  uint64_t *h = t + NQHQMT, *s = h + NQHQNW, *r1 = s + NQHQNW;
+  uint64_t *r2 = r1 + NQHQNW, *e = r2 + NQHQNW, *v = e + NQHQNW;
   uint8_t rsw[NQHQN1];
   nqkctx tx;
   size_t i;
@@ -276,18 +283,13 @@ static void pkeenc(const nqhqp *p, uint8_t *ct, const uint8_t *ek,
   }
   w2b(ct, p->nb, h);
   w2b(ct + p->nb, p->vb, v);
-  nqwipe(h, sizeof h);
-  nqwipe(s, sizeof s);
-  nqwipe(r1, sizeof r1);
-  nqwipe(r2, sizeof r2);
-  nqwipe(e, sizeof e);
-  nqwipe(v, sizeof v);
+  nqwipe(h, 6 * VS); /* h, s, r1, r2, e, v */
   nqwipe(rsw, sizeof rsw);
 }
 
 static void pkedec(const nqhqp *p, uint8_t *m, const uint64_t *y,
                    const uint8_t *ct, uint64_t *t) {
-  uint64_t u[NQHQNW], v[NQHQNW];
+  uint64_t *u = t + NQHQMT, *v = u + NQHQNW;
   uint8_t rsw[NQHQN1];
   size_t i;
   b2w(u, p->nw, ct, p->nb);
@@ -298,8 +300,7 @@ static void pkedec(const nqhqp *p, uint8_t *m, const uint64_t *y,
   }
   nqhqrmd(p, rsw, v);
   nqhqrsd(p, m, rsw);
-  nqwipe(u, sizeof u);
-  nqwipe(v, sizeof v);
+  nqwipe(u, 2 * VS);
   nqwipe(rsw, sizeof rsw);
 }
 
@@ -324,14 +325,14 @@ void nqhqexp(const nqhqp *p, const uint8_t *dk, uint8_t *ek, uint64_t *y,
   nqwipe(spke, sizeof spke);
 }
 
-/* nqhqmul's scratch, for NQWK */
+/* the PKE's scratch, for NQWK */
 typedef struct {
-  uint64_t t[NQHQMT];
+  uint64_t t[KT];
 } mts;
 
-/* nqhqdecp's vectors and nqhqmul's scratch */
+/* nqhqdecp's vectors and the PKE's scratch */
 typedef struct {
-  uint64_t t[NQHQMT], y[NQHQNW];
+  uint64_t t[KT], y[NQHQNW];
   uint8_t ct2[NQHQCTM], ek[NQHQPKM];
 } dpws;
 

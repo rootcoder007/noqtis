@@ -175,16 +175,15 @@ void nqmdeta(const nqmdp *p, int32_t a[NQMDN], const uint8_t seed[64],
 
 void nqmdmask(const nqmdp *p, int32_t a[NQMDN], const uint8_t seed[64],
               uint16_t nonce) {
-  uint8_t ext[66], buf[640];
+  uint8_t ext[2], buf[640];
   nqkctx c;
-  memcpy(ext, seed, 64);
-  ext[64] = (uint8_t)nonce;
-  ext[65] = (uint8_t)(nonce >> 8);
+  ext[0] = (uint8_t)nonce;
+  ext[1] = (uint8_t)(nonce >> 8);
   nqshkini(&c, 256);
+  nqkabs(&c, seed, 64);
   nqkabs(&c, ext, sizeof ext);
   nqksqz(&c, buf, 32 * (size_t)p->zb);
   nqmdzu(p, a, buf);
-  nqwipe(ext, sizeof ext);
   nqwipe(buf, sizeof buf);
   nqwipe(&c, sizeof c);
 }
@@ -261,117 +260,96 @@ uint32_t nqmdchk(const int32_t a[NQMDN], int32_t b) {
 
 /* ---- packing ---- */
 
-void nqmdbpk(uint8_t *r, const uint32_t v[NQMDN], unsigned n) {
-  unsigned i, k;
-  uint32_t m = (1u << n) - 1;
-  memset(r, 0, 32 * (size_t)n);
-  for (i = 0; i < NQMDN; i++) {
-    size_t off = (size_t)i * n;
-    unsigned sh = (unsigned)(off & 7), nb = (sh + n + 7) / 8;
-    uint32_t x = (v[i] & m) << sh;
-    uint8_t *q = r + (off >> 3);
-    for (k = 0; k < nb; k++) q[k] = (uint8_t)(q[k] | (uint8_t)(x >> (8 * k)));
-  }
+/* One coefficient at a time, so no packer needs a 256-word copy on the
+ * stack: bpk1 ors x (n bits) in at coefficient i of a zeroed r; bun1
+ * reads coefficient i back. The indices are public. */
+static void bpk1(uint8_t *r, unsigned i, uint32_t x, unsigned n) {
+  size_t off = (size_t)i * n;
+  unsigned k, sh = (unsigned)(off & 7), nb = (sh + n + 7) / 8;
+  uint8_t *q = r + (off >> 3);
+  x = (x & ((1u << n) - 1)) << sh;
+  for (k = 0; k < nb; k++) q[k] = (uint8_t)(q[k] | (uint8_t)(x >> (8 * k)));
 }
 
-void nqmdbun(uint32_t v[NQMDN], const uint8_t *a, unsigned n) {
-  unsigned i, k;
-  uint32_t m = (1u << n) - 1;
-  for (i = 0; i < NQMDN; i++) {
-    size_t off = (size_t)i * n;
-    unsigned sh = (unsigned)(off & 7), nb = (sh + n + 7) / 8;
-    const uint8_t *q = a + (off >> 3);
-    uint32_t x = 0;
-    for (k = 0; k < nb; k++) x |= (uint32_t)q[k] << (8 * k);
-    v[i] = (x >> sh) & m;
-  }
+static uint32_t bun1(const uint8_t *a, unsigned i, unsigned n) {
+  size_t off = (size_t)i * n;
+  unsigned k, sh = (unsigned)(off & 7), nb = (sh + n + 7) / 8;
+  const uint8_t *q = a + (off >> 3);
+  uint32_t x = 0;
+  for (k = 0; k < nb; k++) x |= (uint32_t)q[k] << (8 * k);
+  return (x >> sh) & ((1u << n) - 1);
 }
 
 void nqmdt1p(uint8_t *r, const int32_t a[NQMDN]) {
-  uint32_t v[NQMDN];
   unsigned i;
-  for (i = 0; i < NQMDN; i++) v[i] = (uint32_t)a[i];
-  nqmdbpk(r, v, 10);
+  memset(r, 0, 320);
+  for (i = 0; i < NQMDN; i++) bpk1(r, i, (uint32_t)a[i], 10);
 }
 
 void nqmdt1u(int32_t a[NQMDN], const uint8_t *r) {
-  uint32_t v[NQMDN];
   unsigned i;
-  nqmdbun(v, r, 10);
-  for (i = 0; i < NQMDN; i++) a[i] = (int32_t)v[i];
+  for (i = 0; i < NQMDN; i++) a[i] = (int32_t)bun1(r, i, 10);
 }
 
 void nqmdt0p(uint8_t *r, const int32_t a[NQMDN]) {
-  uint32_t v[NQMDN];
   unsigned i;
-  for (i = 0; i < NQMDN; i++) v[i] = (uint32_t)((1 << 12) - a[i]);
-  nqmdbpk(r, v, 13);
-  nqwipe(v, sizeof v);
+  memset(r, 0, 416);
+  for (i = 0; i < NQMDN; i++) {
+    bpk1(r, i, (uint32_t)((1 << 12) - a[i]), 13);
+  }
 }
 
 void nqmdt0u(int32_t a[NQMDN], const uint8_t *r) {
-  uint32_t v[NQMDN];
   unsigned i;
-  nqmdbun(v, r, 13);
-  for (i = 0; i < NQMDN; i++) a[i] = (1 << 12) - (int32_t)v[i];
-  nqwipe(v, sizeof v);
+  for (i = 0; i < NQMDN; i++) a[i] = (1 << 12) - (int32_t)bun1(r, i, 13);
 }
 
 void nqmdetp(const nqmdp *p, uint8_t *r, const int32_t a[NQMDN]) {
-  uint32_t v[NQMDN];
   unsigned i;
-  for (i = 0; i < NQMDN; i++) v[i] = (uint32_t)((int32_t)p->eta - a[i]);
-  nqmdbpk(r, v, p->etab);
-  nqwipe(v, sizeof v);
+  memset(r, 0, 32 * (size_t)p->etab);
+  for (i = 0; i < NQMDN; i++) {
+    bpk1(r, i, (uint32_t)((int32_t)p->eta - a[i]), p->etab);
+  }
 }
 
 void nqmdetu(const nqmdp *p, int32_t a[NQMDN], const uint8_t *r) {
-  uint32_t v[NQMDN];
   unsigned i;
-  nqmdbun(v, r, p->etab);
-  for (i = 0; i < NQMDN; i++) a[i] = (int32_t)p->eta - (int32_t)v[i];
-  nqwipe(v, sizeof v);
+  for (i = 0; i < NQMDN; i++) {
+    a[i] = (int32_t)p->eta - (int32_t)bun1(r, i, p->etab);
+  }
 }
 
 void nqmdzp(const nqmdp *p, uint8_t *r, const int32_t a[NQMDN]) {
-  uint32_t v[NQMDN];
   unsigned i;
-  for (i = 0; i < NQMDN; i++) v[i] = (uint32_t)(p->g1 - a[i]);
-  nqmdbpk(r, v, p->zb);
-  nqwipe(v, sizeof v);
+  memset(r, 0, 32 * (size_t)p->zb);
+  for (i = 0; i < NQMDN; i++) bpk1(r, i, (uint32_t)(p->g1 - a[i]), p->zb);
 }
 
 void nqmdzu(const nqmdp *p, int32_t a[NQMDN], const uint8_t *r) {
-  uint32_t v[NQMDN];
   unsigned i;
-  nqmdbun(v, r, p->zb);
-  for (i = 0; i < NQMDN; i++) a[i] = p->g1 - (int32_t)v[i];
-  nqwipe(v, sizeof v);
+  for (i = 0; i < NQMDN; i++) a[i] = p->g1 - (int32_t)bun1(r, i, p->zb);
 }
 
 void nqmdw1p(const nqmdp *p, uint8_t *r, const int32_t a[NQMDN]) {
-  uint32_t v[NQMDN];
   unsigned i;
-  for (i = 0; i < NQMDN; i++) v[i] = (uint32_t)a[i];
-  nqmdbpk(r, v, p->w1b);
-  nqwipe(v, sizeof v);
+  memset(r, 0, 32 * (size_t)p->w1b);
+  for (i = 0; i < NQMDN; i++) bpk1(r, i, (uint32_t)a[i], p->w1b);
 }
 
 /* ---- the matrix ---- */
 
 void nqmdmat(const nqmdp *p, const uint8_t rho[32], nqmdpl *w0,
-             const nqmdpl *v0, nqmdpl *w1, const nqmdpl *v1) {
-  nqmdpl a;
+             const nqmdpl *v0, nqmdpl *w1, const nqmdpl *v1, nqmdpl *a) {
   unsigned i, j;
   for (i = 0; i < p->k; i++) {
     for (j = 0; j < p->l; j++) {
-      nqmdunif(a.c, rho, (uint16_t)((i << 8) + j));
+      nqmdunif(a->c, rho, (uint16_t)((i << 8) + j));
       if (j == 0) {
-        nqmdpw(w0[i].c, a.c, v0[0].c);
-        if (w1 != NULL) nqmdpw(w1[i].c, a.c, v1[0].c);
+        nqmdpw(w0[i].c, a->c, v0[0].c);
+        if (w1 != NULL) nqmdpw(w1[i].c, a->c, v1[0].c);
       } else {
-        nqmdpwa(w0[i].c, a.c, v0[j].c);
-        if (w1 != NULL) nqmdpwa(w1[i].c, a.c, v1[j].c);
+        nqmdpwa(w0[i].c, a->c, v0[j].c);
+        if (w1 != NULL) nqmdpwa(w1[i].c, a->c, v1[j].c);
       }
     }
   }
