@@ -7,6 +7,8 @@ repository (Security tab,
 a public issue. We aim to reply within 7 days and to publish a fix and
 advisory within 90 days. Fixed vulnerabilities are listed at
 <https://github.com/rootcoder007/noqtis/security/advisories>.
+How a report is triaged, fixed and published is set out in
+[docs/security-response.md](docs/security-response.md).
 
 A first scope for an independent review, and how its findings are
 reproduced and published, is in [docs/review/scope.md](docs/review/scope.md).
