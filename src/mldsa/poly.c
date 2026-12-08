@@ -65,8 +65,8 @@ const int32_t nqmdzt[NQMDN] = {
 
 void nqmdntt(int32_t a[NQMDN]) {
   unsigned len, start, j, k = 0;
-#ifdef NQX64
-  if (nqcpu() & NQCAVX2) {
+#ifdef NQVX
+  if (nqcpu() & NQCVX) {
     nqmdnttx(a);
     return;
   }
@@ -86,8 +86,8 @@ void nqmdntt(int32_t a[NQMDN]) {
 void nqmdint(int32_t a[NQMDN]) {
   const int32_t f = 41978; /* 2^64 / 256 mod q */
   unsigned len, start, j, k = NQMDN;
-#ifdef NQX64
-  if (nqcpu() & NQCAVX2) {
+#ifdef NQVX
+  if (nqcpu() & NQCVX) {
     nqmdintx(a);
     return;
   }
@@ -109,8 +109,8 @@ void nqmdint(int32_t a[NQMDN]) {
 void nqmdpw(int32_t c[NQMDN], const int32_t a[NQMDN],
             const int32_t b[NQMDN]) {
   unsigned i;
-#ifdef NQX64
-  if (nqcpu() & NQCAVX2) {
+#ifdef NQVX
+  if (nqcpu() & NQCVX) {
     nqmdpwx(c, a, b, 0);
     return;
   }
@@ -121,8 +121,8 @@ void nqmdpw(int32_t c[NQMDN], const int32_t a[NQMDN],
 void nqmdpwa(int32_t c[NQMDN], const int32_t a[NQMDN],
              const int32_t b[NQMDN]) {
   unsigned i;
-#ifdef NQX64
-  if (nqcpu() & NQCAVX2) {
+#ifdef NQVX
+  if (nqcpu() & NQCVX) {
     nqmdpwx(c, a, b, 1);
     return;
   }

@@ -75,8 +75,8 @@ static inline int16_t nqmkdc(uint16_t x, int d) {
   return (int16_t)(((uint32_t)x * NQMKQ + (1u << (d - 1))) >> d);
 }
 
-#ifdef NQX64
-/* the AVX2 forms (avx.c), equal bit for bit: the transforms on the 256
+#ifdef NQVX
+/* the vector forms (avx.c, neon.c), equal bit for bit: the transforms on the 256
  * coefficients at r with the zeta table zt, and nqmkdot on k
  * consecutive polynomials at a and b */
 void nqmknttx(int16_t *r, const int16_t *zt);
