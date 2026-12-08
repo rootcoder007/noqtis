@@ -460,9 +460,24 @@ int nclockw(const char *cmd, FILE *f, const char *path) {
       }
     }
   }
-  /* the file locked must still be the one of that name */
-  if (fstat(fd, &a) != 0 || stat(path, &b) != 0) {
+  /* the file locked must still be the one of that name: the name
+   * itself, looked at in its folder, never what a link there leads to */
+  {
+    size_t bs;
+    int d = dirof(path, &bs), r;
+    r = d >= 0 ? fstatat(d, path + bs, &b, AT_SYMLINK_NOFOLLOW) : -1;
     ncerr = errno;
+    if (d >= 0)
+      close(d);
+    if (fstat(fd, &a) != 0 || r != 0) {
+      if (r == 0)
+        ncerr = errno;
+      return NCUSE;
+    }
+  }
+  if (S_ISLNK(b.st_mode)) {
+    /* a link is never the file locked; asked again it would be again */
+    ncerr = ELOOP;
     return NCUSE;
   }
   return a.st_dev == b.st_dev && a.st_ino == b.st_ino ? NCOK : NCBAD;
@@ -810,14 +825,58 @@ static void rmone(int i) {
 #endif
 }
 
-/* removes the folder p (cap bytes of room, used to build the paths
- * below it and restored) and everything in it; a link in it is removed,
- * never followed. The names of a folder are read before any is removed,
- * so one descriptor is open at a time, however deep the tree. */
+#ifndef _WIN32
+/* removes the entry nm of the open folder d and, when it is a folder
+ * (never a link followed), everything in it, through descriptors only.
+ * The names of a folder are read before any is removed; one descriptor
+ * per level is held. */
+static void rmat(int d, const char *nm, int depth) {
+  char **v = NULL;
+  size_t n = 0, c = 0, i;
+  struct dirent *e;
+  DIR *dd;
+  int fd = openat(d, nm, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC),
+      fd2;
+  if (fd < 0) {
+    int isf = nclnk(errno) || errno == ENOTDIR;
+#ifdef EFTYPE
+    isf = isf || errno == EFTYPE;
+#endif
+    if (isf)
+      (void)unlinkat(d, nm, 0);
+    return;
+  }
+  if (depth < 256 && (fd2 = dup(fd)) >= 0) {
+    if ((dd = fdopendir(fd2)) == NULL) {
+      close(fd2);
+    } else {
+      while ((e = readdir(dd)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+          continue;
+        if (addf(&v, &n, &c, e->d_name) != NCOK)
+          break;
+      }
+      closedir(dd);
+    }
+  }
+  for (i = 0; i < n; i++) {
+    rmat(fd, v[i], depth + 1);
+    free(v[i]);
+  }
+  free(v);
+  close(fd);
+  (void)unlinkat(d, nm, AT_REMOVEDIR);
+}
+#endif
+
+/* removes the folder p (cap bytes of room, used on Windows to build the
+ * paths below it and restored) and everything in it; a link in it is
+ * removed, never followed. POSIX: by descriptor from p's folder down
+ * (rmat). */
 static void rmtree(char *p, size_t cap) {
+#ifdef _WIN32
   char **nm = NULL;
   size_t n = 0, c = 0, i, l = strlen(p);
-#ifdef _WIN32
   char pat[4200];
   wchar_t *w = wide(p);
   WIN32_FIND_DATAW fd;
@@ -853,37 +912,6 @@ static void rmtree(char *p, size_t cap) {
     } while (FindNextFileW(h, &fd));
     FindClose(h);
   }
-#else
-  struct dirent *e;
-  DIR *d = NULL;
-  /* p is opened as a folder, without following a link: what it is is
-   * learnt from the descriptor read below, not from a look at the name
-   * that a change of the name could outdate */
-  int fd = open(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-  if (fd < 0) {
-    int isf = nclnk(errno);
-#ifdef EFTYPE
-    isf = isf || errno == EFTYPE;
-#endif
-    if (isf) {
-      (void)unlink(p);
-      return;
-    }
-    if (errno == ENOENT)
-      return;
-  } else if ((d = fdopendir(fd)) == NULL) {
-    (void)close(fd);
-  }
-  if (d != NULL) {
-    while ((e = readdir(d)) != NULL) {
-      if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
-        continue;
-      if (addf(&nm, &n, &c, e->d_name) != NCOK)
-        break;
-    }
-    closedir(d);
-  }
-#endif
   for (i = 0; i < n; i++) {
     if (l + 1 + strlen(nm[i]) < cap) {
       p[l] = '/';
@@ -895,6 +923,17 @@ static void rmtree(char *p, size_t cap) {
   }
   free(nm);
   (void)ncrmdir(p);
+#else
+  /* from p's folder down by descriptor (rmat): a folder renamed or
+   * swapped for a link while it is emptied takes nothing else with it */
+  size_t bs;
+  int d = dirof(p, &bs);
+  (void)cap;
+  if (d >= 0) {
+    rmat(d, p + bs, 0);
+    close(d);
+  }
+#endif
 }
 
 #ifndef _WIN32

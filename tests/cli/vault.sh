@@ -465,6 +465,19 @@ if [ -n "$nqt" ] && [ -z "$win" ]; then
   nq=$nq0
 fi
 
+# a vault named through a link is not written: the lock is taken on the
+# file the link leads to, but the new vault would replace the link
+if [ -z "$win" ]; then
+  rm -f lr.nqv lv.nqv
+  ok 0 "a vault for the link" v create lr.nqv --pass-fd 3 $W
+  ln -s lr.nqv lv.nqv
+  cp lr.nqv lr.before
+  ok 2 "add through a link to the vault, refused" v add lv.nqv --pass-fd 3 --weak d/a.txt
+  same lr.before lr.nqv "the vault the link leads to as it was"
+  n=$((n + 1))
+  [ -L lv.nqv ] || { bad=$((bad + 1)); echo "FAIL the link replaced" >&2; }
+fi
+
 # what is written reaches the disk (the test hooks note each sync in
 # NQTESTSYNC): new files, then the folder or the file system; a file put
 # over another is synced itself before its rename
