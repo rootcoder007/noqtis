@@ -315,6 +315,29 @@ ok 1 "gpg --verify --signatures 1, a key past its expiry" "$nq" gpg \
   --signatures 1 --keyring "$v/exp87.pub.asc" --verify "$v/exp87.sig.asc" \
   testing
 
+# a keyring folder a group or others can write to, and a secret key
+# file they can read, are named on standard error (gpg warns of both;
+# noqtis gpg said nothing), unless --no-permission-warning
+mkdir -p loose
+cp home/a home/a.pub loose/
+chmod 777 loose
+chmod 644 loose/a
+ok 0 "sign from a loose keyring folder" "$nq" gpg --homedir "$w/loose" \
+  -u "$fa" -ab -o loose.asc Release
+has err "warning: the keyring folder .*loose can be written by a group" \
+  "the folder named"
+has err "warning: .*loose/a holds a secret key and can be read by" \
+  "the secret key named"
+hasnt err "a.pub holds a secret key" "a certificate not named"
+ok 0 "--no-permission-warning" "$nq" gpg --no-permission-warning \
+  --homedir "$w/loose" -u "$fa" -ab -o loose.asc --yes Release
+hasnt err "warning" "no warning with --no-permission-warning"
+chmod 700 loose
+chmod 600 loose/a
+ok 0 "sign from a keyring folder of its owner's alone" "$nq" gpg \
+  --homedir "$w/loose" -u "$fa" -ab -o loose.asc --yes Release
+hasnt err "warning" "no warning"
+
 # what is refused by name
 ok 2 "an option of gpg noqtis does not have" "$nq" gpg --encrypt Release
 has err 'invalid option "--encrypt"' "named"

@@ -280,10 +280,26 @@ static void ringjoin(gring *r) {
   }
 }
 
+static int nopermw; /* --no-permission-warning */
+
+/* a secret key in path, which a group or others can read: said, as gpg
+ * says it (not on Windows, whose files have no such modes) */
+static void permsec(const char *path) {
+#ifndef _WIN32
+  struct stat st;
+  if (!nopermw && stat(path, &st) == 0 &&
+      (st.st_mode & (S_IRGRP | S_IROTH)) != 0)
+    ncmsg(gme, "warning: %s holds a secret key and can be read by a "
+          "group or by others (chmod 600 it)", ncesc(path));
+#else
+  (void)path;
+#endif
+}
+
 static int ringfile(gring *r, const char *path) {
   uint8_t *b = NULL, *o = NULL;
   size_t bn = 0, on = 0, cap = 0;
-  int rc, c1, c2;
+  int rc, c1, c2, i, n0 = r->n, s0 = r->nso;
   if (ncrdx(path, 1, NCRDMAX, &b, &bn) != NQOK) {
     ncmsg(gme, "cannot read the keyring %s%s", ncesc(path), ncwhy());
     return NCUSE;
@@ -302,6 +318,10 @@ static int ringfile(gring *r, const char *path) {
   }
   ncfree(b, bn, 1);
   if (o != NULL) ncfree(o, cap, 1);
+  /* the secret keys it held, whole or a secret part alone */
+  for (i = n0; i < r->n && !r->k[i].f.secret; i++)
+    ;
+  if (i < r->n || r->nso > s0) permsec(path);
   return rc;
 }
 
@@ -353,6 +373,12 @@ static int ringdir(gring *r) {
   }
   dp = opendir(d);
   if (dp == NULL) return NCOK; /* no folder: no keys */
+  /* one who can write there can add a key every verification trusts */
+  if (!nopermw && stat(d, &st) == 0 &&
+      (st.st_mode & (S_IWGRP | S_IWOTH)) != 0)
+    ncmsg(gme, "warning: the keyring folder %s can be written by a group "
+          "or by others, who could put their keys in it (chmod 700 it)",
+          ncesc(d));
   while (rc == NCOK && (e = readdir(dp)) != NULL) {
     if (e->d_name[0] == '.') continue;
     if (join(p, sizeof p, d, e->d_name) != 0) continue;
@@ -1266,7 +1292,7 @@ typedef struct {
 enum {
   OSIGN = 1, ODET, OCLEAR, OARMOR, ONOARMOR, OVERIFY, OUSER, ODEFKEY, OOUT,
   OSTATUS, OKIDFMT, OPIN, OPWFD, OPWFILE, OHOME, OKEYRING, OTRUST, ODIGEST,
-  OSIGS, OYES, OQUIET, OVERB, OVERSION, ODUMP, OHELP, OIGN
+  OSIGS, OYES, OQUIET, OVERB, OVERSION, ODUMP, OHELP, ONOPERM, OIGN
 };
 
 /* the options taken; IGN: has no effect here, as gpg is told nothing
@@ -1305,7 +1331,8 @@ static const gopt opts[] = {
     {"no-tty", '\0', 0, OIGN},
     {"no-verbose", '\0', 0, OIGN},
     {"no-secmem-warning", '\0', 0, OIGN},
-    {"no-permission-warning", '\0', 0, OIGN},
+    /* the warnings of a keyring others can change or read */
+    {"no-permission-warning", '\0', 0, ONOPERM},
     {"no-greeting", '\0', 0, OIGN},
     {"no-auto-check-trustdb", '\0', 0, OIGN},
     /* the keys used are those given; nothing else is looked in */
@@ -1414,6 +1441,7 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
   }
   case OYES: s->yes = 1; break;
   case OQUIET: quiet = 1; break;
+  case ONOPERM: nopermw = 1; break;
   case OVERSION:
     printf("%s (noqtis) %s\nOpenPGP version 6 keys and signatures "
            "(RFC 9580, RFC 9980)\n", me, nqver());
@@ -1450,6 +1478,7 @@ int ncgpgrun(int argc, char **argv, int isv) {
   homeopt = NULL;
   minsig = 0;
   quiet = 0;
+  nopermw = 0;
   {
     /* as --signatures takes it: a number of keys, 1 to GMAXK */
     const char *e = getenv("NOQTIS_GPG_SIGNATURES");

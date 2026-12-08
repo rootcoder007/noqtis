@@ -93,6 +93,12 @@ and signs as the whole secret key does; without its certificate it is
 named, and passed over.
 In CI, keep the secret part in a secret and the certificate in the
 repository, and put both in the keyring folder of the job.
+As gpg does, a keyring folder that a group or others can write to (they
+could put their keys in it), and a file holding a secret key that a
+group or others can read, are named with a warning on standard error
+(not on Windows);
+.Fl -no-permission-warning
+leaves the warnings out.
 .Fl u
 names a secret key by its fingerprint (64 hex digits), its key ID (the
 first 16) or a part of its user ID (case ignored); a name that fits
@@ -294,8 +300,11 @@ Taken; short key IDs are refused.
 Taken: no pinentry is ever asked.
 .It Fl -trust-model Ar always | direct | pgp | auto
 Taken: every key of the keyring is trusted.
+.It Fl -no-permission-warning
+Leaves out the warnings of a keyring that others can change or read
+.Pq Sx Keys .
 .It Fl -batch , Fl -no-tty , Fl -no-verbose , Fl -no-secmem-warning , \
-Fl -no-permission-warning , Fl -no-greeting , Fl -no-auto-check-trustdb , \
+Fl -no-greeting , Fl -no-auto-check-trustdb , \
 Fl -no-default-keyring , Fl -ignore-time-conflict , Fl v , Fl q
 Taken; nothing is ever asked, and
 .Fl q
