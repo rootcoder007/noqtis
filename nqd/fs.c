@@ -540,7 +540,7 @@ static int parentat(const char *dir, const char *rel, int *pfd,
 #else
 /* NQEARG when a folder on the way to rel, or rel itself, is a reparse
  * point (a link or junction), NQEIO when one is missing; mustfile: rel
- * must exist */
+ * must exist (2: and be a folder) */
 static int noreparse(const char *dir, const char *rel, int mustfile) {
   char p[4200];
   size_t dl = strlen(dir), i;
@@ -561,8 +561,10 @@ static int noreparse(const char *dir, const char *rel, int mustfile) {
         return NQEIO;
       }
       if ((a & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
-          (c == '/' && (a & FILE_ATTRIBUTE_DIRECTORY) == 0) ||
-          (c == '\0' && (a & FILE_ATTRIBUTE_DIRECTORY) != 0))
+          ((c == '/' || mustfile == 2) &&
+           (a & FILE_ATTRIBUTE_DIRECTORY) == 0) ||
+          (c == '\0' && mustfile != 2 &&
+           (a & FILE_ATTRIBUTE_DIRECTORY) != 0))
         return NQEARG;
       if (c == '\0')
         return NQOK;
@@ -741,6 +743,57 @@ int qdwriteat(const char *dir, const char *rel, const char *b, size_t len) {
     close(pfd);
     return NQOK;
   }
+#endif
+}
+
+int qdmkdirat(const char *dir, const char *rel) {
+#ifdef _WIN32
+  char p[4200];
+  int rc;
+  if ((rc = qdjoin(dir, rel, p, sizeof p)) != NQOK ||
+      (rc = noreparse(dir != NULL && *dir ? dir : ".", rel, 0)) != NQOK)
+    return rc;
+  return qdmkdir(p);
+#else
+  int pfd, rc;
+  const char *last;
+  if ((rc = parentat(dir, rel, &pfd, &last)) != NQOK)
+    return rc;
+  rc = mkdirat(pfd, last, 0755) == 0 ? NQOK : NQEIO;
+  close(pfd);
+  return rc;
+#endif
+}
+
+int qdrmat(const char *dir, const char *rel, int isdir) {
+#ifdef _WIN32
+  char p[4200];
+  int rc;
+  if ((rc = qdjoin(dir, rel, p, sizeof p)) != NQOK)
+    return rc;
+  /* the folders on the way, not the entry itself: a link there is
+   * removed, not followed */
+  {
+    const char *sl = strrchr(rel, '/');
+    char up[4200];
+    if (sl != NULL) {
+      if ((size_t)(sl - rel) >= sizeof up)
+        return NQELIM;
+      memcpy(up, rel, (size_t)(sl - rel));
+      up[sl - rel] = '\0';
+      if ((rc = noreparse(dir != NULL && *dir ? dir : ".", up, 2)) != NQOK)
+        return rc;
+    }
+  }
+  return qdrm(p, isdir);
+#else
+  int pfd, rc;
+  const char *last;
+  if ((rc = parentat(dir, rel, &pfd, &last)) != NQOK)
+    return rc;
+  rc = unlinkat(pfd, last, isdir ? AT_REMOVEDIR : 0) == 0 ? NQOK : NQEIO;
+  close(pfd);
+  return rc;
 #endif
 }
 

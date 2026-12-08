@@ -5,11 +5,17 @@
  * and nqdunpack on the sample capsule (vectors/cap/sample): the same
  * bytes twice, a round trip that checks, refusals that leave nothing
  * behind, and the removal of what an unpack wrote. Run from tests/. */
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L /* symlink, unlink */
+#endif
 #include "nqd/int.h"
 #include "nqt.h"
 
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 typedef struct {
   const uint8_t *p;
@@ -257,6 +263,23 @@ static void files(void) {
   /* never into a folder that is there */
   NQTEQI(nqdunpack(at("s1.nqb"), at("out"), 0, why, sizeof why), NQEIO);
   NQTCHK(strstr(why, "must not exist") != NULL);
+#ifndef _WIN32
+  /* the removal never goes through a link put in place of a folder: the
+   * folder it leads to keeps its files */
+  {
+    char o[600], v[600];
+    snprintf(o, sizeof o, "%s", at("out/data"));
+    snprintf(v, sizeof v, "%s", at("vic"));
+    NQTEQI(rename(o, v), 0);
+    NQTEQI(symlink(v, o), 0);
+    NQTEQI(nqdunpack(at("s1.nqb"), at("out"), 1, why, sizeof why), NQOK);
+    NQTCHK(qdread(at("vic/b.csv"), 1 << 20, &b, &bn2) == NQOK);
+    if (b != NULL)
+      qdfree(b, bn2 + 1);
+    NQTEQI(unlink(o), 0);
+    NQTEQI(rename(v, o), 0);
+  }
+#endif
   /* the removal takes everything, and the folder */
   NQTEQI(nqdunpack(at("s1.nqb"), at("out"), 1, why, sizeof why), NQOK);
   NQTCHK(gone(at("out")));

@@ -289,6 +289,10 @@ int qdreadat(const char *dir, const char *rel, size_t max, char **buf,
              size_t *len);
 int qdshaat(const char *dir, const char *rel, uint8_t h[32],
             uint64_t *size);
+/* qdmkdir and qdrm of rel under dir, reached as qdopen reaches it (no
+ * link followed on the way) */
+int qdmkdirat(const char *dir, const char *rel);
+int qdrmat(const char *dir, const char *rel, int isdir);
 /* makes a folder; removes a file (isdir 0) or an empty folder */
 int qdmkdir(const char *path);
 int qdrm(const char *path, int isdir);

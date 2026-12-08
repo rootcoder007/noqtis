@@ -224,7 +224,7 @@ static int uput(void *v, int op, const char *path, uint64_t size,
                 const uint8_t *b, size_t n) {
   usink *s = (usink *)v;
   char p[QDBPATH + 1100];
-  size_t i, dl;
+  size_t i;
   (void)size;
   if (op == QDBDAT)
     return s->f == NULL || fwrite(b, 1, n, s->f) == n ? NQOK : NQEIO;
@@ -246,14 +246,19 @@ static int uput(void *v, int op, const char *path, uint64_t size,
     qdwhy(s->why, s->cap, "%s: the path is too long here", path);
     return NQELIM;
   }
-  dl = strlen(s->dir) + 1;
+  /* every step under the folder by descriptor from it (qdmkdirat,
+   * qdrmat), so a folder swapped for a link while the bundle is
+   * unpacked or removed takes nothing outside it */
+  if (strlen(path) >= sizeof p)
+    return NQELIM;
+  strcpy(p, path);
   if (s->rm) {
-    qdrm(p, 0);
+    qdrmat(s->dir, p, 0);
     /* each folder above it, once it is empty */
-    for (i = strlen(p); i > dl; i--) {
+    for (i = strlen(p); i > 0; i--) {
       if (p[i - 1] == '/') {
         p[i - 1] = '\0';
-        if (qdrm(p, 1) != NQOK)
+        if (qdrmat(s->dir, p, 1) != NQOK)
           break;
       }
     }
@@ -261,11 +266,11 @@ static int uput(void *v, int op, const char *path, uint64_t size,
   }
   /* the folders on the way: made here, or already made by an entry
    * before (the folder was new and empty) */
-  for (i = dl; p[i] != '\0'; i++) {
+  for (i = 0; p[i] != '\0'; i++) {
     if (p[i] != '/')
       continue;
     p[i] = '\0';
-    if (qdmkdir(p) == NQOK)
+    if (qdmkdirat(s->dir, p) == NQOK)
       keep(s, 'd', p);
     p[i] = '/';
   }
@@ -285,7 +290,7 @@ static void undo(usink *s) {
     b = e - 1;
     while (b > 0 && s->made.b[b - 1] != '\0')
       b--;
-    qdrm(s->made.b + b + 1, s->made.b[b] == 'd');
+    qdrmat(s->dir, s->made.b + b + 1, s->made.b[b] == 'd');
     e = b;
   }
 }
