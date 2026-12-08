@@ -53,6 +53,57 @@ has() {
   }
 }
 
+# peak <file> <command...>: runs the command, its exit status kept; its
+# peak memory in KiB goes to <file>, empty where no time(1) here reports
+# it. GNU time -f %M; busybox and GNU time -v; the time -l of macOS
+# (bytes) and of FreeBSD, NetBSD and OpenBSD (KiB). The command's own
+# standard error stays its own (sh -c exec: time measures the command).
+peak() {
+  pf=$1
+  shift
+  : >"$pf"
+  if /usr/bin/time -f %M -o /dev/null true 2>/dev/null; then
+    /usr/bin/time -f %M -o "$pf.t" "$@"
+    s=$?
+    tail -n 1 "$pf.t" >"$pf"
+    return $s
+  fi
+  if /usr/bin/time -l true >/dev/null 2>&1; then
+    o=-l
+  elif /usr/bin/time -v true >/dev/null 2>&1; then
+    o=-v
+  else
+    "$@"
+    return $?
+  fi
+  /usr/bin/time $o sh -c 'exec "$@" 2>&3' sh "$@" 3>&2 2>"$pf.t"
+  s=$?
+  k=$(sed -n -e 's/^ *\([0-9][0-9]*\)  *maximum resident set size.*/\1/p' \
+    -e 's/^.*Maximum resident set size (kbytes): *\([0-9][0-9]*\).*/\1/p' \
+    "$pf.t" | head -n 1)
+  if [ -n "$k" ] && [ "$o" = -l ] && [ "$(uname -s)" = Darwin ]; then
+    k=$((k / 1024))
+  fi
+  echo "$k" >"$pf"
+  return $s
+}
+
+# lowmem <what> <file...>: each peak under 200 MiB, sanitizers and all;
+# said and not counted where no time(1) here reports memory
+lowmem() {
+  what=$1
+  shift
+  for f in "$@"; do
+    if [ ! -s "$f" ] || [ -z "$(cat "$f")" ]; then
+      echo "skip $what: no time(1) here reports memory"
+      return 0
+    fi
+  done
+  for f in "$@"; do
+    ok 0 "$what" test "$(cat "$f")" -lt 204800
+  done
+}
+
 # hasnt <file> <pattern> <what>
 hasnt() {
   n=$((n + 1))
@@ -134,16 +185,12 @@ if [ "${NOQTIS_TEST_BIG:-}" = 1 ] && truncate -s 1025M big 2>/dev/null; then
   ok 2 "clearsign 1025 MiB" "$nq" gpg -u "$fa" --clearsign -o big.in big
   has err "larger than 1 GiB, the limit for cleartext signatures; sign it" \
     "the reason a cleartext signature is refused"
-  if [ -x /usr/bin/time ]; then
-    # the most memory either took, in KiB: under 200 MiB, sanitizers
-    # and all
-    ok 0 "detach-sign, its memory" /usr/bin/time -f %M -o rss.s "$nq" gpg \
-      -u "$fa" -u "$fb" -ab -o big.asc --yes big
-    ok 0 "verify, its memory" /usr/bin/time -f %M -o rss.v "$nq" gpgv \
-      --keyring ./ring.asc big.asc big
-    ok 0 "little memory" test "$(tail -n 1 rss.s)" -lt 204800 -a \
-      "$(tail -n 1 rss.v)" -lt 204800
-  fi
+  # the most memory either took
+  ok 0 "detach-sign, its memory" peak rss.s "$nq" gpg \
+    -u "$fa" -u "$fb" -ab -o big.asc --yes big
+  ok 0 "verify, its memory" peak rss.v "$nq" gpgv \
+    --keyring ./ring.asc big.asc big
+  lowmem "little memory" rss.s rss.v
   rm -f big
 fi
 
@@ -550,11 +597,9 @@ if truncate -s 1025M huge 2>/dev/null; then
     -o huge.in huge
   has err "larger than 1 GiB, the limit for cleartext signatures" \
     "the reason, before reading"
-  if [ -x /usr/bin/time ]; then
-    ok 2 "sign 1025 MiB, its memory" /usr/bin/time -f %M -o rss.h "$nq" \
-      gpg -u "$fa" --sign -o huge.gpg huge
-    ok 0 "sign 1025 MiB, little memory" test "$(tail -n 1 rss.h)" -lt 204800
-  fi
+  ok 2 "sign 1025 MiB, its memory" peak rss.h "$nq" \
+    gpg -u "$fa" --sign -o huge.gpg huge
+  lowmem "sign 1025 MiB, little memory" rss.h
   rm -f huge
 fi
 
