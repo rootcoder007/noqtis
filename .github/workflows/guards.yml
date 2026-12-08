@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# The guards of docs/guards.md. race: every command that writes files
+# run again and again while links and folders are swapped under it, and
+# hostile names in what it unpacks (tests/race), in a Release build and
+# under ASan and UBSan, NQRACE_SECS seconds a race. compat: noqtis gpgv
+# and gpg --verify beside GnuPG's gpgv and gpg on the command lines of
+# apt and git (tests/compat), on Ubuntu, and on Fedora, whose sqv reads
+# the post-quantum keys too.
+name: guards
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "cli/**"
+      - "nqd/**"
+      - "tests/race/**"
+      - "tests/compat/**"
+      - "tests/cli/CMakeLists.txt"
+      - "CMakeLists.txt"
+      - ".github/workflows/guards.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "include/**"
+      - "cli/**"
+      - "nqd/**"
+      - "tests/race/**"
+      - "tests/compat/**"
+      - "tests/cli/CMakeLists.txt"
+      - "CMakeLists.txt"
+      - ".github/workflows/guards.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # every push has its own group: nothing on main is cancelled or
+  # replaced; a pull request cancels its own earlier run
+  group: guards-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CTEST_OUTPUT_ON_FAILURE: "1"
+
+jobs:
+  race:
+    name: race ${{ matrix.kind }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [release, asan]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: configure
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          extra="-DCMAKE_BUILD_TYPE=Release"
+          [ "$KIND" = asan ] && extra="-DNQSAN=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo"
+          # shellcheck disable=SC2086 # $extra is a list of -D options
+          CC=clang cmake -S . -B build -DNQGUARDS=ON $extra
+      - run: cmake --build build -j4 --target nqcli
+      - name: race (20 s a race)
+        env:
+          NQRACE_SECS: "20"
+          NQRACEV: "1"
+        run: ctest --test-dir build -L race -V
+
+  compat:
+    name: compat ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: gnupg, gpgv and sqv
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gnupg gpgv
+          # Ubuntu's sqv may be too old for version 6 keys; the test says so
+          sudo apt-get install -y -q sqv || echo "no sqv package"
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQGUARDS=ON
+      - run: cmake --build build -j4 --target nqcli
+      - name: compat (must run, not skip)
+        run: |
+          ctest --test-dir build -L compat -V | tee compat.txt
+          grep -q 'compat: [0-9]* checks, 0 failed' compat.txt
+
+  compat-fedora:
+    name: compat fedora (sqv)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # fedora:latest
+    container: fedora@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+    steps:
+      - name: build tools, gnupg2 and sequoia-sqv
+        run: dnf -y install gcc cmake make git findutils gnupg2 sequoia-sqv
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQGUARDS=ON
+      - run: cmake --build build -j4 --target nqcli
+      - name: compat, with sqv taking the post-quantum keys
+        run: |
+          ctest --test-dir build -L compat -V | tee compat.txt
+          grep -q 'compat: [0-9]* checks, 0 failed' compat.txt
+          if grep -q 'post-quantum checks against noqtis-gpg(1) only' compat.txt; then
+            echo "sqv did not take the post-quantum keys"
+            exit 1
+          fi
