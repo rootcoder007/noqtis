@@ -70,6 +70,9 @@ jobs:
           for t in ../build/t*ct; do
             echo "== $t"
             valgrind --error-exitcode=9 -q "$t"
+            # and the portable C, which the vector paths replace here
+            echo "== $t (NOQTIS_NOSIMD=1)"
+            NOQTIS_NOSIMD=1 valgrind --error-exitcode=9 -q "$t"
             n=$((n + 1))
           done
           [ "$n" -ge 9 ] || { echo "only $n constant-time tests" >&2; exit 1; }
