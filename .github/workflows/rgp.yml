@@ -86,10 +86,11 @@ jobs:
             g <- goodpractice::gp(".")
             print(g)
             bad <- goodpractice::failed_checks(g)
-            # .onAttach is called by R when the package is attached, which the
-            # unused-function check cannot see; it fails only for another one
+            # R calls .onLoad and .onAttach itself when the package is loaded
+            # and attached, which the unused-function check cannot see; it
+            # fails only for another one
             un <- g$checks$complexity_unused_internal$positions
-            if (length(un) && all(vapply(un, function(p) p$line, "") == ".onAttach")) {
+            if (length(un) && all(vapply(un, function(p) p$line, "") %in% c(".onLoad", ".onAttach"))) {
               bad <- setdiff(bad, "complexity_unused_internal")
             }
             cat("failed checks:", length(bad), "\n")
