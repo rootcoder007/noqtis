@@ -414,6 +414,8 @@ _noqtis_cmd() {
         ':dir:_files -/' '*:path:_files' ;;
     inspect)
       _arguments '(-j --json)'{-j,--json}'[JSON report]' ':dir:_files -/' ;;
+    update)
+      _arguments '--insecure[do not check who signed the release]' ;;
     version)
       _arguments '--check[ask whether a newer release exists]' \
         '--json[print the version as JSON]' ;;

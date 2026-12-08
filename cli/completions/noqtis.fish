@@ -276,6 +276,7 @@ complete -c noqtis -n "__fish_seen_subcommand_from seal timestamp ers" -l tsa -x
 complete -c noqtis -n "__fish_seen_subcommand_from seal check timestamp ers" -l anchor -r -F -d 'trusted root certificate (DER)'
 complete -c noqtis -n "__fish_seen_subcommand_from check inspect" -s j -l json -d 'JSON report'
 complete -c noqtis -n "__fish_seen_subcommand_from version" -l check -d 'ask whether a newer release exists'
+complete -c noqtis -n "__fish_seen_subcommand_from update" -l insecure -d 'do not check who signed the release'
 complete -c noqtis -n "__fish_seen_subcommand_from seal" -l token -d 'seal with a key on a PKCS #11 token'
 complete -c noqtis -n "__fish_seen_subcommand_from seal" -l module -r -F -d 'PKCS #11 module'
 complete -c noqtis -n "__fish_seen_subcommand_from seal" -l slot -x -d 'slot of the token'

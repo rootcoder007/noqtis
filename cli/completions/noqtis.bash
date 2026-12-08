@@ -132,6 +132,7 @@ _noqtis() {
     prove) opts="-p --pub -o --out -f --force" ;;
     inspect) opts="-j --json" ;;
     version) opts="--check --json" ;;
+    update) opts="--insecure" ;;
     algs | help) opts="--json" ;;
     speed) opts="--seconds --json" ;;
     timestamp) opts="--tsa --anchor --force" ;;
