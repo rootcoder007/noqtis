@@ -1010,6 +1010,22 @@ static void errsig(const gres *g, int rc) {
  * exit status, with the status lines and a line on standard error for
  * each signature. textsig: the data is the text of a cleartext
  * signature, whose signatures must be text ones. */
+/* a key of noqtis's kind in the keyring that could not be read (its
+ * self-signatures do not verify, it is revoked, it could not be opened)
+ * still counts, so the number of keys asked for never falls without a
+ * word: without --signatures nothing is accepted, whatever the form of
+ * the signature. 1 when refused, said */
+static int unread(const gring *r) {
+  if (minsig != 0 || r->other == 0) return 0;
+  st("ERROR noqtis-gpg-keyring %d", r->other);
+  ncmsg(gme,
+        "%d key%s of the keyring could not be read (damaged or "
+        "revoked); every key must sign, so nothing is accepted: remove "
+        "%s or give --signatures",
+        r->other, r->other == 1 ? "" : "s", r->other == 1 ? "it" : "them");
+  return 1;
+}
+
 static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
                  const uint8_t *data, size_t dn, const char *path,
                  int textsig) {
@@ -1127,15 +1143,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
    * a word; with --signatures the caller says how many. A classical
    * key (version 4) is no part of it: apt puts every keyring it trusts
    * into one, and their sources are the system gpgv's (gdeleg) */
-  if (minsig == 0 && r->other > 0) {
-    st("ERROR noqtis-gpg-keyring %d", r->other);
-    ncmsg(gme,
-          "%d key%s of the keyring could not be read (damaged or "
-          "revoked); every key must sign, so nothing is accepted: remove "
-          "%s or give --signatures",
-          r->other, r->other == 1 ? "" : "s", r->other == 1 ? "it" : "them");
-    return NCUSE;
-  }
+  if (unread(r)) return NCUSE;
   need = minsig > 0 ? minsig : keys;
   for (i = 0; i < ng; i++) {
     const gres *x = &g[i];
@@ -1378,6 +1386,10 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     int64_t at = 0;
     if (o == NULL) {
       nclib(gme, "memory", NQEMEM);
+      goto done;
+    }
+    if (unread(r)) {
+      free(o);
       goto done;
     }
     for (i = 0; i < r->n && rc != NQOK; i++)

@@ -493,6 +493,21 @@ ok 2 "a keyring folder, a folder in it" "$nq" gpgv --status-fd 1 \
   --homedir kd Release.gpg Release
 has out "^\[GNUPG:\] ERROR noqtis-gpg-keyring 1" "a folder there, said"
 rmdir kd/sub
+# ... and a signed message (--sign) is held to it too: a key of the
+# keyring that could not be read refuses it as it refuses a detached
+# signature (it passed, signed by the key that was read)
+mkdir -m 700 kd2
+cp home/a.pub kd2/
+printf '\231\0\1x' > kd2/damaged.pgp
+ok 2 "a damaged key, a detached signature" "$nq" gpgv --homedir kd2 \
+  -- one.asc Release
+ok 2 "a damaged key, a signed message" "$nq" gpgv --status-fd 1 \
+  --homedir kd2 signed.gpg
+has out "^\[GNUPG:\] ERROR noqtis-gpg-keyring 1" "the signed message, said"
+hasnt out "GOODSIG" "no GOODSIG for the signed message"
+ok 0 "a damaged key, a signed message, --signatures 1" "$nq" gpgv \
+  --signatures 1 --homedir kd2 signed.gpg
+
 # run as gpg and gpgv by name; rpm's command line
 ln -s "$nq" bin/gpg
 ln -s "$nq" bin/gpgv
