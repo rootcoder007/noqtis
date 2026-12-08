@@ -371,6 +371,16 @@ ok 0 "sign from a keyring folder of its owner's alone" "$nq" gpg \
   --homedir "$w/loose" -u "$fa" -ab -o loose.asc --yes Release
 hasnt err "warning" "no warning"
 
+# a file of the keyring folder is opened where it is: a link is not
+# followed (it was), and counts as a key that could not be read
+mkdir -p lnk
+chmod 700 lnk
+cp home/a.pub lnk/
+ln -s "$w/home/b.pub" lnk/b.pub
+ok 2 "a link in the keyring folder" "$nq" gpg --homedir "$w/lnk" \
+  --verify Release.gpg Release
+has err "lnk/b.pub is a link: not read" "the link named"
+
 # what is refused by name
 ok 2 "an option of gpg noqtis does not have" "$nq" gpg --encrypt Release
 has err 'invalid option "--encrypt"' "named"

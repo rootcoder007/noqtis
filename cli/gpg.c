@@ -312,28 +312,29 @@ static void ringjoin(gring *r) {
 static int nopermw; /* --no-permission-warning */
 static int special; /* --enable-special-filenames: -&n is descriptor n */
 
-/* a secret key in path, which a group or others can read: said, as gpg
- * says it (not on Windows, whose files have no such modes) */
-static void permsec(const char *path) {
+/* a secret key in path (of the mode mode, -1: not known yet), which a
+ * group or others can read: said, as gpg says it (not on Windows, whose
+ * files have no such modes) */
+static void permsec(const char *path, long mode) {
 #ifndef _WIN32
   struct stat st;
-  if (!nopermw && stat(path, &st) == 0 &&
-      (st.st_mode & (S_IRGRP | S_IROTH)) != 0)
+  if (mode < 0 && stat(path, &st) == 0) mode = (long)st.st_mode;
+  if (!nopermw && mode >= 0 && (mode & (S_IRGRP | S_IROTH)) != 0)
     ncmsg(gme, "warning: %s holds a secret key and can be read by a "
           "group or by others (chmod 600 it)", ncesc(path));
 #else
   (void)path;
+  (void)mode;
 #endif
 }
 
-static int ringfile(gring *r, const char *path) {
-  uint8_t *b = NULL, *o = NULL;
-  size_t bn = 0, on = 0, cap = 0;
+/* the keys in b (bn bytes, read from path, of the mode mode or -1),
+ * armored or binary; b is wiped and freed */
+static int ringmem(gring *r, uint8_t *b, size_t bn, const char *path,
+                   long mode) {
+  uint8_t *o = NULL;
+  size_t on = 0, cap = 0;
   int rc, c1, c2, i, n0 = r->n, s0 = r->nso;
-  if (ncrdx(path, 1, NCRDMAX, &b, &bn) != NQOK) {
-    ncmsg(gme, "cannot read the keyring %s%s", ncesc(path), ncwhy());
-    return NCUSE;
-  }
   c1 = dearmall((const char *)b, bn, "PUBLIC KEY BLOCK", &o, &on, &cap);
   c2 = c1 < 0 ? -1
               : dearmall((const char *)b, bn, "PRIVATE KEY BLOCK", &o, &on,
@@ -351,9 +352,75 @@ static int ringfile(gring *r, const char *path) {
   /* the secret keys it held, whole or a secret part alone */
   for (i = n0; i < r->n && !r->k[i].f.secret; i++)
     ;
-  if (i < r->n || r->nso > s0) permsec(path);
+  if (i < r->n || r->nso > s0) permsec(path, mode);
   return rc;
 }
+
+static int ringfile(gring *r, const char *path) {
+  uint8_t *b = NULL;
+  size_t bn = 0;
+  if (ncrdx(path, 1, NCRDMAX, &b, &bn) != NQOK) {
+    ncmsg(gme, "cannot read the keyring %s%s", ncesc(path), ncwhy());
+    return NCUSE;
+  }
+  return ringmem(r, b, bn, path, -1);
+}
+
+#ifndef _WIN32
+/* a file of the keyring folder, opened where it is (no link followed,
+ * no wait on a FIFO) and read from that descriptor, so what is checked
+ * is what is read: NCOK, also for what is passed over */
+static int ringent(gring *r, const char *path) {
+  struct stat st;
+  uint8_t *b = NULL, *nb;
+  size_t bn = 0, cap = 0;
+  ssize_t k;
+  int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  if (fd < 0) {
+    /* ELOOP (EMLINK on FreeBSD) for a link; else gone meanwhile */
+    if (errno != ELOOP && errno != EMLINK) return NCOK;
+    /* a link: not read, and, as a key it might hold must still sign,
+     * counted as a key that could not be read */
+    ncmsg(gme, "%s is a link: not read (put the key itself there)",
+          ncesc(path));
+    r->other++;
+    return NCOK;
+  }
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+    close(fd);
+    return NCOK;
+  }
+  for (;;) {
+    if (bn == cap) {
+      size_t nc = cap == 0 ? 4096 : cap * 2;
+      if (nc > NCRDMAX + 1 || (nb = (uint8_t *)malloc(nc)) == NULL) {
+        ncfree(b, cap, 1);
+        close(fd);
+        ncmsg(gme, "cannot read the keyring %s: %s", ncesc(path),
+              nc > NCRDMAX + 1 ? "larger than 1 GiB" : "no memory");
+        return NCUSE;
+      }
+      if (bn > 0) memcpy(nb, b, bn);
+      ncfree(b, cap, 1);
+      b = nb;
+      cap = nc;
+    }
+    k = read(fd, b + bn, cap - bn);
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0) break;
+    bn += (size_t)k;
+  }
+  close(fd);
+  if (k < 0) {
+    ncmsg(gme, "cannot read the keyring %s: %s", ncesc(path),
+          strerror(errno));
+    ncfree(b, cap, 1);
+    return NCUSE;
+  }
+  if (cap > bn) nqwipe(b + bn, cap - bn);
+  return ringmem(r, b, bn, path, (long)st.st_mode);
+}
+#endif
 
 /* a/b into o: 0, or -1 when it does not fit */
 static int join(char *o, size_t cap, const char *a, const char *b) {
@@ -412,8 +479,7 @@ static int ringdir(gring *r) {
   while (rc == NCOK && (e = readdir(dp)) != NULL) {
     if (e->d_name[0] == '.') continue;
     if (join(p, sizeof p, d, e->d_name) != 0) continue;
-    if (stat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-    rc = ringfile(r, p);
+    rc = ringent(r, p);
   }
   closedir(dp);
   return rc;

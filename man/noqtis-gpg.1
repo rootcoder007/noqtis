@@ -75,7 +75,9 @@ given, else
 .Ev NOQTIS_PGP_HOME ,
 else
 .Pa ~/.noqtis/pgp .
-Every file there is read, armored or binary, each holding one key or
+Every file there is read, armored or binary (opened where it is: a
+link there is not followed, and counts as a key that could not be
+read), each holding one key or
 certificate or several (as
 .Nm noqtis pgp keygen
 writes them, or concatenated); keys of another kind are passed over,
