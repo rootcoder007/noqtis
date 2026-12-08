@@ -136,6 +136,18 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 120)
 endif()
+# noqtis speed: every kind of algorithm, its options and refusals, the
+# default set, and failing operations through the tool with its test
+# hooks (tests/cli/speed.sh, POSIX sh); the default set times every
+# algorithm once, a max-profile signature among them
+if(NOT WIN32)
+  add_test(NAME tspeed COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/speed.sh
+           $<TARGET_FILE:nqcli> $<TARGET_FILE:nqclit>)
+  set_tests_properties(tspeed PROPERTIES
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
+    TIMEOUT 1800)
+endif()
 # version --check, whose question may not be answered, and both it and
 # update against a release that tsad serves, through the tool with its
 # test hooks (tests/cli/upd.sh, POSIX sh)

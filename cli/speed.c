@@ -97,7 +97,13 @@ static int timed(ncsp *s, ncsop f, const char *alg, const char *op,
   uint64_t c0 = tsc();
   int rc;
   do {
-    if ((rc = f(s)) != NQOK)
+    rc = f(s);
+#ifdef NQTEST
+    /* NQTESTFAIL=speed:<n>: the n-th operation fails (tests/cli/speed.sh) */
+    if (nctfail("speed"))
+      rc = NQERNG;
+#endif
+    if (rc != NQOK)
       return rc;
     n++;
     t = now() - t0;
@@ -207,8 +213,25 @@ static int bench(const char *nm) {
   return rc;
 }
 
+/* the i-th name timed when none is given (from 0): every signature,
+ * every KEM, then dhash; NULL past the last */
+static const char *dname(int i) {
+  int n;
+  for (n = 1; nqsname((nqsalg)n) != NULL; n++)
+    ;
+  if (i < n - 1)
+    return nqsname((nqsalg)(i + 1));
+  i -= n - 1;
+  for (n = 1; nqkname((nqkalg)n) != NULL; n++)
+    ;
+  if (i < n - 1)
+    return nqkname((nqkalg)(i + 1));
+  i -= n - 1;
+  return i < (int)(sizeof dhash / sizeof *dhash) ? dhash[i] : NULL;
+}
+
 int ncspeed(int argc, char **argv) {
-  const char *sv = NULL;
+  const char *sv = NULL, *nm;
   int np, help, i, rc;
   ncopt o[] = {{'\0', "seconds", 1, &sv, NULL},
                {'\0', "json", 0, NULL, &json}};
@@ -248,21 +271,18 @@ int ncspeed(int argc, char **argv) {
            "us/op", "cycles/op", "MB/s");
   }
   rc = NQOK;
-  if (np > 0) {
-    for (i = 0; i < np && rc == NQOK; i++)
-      if ((rc = bench(argv[i])) != NQOK)
-        ncmsg("speed", "%s: %s", argv[i], nqerr(rc));
-  } else {
-    const char *nm;
-    for (i = 1; rc == NQOK && (nm = nqsname((nqsalg)i)) != NULL; i++)
-      if ((rc = bench(nm)) != NQOK)
-        ncmsg("speed", "%s: %s", nm, nqerr(rc));
-    for (i = 1; rc == NQOK && (nm = nqkname((nqkalg)i)) != NULL; i++)
-      if ((rc = bench(nm)) != NQOK)
-        ncmsg("speed", "%s: %s", nm, nqerr(rc));
-    for (i = 0; rc == NQOK && i < (int)(sizeof dhash / sizeof *dhash); i++)
-      if ((rc = bench(dhash[i])) != NQOK)
-        ncmsg("speed", "%s: %s", dhash[i], nqerr(rc));
+  for (i = 0; rc == NQOK && (nm = np > 0 ? (i < np ? argv[i] : NULL)
+                                          : dname(i)) != NULL; i++) {
+#ifdef NQTEST
+    /* NQTESTNAMES: the names a run would time, one a line, none timed
+     * (tests/cli/speed.sh) */
+    if (getenv("NQTESTNAMES") != NULL) {
+      puts(nm);
+      continue;
+    }
+#endif
+    if ((rc = bench(nm)) != NQOK)
+      ncmsg("speed", "%s: %s", nm, nqerr(rc));
   }
   if (json)
     fputs("]}\n", stdout);
