@@ -309,10 +309,49 @@ Fl -no-default-keyring , Fl -ignore-time-conflict , Fl v , Fl q
 Taken; nothing is ever asked, and
 .Fl q
 leaves out the lines on standard error.
-.It Fl -version , Fl -dump-options , Fl -help
+.It Fl -assert-pubkey-algo Ar list
+gpgv's, which apt passes when
+.Fl -dump-options
+lists it: a signature by a key whose algorithm the list does not take
+fails, after
+.Li ASSERT_PUBKEY_ALGO Ar fingerprint Li 0 Ar name ;
+a good one gets
+.Li ASSERT_PUBKEY_ALGO Ar fingerprint Li 1 Ar name .
+The list names algorithms by commas, some after
+.Li >= ;
+the keys of noqtis are named
+.Li ed25519 ,
+.Li mldsa65 ,
+.Li mldsa87 ,
+.Li slhdsa128s ,
+.Li slhdsa128f
+and
+.Li slhdsa256s .
+A post-quantum key is taken when the list names it, or names none of
+these (apt's list knows only the classical algorithms of gpg).
+The list goes on to the system's gpgv
+.Pq Sx gpgv and the system's gpgv
+as it is.
+.It Fl -logger-fd Ar n , Fl -log-file Ar file
+What goes to standard error goes there.
+.It Fl -enable-special-filenames
+A file named
+.Li -& Ns Ar n
+is the open descriptor
+.Ar n .
+.It Fl -weak-digest Ar name , Fl -debug Ar flags
+Taken; version 6 signatures use no weak digest.
+.It Fl o Ar file
+Under
+.Nm noqtis gpgv
+too: where the content of a signed message goes.
+.It Fl -version , Fl -dump-options , Fl -dump-option-table , Fl -help , \
+Fl -warranty
 What they say; apt reads
 .Fl -dump-options
-to know the program.
+to know the program, and passes
+.Fl -assert-pubkey-algo
+only when it is listed.
 .El
 .Sh ENVIRONMENT
 .Bl -tag -width NOQTIS_GPG_SIGNATURES

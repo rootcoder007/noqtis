@@ -33,6 +33,7 @@
 #else
 #include <dirent.h>
 #include <sys/resource.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -281,6 +282,7 @@ static void ringjoin(gring *r) {
 }
 
 static int nopermw; /* --no-permission-warning */
+static int special; /* --enable-special-filenames: -&n is descriptor n */
 
 /* a secret key in path, which a group or others can read: said, as gpg
  * says it (not on Windows, whose files have no such modes) */
@@ -795,8 +797,9 @@ static int sigparse(const uint8_t *b, size_t n, gsig *s) {
   return NQOK;
 }
 
-/* the result of one signature */
-enum { RGOOD, RBAD, RNOKEY, RNOSUP, REXP };
+/* the result of one signature; RDENY: good, by a key whose algorithm
+ * --assert-pubkey-algo does not take */
+enum { RGOOD, RBAD, RNOKEY, RNOSUP, REXP, RDENY };
 typedef struct {
   int res, key;
   gsig s;
@@ -807,6 +810,49 @@ typedef struct {
 
 static int minsig; /* --signatures, 0: every key of the keyring */
 static int quiet;
+static const char *apalgs; /* --assert-pubkey-algo, NULL: none given */
+
+/* the name --assert-pubkey-algo knows an algorithm by: gpg's for
+ * Ed25519, and these for those of RFC 9980 */
+static const char *apname(int a) {
+  switch (a) {
+  case NQPGPED25519:
+    return "ed25519";
+  case NQPGPMLDSA65:
+    return "mldsa65";
+  case NQPGPMLDSA87:
+    return "mldsa87";
+  case NQPGPSLH128S:
+    return "slhdsa128s";
+  case NQPGPSLH128F:
+    return "slhdsa128f";
+  case NQPGPSLH256S:
+    return "slhdsa256s";
+  default:
+    return "unknown";
+  }
+}
+
+/* whether the list of --assert-pubkey-algo (gpgv's: names, some after
+ * >=, by commas) takes a key of the algorithm a: when it names it, or,
+ * for a post-quantum one, when it names none of them (apt's list knows
+ * only the classical algorithms of gpg, and would refuse every key of
+ * noqtis) */
+static int apok(int a) {
+  const char *p = apalgs, *n = apname(a);
+  size_t l, nl = strlen(n);
+  int pq = 0;
+  if (p == NULL) return 1;
+  while (*p != '\0') {
+    while (*p == ',' || *p == ' ' || *p == '>' || *p == '=') p++;
+    for (l = 0; p[l] != '\0' && p[l] != ','; l++)
+      ;
+    if (l == nl && strncmp(p, n, l) == 0) return 1;
+    if (strncmp(p, "mldsa", 5) == 0 || strncmp(p, "slhdsa", 6) == 0) pq = 1;
+    p += l;
+  }
+  return a != NQPGPED25519 && !pq;
+}
 
 /* a key past the expiry its self-signature states: its signatures no
  * longer count (EXPKEYSIG, which apt refuses) */
@@ -921,7 +967,9 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
       else
         rc = nqpgpvend(&hs[j], r->k[i].b, r->k[i].n, &x->at);
       if (rc == NQOK) {
-        x->res = expired(&r->k[i]) ? REXP : RGOOD;
+        x->res = expired(&r->k[i])       ? REXP
+                 : !apok(r->k[i].f.alg) ? RDENY
+                                          : RGOOD;
         x->key = i;
         break;
       }
@@ -941,7 +989,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
           r->k[j].used = 1;
       good++;
     }
-    if (g[i].res == RBAD) bad++;
+    if (g[i].res == RBAD || g[i].res == RDENY) bad++;
   }
   keys = distinct(r);
   /* every key of the keyring must sign: a key there that could not be
@@ -999,11 +1047,21 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     ts[0] = '\0';
     if (ncgmtime(x->at, &tm) == NCOK)
       strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &tm);
-    if (good >= need && bad == 0) {
+    /* as gpgv: a signer --assert-pubkey-algo does not take is named
+     * after its good signature, and fails the check */
+    if ((good >= need && bad == 0) || x->res == RDENY) {
       st("GOODSIG %s %s", kid, uid);
       st("VALIDSIG %s %.10s %lld 0 6 0 %d %d %02x %s", fp, ts,
          (long long)x->at, x->s.pk, x->s.h, x->s.type, fp);
-      st("TRUST_FULLY 0 pgp");
+      if (apalgs != NULL)
+        st("ASSERT_PUBKEY_ALGO %s %d %s", fp, x->res != RDENY,
+           apname(r->k[x->key].f.alg));
+      if (x->res != RDENY) st("TRUST_FULLY 0 pgp");
+    }
+    if (x->res == RDENY) {
+      ncmsg(gme, "denied signer %s with algo %s (--assert-pubkey-algo)",
+            fp, apname(r->k[x->key].f.alg));
+      continue;
     }
     if (!quiet)
       ncmsg(gme, "good signature from \"%s\" (%s, %s), made %s",
@@ -1178,10 +1236,21 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
           st("ERROR noqtis-gpg-signatures 1/%d", minsig > 0 ? minsig : nk);
           ret = NCBAD;
         } else {
+          int ok = apok(r->k[i].f.alg);
           st("NEWSIG");
           st("GOODSIG %s %s", kid, uid);
           st("VALIDSIG %s - %lld 0 6 0 %d 10 00 %s", fp, (long long)at,
              r->k[i].f.alg, fp);
+          if (apalgs != NULL)
+            st("ASSERT_PUBKEY_ALGO %s %d %s", fp, ok,
+               apname(r->k[i].f.alg));
+          if (!ok) {
+            ncmsg(gme, "denied signer %s with algo %s "
+                  "(--assert-pubkey-algo)", fp, apname(r->k[i].f.alg));
+            free(o);
+            ret = NCBAD;
+            goto done;
+          }
           st("TRUST_FULLY 0 pgp");
           ncmsg(gme, "good signature from \"%s\" (%s)",
                 ncesc(r->k[i].f.uid), fp);
@@ -1292,7 +1361,8 @@ typedef struct {
 enum {
   OSIGN = 1, ODET, OCLEAR, OARMOR, ONOARMOR, OVERIFY, OUSER, ODEFKEY, OOUT,
   OSTATUS, OKIDFMT, OPIN, OPWFD, OPWFILE, OHOME, OKEYRING, OTRUST, ODIGEST,
-  OSIGS, OYES, OQUIET, OVERB, OVERSION, ODUMP, OHELP, ONOPERM, OIGN
+  OSIGS, OYES, OQUIET, OVERB, OVERSION, ODUMP, OHELP, ONOPERM, OASSERT,
+  OLOGFD, OLOGF, OSPECIAL, OWARR, OIGN
 };
 
 /* the options taken; IGN: has no effect here, as gpg is told nothing
@@ -1325,7 +1395,19 @@ static const gopt opts[] = {
     {"verbose", 'v', 0, OVERB},
     {"version", '\0', 0, OVERSION},
     {"dump-options", '\0', 0, ODUMP},
+    {"dump-option-table", '\0', 0, ODUMP},
     {"help", 'h', 0, OHELP},
+    /* gpgv's, which apt passes when --dump-options lists them, and
+     * which go on to the system's gpgv as they are */
+    {"assert-pubkey-algo", '\0', 1, OASSERT},
+    {"logger-fd", '\0', 1, OLOGFD},
+    {"log-file", '\0', 1, OLOGF},
+    {"enable-special-filenames", '\0', 0, OSPECIAL},
+    {"warranty", '\0', 0, OWARR},
+    /* no effect: version 6 signatures use no weak digest, and there is
+     * nothing to debug */
+    {"weak-digest", '\0', 1, OIGN},
+    {"debug", '\0', 1, OIGN},
     /* no effect: batch mode is the only mode, nothing is asked */
     {"batch", '\0', 0, OIGN},
     {"no-tty", '\0', 0, OIGN},
@@ -1442,6 +1524,36 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
   case OYES: s->yes = 1; break;
   case OQUIET: quiet = 1; break;
   case ONOPERM: nopermw = 1; break;
+  case OASSERT: apalgs = val; break;
+  case OSPECIAL: special = 1; break;
+  case OLOGFD:
+  case OLOGF: {
+    /* what goes to standard error goes there instead, as gpgv's log */
+    int fd = -1;
+    if (g->id == OLOGF) {
+#ifndef _WIN32
+      fd = open(val, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+#endif
+    } else {
+      char *e;
+      long v = strtol(val, &e, 10);
+      if (*val != '\0' && *e == '\0' && v >= 0 && v <= 1000000) fd = (int)v;
+    }
+#ifndef _WIN32
+    if (fd < 0 || dup2(fd, 2) < 0) {
+#else
+    if (fd < 0 || _dup2(fd, 2) < 0) {
+#endif
+      ncmsg(me, "%s %s: cannot write there", a, ncesc(val));
+      return NCUSE;
+    }
+    break;
+  }
+  case OWARR:
+    printf("%s (noqtis) is free software under the MIT licence or the "
+           "Apache License 2.0 with the LLVM exception, at your option; "
+           "there is NO WARRANTY, to the extent permitted by law.\n", me);
+    return -1;
   case OVERSION:
     printf("%s (noqtis) %s\nOpenPGP version 6 keys and signatures "
            "(RFC 9580, RFC 9980)\n", me, nqver());
@@ -1479,6 +1591,8 @@ int ncgpgrun(int argc, char **argv, int isv) {
   minsig = 0;
   quiet = 0;
   nopermw = 0;
+  apalgs = NULL;
+  special = 0;
   {
     /* as --signatures takes it: a number of keys, 1 to GMAXK; never
      * from apt's environment (isv 2: run as the link of apt hook
@@ -1561,10 +1675,27 @@ int ncgpgrun(int argc, char **argv, int isv) {
       }
     }
   }
-  if (isv && (s.sign || s.det || s.clear || s.nu > 0 || s.out != NULL)) {
+  if (isv && (s.sign || s.det || s.clear || s.nu > 0)) {
     ncmsg(s.me, "gpgv only verifies");
     return NCUSE;
   }
+#ifndef _WIN32
+  if (special) {
+    /* -&n, as gpg has it: the open descriptor n */
+    static char fds[2 * NCMAXV][24];
+    int f = 0;
+    for (i = 0; i < np + s.nk; i++) {
+      const char **a = i < np ? &pos[i] : &s.kr[i - np];
+      char *e;
+      long v;
+      if (strncmp(*a, "-&", 2) != 0) continue;
+      v = strtol(*a + 2, &e, 10);
+      if ((*a)[2] == '\0' || *e != '\0' || v < 0 || v > 1000000) continue;
+      snprintf(fds[f], sizeof fds[f], "/dev/fd/%ld", v);
+      *a = fds[f++];
+    }
+  }
+#endif
   if ((s.det || s.clear || s.sign) && s.vrfy) {
     ncmsg(s.me, "sign or verify, not both");
     return NCUSE;

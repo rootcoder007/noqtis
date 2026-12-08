@@ -341,13 +341,52 @@ hasnt err "warning" "no warning"
 # what is refused by name
 ok 2 "an option of gpg noqtis does not have" "$nq" gpg --encrypt Release
 has err 'invalid option "--encrypt"' "named"
-ok 2 "gpgv --assert-pubkey-algo, as apt-key asks" "$nq" gpgv \
-  --assert-pubkey-algo
-has err 'invalid option.*assert-pubkey-algo' "the words apt-key looks for"
+ok 2 "gpgv --assert-signer, which gpgv does not have" "$nq" gpgv \
+  --assert-signer x
+has err 'invalid option.*assert-signer' "the words apt-key looks for"
 ok 2 "--digest-algo SHA256" "$nq" gpg --digest-algo SHA256 -u A -b Release
 ok 2 "gpgv does not sign" "$nq" gpgv -u A Release
 ok 0 "--dump-options, as apt asks" "$nq" gpgv --dump-options
 has out "^--status-fd\$" "an option listed"
+
+# gpgv's options, as apt passes them once --dump-options lists them:
+# --assert-pubkey-algo is taken and answered (ASSERT_PUBKEY_ALGO), a key
+# of noqtis refused when the list names other post-quantum algorithms
+# and not its own; the others are taken (they were refused, so apt
+# never passed the algorithm policy on to the system's gpgv)
+apl='>=rsa2048,ed25519,ed448,nistp256,nistp384,nistp512,brainpoolP512r1,>=dsa2048'
+ok 0 "--dump-options lists --assert-pubkey-algo" "$nq" gpgv --dump-options
+has out "^--assert-pubkey-algo\$" "listed"
+ok 0 "gpgv --assert-pubkey-algo, apt's list" "$nq" gpgv --status-fd 1 \
+  --ignore-time-conflict --assert-pubkey-algo="$apl" --keyring ./ring.asc \
+  Release.gpg Release
+has out "^\[GNUPG:\] ASSERT_PUBKEY_ALGO $fa 1 mldsa87\$" "mldsa87 taken"
+has out "^\[GNUPG:\] ASSERT_PUBKEY_ALGO $fb 1 slhdsa128f\$" "slhdsa taken"
+ok 1 "a list that names other post-quantum algorithms" "$nq" gpgv \
+  --status-fd 1 --assert-pubkey-algo=mldsa65,slhdsa128f \
+  --keyring ./ring.asc Release.gpg Release
+has out "^\[GNUPG:\] ASSERT_PUBKEY_ALGO $fa 0 mldsa87\$" "mldsa87 denied"
+ok 0 "gpgv's other options" "$nq" gpgv --weak-digest SHA1 --logger-fd 2 \
+  --debug none --keyring ./ring.asc Release.gpg Release
+ok 0 "--enable-special-filenames" sh -c "'$nq' gpgv \
+  --enable-special-filenames --keyring ./ring.asc -- '-&3' '-&4' \
+  3<Release.gpg 4<Release"
+if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
+  # an RSA-1024 signature, which the system's gpgv checks: apt's list
+  # reaches it, and it refuses the key
+  mkdir -m 700 gh
+  if GNUPGHOME="$w/gh" gpg --batch --pinentry-mode loopback --passphrase '' \
+    --quick-gen-key "R1 <r1@example.org>" rsa1024 sign never \
+    >/dev/null 2>&1; then
+    GNUPGHOME="$w/gh" gpg --export R1 > r1.gpg
+    GNUPGHOME="$w/gh" gpg --batch -u R1 -b -o r1.sig Release 2>/dev/null
+    ok 0 "an RSA-1024 signature, no list" "$nq" gpgv --keyring ./r1.gpg \
+      r1.sig Release
+    ok 1 "an RSA-1024 signature under apt's list" "$nq" gpgv --status-fd 1 \
+      --assert-pubkey-algo="$apl" --keyring ./r1.gpg r1.sig Release
+    has out "ASSERT_PUBKEY_ALGO .* 0 rsa1024" "the system's gpgv refused it"
+  fi
+fi
 
 # run as gpg and gpgv by name; rpm's command line
 ln -s "$nq" bin/gpg
