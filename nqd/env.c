@@ -76,7 +76,8 @@ typedef struct {
 
 typedef struct {
   char root[4096]; /* "" for the system itself */
-  int rfd;         /* root, open (POSIX); -1 for the system itself */
+  int rfd;         /* root, open (POSIX); -1 for the system itself, or
+                    * for a root that could not be opened */
   djs *notes;
   int err; /* NQEMEM once a value could not be made */
   int bad; /* text that was not UTF-8, left out */
@@ -151,8 +152,14 @@ static int ropen(const ectx *e, const char *p, int fl) {
   const char *x;
   int fd, nfd;
   fl |= O_CLOEXEC;
-  if (e->rfd < 0)
+  if (e->root[0] == '\0')
     return open(p, fl);
+  /* a root that could not be opened: nothing under it is read, and
+   * never the system's file in its place */
+  if (e->rfd < 0) {
+    errno = ENOENT;
+    return -1;
+  }
   while (*p == '/')
     p++;
   if (*p == '\0')
@@ -1324,6 +1331,9 @@ static int snap(const char *root, const ecfg *c, unsigned flags, djs *warn,
   size_t i;
   int lx;
   unsigned skip = c->skip | ((flags >> 8) & 0x7fu), on;
+#ifndef _WIN32
+  int rer = 0; /* errno of the root's open */
+#endif
   *out = NULL;
   if (flags & ~(unsigned)(NQDENVHOST | NQDENVUNITS | NQDENVNET | 0x7f00u))
     return NQEARG;
@@ -1349,13 +1359,19 @@ static int snap(const char *root, const ecfg *c, unsigned flags, djs *warn,
   /* the root itself, as named; nothing under it leaves it (ropen) */
   if (e.root[0] != '\0' &&
       (e.rfd = open(e.root, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0)
-    return NQEIO;
+    rer = errno;
 #endif
   if ((t = qdjnew(DJOBJ)) == NULL || (e.notes = qdjnew(DJARR)) == NULL) {
     qdjfree(t);
     rclose(&e);
     return NQEMEM;
   }
+#ifndef _WIN32
+  /* what could not be read is no error, but said in the notes (as on
+   * Windows, where each file is opened under the root by name) */
+  if (e.root[0] != '\0' && e.rfd < 0)
+    note(&e, "the root folder cannot be opened: %s", strerror(rer));
+#endif
   for (i = 0; warn != NULL && i < warn->n; i++)
     add(&e, e.notes, qdjcopy(warn->k[i]));
   put(&e, t, "format", qdjstr(NQDENVFMT));

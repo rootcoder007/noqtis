@@ -254,6 +254,20 @@ static void fixture(void) {
                 sizeof why),
          NQEDEC);
   NQTCHK(has(why, "skip"));
+  /* a root that is not there is no error: nothing is read, the host's
+   * files never in its place, and the notes say it (fuzz/fdenv) */
+  {
+    static const char nc[] = "{\"config_paths\":[\"/etc/hosts\"]}";
+    static char o[1 << 16];
+    NQTEQI(nqdenv(at("none"), nc, sizeof nc - 1, 0, o, sizeof o, &n, why,
+                  sizeof why),
+           NQOK);
+#ifndef _WIN32
+    NQTCHK(has(o, "the root folder cannot be opened"));
+#endif
+    NQTCHK(has(o, "configs: /etc/hosts could not be read"));
+    NQTCHK(has(o, "\"configs\":[]"));
+  }
   free(s);
 }
 
