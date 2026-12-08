@@ -169,7 +169,7 @@ static int join2(char *o, size_t cap, const char *a, const char *b) {
 /* ---- apt ---- */
 
 #define APTCONF "/etc/apt/apt.conf.d/50noqtis-gpgv"
-#define APTLINK "/usr/lib/noqtis/gpgv"
+#define APTLINK "/usr/lib/noqtis/apt-gpgv"
 
 static int aptsign(const char *dir, const kargs *k, int nk,
                    const char *pwfd) {
@@ -233,6 +233,13 @@ static int hook(int on, const char *link, const char *conf) {
   if (link[0] != '/' || *c != '\0') {
     ncmsg("apt", "--link %s: an absolute path without quotes, backslashes "
           "or control characters", ncesc(link));
+    return NCUSE;
+  }
+  /* by that name gpgv knows that apt runs it, and takes nothing from
+   * the environment that would lower what it asks (noqtis-gpg(1)) */
+  if (strcmp(strrchr(link, '/'), "/apt-gpgv") != 0) {
+    ncmsg("apt", "--link %s: the link must be named apt-gpgv, by which "
+          "noqtis knows that apt runs it", ncesc(link));
     return NCUSE;
   }
   if (!on) {

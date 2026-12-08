@@ -322,6 +322,14 @@ The keyring folder.
 The default of
 .Fl -signatures ,
 for callers that cannot pass it (git).
+Ignored, with a line that says so, when apt runs
+.Nm noqtis gpgv
+through the link of
+.Ql noqtis apt hook install
+(named
+.Pa apt-gpgv ) ,
+so that a variable passed on to apt cannot lower the number of keys
+that must sign a source.
 .It Ev NOQTIS_PGP_PASS
 A passphrase, when no option gives one.
 Every program started from that environment sees it; prefer

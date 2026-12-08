@@ -354,9 +354,9 @@ static const nccmd cmds[] = {
    "  sign     writes InRelease and Release.gpg from Release, signed by\n"
    "           every key in one file, and checks them\n"
    "  hook     sets APT::Key::GPGVCommand to noqtis gpgv (a link at\n"
-   "           /usr/lib/noqtis/gpgv), so apt itself refuses a source\n"
-   "           whose signatures fail; sources signed by other keys go\n"
-   "           to the system's gpgv. See noqtis-apt(1).\n"},
+   "           /usr/lib/noqtis/apt-gpgv), so apt itself refuses a\n"
+   "           source whose signatures fail; sources signed by other\n"
+   "           keys go to the system's gpgv. See noqtis-apt(1).\n"},
   {"rpm", ncrpm, "sign rpm packages and repositories",
    "usage: noqtis rpm sign -k <key> [-k <key> ...] [--homedir <dir>]\n"
    "                       [--passphrase-fd <n>] [--keep-signatures]\n"
@@ -1664,6 +1664,9 @@ static int run(int argc, char **argv) {
     if (strcmp(b, "gpgv") == 0 || strcmp(b, "gpgv2") == 0 ||
         strcmp(b, "noqtis-gpgv") == 0)
       return outend("gpgv", ncgpgrun(argc, argv, 1));
+    /* the link of apt hook install: gpgv as apt runs it */
+    if (strcmp(b, "apt-gpgv") == 0)
+      return outend("gpgv", ncgpgrun(argc, argv, 2));
   }
   if (argc < 2) {
     ncall(stderr);

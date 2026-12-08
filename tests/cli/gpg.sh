@@ -390,6 +390,17 @@ ok 2 "apt sign with one key file twice" "$nq" apt sign -k home/a -k home/a \
   dists/stable
 has err "is the key of -k home/a again" "the repeated key named"
 
+# run as apt's hook (the link apt hook install makes, named apt-gpgv),
+# NOQTIS_GPG_SIGNATURES in the environment does not lower what apt
+# asks, and is said to be ignored
+ln -s "$nq" bin/apt-gpgv
+ok 1 "the apt hook ignores NOQTIS_GPG_SIGNATURES" env \
+  NOQTIS_GPG_SIGNATURES=1 "$w/bin/apt-gpgv" --keyring ./ring.asc one.asc \
+  Release
+has err "NOQTIS_GPG_SIGNATURES is ignored" "said to be ignored"
+ok 0 "the apt hook, both keys signed" env NOQTIS_GPG_SIGNATURES=1 \
+  "$w/bin/apt-gpgv" --keyring ./ring.asc Release.gpg Release
+
 # apt hook: the link goes between quotes into apt.conf, so one that
 # would end them is refused (it once wrote any text there)
 if [ -x /usr/bin/gpgv ]; then
@@ -398,23 +409,26 @@ if [ -x /usr/bin/gpgv ]; then
   ok 1 "nothing written for it" test -e "$w/hook.conf"
   ok 2 "apt hook install, a relative link" "$nq" apt hook install \
     --link gpgv-link --conf "$w/hook.conf"
+  ok 2 "apt hook install, a link not named apt-gpgv" "$nq" apt hook \
+    install --link "$w/hl/gpgv" --conf "$w/hook.conf"
+  ok 1 "nothing written for it either" test -e "$w/hook.conf"
   # run as root (a container), the hook is refused for a program another
   # user could replace, such as one in a build folder that user owns:
   # then that refusal is what is checked
-  if [ "$(id -u)" = 0 ] && ! "$nq" apt hook install --link "$w/hl/gpgv" \
+  if [ "$(id -u)" = 0 ] && ! "$nq" apt hook install --link "$w/hl/apt-gpgv" \
     --conf "$w/hook.conf" >/dev/null 2>"$w/err"; then
     has "$w/err" "is not root's alone" "apt hook install as root, a program others own"
     ok 1 "nothing written as root" test -e "$w/hook.conf"
   else
     ok 0 "apt hook install, a link and a conf of the test's" "$nq" apt hook \
-      install --link "$w/hl/gpgv" --conf "$w/hook.conf"
-    has hook.conf "^APT::Key::GPGVCommand \"$w/hl/gpgv\";\$" "the conf line"
-    ok 0 "apt hook install again" "$nq" apt hook install --link "$w/hl/gpgv" \
+      install --link "$w/hl/apt-gpgv" --conf "$w/hook.conf"
+    has hook.conf "^APT::Key::GPGVCommand \"$w/hl/apt-gpgv\";\$" "the conf line"
+    ok 0 "apt hook install again" "$nq" apt hook install --link "$w/hl/apt-gpgv" \
       --conf "$w/hook.conf"
-    ok 0 "apt hook remove" "$nq" apt hook remove --link "$w/hl/gpgv" \
+    ok 0 "apt hook remove" "$nq" apt hook remove --link "$w/hl/apt-gpgv" \
       --conf "$w/hook.conf"
     ok 1 "the conf removed" test -e "$w/hook.conf"
-    ok 0 "apt hook remove again" "$nq" apt hook remove --link "$w/hl/gpgv" \
+    ok 0 "apt hook remove again" "$nq" apt hook remove --link "$w/hl/apt-gpgv" \
       --conf "$w/hook.conf"
   fi
 fi

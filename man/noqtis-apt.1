@@ -59,14 +59,14 @@ keep the repository safe while either holds.
 Makes apt check every repository with
 .Ql noqtis gpgv :
 a link
-.Pa /usr/lib/noqtis/gpgv
+.Pa /usr/lib/noqtis/apt-gpgv
 .Pq Fl -link
 to this program, and
 .Pa /etc/apt/apt.conf.d/50noqtis-gpgv
 .Pq Fl -conf
 holding
 .Bd -literal -offset indent
-APT::Key::GPGVCommand "/usr/lib/noqtis/gpgv";
+APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";
 .Ed
 .Pp
 apt then refuses a repository whose signatures fail when it fetches
@@ -97,7 +97,18 @@ does by default, or into
 install it where only root writes first.
 .Fl -link
 must be an absolute path without quotes, backslashes or control
-characters, as it goes between quotes into the configuration file.
+characters, as it goes between quotes into the configuration file, and
+the link must be named
+.Pa apt-gpgv :
+run by that name,
+.Ql noqtis gpgv
+knows that apt runs it and leaves
+.Ev NOQTIS_GPG_SIGNATURES
+alone, so that a variable passed on to apt (by
+.Xr sudo 8
+with
+.Fl E ,
+say) cannot lower the number of keys that must sign.
 Installing again replaces the link and the file; removing what is not
 there is not an error.
 .It Cm hook remove
@@ -157,7 +168,7 @@ shows.
 .Bl -tag -width /etc/apt/apt.conf.d/50noqtis-gpgv -compact
 .It Pa /etc/apt/apt.conf.d/50noqtis-gpgv
 The setting the hook writes.
-.It Pa /usr/lib/noqtis/gpgv
+.It Pa /usr/lib/noqtis/apt-gpgv
 The link apt runs.
 .It Pa /etc/apt/keyrings/ Ns Ar repo Ns Pa .asc
 Where the certificates of the repository go, named by

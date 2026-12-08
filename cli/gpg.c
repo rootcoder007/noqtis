@@ -1480,9 +1480,14 @@ int ncgpgrun(int argc, char **argv, int isv) {
   quiet = 0;
   nopermw = 0;
   {
-    /* as --signatures takes it: a number of keys, 1 to GMAXK */
+    /* as --signatures takes it: a number of keys, 1 to GMAXK; never
+     * from apt's environment (isv 2: run as the link of apt hook
+     * install), where it would lower what apt asks of every source */
     const char *e = getenv("NOQTIS_GPG_SIGNATURES");
-    if (e != NULL && *e != '\0') {
+    if (e != NULL && *e != '\0' && isv == 2) {
+      ncmsg(s.me, "NOQTIS_GPG_SIGNATURES is ignored: apt runs this gpgv, "
+            "and every key of the keyring must sign");
+    } else if (e != NULL && *e != '\0') {
       char *x;
       long v = strtol(e, &x, 10);
       if (*x != '\0' || v < 1 || v > GMAXK) {
