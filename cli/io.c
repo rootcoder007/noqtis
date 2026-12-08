@@ -703,6 +703,10 @@ static int ptmp[NCPEND]; /* a temporary file the library made (nctmpev) */
  * bytes and their count (ncsnappend) */
 static const uint8_t *volatile pbk[NCPEND];
 static volatile size_t pbkn[NCPEND];
+/* the folder an output is made in, open (ncopenat), or NULL: it is
+ * named there by its handle, never by a path looked up again */
+static HANDLE pdh[NCPEND];
+static HANDLE wdh; /* ncopenat to openin: the folder to make it in */
 #else
 static int pdfd[NCPEND]; /* the folder it is in, open; -1: by its path */
 static size_t pbs[NCPEND]; /* where its last component starts in pnd */
@@ -1310,6 +1314,7 @@ int ncpend(const char *path) {
   ptmp[i] = 0;
 #ifdef _WIN32
   pbk[i] = NULL;
+  pdh[i] = NULL;
 #else
   pdfd[i] = -1;
   pbs[i] = 0;
@@ -1327,6 +1332,9 @@ void ncunpend(int i) {
   pfh[i] = NULL;
 #ifdef _WIN32
   pbk[i] = NULL;
+  if (pdh[i] != NULL)
+    CloseHandle(pdh[i]);
+  pdh[i] = NULL;
 #else
   if (pdfd[i] >= 0)
     close(pdfd[i]);
@@ -1522,6 +1530,109 @@ static int posixmv(const wchar_t *t, const wchar_t *p) {
   return ok;
 }
 
+/* ---- Windows: names under an open folder, as openat ----
+ * NtCreateFile with a root folder opens a name relative to a folder
+ * handle, with FILE_OPEN_REPARSE_POINT so a link or junction at the name
+ * is opened itself (and refused by the caller), never followed; taken
+ * from ntdll at run time, so no import library is needed. */
+typedef struct {
+  USHORT len, max;
+  PWSTR buf;
+} wus;
+typedef struct {
+  ULONG len;
+  HANDLE root;
+  wus *name;
+  ULONG attr;
+  PVOID sd, qos;
+} woa;
+typedef struct {
+  union {
+    LONG st;
+    PVOID p;
+  } u;
+  ULONG_PTR info;
+} wio;
+typedef LONG(NTAPI *wcf)(PHANDLE, ACCESS_MASK, woa *, wio *, PLARGE_INTEGER,
+                         ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
+
+/* disp: 1 open, 2 create, 3 open or create; dir: 1 a folder, 0 a file */
+static HANDLE wat(HANDLE root, const wchar_t *nm, ACCESS_MASK acc,
+                  ULONG disp, int dir) {
+  static wcf cf;
+  static int got;
+  wus us;
+  woa oa;
+  wio io;
+  HANDLE h = INVALID_HANDLE_VALUE;
+  size_t n = wcslen(nm);
+  if (!got) {
+    HMODULE m = GetModuleHandleW(L"ntdll.dll");
+    cf = m != NULL ? (wcf)(void (*)(void))GetProcAddress(m, "NtCreateFile")
+                   : NULL;
+    got = 1;
+  }
+  if (cf == NULL || n == 0 || n > 32000)
+    return INVALID_HANDLE_VALUE;
+  us.len = us.max = (USHORT)(n * sizeof(wchar_t));
+  us.buf = (PWSTR)(uintptr_t)nm; /* read only */
+  memset(&oa, 0, sizeof oa);
+  oa.len = sizeof oa;
+  oa.root = root;
+  oa.name = &us;
+  oa.attr = 0x40; /* OBJ_CASE_INSENSITIVE */
+  /* FILE_DIRECTORY_FILE 0x1 or FILE_NON_DIRECTORY_FILE 0x40,
+   * FILE_SYNCHRONOUS_IO_NONALERT 0x20, FILE_OPEN_REPARSE_POINT 0x200000 */
+  if (cf(&h, acc | SYNCHRONIZE, &oa, &io, NULL, FILE_ATTRIBUTE_NORMAL,
+         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, disp,
+         (dir ? 0x1u : 0x40u) | 0x20u | 0x200000u, NULL, 0) < 0)
+    return INVALID_HANDLE_VALUE;
+  return h;
+}
+
+/* 1 when h is a reparse point or a device, or (dir) not a folder */
+static int wbad(HANDLE h, int dir) {
+  BY_HANDLE_FILE_INFORMATION fi;
+  if (!GetFileInformationByHandle(h, &fi) ||
+      (fi.dwFileAttributes &
+       (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DEVICE)) != 0)
+    return 1;
+  return dir != ((fi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
+}
+
+/* the open h named nm in root (NULL: nm a full path), replacing a file
+ * there only with rep: by handle, POSIX semantics where the volume has
+ * them (FileRenameInfoEx), the old rename elsewhere */
+static int wmv(HANDLE h, HANDLE root, const wchar_t *nm, int rep) {
+  size_t n = wcslen(nm) * sizeof(wchar_t);
+  size_t sz = offsetof(ncren, name) + n + sizeof(wchar_t);
+  ncren *ri = (ncren *)calloc(1, sz);
+  int ok;
+  if (ri == NULL)
+    return 0;
+  ri->root = root;
+  ri->len = (DWORD)n;
+  memcpy(ri->name, nm, n);
+  ri->flags = (rep ? 0x1u : 0u) | 0x2u;
+  ok = SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)22, ri,
+                                  (DWORD)sz) != 0;
+  if (!ok) {
+    ri->flags = rep ? 1u : 0u; /* FileRenameInfo: ReplaceIfExists */
+    ok = SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)3, ri,
+                                    (DWORD)sz) != 0;
+  }
+  free(ri);
+  return ok;
+}
+
+/* the last component of a UTF-8 path, wide, in a new buffer */
+static wchar_t *wbase(const char *p) {
+  const char *b = strrchr(p, '/'), *b2 = strrchr(p, '\\');
+  if (b2 != NULL && (b == NULL || b2 > b))
+    b = b2;
+  return wide(b != NULL ? b + 1 : p);
+}
+
 int ncmvopen(FILE *f) {
   DWORD fl = 0;
   HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
@@ -1677,8 +1788,27 @@ static void dsaddp(const char *path) {
 
 static int place(int i) {
 #ifdef _WIN32
-  wchar_t *wt = wide(pnd[i]), *wp = wide(pfin[i]);
-  int ok = wt != NULL && wp != NULL &&
+  wchar_t *wt, *wp;
+  int ok;
+  if (pdh[i] != NULL) {
+    /* in the folder held: the temporary file opened by its name there,
+     * renamed by its handle */
+    HANDLE h;
+    wt = wbase(pnd[i]);
+    wp = wbase(pfin[i]);
+    h = wt != NULL ? wat(pdh[i], wt, DELETE | FILE_READ_ATTRIBUTES, 1, 0)
+                   : INVALID_HANDLE_VALUE;
+    ok = h != INVALID_HANDLE_VALUE && wp != NULL && !wbad(h, 0) &&
+         wmv(h, pdh[i], wp, pfrc[i]);
+    if (h != INVALID_HANDLE_VALUE)
+      CloseHandle(h);
+    free(wt);
+    free(wp);
+    return ok ? NCOK : NCUSE;
+  }
+  wt = wide(pnd[i]);
+  wp = wide(pfin[i]);
+  ok = wt != NULL && wp != NULL &&
            ((pfrc[i] && posixmv(wt, wp)) ||
             MoveFileExW(wt, wp,
                         MOVEFILE_WRITE_THROUGH |
@@ -1714,9 +1844,23 @@ static int place(int i) {
  * there: a folder is never replaced (rename would take an empty one) */
 static int placed(const char *t, const char *p) {
 #ifdef _WIN32
-  wchar_t *wt = wide(t), *wp = wide(p);
-  int ok = wt != NULL && wp != NULL &&
-           MoveFileExW(wt, wp, MOVEFILE_WRITE_THROUGH);
+  /* the folder opened as itself (never a reparse point it was swapped
+   * for), then renamed by that handle */
+  wchar_t *wt = wide(t), *wp = wide(p), full[32768];
+  HANDLE h = wt != NULL
+                 ? CreateFileW(wt, DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE |
+                                   FILE_SHARE_DELETE,
+                               NULL, OPEN_EXISTING,
+                               FILE_FLAG_BACKUP_SEMANTICS |
+                                   FILE_FLAG_OPEN_REPARSE_POINT,
+                               NULL)
+                 : INVALID_HANDLE_VALUE;
+  DWORD fl = wp != NULL ? GetFullPathNameW(wp, 32768, full, NULL) : 0;
+  int ok = h != INVALID_HANDLE_VALUE && fl > 0 && fl < 32768 &&
+           !wbad(h, 1) && wmv(h, NULL, full, 0);
+  if (h != INVALID_HANDLE_VALUE)
+    CloseHandle(h);
   free(wt);
   free(wp);
   return ok ? NCOK : NCUSE;
@@ -1831,7 +1975,20 @@ static FILE *openin(const char *path, int force, int sec, int dfd,
       if (tmpnm(path, t, sizeof t) != NCOK)
         break;
 #ifdef _WIN32
-      {
+      if (wdh != NULL) {
+        /* in the folder ncopenat holds open, relative to it */
+        wchar_t *p = wbase(t);
+        HANDLE h = p != NULL ? wat(wdh, p, GENERIC_WRITE | DELETE, 2, 0)
+                             : INVALID_HANDLE_VALUE;
+        free(p);
+        if (h == INVALID_HANDLE_VALUE) {
+          errno = GetLastError() == ERROR_FILE_EXISTS ? EEXIST : EACCES;
+        } else if ((fd = _open_osfhandle((intptr_t)h,
+                                         _O_WRONLY | _O_BINARY)) < 0) {
+          CloseHandle(h);
+          errno = EIO;
+        }
+      } else {
         wchar_t *p = wide(t);
         if (p == NULL)
           break;
@@ -1861,6 +2018,10 @@ static FILE *openin(const char *path, int force, int sec, int dfd,
     if (i >= 0) {
       own(i, path, force, dfd, bs);
       dfd = -1;
+#ifdef _WIN32
+      pdh[i] = wdh;
+      wdh = NULL;
+#endif
     }
     UNHOLD;
   }
@@ -1931,36 +2092,69 @@ FILE *ncopenat(const char *dir, const char *rel, int force, int sec) {
   }
 #ifdef _WIN32
   {
-    /* No openat here: each folder on the way is looked at, made when
-     * missing, and refused when it is a reparse point (a link or a
-     * junction); so is the file itself */
-    size_t i;
-    for (i = strlen(dir) + 1;; i++) {
-      char c = p[i];
-      wchar_t *w;
-      DWORD a;
-      if (c != '/' && c != '\0')
-        continue;
-      p[i] = '\0';
-      w = wide(p);
-      a = w != NULL ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES;
-      if (a == INVALID_FILE_ATTRIBUTES && c == '/' && w != NULL &&
-          _wmkdir(w) == 0)
-        a = FILE_ATTRIBUTE_DIRECTORY;
-      free(w);
-      p[i] = c;
-      if (c == '/' && (a == INVALID_FILE_ATTRIBUTES ||
-                       (a & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
-                       (a & FILE_ATTRIBUTE_DIRECTORY) == 0))
-        return NULL;
-      if (c == '\0') {
-        if (a != INVALID_FILE_ATTRIBUTES &&
-            (!force || (a & (FILE_ATTRIBUTE_REPARSE_POINT |
-                             FILE_ATTRIBUTE_DIRECTORY)) != 0))
-          return NULL;
-        return openin(p, force, sec, -1, 0);
+    /* each folder on the way opened relative to the one above it, made
+     * when missing, and refused when it is a reparse point (a link or a
+     * junction), on the handle held; the file is made in the last one
+     * and named there by handle (place) */
+    wchar_t *w = wide(*dir ? dir : ".");
+    HANDLE h = w != NULL ? CreateFileW(w,
+                                       FILE_LIST_DIRECTORY | FILE_TRAVERSE |
+                                           FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+                                       FILE_SHARE_READ | FILE_SHARE_WRITE |
+                                           FILE_SHARE_DELETE,
+                                       NULL, OPEN_EXISTING,
+                                       FILE_FLAG_BACKUP_SEMANTICS, NULL)
+                         : INVALID_HANDLE_VALUE;
+    const char *c = rel;
+    FILE *f;
+    free(w);
+    while (h != INVALID_HANDLE_VALUE) {
+      const char *sl = strchr(c, '/');
+      size_t k = sl != NULL ? (size_t)(sl - c) : strlen(c);
+      wchar_t nm[260];
+      int wn = k < 256 ? MultiByteToWideChar(CP_UTF8, 0, c, (int)k, nm, 259)
+                       : 0;
+      HANDLE nh;
+      if (wn <= 0)
+        break;
+      nm[wn] = 0;
+      if (sl == NULL) {
+        /* the file: none there, or with force a plain file */
+        nh = wat(h, nm, FILE_READ_ATTRIBUTES, 1, 0);
+        if (nh == INVALID_HANDLE_VALUE &&
+            (nh = wat(h, nm, FILE_READ_ATTRIBUTES, 1, 1)) !=
+                INVALID_HANDLE_VALUE) {
+          CloseHandle(nh); /* a folder there */
+          break;
+        }
+        if (nh != INVALID_HANDLE_VALUE) {
+          int no = !force || wbad(nh, 0);
+          CloseHandle(nh);
+          if (no)
+            break;
+        }
+        wdh = h;
+        f = openin(p, force, sec, -1, 0);
+        if (wdh != NULL) {
+          CloseHandle(wdh);
+          wdh = NULL;
+        }
+        return f;
       }
+      nh = wat(h, nm, FILE_LIST_DIRECTORY | FILE_TRAVERSE |
+                          FILE_READ_ATTRIBUTES,
+               3, 1);
+      CloseHandle(h);
+      h = nh;
+      if (h != INVALID_HANDLE_VALUE && wbad(h, 1)) {
+        CloseHandle(h);
+        h = INVALID_HANDLE_VALUE;
+      }
+      c = sl + 1;
     }
+    if (h != INVALID_HANDLE_VALUE)
+      CloseHandle(h);
+    return NULL;
   }
 #else
   {
