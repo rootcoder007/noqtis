@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# apt and dnf themselves against repositories noqtis signs, end to end
+# (tests/interop/pqrepo.sh, CTest tpqrepo): apt of Ubuntu 24.04 and
+# Debian 12, 13 and sid, native and through `noqtis apt hook install`,
+# and dnf and rpm of Fedora, in podman, with the repositories served
+# from the runner. On every change to what apt, dnf and rpm run: noqtis
+# gpg and gpgv, apt and rpm (cli/gpg.c, cli/repo.c, the OpenPGP code).
+name: pqrepo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cli/gpg.c"
+      - "cli/repo.c"
+      - "cli/rpm*"
+      - "cli/pgp.c"
+      - "src/pgp/**"
+      - "tests/interop/pqrepo.sh"
+      - ".github/workflows/pqrepo.yml"
+  pull_request:
+    paths:
+      - "cli/gpg.c"
+      - "cli/repo.c"
+      - "cli/rpm*"
+      - "cli/pgp.c"
+      - "src/pgp/**"
+      - "tests/interop/pqrepo.sh"
+      - ".github/workflows/pqrepo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # every push has its own group: nothing on main is cancelled or
+  # replaced; a pull request cancels its own earlier run
+  group: pqrepo-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apt-dnf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQPQREPO=ON
+      - run: cmake --build build -j4 --target nqcli
+      - name: tpqrepo (must run, not skip)
+        run: |
+          podman --version
+          ctest --test-dir build -R '^tpqrepo$' --output-on-failure -V |
+            tee pqrepo.txt
+          grep -q '100% tests passed' pqrepo.txt
+          if grep -q 'Skipped' pqrepo.txt; then exit 1; fi
