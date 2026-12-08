@@ -1949,7 +1949,8 @@ int ncgpgrun(int argc, char **argv, int isv) {
   }
 #ifndef _WIN32
   if (special) {
-    /* -&n, as gpg has it: the open descriptor n */
+    /* -&n, as gpg has it: the open descriptor n, read through
+     * /dev/fd/n (ncfopen reads n itself where that name is missing) */
     static char fds[2 * NCMAXV][24];
     int f = 0;
     for (i = 0; i < np + s.nk; i++) {

@@ -141,6 +141,23 @@ FILE *ncfopen(const char *path, const char *mode) {
 #else
   FILE *f = fopen(path, mode);
   ncerr = f == NULL ? errno : 0;
+  if (f == NULL && ncerr == ENOENT && strncmp(path, "/dev/fd/", 8) == 0) {
+    /* /dev/fd/n names descriptor n (gpg's -&n becomes it), but FreeBSD
+     * without fdescfs has only /dev/fd/0 to 2: there n itself is read,
+     * from a copy of it, as gpg reads it */
+    char *e;
+    long v = strtol(path + 8, &e, 10);
+    int fd;
+    if (path[8] >= '0' && path[8] <= '9' && *e == '\0' && v <= 1000000 &&
+        (fd = fcntl((int)v, F_DUPFD_CLOEXEC, 0)) >= 0) {
+      if ((f = fdopen(fd, mode)) == NULL) {
+        ncerr = errno;
+        close(fd);
+      } else {
+        ncerr = 0;
+      }
+    }
+  }
   return f;
 #endif
 }
