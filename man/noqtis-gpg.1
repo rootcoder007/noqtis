@@ -249,6 +249,9 @@ the verification passes;
 for a signature that does not verify;
 .Li EXPKEYSIG Ar keyid uid
 for one of a key past its expiry;
+.Li EXPSIG Ar keyid uid
+for one past its own expiration time (which fails the file, as for
+gpgv);
 .Li ERRSIG
 and
 .Li NO_PUBKEY

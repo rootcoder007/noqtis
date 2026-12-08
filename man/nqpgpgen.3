@@ -168,7 +168,9 @@ is.
 .Fn nqpgpvrfy
 and
 .Fn nqpgpdec
-judge the signer\(aqs key at the time its signature states.
+judge the signer\(aqs key at the time its signature states, and refuse a
+signature past its own expiration time (its signature expiration
+subpacket) by the system clock.
 .Pp
 .Fn nqpgpenc
 encrypts

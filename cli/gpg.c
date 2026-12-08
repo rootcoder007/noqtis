@@ -739,7 +739,7 @@ done:
 /* what a signature packet says of itself (version 4 or 6) */
 typedef struct {
   int ver, type, pk, h;
-  uint32_t created;
+  uint32_t created, sexp; /* sexp: its expiration, 0: never */
   int hasfp, haskid;
   uint8_t fp[32], kid[8];
 } gsig;
@@ -767,6 +767,9 @@ static void subs(const uint8_t *p, size_t n, gsig *s) {
     if (t == 2 && l == 5)
       s->created = ((uint32_t)p[i + 1] << 24) | ((uint32_t)p[i + 2] << 16) |
                    ((uint32_t)p[i + 3] << 8) | p[i + 4];
+    if (t == 3 && l == 5)
+      s->sexp = ((uint32_t)p[i + 1] << 24) | ((uint32_t)p[i + 2] << 16) |
+                ((uint32_t)p[i + 3] << 8) | p[i + 4];
     if (t == 16 && l == 9) {
       memcpy(s->kid, p + i + 1, 8);
       s->haskid = 1;
@@ -828,7 +831,7 @@ static int sigparse(const uint8_t *b, size_t n, gsig *s) {
 
 /* the result of one signature; RDENY: good, by a key whose algorithm
  * --assert-pubkey-algo does not take */
-enum { RGOOD, RBAD, RNOKEY, RNOSUP, REXP, RDENY };
+enum { RGOOD, RBAD, RNOKEY, RNOSUP, REXP, RDENY, RSEXP };
 typedef struct {
   int res, key;
   gsig s;
@@ -1015,7 +1018,13 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
         break;
       }
       if (x->s.hasfp == 6) {
-        x->res = rc == NQEVRFY ? RBAD : RNOSUP;
+        /* past its own expiration, which the library refuses: EXPSIG,
+         * as gpgv says, and as there it fails the file */
+        x->res = rc != NQEVRFY ? RNOSUP
+                 : x->s.sexp != 0 && (int64_t)time(NULL) >=
+                                         (int64_t)x->s.created + x->s.sexp
+                     ? RSEXP
+                     : RBAD;
         x->key = i;
         break;
       }
@@ -1030,7 +1039,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
           r->k[j].used = 1;
       good++;
     }
-    if (g[i].res == RBAD || g[i].res == RDENY) bad++;
+    if (g[i].res == RBAD || g[i].res == RDENY || g[i].res == RSEXP) bad++;
   }
   keys = distinct(r);
   /* every key of the keyring must sign: a key of noqtis's kind there
@@ -1079,6 +1088,13 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
       st("BADSIG %s %s", kid, uid);
       ncmsg(gme, "BAD signature from \"%s\" (%s)",
             ncesc(r->k[x->key].f.uid), fp);
+      continue;
+    }
+    if (x->res == RSEXP) {
+      st("EXPSIG %s %s", kid, uid);
+      ncmsg(gme, "the signature by %s (\"%s\") expired at %lld: it does "
+            "not count", fp, ncesc(r->k[x->key].f.uid),
+            (long long)x->s.created + x->s.sexp);
       continue;
     }
     if (x->res == REXP) {

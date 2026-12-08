@@ -796,7 +796,7 @@ typedef struct {
   size_t saltn;
   const uint8_t *sig;
   size_t sign;
-  uint32_t created, keyexp;
+  uint32_t created, keyexp, sigexp;
   int hascreated, haskeyexp, hasissuer, hasflags, crit;
   uint8_t issuer[FP], flags;
 } psig;
@@ -820,6 +820,12 @@ static int subread(const uint8_t *p, size_t n, int hashed, psig *s) {
         s->created = get32(d);
         s->hascreated = 1;
         break;
+      case 3:
+        /* the signature's own expiry, seconds after it was made; 0:
+         * never */
+        if (dn != 4) return NQEDEC;
+        s->sigexp = get32(d);
+        break;
       case 9:
         if (dn != 4) return NQEDEC;
         s->keyexp = get32(d);
@@ -836,7 +842,7 @@ static int subread(const uint8_t *p, size_t n, int hashed, psig *s) {
           s->hasissuer = 1;
         }
         break;
-      case 3: case 4: case 5: case 6: case 7: case 10: case 11: case 12:
+      case 4: case 5: case 6: case 7: case 10: case 11: case 12:
       case 16: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
       case 28: case 29: case 30: case 31: case 32: case 34: case 35: case 39:
         break; /* known, and of no weight here */
@@ -1906,12 +1912,16 @@ done:
   return rc;
 }
 
-/* NQOK when the signer's key held when the signature s was made: made
- * by then, and not yet expired */
+/* NQOK when the signer's key held when the signature s was made (made
+ * by then, and not yet expired), and the signature itself has not
+ * expired by the system clock (its expiration subpacket, as gpgv
+ * honours it) */
 static int held(const psig *s, const pcert *c) {
   if (s->created < c->prim.created ||
       (c->expires != 0 &&
        (int64_t)s->created > (int64_t)c->prim.created + c->expires))
+    return NQEVRFY;
+  if (s->sigexp != 0 && nqcreal() >= (int64_t)s->created + s->sigexp)
     return NQEVRFY;
   return NQOK;
 }
@@ -2094,6 +2104,7 @@ int nqpgpvrfy(const uint8_t *cert, size_t cn, const uint8_t *sig, size_t sn,
         addpart(&x, cn2.p, cn2.n);
         if (rc == NQOK && (c.flags & 0x02) == 0) rc = NQEVRFY;
         if (rc == NQOK) rc = sigcheck(&sg, &c.prim, &x);
+        if (rc == NQOK) rc = held(&sg, &c);
         if (rc == NQOK && at != NULL) *at = sg.created;
         pktfree(&k);
       }

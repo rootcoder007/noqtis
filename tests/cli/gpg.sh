@@ -337,6 +337,17 @@ ok 1 "gpg --verify --signatures 1, a key past its expiry" "$nq" gpg \
   --signatures 1 --keyring "$v/exp87.pub.asc" --verify "$v/exp87.sig.asc" \
   testing
 
+# a signature past its own expiration (made 2025-01-01T00:00:01Z, to
+# expire a day later; noqtis writes no expiration, so it was made by
+# hand, tests/vectors/SOURCES.md): EXPSIG and exit 1, as gpgv gives (it
+# was a good signature)
+ok 1 "a signature past its expiration" "$nq" gpgv --status-fd 1 \
+  --keyring "$v/sexp.pub" "$v/sexp.sig" testing
+has out "^\[GNUPG:\] EXPSIG " "EXPSIG"
+hasnt out "GOODSIG" "no GOODSIG for an expired signature"
+ok 0 "the same, with no expiration" "$nq" gpgv --keyring "$v/sexp.pub" \
+  "$v/sexp0.sig" testing
+
 # a keyring folder a group or others can write to, and a secret key
 # file they can read, are named on standard error (gpg warns of both;
 # noqtis gpg said nothing), unless --no-permission-warning

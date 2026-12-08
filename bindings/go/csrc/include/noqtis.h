@@ -1370,7 +1370,9 @@ NQAPI int nqsmdec(nqkalg alg, const uint8_t *sk, size_t sklen,
  * (SOURCE_DATE_EPOCH when set), never before the signing key was made
  * (NQEARG: such a signature would not verify); whether a key given to
  * them has expired is judged by the system clock. nqpgpvrfy and
- * nqpgpdec judge the signer's key at the time its signature states.
+ * nqpgpdec judge the signer's key at the time its signature states, and
+ * refuse a signature past its own expiration time (its subpacket), by
+ * the system clock.
  *
  * nqpgpenc encrypts msg to the encryption subkeys of nc certificates
  * (at most 64) and, with pw not NULL, to that passphrase as well

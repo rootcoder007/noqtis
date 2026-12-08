@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "noqtis.h"
 #include "nqt.h"
@@ -600,6 +601,101 @@ static void tstream(int sa) {
   NQTEQI(tbytes(sig, gn, pub, pn, "line one\nline two\n"), NQEVRFY);
 }
 
+/* a detached signature of d made here by hand with the Ed25519 key sec
+ * (not under a passphrase, as nqpgpgen writes it) at the time t, with
+ * a signature expiration subpacket of exp seconds (0: never), which
+ * noqtis does not write; into o, its length */
+static size_t mkexp(uint8_t *sec, size_t sn, const uint8_t *d, size_t dn,
+                    int64_t t, uint32_t exp, uint8_t *o) {
+  static const uint8_t salt[32] = {7, 7, 7};
+  uint8_t h[8 + 47], fp[32], dig[64], sk[128], pk[32], tr[6], *b;
+  nqhctx c;
+  nqssz z;
+  size_t bn = 0, n = 0, i;
+  b = pktat(sec, sn, 5, 0, &bn);
+  NQTCHK(b != NULL && b[5] == NQPGPED25519);
+  /* the fingerprint: SHA-256 of 0x9b, the length and the public part */
+  nqhini(&c, NQS256);
+  tr[0] = 0x9b;
+  tr[1] = tr[2] = tr[3] = 0;
+  tr[4] = 42;
+  nqhupd(&c, tr, 5);
+  nqhupd(&c, b, 42);
+  nqhfin(&c, fp, 32);
+  /* version, type 0, Ed25519, SHA2-512, the hashed subpackets: the
+   * time, the expiration, the issuer */
+  memcpy(h, "\x06\x00\x1b\x0a\x00\x00\x00\x2f", 8);
+  h[8] = 5;
+  h[9] = 2;
+  for (i = 0; i < 4; i++) h[10 + i] = (uint8_t)((uint64_t)t >> (24 - 8 * i));
+  h[14] = 5;
+  h[15] = 3;
+  for (i = 0; i < 4; i++) h[16 + i] = (uint8_t)(exp >> (24 - 8 * i));
+  h[20] = 34;
+  h[21] = 33;
+  h[22] = 6;
+  memcpy(h + 23, fp, 32);
+  nqhini(&c, NQS512);
+  nqhupd(&c, salt, 32);
+  nqhupd(&c, d, dn);
+  nqhupd(&c, h, sizeof h);
+  tr[0] = 6;
+  tr[1] = 0xff;
+  tr[2] = tr[3] = tr[4] = 0;
+  tr[5] = (uint8_t)sizeof h;
+  nqhupd(&c, tr, 6);
+  nqhfin(&c, dig, 64);
+  NQTEQI(nqssize(NQED25519, &z), NQOK);
+  NQTCHK(z.sk <= sizeof sk);
+  NQTEQI(nqskgd(NQED25519, b + 43, 32, pk, 32, sk, z.sk), NQOK);
+  /* the packet: its tag and length, the hashed part, no unhashed
+   * subpackets, the digest's first two bytes, the salt, the signature */
+  o[0] = 0xc2;
+  o[1] = (uint8_t)(sizeof h + 4 + 2 + 1 + 32 + 64);
+  memcpy(o + 2, h, sizeof h);
+  memset(o + 2 + sizeof h, 0, 4);
+  memcpy(o + 6 + sizeof h, dig, 2);
+  o[8 + sizeof h] = 32;
+  memcpy(o + 9 + sizeof h, salt, 32);
+  NQTEQI(nqsign(NQED25519, sk, z.sk, dig, 64, NULL, 0, 0,
+                o + 41 + sizeof h, 64, &n),
+         NQOK);
+  return 2 + (size_t)o[1];
+}
+
+/* a signature past its own expiration (by the system clock) does not
+ * verify, as gpgv has it (it did: the subpacket was passed over); one
+ * whose expiration is 0, or still ahead, does */
+static void tsigexp(void) {
+  static uint8_t sec[1 << 14], pub[1 << 14], sig[512];
+  size_t sn = 0, pn = 0, gn, on = 0;
+  int64_t t = 0, now = (int64_t)time(NULL);
+  NQTEQI(nqpgpgen(NQPGPED25519, 0, "E <e@example.org>", T0, NULL, 0, sec,
+                  sizeof sec, &sn, pub, sizeof pub, &pn),
+         NQOK);
+  gn = mkexp(sec, sn, (const uint8_t *)"abc", 3, T0 + 1, 0, sig);
+  NQTEQI(nqpgpvrfy(pub, pn, sig, gn, (const uint8_t *)"abc", 3, NULL, 0, &on,
+                   &t),
+         NQOK);
+  NQTCHK(t == T0 + 1);
+  gn = mkexp(sec, sn, (const uint8_t *)"abc", 3, T0 + 1, 86400, sig);
+  NQTEQI(nqpgpvrfy(pub, pn, sig, gn, (const uint8_t *)"abc", 3, NULL, 0, &on,
+                   &t),
+         NQEVRFY);
+  gn = mkexp(sec, sn, (const uint8_t *)"abc", 3, now - 10, 86400, sig);
+  NQTEQI(nqpgpvrfy(pub, pn, sig, gn, (const uint8_t *)"abc", 3, NULL, 0, &on,
+                   &t),
+         NQOK);
+  /* and so when hashed as it comes */
+  gn = mkexp(sec, sn, (const uint8_t *)"abc", 3, T0 + 1, 86400, sig);
+  {
+    nqpgpst st;
+    NQTEQI(nqpgpbeg(&st, sig, gn), NQOK);
+    NQTEQI(nqpgpupd(&st, (const uint8_t *)"abc", 3), NQOK);
+    NQTEQI(nqpgpvend(&st, pub, pn, &t), NQEVRFY);
+  }
+}
+
 static void targs(void) {
   static uint8_t sec[1 << 14], pub[1 << 14];
   const uint8_t *certs[1];
@@ -725,6 +821,7 @@ int main(void) {
   talg(NQPGPSLH128S, NQPGPMLKEM768, NULL);
   tstream(NQPGPED25519);
   tstream(NQPGPMLDSA65);
+  tsigexp();
   targs();
   return nqtdone("tpgp");
 }
