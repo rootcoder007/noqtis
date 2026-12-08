@@ -66,8 +66,9 @@ static void bfail(const char *alg, const char *op) {
 #define BT(alg, op, ok)                                                   \
   do {                                                                    \
     long bn_ = 0;                                                         \
-    int bbad_ = 0;                                                        \
+    int bbad_ = !(ok); /* once untimed: first-use set-up */              \
     double bt0_ = bnow(), bt_ = 0;                                        \
+    if (!bbad_)                                                           \
     do {                                                                  \
       if (!(ok)) {                                                        \
         bbad_ = 1;                                                        \

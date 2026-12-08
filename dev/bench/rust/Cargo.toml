@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# The Rust peers of dev/bench/run.sh: one program, one line of JSON per
+# operation, as dev/bench/bench.h prints them.
+[package]
+name = "nqbench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ml-kem = { version = "=0.3.4", features = ["getrandom"] }
+ml-dsa = "=0.1.2"
+slh-dsa = "=0.2.0"
+ed25519-dalek = { version = "=3.0.0", features = ["rand_core"] }
+x25519-dalek = { version = "=3.0.0", features = ["static_secrets"] }
+ed448-goldilocks = { version = "=0.14.0-pre.15", features = ["signing", "getrandom"] }
+x448 = "=0.6.0"
+sha2 = "=0.11.3"
+sha3 = "=0.12.0"
+shake = "=0.1.0"
+ring = "=0.17.14"
+aws-lc-rs = "=1.19.0"
+libcrux-ml-kem = "=0.0.12"
+libcrux-ml-dsa = "=0.0.12"
+libcrux-sha3 = "=0.0.12"
+libcrux-ed25519 = "=0.0.11"
+libcrux-curve25519 = "=0.0.10"
+fips203 = "=0.5.0"
+fips204 = "=0.5.0"
+fips205 = "=0.5.0"
+rand = "=0.10.4"
+
+[profile.release]
+codegen-units = 1

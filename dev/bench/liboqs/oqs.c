@@ -7,8 +7,14 @@
 #include "../bench.h"
 
 #include <oqs/oqs.h>
-#include <oqs/sha2.h>
-#include <oqs/sha3.h>
+
+/* the hashes the library exports (src/common/sha2/sha2.h and
+ * sha3/sha3.h of its sources; not installed as headers) */
+void OQS_SHA2_sha256(uint8_t *out, const uint8_t *in, size_t n);
+void OQS_SHA2_sha512(uint8_t *out, const uint8_t *in, size_t n);
+void OQS_SHA3_sha3_256(uint8_t *out, const uint8_t *in, size_t n);
+void OQS_SHA3_shake128(uint8_t *out, size_t on, const uint8_t *in, size_t n);
+void OQS_SHA3_shake256(uint8_t *out, size_t on, const uint8_t *in, size_t n);
 
 static uint8_t msg[BMSG], buf[BHASH];
 

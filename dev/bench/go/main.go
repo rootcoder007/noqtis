@@ -37,6 +37,7 @@ var (
 	algs []string
 	msg  = bytes.Repeat([]byte{0x5a}, 32)
 	buf  = bytes.Repeat([]byte{0xa5}, 16384)
+	sink byte // hash outputs land here, so no call is optimised away
 )
 
 func want(a string) bool {
@@ -52,6 +53,11 @@ func want(a string) bool {
 }
 
 func t(lib, ver, alg, op string, f func() bool) {
+	// once untimed: first-use set-up
+	if !f() {
+		fmt.Fprintf(os.Stderr, "%s: %s %s failed\n", lib, alg, op)
+		return
+	}
 	t0 := time.Now()
 	n := 0
 	var e float64
@@ -119,19 +125,19 @@ func stdlib() {
 		t(l, v, "X25519", "derive", func() bool { _, err := a.ECDH(p); return err == nil })
 	}
 	if want("SHA-256") {
-		t(l, v, "SHA-256", "hash", func() bool { sha256.Sum256(buf); return true })
+		t(l, v, "SHA-256", "hash", func() bool { h := sha256.Sum256(buf); sink ^= h[0]; return true })
 	}
 	if want("SHA-512") {
-		t(l, v, "SHA-512", "hash", func() bool { sha512.Sum512(buf); return true })
+		t(l, v, "SHA-512", "hash", func() bool { h := sha512.Sum512(buf); sink ^= h[0]; return true })
 	}
 	if want("SHA3-256") {
-		t(l, v, "SHA3-256", "hash", func() bool { sha3.Sum256(buf); return true })
+		t(l, v, "SHA3-256", "hash", func() bool { h := sha3.Sum256(buf); sink ^= h[0]; return true })
 	}
 	if want("SHAKE128") {
-		t(l, v, "SHAKE128", "hash", func() bool { sha3.SumSHAKE128(buf, 32); return true })
+		t(l, v, "SHAKE128", "hash", func() bool { sink ^= sha3.SumSHAKE128(buf, 32)[0]; return true })
 	}
 	if want("SHAKE256") {
-		t(l, v, "SHAKE256", "hash", func() bool { sha3.SumSHAKE256(buf, 64); return true })
+		t(l, v, "SHAKE256", "hash", func() bool { sink ^= sha3.SumSHAKE256(buf, 64)[0]; return true })
 	}
 }
 
