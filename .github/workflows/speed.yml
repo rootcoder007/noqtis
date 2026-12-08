@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# speed.yml -- noqtis speed --json on an x86-64 Linux runner and an arm64
+# macOS runner, every algorithm, kept as an artifact: a weekly record of
+# how fast the code is where users run it, with the protections on as
+# they are by default (docs/perf.md). Shared runners are noisy: compare
+# runs of the same runner type, and use dev/bench/run.sh on a quiet,
+# pinned machine for numbers beside other libraries. Not on every push:
+# a full run takes minutes and says nothing about correctness.
+name: speed
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speed-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  speed:
+    name: speed ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build (Release)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQTESTS=OFF \
+            -DNQMAN=OFF
+          cmake --build build --target nqcli -j 4
+      - name: noqtis speed --json
+        env:
+          OS: ${{ matrix.os }}
+        run: |
+          build/bin/noqtis speed --seconds 1 --json > "speed-$OS.json"
+          build/bin/noqtis speed --seconds 0.2 ML-KEM-768 ML-DSA-65 sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speed-${{ matrix.os }}
+          path: speed-${{ matrix.os }}.json
+          retention-days: 90
