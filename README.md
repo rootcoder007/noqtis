@@ -88,11 +88,13 @@ it):
 | Constant-time check (valgrind) and dudect in CI | every push | valgrind daily | not found | valgrind weekly |
 | Hybrid and three-part profile KEMs and signatures | yes | hybrid KEMs for TLS | hybrid KEMs for TLS | no |
 
-The protections cost time: on one x86-64 machine masked ML-KEM-768
-decapsulation ran about 18 times slower than unmasked, and masked,
-checked ML-DSA-44 signing about 10 times slower than neither.
-[docs/perf.md](docs/perf.md) says why and how to get the table beside
-other libraries, and `noqtis speed` measures noqtis on your machine. The ML-KEM
+The protections cost time: on one x86-64 machine, before the faster
+masking and the vector code of 0.3.0, masked ML-KEM-768 decapsulation
+ran about 18 times slower than unmasked, and masked, checked ML-DSA-44
+signing about 10 times slower than neither.
+[docs/perf.md](docs/perf.md) says why, what changed since, and how to
+get the table beside other libraries, and `noqtis speed` measures
+noqtis on your machine. The ML-KEM
 and ML-DSA code that liboqs ships has machine-checked proofs (CBMC over
 all its C, HOL Light for its assembly) that NOQTIS does not have.
 
@@ -169,6 +171,12 @@ and the [threat model](https://noqtis.dev/security/).
   AES-GCM-SIV (RFC 8452), which stay safe when a nonce repeats, the
   ChaCha20 stream cipher (RFC 8439, unauthenticated), and KangarooTwelve
   (RFC 9861), each in every binding and checked against its RFC.
+- **Vector code chosen at run time**: on x86-64, AVX2 paths (ML-KEM and
+  ML-DSA transforms, Keccak, SHA-256, FrodoKEM, the masking) and the SHA
+  extensions are in every build and used when the processor has them;
+  on arm64, the SHA-256 instructions. They give the same bytes as the
+  portable C, which the tests check both ways; `NOQTIS_NOSIMD=1` turns
+  them off.
 - **Embedded**: `-DNQFREE=ON` builds the algorithms alone, for firmware and
   kernels: no operating system, randomness from the caller, and no
   allocator except for Argon2id, which takes one from the caller

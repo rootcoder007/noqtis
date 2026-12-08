@@ -31,6 +31,7 @@ Options (all `-D...` at configure time):
 | `NQWERROR=OFF` | on | do not treat warnings as errors |
 | `NQTLS=OFF` | on | without the TLS and HTTPS client (`src/tls`, `src/web`): `nqtl*` and `nqhreq` return `NQENOSUP`, no sockets or threads are linked |
 | `NQCOV=ON` | off | gcov counters (`--coverage -O0`), for `tests/cov.sh`, which builds, runs the tests and reports line and branch coverage of `src/` per folder |
+| `CFLAGS=-DNQNOVEC` | | no vector code at all, the portable C alone (MemorySanitizer builds get this by themselves) |
 | `NQDIFF=ON` | off | `dv` and CTest `tdiff`: the differential test against rmoriebricklayer (`tests/diff/run.sh`; needs Rscript and the R package to run, skipped without them) |
 
 Warnings are errors: `-Wall -Wextra -Wpedantic -Wconversion -Wshadow
@@ -56,6 +57,8 @@ parts:
 | `NQCLIALL=1` | `tcli` runs keygen/sign/verify for all twelve SLH-DSA sets |
 | `NQCLIWRAP="valgrind -q --error-exitcode=9 --leak-check=full"` | `tcli` runs every command under a wrapper |
 | `NQNET=1` | `tlnet` talks TLS to public HTTPS servers (`tests/tls/net.sh`); skipped otherwise |
+| `NOQTIS_NOSIMD=1` | the library uses its portable C, never the vector code (any value but empty or `0`); the `*-nosimd` CTest runs set it |
+| `NQSIMDWANT=...` | `tsimd` fails unless the library chose the path named: `avx2`, `sha` (the x86-64 SHA extensions), `a64s2` (the ARMv8 SHA-256 instructions), several in one value (`avx2,sha`), or `none` (the portable C, alone); CI's check that a vector job ran the vector code |
 
 For a quick loop while you work, sample as the Debug CI jobs do:
 

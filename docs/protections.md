@@ -95,10 +95,16 @@ noqtis (paths in this repository):
    secrets marked undefined, `tests/t*ct.c`), `dudect` (`ct/dd.c`) and
    `tvla` (`ct/tv.c`) on every push to main and every pull request,
    long runs weekly. The TVLA is a simulation over the values the code
-   computes, not measured power; see `docs/security.md`.
+   computes, not measured power; see `docs/security.md`. The runners
+   have AVX2, so `ctgrind` checks the vector code, and runs each test a
+   second time with `NOQTIS_NOSIMD=1` for the portable C. dudect times
+   Ed25519 key generation and signing and the X25519 and X448 ladders
+   and combs as well.
 7. `proofs/cbmc/` (`.github/workflows/cbmc.yml`, every push) and
    `proofs/lean/`; their READMEs say where each proof stops.
-8. `fuzz/`, `.github/workflows/fuzz.yml` (every push and pull request);
+8. `fuzz/`, `.github/workflows/fuzz.yml` (every push and pull request),
+   including the differential targets `fsimd`, `fec` and `fe4`, which
+   compare the vector code and the 64-bit fields with the portable C;
    `docs/security.md`, "Other testing": OSS-Fuzz declined the project
    for now.
 9. `tests/vectors/` (ACVP, Wycheproof, the HQC and FrodoKEM reference

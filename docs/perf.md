@@ -107,7 +107,12 @@ here), and macOS arm64 for the peers (the drivers use Linux's
 
 Measured on l14 (Intel Core i5-10310U, Linux 7.3.7, GCC 16.2.1, Release)
 while the machine was heavily loaded, so the ratios, not the absolute
-numbers, are what to take from these:
+numbers, are what to take from these. They were taken before the
+changes below: since then masked ML-KEM-768 decapsulation went from
+18.65 to 2.59 million instructions and masked ML-DSA-65 signing from
+75.76 to 18.61 million (callgrind), and the unmasked paths gained the
+same vector code, so the factors are out of date and will be measured
+again with the first table of `peers.yml`:
 
 | Operation | noqtis (default) | without the protection | factor |
 |---|---:|---:|---:|
@@ -129,21 +134,77 @@ Where noqtis is slower, and why:
   for Ed25519 that is a second masked key derivation and a full
   verification (about 1.6 to 2 times the cost of signing,
   `docs/security.md`).
-- **Portable C.** The current noqtis is portable C11 with no SIMD:
-  its NTTs, Keccak and SHA-2 run without AVX2 or the SHA extensions,
-  where most peers use vectorised or assembly code selected at run
-  time. This is why key generation, encapsulation, verification and
-  the hashes, which have no masking, are slower too.
+- **Less vector code than the fastest peers.** noqtis has AVX2 paths
+  for the ML-KEM and ML-DSA transforms, Keccak, SHA-256, FrodoKEM and
+  the masking (below), and no assembly. Ed25519, Ed448, X25519 and
+  X448 use 64-bit C with 128-bit products, not vector code. Peers with
+  hand-written assembly (OpenSSL, AWS-LC, mlkem-native) are still
+  faster in key generation, encapsulation and verification.
 
 Where noqtis is close: operations that are dominated by hashing in
 portable code everywhere (SLH-DSA in several peers is portable C as
 well), and the FrodoKEM and HQC rows, where few peers have optimised
 code.
 
-### Vectorised code (to be updated)
+### Vector code and the faster fields
 
-<!-- perf-simd: the SIMD work updates this section and the table. -->
-Runtime-selected AVX2 (x86-64) and NEON (arm64) paths for Keccak, the
-ML-KEM and ML-DSA NTTs and SHA-2 are in progress, with the portable C
-kept and tested. This section will give the before and after numbers
-from `peers.yml` when they land.
+<!-- perf-simd: the NEON work updates this section and the table. -->
+The library chooses its vector code when it first runs
+(`src/core/cpu.h`). On x86-64 the AVX2 functions are compiled into
+every build and used only when CPUID reports AVX2 and the operating
+system saves the YMM registers; the SHA extensions are used for
+SHA-256 when present. On arm64 SHA-256 uses the ARMv8 SHA-256
+instructions where present. Freestanding and kernel builds,
+MemorySanitizer builds and `-DNQNOVEC` builds have the portable C
+alone. `NOQTIS_NOSIMD=1` forces the portable C in any build
+([noqtis(1)](../man/noqtis.1)); the bytes are the same either way,
+which `tests/tsimd.c`, the `-nosimd` CTest runs and the fuzz targets
+`fsimd`, `fec` and `fe4` check.
+
+What changed, in instructions per operation (callgrind on l14, so the
+AVX2 gain in wall time is larger than these show):
+
+| Change | Operation | Before | After |
+|---|---|---:|---:|
+| Keccak unrolled, whole lanes | ML-KEM-768 decapsulation (masked) | 18.65M | 10.90M |
+| | ML-DSA-65 signing (masked) | 75.76M | 68.00M |
+| Faster masking | ML-KEM-768 decapsulation (masked) | 10.90M | 3.13M |
+| | ML-DSA-65 signing (masked) | 67.97M | 27.00M |
+| ML-KEM AVX2 NTT, four sponges | ML-KEM-768 key generation | 0.61M | 0.37M |
+| | ML-KEM-768 encapsulation | 0.70M | 0.40M |
+| | ML-KEM-768 decapsulation (masked) | 3.13M | 2.59M |
+| ML-DSA AVX2 NTT, four sponges | ML-DSA-65 key generation | 2.00M | 1.02M |
+| | ML-DSA-65 signing (masked) | 27.00M | 18.61M |
+| | ML-DSA-65 verification | 1.97M | 0.87M |
+| FrodoKEM four rows, AVX2 products | FrodoKEM-976-SHAKE key generation | 93.5M | 31.9M |
+| | encapsulation | 143.5M | 30.0M |
+| | decapsulation | 143.0M | 29.5M |
+| SLH-DSA chains in lockstep | SLH-DSA-SHA2-128f key generation, signature and verification | 2.57G | 2.20G |
+
+SHA-256 and SHA-512 on the portable path take 63.7 and 39.9 million
+instructions per megabyte (72.7 and 46.3 before, plus 5.4 million of
+wipes). Most of what is left in SLH-DSA signing, about 75 %, is the
+masked PRF of SK.seed, not the hashing.
+
+Ed25519 and X25519 now use a radix-2^51 field and a fixed-base comb;
+Ed448 and X448 a 56-bit Goldilocks field and a comb. Measured on l14
+(taskset -c 6,7, loaded; numbers move by about 20 % between runs;
+OpenSSL 3.5.9 in the same minutes), operations per second:
+
+| Operation | Before | After | OpenSSL 3.5.9 |
+|---|---:|---:|---:|
+| Ed25519 key generation | 403 | 8,476 | |
+| Ed25519 signing | 83 | 1,473 | 13,140 |
+| Ed25519 verification | 258 | 4,181 | 4,953 |
+| X25519 shared secret | 2,460 | 8,510 | 18,179 |
+| X25519 key generation | 2,474 | 24,817 | |
+| Ed448 key generation | 352 | 4,170 | |
+| Ed448 signing | 186 | 1,627 | 1,511 |
+| Ed448 verification | 116 | 1,018 | 1,627 |
+| X448 shared secret | 781 | 2,780 | 1,775 |
+| X448 key generation | 805 | 4,493 | |
+
+Ed25519 signing stays slower than OpenSSL's because noqtis masks it and
+verifies every signature twice before it returns it; Ed25519 and Ed448
+verification also check that the key has no small-order part
+([L]A = O).
