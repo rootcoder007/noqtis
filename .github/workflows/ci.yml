@@ -88,12 +88,20 @@ jobs:
         working-directory: tests
         run: |
           sudo apt-get install -y -q qemu-user
-          for t in tsimd thash tkt tmlkem tconf; do
+          for t in tsimd thash tkt tmlkem tconf ted ted448 txdh tx448; do
             a=
             [ "$t" = tconf ] && a=conformance/mlkem-external.txt
             # shellcheck disable=SC2086 # $a is empty or one argument
             NQSIMDWANT=none qemu-x86_64 -cpu Nehalem ../build/$t $a
           done
+      - name: the SHA extensions, where the CPU has them (qemu's max)
+        # the runners' processors may lack them: qemu's max model has
+        # them, so SHA-256 runs its SHA-extension path and its vectors
+        if: matrix.kind == 'release'
+        working-directory: tests
+        run: |
+          NQSIMDWANT=sha qemu-x86_64 -cpu max ../build/tsimd
+          qemu-x86_64 -cpu max ../build/thash
       - name: install and build the consumer against it
         # the ASan build's library needs the sanitizer runtime to link
         if: matrix.kind != 'asan'
@@ -276,10 +284,12 @@ jobs:
       - run: CC=${{ matrix.cc }} cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build -j4
       # Debug builds sample the slow SLH-DSA sets, as the x86-64 Debug jobs
+      # NQSIMDWANT: tsimd fails unless the SHA-256 instructions are used
       - run: ctest --test-dir build -j4
         env:
           NQSLSUB: "8"
           NQFAST: "1"
+          NQSIMDWANT: a64s2
 
   valgrind:
     runs-on: ubuntu-24.04

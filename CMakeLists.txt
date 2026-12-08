@@ -460,7 +460,8 @@ if(NQTESTS)
   # the known-answer suites of everything with a vector path again on the
   # portable C (NOQTIS_NOSIMD, src/core/cpu.h), so that the two cannot
   # drift apart unseen; tsimd compares them directly
-  foreach(t thash tkt tmlkem tmlkemct tmldsa tmldsact tfrodo thqc tslh)
+  foreach(t thash tkt tmlkem tmlkemct tmldsa tmldsact tfrodo thqc tslh
+            ted ted448 txdh tx448 tkc thk thyb)
     add_test(NAME ${t}-nosimd COMMAND ${t}
              WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests)
     set_tests_properties(${t}-nosimd PROPERTIES ENVIRONMENT NOQTIS_NOSIMD=1)
