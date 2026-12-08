@@ -503,8 +503,12 @@ static int ringopt(gring *r, const char *f) {
 
 /* ---- names of keys ---- */
 
+/* in capitals, as gpg writes fingerprints and key IDs (status lines
+ * are read by programs that compare them as text) */
 static void hex(const uint8_t *b, size_t n, char *o) {
+  size_t i;
   nchexe(b, n, o);
+  for (i = 0; i < 2 * n; i++) o[i] = (char)toupper((unsigned char)o[i]);
   o[2 * n] = '\0';
 }
 
@@ -552,7 +556,7 @@ static int named(const gkey *k, const char *spec) {
   if (n > 0 && spec[n - 1] == '!') n--;
   if (n < sizeof s && (n == 16 || n == 64)) {
     for (i = 0; i < n && isxdigit((unsigned char)spec[i]); i++)
-      s[i] = (char)tolower((unsigned char)spec[i]);
+      s[i] = (char)toupper((unsigned char)spec[i]);
     if (i == n) {
       hex(k->f.fp, 32, fp);
       return memcmp(fp, s, n) == 0;
@@ -1292,6 +1296,30 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
   return NQOK;
 }
 
+/* the first Signature packet of the signed message s (armored or
+ * binary), as sigparse reads it */
+static int msgsig(const uint8_t *s, size_t sn, gsig *g) {
+  uint8_t *b = (uint8_t *)malloc(sn + 1);
+  const uint8_t *p = s;
+  size_t n = sn, at = 0, hl, bl;
+  int kind, tag, rc = NQEDEC;
+  if (b == NULL) return NQEMEM;
+  if (sn >= 5 && memcmp(s, "-----", 5) == 0) {
+    if (nqpgpdearm((const char *)s, sn, &kind, b, sn + 1, &n) != NQOK)
+      n = 0;
+    p = b;
+  }
+  while (at < n && pkthdr(p, n, at, &tag, &hl, &bl) == NQOK) {
+    if (tag == 2) {
+      rc = sigparse(p + at + hl, bl, g);
+      break;
+    }
+    at += hl + bl;
+  }
+  free(b);
+  return rc;
+}
+
 /* gpg --verify / gpgv: sig alone (a cleartext signature, a signed
  * message, or a detached signature of the file of its name without
  * .sig, .asc or .gpg), or sig and the data */
@@ -1367,10 +1395,24 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
           ret = NCBAD;
         } else {
           int ok = apok(r->k[i].f.alg);
+          gsig g;
+          char ts[32];
+          struct tm tm;
+          /* the date, hash and class of VALIDSIG, from the signature
+           * packet of the message (gpg's defaults if it cannot be read
+           * there) */
+          if (msgsig(s, sn, &g) != NQOK) {
+            g.h = 10;
+            g.type = 0;
+          }
+          ts[0] = '-';
+          ts[1] = '\0';
+          if (ncgmtime(at, &tm) == NCOK)
+            strftime(ts, sizeof ts, "%Y-%m-%d", &tm);
           st("NEWSIG");
           st("GOODSIG %s %s", kid, uid);
-          st("VALIDSIG %s - %lld 0 6 0 %d 10 00 %s", fp, (long long)at,
-             r->k[i].f.alg, fp);
+          st("VALIDSIG %s %s %lld 0 6 0 %d %d %02x %s", fp, ts, (long long)at,
+             r->k[i].f.alg, g.h, g.type, fp);
           if (apalgs != NULL)
             st("ASSERT_PUBKEY_ALGO %s %d %s", fp, ok,
                apname(r->k[i].f.alg));

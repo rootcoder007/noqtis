@@ -71,8 +71,9 @@ unset NOQTIS_GPG_SIGNATURES NOQTIS_PGP_PASS || true
 "$nq" pgp keygen -a mldsa65-ed25519 --sign-only -n "Other <o@example.org>" \
   -o other/c >/dev/null || exit 2
 cat home/a.pub home/b.pub > ring.asc
-fa=$("$nq" pgp show home/a.pub | sed -n 's/^fingerprint  //p')
-fb=$("$nq" pgp show home/b.pub | sed -n 's/^fingerprint  //p')
+# in capitals, as gpg writes them in its status lines
+fa=$("$nq" pgp show home/a.pub | sed -n 's/^fingerprint  //p' | tr a-f A-F)
+fb=$("$nq" pgp show home/b.pub | sed -n 's/^fingerprint  //p' | tr a-f A-F)
 printf 'Origin: test\nSuite: stable\nDate: Sun, 06 Dec 2026 00:00:00 UTC\n' \
   > Release
 printf -- '- a line with a dash\ntrailing space   \nend\n' > text
@@ -94,7 +95,7 @@ has text.asc "^- - a line with a dash" "dash escaped"
 # verifying as apt runs gpgv
 ok 0 "gpgv detached, both" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
   Release.gpg Release
-has out "^\[GNUPG:\] GOODSIG [0-9a-f]\{16\} Repo A <a@example.org>\$" "GOODSIG"
+has out "^\[GNUPG:\] GOODSIG [0-9A-F]\{16\} Repo A <a@example.org>\$" "GOODSIG"
 has out "^\[GNUPG:\] VALIDSIG $fa [0-9-]* [0-9]* 0 6 0 31 10 00 $fa\$" \
   "VALIDSIG a"
 has out "^\[GNUPG:\] VALIDSIG $fb [0-9-]* [0-9]* 0 6 0 33 10 00 $fb\$" \
@@ -155,6 +156,10 @@ ok 0 "gpg --sign, armored" "$nq" gpg -u "$fa" --sign -a -o signed.asc \
 ok 0 "gpg --verify a binary signed message" "$nq" gpg --status-fd 1 \
   --keyring ./home/a.pub --verify -o signed.out signed.gpg
 has out "^\[GNUPG:\] GOODSIG " "GOODSIG of a binary signed message"
+# its date, hash and class, as for any signature (it once gave "-" and
+# a hash of 10 whatever the signature said)
+has out "^\[GNUPG:\] VALIDSIG $fa [0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9]* 0 6 0 31 10 00 $fa\$" \
+  "VALIDSIG of a signed message"
 ok 0 "its content" sh -c \
   "[ \"\$('$nq' hash < signed.out)\" = \"\$('$nq' hash < Release)\" ]"
 cp signed.gpg signed.bin
@@ -199,7 +204,7 @@ ok 0 "b signs another file" "$nq" gpg -u "$fb" -ab -o other.asc Release2
 cat one.asc other.asc > badone.asc
 ok 1 "one signature bad" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
   badone.asc Release
-has out "^\[GNUPG:\] BADSIG [0-9a-f]\{16\} Repo B" "BADSIG"
+has out "^\[GNUPG:\] BADSIG [0-9A-F]\{16\} Repo B" "BADSIG"
 hasnt out "GOODSIG" "no GOODSIG beside a bad one"
 ok 0 "b clearsigns the other" "$nq" gpg -u "$fb" --clearsign -o other.in \
   Release2
@@ -280,7 +285,7 @@ ok 0 "other key signs" "$nq" gpg --homedir other -u Other -ab -o wrong.asc \
 ok 2 "a key not in the keyring" "$nq" gpgv --status-fd 1 \
   --keyring ./ring.asc wrong.asc Release
 has out "^\[GNUPG:\] NO_PUBKEY " "NO_PUBKEY"
-has out "^\[GNUPG:\] ERRSIG [0-9a-f]\{16\} 30 10 00 [0-9]* 9 " "ERRSIG"
+has out "^\[GNUPG:\] ERRSIG [0-9A-F]\{16\} 30 10 00 [0-9]* 9 " "ERRSIG"
 # good signatures of both keys and one that cannot be checked: exit 2,
 # as gpgv gives (it was 0), and apt refuses the file
 cat Release.gpg wrong.asc > plus.asc
@@ -303,7 +308,7 @@ ok 2 "gpg --verify --signatures 1, an empty keyring" "$nq" gpg \
 # RFC 9980 appendix A.4: the ML-DSA-87+Ed448 sample's detached signature
 # of "Testing\n" (SHA3-512) verifies, a changed message does not, and its
 # secret key signs what its certificate verifies
-fa4=0d7a8be1410cd68eed4845ab487b4b4cfaecd8ebad1a1166a84230499200ee20
+fa4=0D7A8BE1410CD68EED4845AB487B4B4CFAECD8EBAD1A1166A84230499200EE20
 printf 'Testing\n' > testing
 printf 'Testing!\n' > testing2
 ok 0 "RFC 9980 A.4 detached signature" "$nq" gpgv --status-fd 1 \
@@ -330,7 +335,7 @@ ok 1 "a key past its expiry, SOURCE_DATE_EPOCH not a number" env \
   "$v/exp87.sig.asc" testing
 ok 1 "a key past its expiry" "$nq" gpgv --status-fd 1 \
   --keyring "$v/exp87.pub.asc" "$v/exp87.sig.asc" testing
-has out "^\[GNUPG:\] EXPKEYSIG [0-9a-f]\{16\} Expired <e@example.org>\$" \
+has out "^\[GNUPG:\] EXPKEYSIG [0-9A-F]\{16\} Expired <e@example.org>\$" \
   "EXPKEYSIG"
 hasnt out "GOODSIG" "no GOODSIG from an expired key"
 ok 1 "gpg --verify --signatures 1, a key past its expiry" "$nq" gpg \
