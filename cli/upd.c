@@ -373,6 +373,7 @@ static char *b64u16(const char *s) {
  * build with NQTEST (tests/cli/upd.sh) NOQTIS_SSHKEY may name another.
  * A release build never takes it from the environment, which would let
  * whatever set the environment choose who may sign an update. */
+#ifndef _WIN32 /* the Windows update checks its key in install.ps1 */
 static const char *signer(void) {
 #ifdef NQTEST
   const char *e = getenv("NOQTIS_SSHKEY");
@@ -381,6 +382,7 @@ static const char *signer(void) {
 #endif
   return NCSIGNER;
 }
+#endif
 
 int ncupdself(int insec) {
   char v[NCVMAX + 1], exe[NCPATH], prefix[NCPATH];
