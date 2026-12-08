@@ -135,6 +135,9 @@ if(NQFREE)
   add_compile_definitions(NQFREE)
   if(NQKERN)
     add_compile_definitions(NQKERN)
+    # an error even without NQWERROR; clang takes the -Werror form bare
+    add_compile_options(-Wframe-larger-than=${NQKERNFRAME}
+      $<IF:$<C_COMPILER_ID:GNU>,-Werror=frame-larger-than=${NQKERNFRAME},-Werror=frame-larger-than>)
   endif()
   # no libc hardening the target may not have: compilers that turn on
   # stack protection or _FORTIFY_SOURCE by default (Ubuntu, Debian) would
