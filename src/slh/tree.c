@@ -43,22 +43,38 @@ static void wdig(const nqslp *p, const uint8_t *msg, uint32_t *dig) {
   b2b(cb, 4, 3, dig + l1);
 }
 
-/* chain (algorithm 5): s steps of F from step i, in place. */
-static void chn(const nqslc *c, uint8_t *x, uint32_t i, uint32_t s,
-                uint8_t *a) {
-  uint32_t j;
-  for (j = i; j < i + s; j++) {
-    nqsaw3(a, j);
-    nqslth(c, a, x, 1, x);
-  }
-}
-
 /* The address of chain i of key pair kp, type WOTS_HASH. */
 static void wha(const uint8_t *a, uint32_t kp, uint32_t i, uint8_t *h) {
   memcpy(h, a, 32);
   nqsatype(h, NQSLWH);
   nqsakp(h, kp);
   nqsaw2(h, i);
+}
+
+/* chain (algorithm 5) for all len chains of key pair kp at once: chain
+ * i, x + n i, takes the steps st[i] .. st[i] + ns[i] - 1. The chains go
+ * in lockstep, a step of every chain that has one in a batch of F
+ * (nqslfp), eight at a time. */
+static void chns(const nqslc *c, const uint8_t *a, uint32_t kp, uint8_t *x,
+                 const uint32_t *st, const uint32_t *ns) {
+  uint8_t ad[8][32], *xp[8];
+  const uint8_t *ap[8];
+  unsigned i, m;
+  uint32_t j;
+  for (j = 0; j < 15; j++) {
+    for (i = 0, m = 0; i < c->p->len; i++) {
+      if (j < st[i] || j >= st[i] + ns[i]) continue;
+      wha(a, kp, i, ad[m]);
+      nqsaw3(ad[m], j);
+      ap[m] = ad[m];
+      xp[m] = x + (size_t)i * c->p->n;
+      if (++m == 8) {
+        nqslfp(c, ap, xp, m);
+        m = 0;
+      }
+    }
+    if (m > 0) nqslfp(c, ap, xp, m);
+  }
 }
 
 /* T_len over the chain ends: the compressed WOTS+ public key. */
@@ -109,14 +125,15 @@ static void wskg(const nqslc *c, const uint8_t *a, uint32_t kp,
 /* wots_pkGen (algorithm 6), from the key pair's secrets sec. */
 static void wpks(const nqslc *c, const uint8_t *a, uint32_t kp,
                  const uint8_t *sec, uint8_t *out) {
-  uint8_t *const tops = c->v->tops, h[32];
-  unsigned i, n = c->p->n;
-  memcpy(tops, sec, (size_t)c->p->len * n);
+  uint8_t *const tops = c->v->tops;
+  uint32_t *const st = c->v->st, *const ns = c->v->dig;
+  unsigned i;
+  memcpy(tops, sec, (size_t)c->p->len * c->p->n);
   for (i = 0; i < c->p->len; i++) {
-    uint8_t *x = tops + (size_t)i * n;
-    wha(a, kp, i, h);
-    chn(c, x, 0, 15, h);
+    st[i] = 0;
+    ns[i] = 15;
   }
+  chns(c, a, kp, tops, st, ns);
   wcmp(c, a, kp, tops, out);
   nqwipe(tops, sizeof c->v->tops);
 }
@@ -124,30 +141,24 @@ static void wpks(const nqslc *c, const uint8_t *a, uint32_t kp,
 /* wots_sign (algorithm 10). */
 static void wsg(const nqslc *c, const uint8_t *a, uint32_t kp,
                 const uint8_t *msg, uint8_t *sig) {
-  uint32_t *const dig = c->v->dig;
-  uint8_t h[32];
-  unsigned i, n = c->p->n;
+  uint32_t *const dig = c->v->dig, *const st = c->v->st;
+  unsigned i;
   wdig(c->p, msg, dig);
   wsks(c, a, kp, sig);
-  for (i = 0; i < c->p->len; i++) {
-    uint8_t *x = sig + (size_t)i * n;
-    wha(a, kp, i, h);
-    chn(c, x, 0, dig[i], h);
-  }
+  for (i = 0; i < c->p->len; i++) st[i] = 0;
+  chns(c, a, kp, sig, st, dig);
 }
 
 /* wots_pkFromSig (algorithm 8). */
 static void wfs(const nqslc *c, const uint8_t *a, uint32_t kp,
                 const uint8_t *sig, const uint8_t *msg, uint8_t *out) {
-  uint8_t *const tops = c->v->tops, h[32];
-  uint32_t *const dig = c->v->dig;
-  unsigned i, n = c->p->n;
+  uint8_t *const tops = c->v->tops;
+  uint32_t *const dig = c->v->dig, *const ns = c->v->st;
+  unsigned i;
   wdig(c->p, msg, dig);
-  memcpy(tops, sig, (size_t)c->p->len * n);
-  for (i = 0; i < c->p->len; i++) {
-    wha(a, kp, i, h);
-    chn(c, tops + (size_t)i * n, dig[i], 15u - dig[i], h);
-  }
+  memcpy(tops, sig, (size_t)c->p->len * c->p->n);
+  for (i = 0; i < c->p->len; i++) ns[i] = 15u - dig[i];
+  chns(c, a, kp, tops, dig, ns);
   wcmp(c, a, kp, tops, out);
 }
 
