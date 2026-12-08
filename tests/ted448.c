@@ -6,7 +6,8 @@
  * are not canonical or not of order L refused, and every Wycheproof
  * Ed448 verification test (vectors/wycheproof/ed448_test.json: S not
  * below L, encodings that are not canonical, truncated and padded
- * signatures). */
+ * signatures), and every entry of the precomputed tables of
+ * src/ed/e4tb.h. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -293,6 +294,9 @@ static void wyc(void) {
 }
 
 int main(void) {
+  /* the comb and verification tables (dev/edtb.py) against the point
+   * arithmetic */
+  NQTEQI(nqe4tck(), 0);
   rfc();
   wyc();
   return nqtdone("ted448");

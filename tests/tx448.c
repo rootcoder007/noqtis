@@ -149,9 +149,29 @@ static long wfile(void) {
   return run;
 }
 
+/* the public key through the fixed-base comb equals the ladder from
+ * the base point, for many scalars */
+static void tbase(void) {
+  uint8_t k[56], u[56], p1[56], p2[56];
+  uint32_t x = 1;
+  int i, j;
+  memset(u, 0, sizeof u);
+  u[0] = 5;
+  for (i = 0; i < 256; i++) {
+    for (j = 0; j < 56; j++) {
+      x = x * 1103515245u + 12345u;
+      k[j] = (uint8_t)(x >> 24);
+    }
+    NQTEQI(nqx448b(p1, k), NQOK);
+    NQTEQI(nqx448(p2, k, u), NQOK);
+    NQTEQM(p1, p2, 56);
+  }
+}
+
 int main(void) {
   long n;
   rfc();
+  tbase();
   n = wfile();
   printf("wycheproof X448: %ld tests\n", n);
   NQTEQI(n, 498);

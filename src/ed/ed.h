@@ -74,8 +74,13 @@ int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
  * X25519's public key of k, through Ed25519's fixed-base comb. */
 void nqedbu(uint8_t u[32], const uint8_t k[32]);
 
+/* The X448 u-coordinate of [k]B (Ed448's B), k clamped as X448 clamps
+ * it: X448's public key of k. */
+void nqe4bu(uint8_t u[56], const uint8_t k[56]);
+
 /* For the tests: 0 when every precomputed multiple of B (src/ed/edtb.h)
  * is what the point arithmetic gives, -1 otherwise. */
 int nqedtck(void);
+int nqe4tck(void);
 
 #endif

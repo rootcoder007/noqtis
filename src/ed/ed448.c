@@ -3,14 +3,19 @@
 /* Ed448 (RFC 8032 section 5.2), for the ML-DSA-87+Ed448 keys of
  * OpenPGP (RFC 9980). Internal: not part of the public API.
  *
- * The field is xdh/f448.h, shared with X448: sixteen limbs of 28 bits,
- * 2^448 = 2^224 + 1 folding a product's top half back. Points are in
- * extended coordinates (X:Y:Z:T), added with the complete formula of
- * Hisil et al. for a = 1 (d = -39081 is not a square, so it holds for
- * every pair of points, doubling included). Scalar multiplication
- * doubles and adds every bit, keeping the sum under a mask, and scalars
- * mod L are reduced a bit at a time with a masked subtraction: time
- * depends on neither the secret scalar nor the nonce.
+ * The field is xdh/f448.h, shared with X448: eight limbs of 56 bits
+ * (sixteen of 28 where there is no 128-bit type), 2^448 = 2^224 + 1
+ * folding a product's top half back. Points are in extended coordinates
+ * (X:Y:Z:T), added with the complete formula of Hisil et al. for a = 1
+ * (d = -39081 is not a square, so it holds for every pair of points,
+ * doubling included). A secret multiple of the base point goes through
+ * a fixed-base comb: 113 signed digits of radix 16, four apart in each
+ * of the 29 rows of precomputed multiples (src/ed/e4tb.h, from
+ * dev/edtb.py), every row entry read and the wanted one kept under a
+ * mask, so time and addresses depend on neither the scalar nor the
+ * nonce; scalars mod L are reduced a bit at a time with a masked
+ * subtraction. Verification, on public values only, multiplies in
+ * variable time through width-5 sliding windows.
  *
  * Signing is RFC 8032's deterministic signing; ed.c's masking of the
  * Ed25519 scalar is not repeated here (the OpenPGP caller verifies
@@ -21,6 +26,7 @@
 
 #include "noqtis.h"
 #include "core/int.h"
+#include "ed/e4tb.h"
 #include "ed/ed.h"
 #include "hash/h.h"
 #include "xdh/f448.h"
@@ -59,30 +65,48 @@ static void padd(pt *r, const pt *p, const pt *q) {
   mul(r->z, f, d);
 }
 
-static void pcmov(pt *r, const pt *q, uint32_t bit) {
-  uint32_t m = nqctbar(0u - bit);
-  int i;
-  for (i = 0; i < 16; i++) {
-    r->x[i] ^= m & (r->x[i] ^ q->x[i]);
-    r->y[i] ^= m & (r->y[i] ^ q->y[i]);
-    r->z[i] ^= m & (r->z[i] ^ q->z[i]);
-    r->t[i] ^= m & (r->t[i] ^ q->t[i]);
-  }
+/* r = p + q for q affine, given as x, y and d x y (a table entry): the
+ * sum above with Z2 = 1 and the product d T1 T2 one multiplication
+ * shorter. r may be p. */
+static void pmix(pt *r, const pt *p, const fe qx, const fe qy,
+                 const fe qd) {
+  fe a, b, c, e, f;
+  mul(a, p->x, qx);
+  mul(b, p->y, qy);
+  mul(c, p->t, qd); /* d T1 T2 */
+  add(e, p->x, p->y);
+  add(f, qx, qy);
+  mul(e, e, f);
+  sub(e, e, a);
+  sub(e, e, b);
+  sub(f, p->z, c); /* F */
+  add(c, p->z, c); /* G */
+  sub(a, b, a);    /* H */
+  mul(r->x, e, f);
+  mul(r->y, c, a);
+  mul(r->t, e, a);
+  mul(r->z, f, c);
 }
 
-/* r = [k]p, k 57 bytes little-endian, every one of its 456 bits */
-static void smul(pt *r, const pt *p, const uint8_t k[57]) {
-  pt q, s;
-  int i;
-  p0(&s);
-  for (i = 455; i >= 0; i--) {
-    padd(&s, &s, &s);
-    padd(&q, &s, p);
-    pcmov(&s, &q, (uint32_t)(k[i >> 3] >> (i & 7)) & 1u);
-  }
-  *r = s;
-  nqwipe(&q, sizeof q);
-  nqwipe(&s, sizeof s);
+/* r = 2p (a = 1: H = A - B, G = A + B, F = G - 2 Z^2); p's T is not
+ * read, and r's is made only when t is 1 (public). r may be p. */
+static void pdbl(pt *r, const pt *p, int t) {
+  fe a, b, c, e;
+  sqr(a, p->x);
+  sqr(b, p->y);
+  sqr(c, p->z);
+  add(c, c, c);
+  add(e, p->x, p->y);
+  sqr(e, e);
+  sub(e, e, a);
+  sub(e, e, b);  /* E */
+  add(r->y, a, b); /* G */
+  sub(a, a, b);    /* H */
+  sub(c, r->y, c); /* F */
+  mul(r->x, e, c);
+  if (t) mul(r->t, e, a);
+  mul(r->z, c, r->y);
+  mul(r->y, r->y, a);
 }
 
 static void enc(uint8_t o[57], const pt *p) {
@@ -97,35 +121,227 @@ static void enc(uint8_t o[57], const pt *p) {
   nqwipe(xb, sizeof xb);
 }
 
+/* 1 when p is the identity: X = 0, Y = Z */
+static int isid(const pt *p) {
+  static const uint8_t z[56] = {0};
+  uint8_t a[56], b[56];
+  pack(a, p->x);
+  if (!nqcteq(a, z, 56)) return 0;
+  pack(a, p->y);
+  pack(b, p->z);
+  return nqcteq(a, b, 56);
+}
+
+/* ---- fixed base, constant time ---- */
+
+/* s (57 bytes, below 2^448) as 113 digits in [-8, 8] and three zeros,
+ * s = sum e[i] 16^i */
+static void rec16(int8_t e[116], const uint8_t s[57]) {
+  int i, c = 0, v;
+  for (i = 0; i < 56; i++) {
+    e[2 * i] = (int8_t)(s[i] & 15);
+    e[2 * i + 1] = (int8_t)(s[i] >> 4);
+  }
+  for (i = 0; i < 112; i++) {
+    v = e[i] + c;
+    c = (v + 8) >> 4; /* v + 8 is not negative */
+    e[i] = (int8_t)(v - c * 16);
+  }
+  e[112] = (int8_t)c;
+  e[113] = e[114] = e[115] = 0;
+}
+
+/* p += b 16^(4 g) B (b in [-8, 8]) from row g of the table: all eight
+ * entries read, the one wanted kept under a mask, negated under a mask
+ * (x and d x y); the identity's (0, 1, 0) for b = 0 */
+static void psel(pt *p, int g, int b) {
+  const uint32_t neg = (uint32_t)b >> 31, ub = (uint32_t)b;
+  const uint32_t ab = ub ^ ((0u - neg) & (ub ^ (0u - ub))); /* |b| */
+  uint64_t w[21];
+  uint8_t s[56];
+  fe x, y, d, n;
+  int j, k;
+  memset(w, 0, sizeof w);
+  w[7] = 1;
+  for (j = 0; j < 8; j++) {
+    /* the barrier on the bit itself, or the compiler branches on it */
+    const uint32_t eq = nqctbar(1u & ~nqctmask(ab ^ (uint32_t)(j + 1)));
+    const uint64_t m = (uint64_t)0 - (uint64_t)eq;
+    for (k = 0; k < 21; k++) w[k] ^= m & (w[k] ^ e4tb[g][j][k]);
+  }
+  for (k = 0; k < 7; k++) nqst64l(s + 8 * k, w[k]);
+  unpack(x, s);
+  for (k = 0; k < 7; k++) nqst64l(s + 8 * k, w[7 + k]);
+  unpack(y, s);
+  for (k = 0; k < 7; k++) nqst64l(s + 8 * k, w[14 + k]);
+  unpack(d, s);
+  memset(n, 0, sizeof n);
+  sub(n, n, x);
+  cswap(x, n, neg);
+  memset(n, 0, sizeof n);
+  sub(n, n, d);
+  cswap(d, n, neg);
+  pmix(p, p, x, y, d);
+}
+
+/* r = [k]B, k 57 bytes little-endian below 2^448: the comb over the
+ * signed digits of k, four apart in each row of the table */
+static void smul(pt *r, const uint8_t k[57]) {
+  int8_t e[116];
+  int g, j;
+  rec16(e, k);
+  p0(r);
+  for (j = 3; j >= 0; j--) {
+    if (j < 3) {
+      pdbl(r, r, 0);
+      pdbl(r, r, 0);
+      pdbl(r, r, 0);
+      pdbl(r, r, 1);
+    }
+    for (g = 0; g < 29; g++) psel(r, g, e[4 * g + j]);
+  }
+  nqwipe(e, sizeof e);
+}
+
+/* the X448 u-coordinate (y / x)^2 of [k]B, k clamped as X448 clamps
+ * it, for nqx448b: the 4-isogeny of RFC 7748 section 4.2 takes the
+ * Ed448 base point to curve448's u = 5 */
+void nqe4bu(uint8_t u[56], const uint8_t k[56]) {
+  uint8_t e[57];
+  pt p;
+  fe a;
+  memcpy(e, k, 56);
+  e[0] &= 252;
+  e[55] |= 128;
+  e[56] = 0;
+  smul(&p, e);
+  inv(a, p.x);
+  mul(a, a, p.y);
+  sqr(a, a);
+  pack(u, a);
+  nqwipe(e, sizeof e);
+  nqwipe(&p, sizeof p);
+  nqwipe(a, sizeof a);
+}
+
+/* ---- variable time, for public scalars and points ---- */
+
+/* r[0 .. 455]: the width-5 signed sliding-window digits of a (each 0 or
+ * odd, |r[i]| <= 15), a = sum r[i] 2^i */
+static void slide(int8_t r[456], const uint8_t a[57]) {
+  int i, b, k;
+  for (i = 0; i < 456; i++) r[i] = (int8_t)(1 & (a[i >> 3] >> (i & 7)));
+  for (i = 0; i < 456; i++) {
+    if (r[i] == 0) continue;
+    for (b = 1; b <= 6 && i + b < 456; b++) {
+      if (r[i + b] == 0) continue;
+      if (r[i] + (r[i + b] << b) <= 15) {
+        r[i] = (int8_t)(r[i] + (r[i + b] << b));
+        r[i + b] = 0;
+      } else if (r[i] - (r[i + b] << b) >= -15) {
+        r[i] = (int8_t)(r[i] - (r[i + b] << b));
+        for (k = i + b; k < 456; k++) {
+          if (r[k] == 0) {
+            r[k] = 1;
+            break;
+          }
+          r[k] = 0;
+        }
+      } else {
+        break;
+      }
+    }
+  }
+}
+
+/* the scratch of vmul */
+typedef struct {
+  pt ai[8], n;
+  fe bx[8], by[8], bd[8], t;
+  int8_t sa[456], sb[456];
+} vw4;
+
+/* p = [ka]A + [kb]B in variable time (kb NULL: [ka]A alone); ka and kb
+ * below 2^455 */
+static void vmul(pt *p, vw4 *v, const pt *a, const uint8_t ka[57],
+                 const uint8_t *kb) {
+  uint8_t s[56];
+  int i, j, k;
+  slide(v->sa, ka);
+  memset(v->sb, 0, sizeof v->sb);
+  if (kb != NULL) slide(v->sb, kb);
+  v->ai[0] = *a;
+  pdbl(&v->n, a, 1);
+  for (j = 1; j < 8; j++) padd(&v->ai[j], &v->ai[j - 1], &v->n);
+  for (j = 0; j < 8; j++) {
+    for (k = 0; k < 7; k++) nqst64l(s + 8 * k, e4odd[j][k]);
+    unpack(v->bx[j], s);
+    for (k = 0; k < 7; k++) nqst64l(s + 8 * k, e4odd[j][7 + k]);
+    unpack(v->by[j], s);
+    for (k = 0; k < 7; k++) nqst64l(s + 8 * k, e4odd[j][14 + k]);
+    unpack(v->bd[j], s);
+  }
+  for (i = 455; i >= 0 && v->sa[i] == 0 && v->sb[i] == 0; i--) {
+  }
+  p0(p);
+  for (; i >= 0; i--) {
+    const int da = v->sa[i], db = v->sb[i];
+    static const fe zero = {0};
+    pdbl(p, p, da != 0 || db != 0);
+    if (da > 0) padd(p, p, &v->ai[da / 2]);
+    if (da < 0) {
+      v->n = v->ai[-da / 2];
+      sub(v->n.x, zero, v->n.x);
+      sub(v->n.t, zero, v->n.t);
+      padd(p, p, &v->n);
+    }
+    if (db > 0) pmix(p, p, v->bx[db / 2], v->by[db / 2], v->bd[db / 2]);
+    if (db < 0) {
+      sub(v->t, zero, v->bx[-db / 2]);
+      memcpy(v->n.x, v->t, sizeof(fe));
+      sub(v->t, zero, v->bd[-db / 2]);
+      pmix(p, p, v->n.x, v->by[-db / 2], v->t);
+    }
+  }
+}
+
 /* a public encoding to a point: NQEDEC unless canonical and on the
- * curve. The work is done in p's own coordinates: v and w in z and t,
- * x in x. */
+ * curve. x^2 = u / v with u = 1 - y^2, v = 1 - d y^2 = 39081 y^2 + 1,
+ * and one exponentiation finds x (RFC 8032 section 5.2.3): x = u^3 v
+ * (u^5 v^3)^((p - 3) / 4), (p - 3) / 4 = (2^223 - 1) 2^223 + 2^222 - 1;
+ * then v x^2 must be u. The work is done in p's own coordinates: u in t,
+ * v in z. */
 static int dec(pt *p, const uint8_t s[57]) {
   static const fe one = {1};
-  uint32_t *const v = p->z, *const w = p->t, *const x = p->x;
+  f4w *const v = p->z, *const u = p->t, *const x = p->x;
+  fe t, e, w;
   uint8_t a[56], b[56];
   int i;
   if ((s[56] & 0x7f) != 0) return NQEDEC;
   unpack(p->y, s);
   pack(a, p->y);
   if (!nqcteq(a, s, 56)) return NQEDEC; /* y >= p */
-  /* x^2 = (y^2 - 1) / (d y^2 - 1) = (1 - y^2) / (39081 y^2 + 1) */
-  mul(v, p->y, p->y);
-  sub(w, one, v);
+  sqr(v, p->y);
+  sub(u, one, v);
   mul1(v, v, 39081);
   add(v, v, one);
-  inv(v, v);
-  mul(w, w, v);
-  /* x = w^((p + 1) / 4) = (w^(2^224 - 1))^(2^222) */
-  memcpy(x, w, sizeof(fe));
-  for (i = 1; i < 224; i++) {
-    mul(x, x, x);
-    mul(x, x, w);
-  }
-  for (i = 0; i < 222; i++) mul(x, x, x);
-  mul(v, x, x);
-  pack(a, v);
-  pack(b, w);
+  sqr(t, u);
+  mul(t, t, u);    /* u^3 */
+  mul(t, t, v);    /* u^3 v */
+  sqr(e, v);
+  mul(e, e, t);    /* u^3 v^3 */
+  sqr(w, u);
+  mul(e, e, w);    /* u^5 v^3 */
+  pw(w, e, 222);
+  sqr(x, w);
+  mul(x, x, e);    /* 2^223 - 1 */
+  nsq(x, x, 223);
+  mul(x, x, w);
+  mul(x, x, t);
+  sqr(e, x);
+  mul(e, e, v);
+  pack(a, e);
+  pack(b, u);
   if (!nqcteq(a, b, 56)) return NQEDEC; /* not a square */
   pack(a, x);
   for (i = 0, b[0] = 0; i < 56; i++) b[0] |= a[i];
@@ -242,13 +458,12 @@ static int expand(const uint8_t sk[NQE4SK], uint8_t s[57],
 
 int nqe4kg(const uint8_t sk[NQE4SK], uint8_t pk[NQE4PK]) {
   uint8_t s[57], pre[57];
-  pt b, a;
+  pt a;
   int rc;
   if (sk == NULL || pk == NULL) return NQEARG;
   rc = expand(sk, s, pre);
-  if (rc == NQOK) rc = dec(&b, bb);
   if (rc == NQOK) {
-    smul(&a, &b, s);
+    smul(&a, s);
     enc(pk, &a);
   }
   nqwipe(s, sizeof s);
@@ -260,7 +475,8 @@ int nqe4kg(const uint8_t sk[NQE4SK], uint8_t pk[NQE4PK]) {
 /* The points of signing and verification, off the stack (NQWK), as
  * kernel stacks are small. */
 typedef struct {
-  pt a, r, b, p, q;
+  pt a, p;
+  vw4 v;
   uint8_t s[57], pre[57], pk[57], rn[57], k[57];
   uint32_t c[115]; /* muladd's */
   uint8_t cp[115];
@@ -282,12 +498,11 @@ int nqe4sign(const uint8_t sk[NQE4SK], const uint8_t *msg, size_t n,
     r = w->rn;
     k = w->k;
     rc = expand(sk, s, pre);
-    if (rc == NQOK) rc = dec(&w->b, bb);
     if (rc == NQOK) {
-      smul(&w->p, &w->b, s);
+      smul(&w->p, s);
       enc(pk, &w->p);
       hdom(r, ctx, cn, pre, 57, NULL, 0, msg, n);
-      smul(&w->p, &w->b, r);
+      smul(&w->p, r);
       enc(sig, &w->p);
       hdom(k, ctx, cn, sig, 57, pk, 57, msg, n);
       muladd(sig + 57, r, k, s, w->c, w->cp);
@@ -302,26 +517,69 @@ static int vfy(e4w *w, const uint8_t pk[NQE4PK], const uint8_t *msg,
                size_t n, const uint8_t *ctx, size_t cn,
                const uint8_t sig[NQE4SIG]) {
   static const uint8_t id[57] = {1};
-  uint8_t k[57], e1[57], e2[57];
+  static const fe zero = {0};
+  uint8_t k[57], e1[57];
   int i;
   if (nqcteq(pk, id, 57) || dec(&w->a, pk) != NQOK) return NQEDEC;
   /* A of order L: [L]A is the identity (no small-order part) */
-  smul(&w->p, &w->a, lb);
-  enc(e1, &w->p);
-  if (!nqcteq(e1, id, 57)) return NQEDEC;
-  if (dec(&w->r, sig) != NQOK) return NQEVRFY;
+  vmul(&w->p, &w->v, &w->a, lb, NULL);
+  if (!isid(&w->p)) return NQEDEC;
   /* S < L, compared from the top */
   for (i = 56; i >= 0 && sig[57 + i] == lb[i]; i--) {
   }
   if (i < 0 || sig[57 + i] > lb[i]) return NQEVRFY;
   hdom(k, ctx, cn, sig, 57, pk, 57, msg, n);
-  if (dec(&w->b, bb) != NQOK) return NQEVRFY;
-  smul(&w->p, &w->b, sig + 57);
-  smul(&w->q, &w->a, k);
-  padd(&w->q, &w->q, &w->r);
+  /* [S]B + [k](-A) is R: its encoding, canonical, equals R's bytes only
+   * when they are the canonical encoding of a point */
+  sub(w->a.x, zero, w->a.x);
+  sub(w->a.t, zero, w->a.t);
+  vmul(&w->p, &w->v, &w->a, k, sig + 57);
   enc(e1, &w->p);
-  enc(e2, &w->q);
-  return nqcteq(e1, e2, 57) ? NQOK : NQEVRFY;
+  return nqcteq(e1, sig, 57) ? NQOK : NQEVRFY;
+}
+
+/* 1 when the table entry w (x, y, d x y) is p */
+static int tce(const uint64_t *w, const pt *p) {
+  fe zi, x, y;
+  uint8_t a[56], b[56];
+  int k, ok;
+  inv(zi, p->z);
+  mul(x, p->x, zi);
+  mul(y, p->y, zi);
+  pack(a, x);
+  for (k = 0; k < 7; k++) nqst64l(b + 8 * k, w[k]);
+  ok = nqcteq(a, b, 56);
+  pack(a, y);
+  for (k = 0; k < 7; k++) nqst64l(b + 8 * k, w[7 + k]);
+  ok &= nqcteq(a, b, 56);
+  mul(x, x, y);
+  mul1(x, x, 39081);
+  memset(zi, 0, sizeof zi);
+  sub(x, zi, x); /* d x y = 0 - 39081 x y */
+  pack(a, x);
+  for (k = 0; k < 7; k++) nqst64l(b + 8 * k, w[14 + k]);
+  return ok & nqcteq(a, b, 56);
+}
+
+int nqe4tck(void) {
+  pt g, p, q;
+  int i, j, bad = 0;
+  if (dec(&g, bb) != NQOK) return -1;
+  p = g;
+  pdbl(&q, &g, 1);
+  for (j = 0; j < 8; j++) {
+    if (j > 0) padd(&p, &p, &q);
+    bad |= !tce(e4odd[j], &p);
+  }
+  for (i = 0; i < 29; i++) {
+    p = g;
+    for (j = 0; j < 8; j++) {
+      if (j > 0) padd(&p, &p, &g);
+      bad |= !tce(e4tb[i][j], &p);
+    }
+    for (j = 0; j < 16; j++) pdbl(&g, &g, 1);
+  }
+  return bad ? -1 : 0;
 }
 
 int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,

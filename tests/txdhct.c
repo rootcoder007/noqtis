@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
-/* Constant-time check of X25519 (ctgrind). Built with -DNQCTGRIND (the
+/* Constant-time check of X25519 and X448 (ctgrind). Built with -DNQCTGRIND (the
  * library too) and run under valgrind, the scalars are marked undefined,
  * so memcheck reports any branch or index that depends on them; the
  * public keys and the peer's point are public, and only whether the
@@ -47,5 +47,25 @@ int main(void) {
   memset(z, 0, sizeof z);
   SECRET(a, sizeof a);
   NQTEQI(nqx25519(sa, a, z), NQEVRFY);
+  /* X448 the same way: the comb for the public keys, the ladder for the
+   * shared secret */
+  for (r = 0; r < 2; r++) {
+    uint8_t c[56], d[56], pc[56], pd[56], sc[56], sd[56];
+    for (i = 0; i < 56; i++) {
+      c[i] = (uint8_t)(i * 37 + r);
+      d[i] = (uint8_t)(i * 91 + 7 * r + 1);
+    }
+    SECRET(c, sizeof c);
+    SECRET(d, sizeof d);
+    NQTEQI(nqx448b(pc, c), NQOK);
+    NQTEQI(nqx448b(pd, d), NQOK);
+    PUBLIC(pc, sizeof pc);
+    PUBLIC(pd, sizeof pd);
+    NQTEQI(nqx448(sc, c, pd), NQOK);
+    NQTEQI(nqx448(sd, d, pc), NQOK);
+    PUBLIC(sc, sizeof sc);
+    PUBLIC(sd, sizeof sd);
+    NQTEQM(sc, sd, 56);
+  }
   return nqtdone("txdhct");
 }
