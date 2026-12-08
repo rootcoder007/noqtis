@@ -45,7 +45,7 @@ for a in "$@"; do
   esac
 done
 cmd="$cmd && cd $dev/tests && chmod 755 $bin && env TMPDIR=$dev/tmp"
-for v in $(env | sed -n 's/^\(NQ[A-Z0-9_]*\|NOQTIS_[A-Z0-9_]*\)=.*/\1/p'); do
+for v in $(env | sed -nE 's/^((NQ|NOQTIS_)[A-Z0-9_]*)=.*/\1/p'); do
   [ "$v" = NQDEV ] && continue
   val=
   eval "val=\${$v}"
