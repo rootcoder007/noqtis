@@ -226,6 +226,15 @@ jobs:
           [ "$u" = "__stack_chk_fail memcpy memmove memset strcmp " ]
           ${{ matrix.cc }} -O2 -std=c11 -Wall -Wextra -Werror -I include tests/free/tfree.c bssp/libnoqtis.a -o tfreessp
           ./tfreessp
+      - name: NQKERN, no stack frame over 1 KiB, and the same tests on the caller's allocator
+        run: |
+          CC=${{ matrix.cc }} cmake -S . -B bkern -DNQKERN=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build bkern -j4
+          u=$(nm -u bkern/libnoqtis.a | awk 'NF == 2 {print $2}' | grep -v '^nq' | sort -u | tr '\n' ' ')
+          echo "undefined: $u"
+          [ "$u" = "memcpy memmove memset strcmp " ]
+          ${{ matrix.cc }} -O2 -std=c11 -Wall -Wextra -Werror -DNQKERN -I include tests/free/tfree.c bkern/libnoqtis.a -o tfreekern
+          ./tfreekern
 
   arm64:
     # arm64 Linux runners are free only for public repositories

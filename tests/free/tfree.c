@@ -4,7 +4,10 @@
  * set, then the self-test, a hedged ML-DSA signature and an ML-KEM round
  * trip with the caller's source; the self-test again with an allocator
  * from the caller, which its Argon2id test then uses. The source here is a test generator
- * (SHAKE256 of a counter); a device would give its hardware one. */
+ * (SHAKE256 of a counter); a device would give its hardware one.
+ * Built with -DNQKERN against the kernel build (-DNQKERN=ON), which takes
+ * all working memory from the caller's allocator: the allocator is set
+ * first, and every step must use it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,6 +42,9 @@ int main(void) {
   uint8_t b[8];
   size_t n = 0;
   int bad = 0;
+#ifdef NQKERN
+  bad |= nqsetal(mal, fre, NULL) != NQOK;
+#endif
   bad |= nqrand(b, sizeof b) != NQERNG;          /* no source yet */
   bad |= nqsetrng(src, NULL) != NQOK;
   bad |= nqrand(b, sizeof b) != NQOK;
@@ -53,10 +59,14 @@ int main(void) {
   bad |= nqdec(NQMLKEM768, sk, 2400, ct, 1088, ss2, 32) != NQOK;
   bad |= memcmp(ss, ss2, 32) != 0;
   bad |= calls == 0;
+#ifdef NQKERN
+  bad |= allocs == 0;
+#else
   bad |= allocs != 0;
   bad |= nqsetal(mal, fre, NULL) != NQOK;
   bad |= nqselftest() != NQOK;
   bad |= allocs == 0;
+#endif
   printf("tfree: %s (%lu draws from the caller's source)\n",
          bad ? "FAIL" : "ok", calls);
   return bad;
