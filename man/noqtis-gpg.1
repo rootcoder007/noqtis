@@ -204,9 +204,8 @@ keys of the keyring verify
 .Pq Fl -signatures Ar n , No or the variable Ev NOQTIS_GPG_SIGNATURES ;
 by default every key of the keyring, so a keyring of two keys asks for
 both, and a file signed by only one of them is refused.
-A key in the keyring that cannot be read (its self-signatures do not
-verify, or it is of a version or an algorithm not taken here) is not
-passed over: by default nothing is then accepted, with exit status 2
+A key of noqtis's kind in the keyring that cannot be read (its
+self-signatures do not verify, or it is revoked) is not passed over: by default nothing is then accepted, with exit status 2
 and the line
 .Li ERROR noqtis-gpg-keyring ,
 until it is taken out or
@@ -277,11 +276,24 @@ When the keyring holds no key that noqtis reads (an apt source signed
 with the RSA or Ed25519 keys of a distribution),
 .Nm noqtis gpgv
 runs
+.Pa /usr/bin/gpgv-sq
+(Sequoia's, which apt 3 prefers) or else
 .Pa /usr/bin/gpgv
-(or
-.Pa /usr/bin/gpgv-sq )
 with the same arguments, less
 .Fl -signatures .
+apt puts every keyring it trusts for a source into one: a classical key
+there (version 4, or an algorithm noqtis does not take) is no part of
+the keys that must sign, and when none of the signatures is of version
+6 the system's gpgv checks them, given a keyring of the classical keys
+alone (GnuPG's gpgv cannot read one with a version 6 key in it), written
+in a new folder under
+.Ev TMPDIR
+that only this user reads, and removed after.
+Every key of noqtis in the keyring must still sign: a keyring of
+.Pa /etc/apt/trusted.gpg.d
+that holds the keys of several post-quantum repositories asks each of
+them for the signatures of all, so name each repository's keys with
+.Li Signed-By .
 So one apt setting serves every source:
 .Xr noqtis-apt 1
 installs it.

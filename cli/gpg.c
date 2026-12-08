@@ -17,7 +17,13 @@
  * lines are gpg's (doc/DETAILS of GnuPG).
  */
 #ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L /* setenv */
+#define _POSIX_C_SOURCE 200809L /* setenv, mkdtemp, O_NOFOLLOW */
+#if defined(__NetBSD__)
+#define _NETBSD_SOURCE 1
+#endif
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE /* mkdtemp, O_NOFOLLOW are hidden under POSIX */
+#endif
 #endif
 #include "cli.h"
 
@@ -35,6 +41,7 @@
 #include <sys/resource.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 #ifdef __linux__
@@ -181,7 +188,14 @@ typedef struct {
 typedef struct {
   gkey k[GMAXK];
   int n;
-  int other; /* keys read that are not of a kind taken here */
+  /* keys of a kind noqtis reads that could not be read: damaged,
+   * revoked */
+  int other;
+  /* keys of a kind it does not read (version 4, other algorithms),
+   * kept for the system's gpgv (gdeleg) */
+  uint8_t *cls;
+  size_t clsn;
+  int ncls;
   /* secret parts alone (pgp export --secret-only), joined to their
    * certificates once the keyring is read (ringjoin) */
   uint8_t *so[GMAXK];
@@ -193,6 +207,9 @@ static void ringfree(gring *r) {
   int i;
   for (i = 0; i < r->n; i++) ncfree(r->k[i].b, r->k[i].n, r->k[i].f.secret);
   for (i = 0; i < r->nso; i++) ncfree(r->so[i], r->son[i], 1);
+  free(r->cls);
+  r->cls = NULL;
+  r->clsn = 0;
   r->n = 0;
   r->nso = 0;
 }
@@ -211,7 +228,18 @@ static int ringbin(gring *r, const uint8_t *b, size_t n, const char *src) {
     if (end || tag == 5 || tag == 6) {
       if (have) {
         nqpgpk f;
-        if (nqpgpinfo(b + st, at - st, &f) == NQOK) {
+        int rc = nqpgpinfo(b + st, at - st, &f);
+        if (rc == NQENOSUP) {
+          /* a classical key (gpg's version 4): not one of noqtis's,
+           * and no part of what must sign; kept for the system's
+           * gpgv */
+          uint8_t *c = (uint8_t *)realloc(r->cls, r->clsn + (at - st));
+          if (c == NULL) return nclib(gme, "memory", NQEMEM);
+          memcpy(c + r->clsn, b + st, at - st);
+          r->cls = c;
+          r->clsn += at - st;
+          r->ncls++;
+        } else if (rc == NQOK) {
           gkey *k;
           if (r->n == GMAXK) {
             ncmsg(gme, "more than %d keys in the keyring", GMAXK);
@@ -490,8 +518,9 @@ static int findsec(const gring *r, const char *spec) {
   }
   if (at < 0)
     ncmsg(gme, "no secret key \"%s\" in the keyring%s", ncesc(spec),
-          r->other > 0 ? " (keys of versions or algorithms not taken here "
-                         "were passed over)" : "");
+          r->other + r->ncls > 0 ? " (keys that could not be read, or of "
+                                   "versions or algorithms not taken here, "
+                                   "were passed over)" : "");
   return at;
 }
 
@@ -808,6 +837,7 @@ typedef struct {
   int brc;         /* what nqpgpbeg said of it */
 } gres;
 
+#define GDELEG 100 /* gvrfy: the system gpgv's to check (gdeleg) */
 static int minsig; /* --signatures, 0: every key of the keyring */
 static int quiet;
 static const char *apalgs; /* --assert-pubkey-algo, NULL: none given */
@@ -937,6 +967,15 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     st("NODATA 1");
     return NCUSE;
   }
+#ifndef _WIN32
+  /* as gpgv, signatures none of which is of version 6 are the system
+   * gpgv's, over the classical keys of the keyring (gdeleg) */
+  if (gpgvmode) {
+    for (i = 0; i < ng && g[i].s.ver != 6; i++)
+      ;
+    if (i == ng) return GDELEG;
+  }
+#endif
   /* the data hashed once for every signature, then each checked under
    * the keys */
   hs = (nqpgpst *)calloc((size_t)ng, sizeof *hs);
@@ -992,16 +1031,18 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     if (g[i].res == RBAD || g[i].res == RDENY) bad++;
   }
   keys = distinct(r);
-  /* every key of the keyring must sign: a key there that could not be
-   * read (its self-signatures do not verify, it is revoked, or it is of
-   * a kind not taken here) still counts, so the number asked for never
-   * falls without a word; with --signatures the caller says how many */
+  /* every key of the keyring must sign: a key of noqtis's kind there
+   * that could not be read (its self-signatures do not verify, it is
+   * revoked) still counts, so the number asked for never falls without
+   * a word; with --signatures the caller says how many. A classical
+   * key (version 4) is no part of it: apt puts every keyring it trusts
+   * into one, and their sources are the system gpgv's (gdeleg) */
   if (minsig == 0 && r->other > 0) {
     st("ERROR noqtis-gpg-keyring %d", r->other);
     ncmsg(gme,
-          "%d key%s of the keyring could not be read (damaged, revoked, "
-          "or of a version or algorithm not taken here); every key must "
-          "sign, so nothing is accepted: remove %s or give --signatures",
+          "%d key%s of the keyring could not be read (damaged or "
+          "revoked); every key must sign, so nothing is accepted: remove "
+          "%s or give --signatures",
           r->other, r->other == 1 ? "" : "s", r->other == 1 ? "it" : "them");
     return NCUSE;
   }
@@ -1314,38 +1355,116 @@ done:
  * gpgv, so one setting can serve every repository of apt ---- */
 
 #ifndef _WIN32
-static int delegate(int argc, char **argv) {
-  static char g1[] = "/usr/bin/gpgv", g2[] = "/usr/bin/gpgv-sq";
-  char *sys[2];
-  int i, k, j = 1;
-  sys[0] = g1;
-  sys[1] = g2;
-  /* a system gpgv that is a link back to this program must not run it
-   * again */
+/* the system's gpgv: Sequoia's gpgv-sq first, as apt 3 prefers
+ * Sequoia, then GnuPG's; NULL when there is none, or when it is a link
+ * back to this program (it must not run itself again) */
+static const char *sysgpgv(void) {
+  static const char *const sys[] = {"/usr/bin/gpgv-sq", "/usr/bin/gpgv"};
+  int i;
   if (getenv("NOQTIS_GPGV_SYSTEM") != NULL) {
     ncmsg("gpgv", "the system's gpgv is noqtis itself");
-    return NCUSE;
+    return NULL;
   }
-  /* --signatures is noqtis's own */
+  for (i = 0; i < 2; i++)
+    if (access(sys[i], X_OK) == 0) return sys[i];
+  ncmsg("gpgv", "the signatures are not of noqtis, and there is no gpgv "
+        "of the system to check them (install the gpgv package)");
+  return NULL;
+}
+
+/* the arguments for the system's gpgv into v (argc + 3 places): argv
+ * less --signatures, noqtis's own, and with kr not NULL less every
+ * --keyring, which kr then is */
+static void sysargs(int argc, char **argv, const char *sys, char *kr,
+                    char **v) {
+  static char ko[] = "--keyring";
+  int k, j = 1;
+  v[0] = (char *)(uintptr_t)sys;
+  if (kr != NULL) {
+    v[j++] = ko;
+    v[j++] = kr;
+  }
   for (k = 1; k < argc; k++) {
-    if (strcmp(argv[k], "--signatures") == 0 && k + 1 < argc) {
+    if ((strcmp(argv[k], "--signatures") == 0 ||
+         (kr != NULL && strcmp(argv[k], "--keyring") == 0)) &&
+        k + 1 < argc) {
       k++;
       continue;
     }
-    if (strncmp(argv[k], "--signatures=", 13) == 0) continue;
-    argv[j++] = argv[k];
+    if (strncmp(argv[k], "--signatures=", 13) == 0 ||
+        (kr != NULL && strncmp(argv[k], "--keyring=", 10) == 0))
+      continue;
+    v[j++] = argv[k];
   }
-  argv[j] = NULL;
-  for (i = 0; i < 2; i++) {
-    if (access(sys[i], X_OK) != 0) continue;
-    argv[0] = sys[i];
-    fflush(NULL);
-    if (setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0) execv(sys[i], argv);
-    break;
-  }
-  ncmsg("gpgv", "the keyring holds no key of noqtis, and there is no "
-        "gpgv of the system to check it (install the gpgv package)");
+  v[j] = NULL;
+}
+
+/* a keyring with no key of noqtis: the system's gpgv in this program's
+ * place, with the same arguments */
+static int delegate(int argc, char **argv) {
+  const char *sys = sysgpgv();
+  char **v;
+  if (sys == NULL) return NCUSE;
+  v = (char **)calloc((size_t)argc + 3, sizeof *v);
+  if (v == NULL) return nclib("gpgv", "memory", NQEMEM);
+  sysargs(argc, argv, sys, NULL, v);
+  fflush(NULL);
+  if (setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0) execv(sys, v);
+  ncmsg("gpgv", "cannot run %s: %s", sys, strerror(errno));
+  free(v);
   return NCUSE;
+}
+
+/* signatures that are all classical, over a keyring that holds keys of
+ * noqtis too (apt puts every keyring it trusts into one): the system's
+ * gpgv checks them, given the classical keys alone in a keyring of its
+ * own (GnuPG's gpgv gives up on a keyring with a version 6 key in it),
+ * in a new folder only this user reads, removed after; its exit
+ * status */
+static int gdeleg(const gring *r, int argc, char **argv) {
+  const char *sys = sysgpgv(), *t = getenv("TMPDIR");
+  char dir[4200], kr[4300], **v = NULL;
+  int fd, ret = NCUSE, stv;
+  pid_t pid;
+  if (sys == NULL) return NCUSE;
+  if (t == NULL || *t != '/') t = "/tmp";
+  if (join(dir, sizeof dir, t, "noqtis-gpgv.XXXXXX") != 0 ||
+      mkdtemp(dir) == NULL) {
+    ncmsg("gpgv", "cannot make a folder for the classical keys: %s",
+          strerror(errno));
+    return NCUSE;
+  }
+  (void)join(kr, sizeof kr, dir, "keyring.gpg");
+  fd = open(kr, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+  if (fd < 0 || write(fd, r->cls, r->clsn) != (ssize_t)r->clsn) {
+    ncmsg("gpgv", "cannot write %s: %s", kr, strerror(errno));
+    goto out;
+  }
+  v = (char **)calloc((size_t)argc + 3, sizeof *v);
+  if (v == NULL) {
+    nclib("gpgv", "memory", NQEMEM);
+    goto out;
+  }
+  sysargs(argc, argv, sys, kr, v);
+  fflush(NULL);
+  pid = fork();
+  if (pid == 0) {
+    if (setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0) execv(sys, v);
+    _exit(NCUSE);
+  }
+  if (pid < 0) {
+    ncmsg("gpgv", "cannot run %s: %s", sys, strerror(errno));
+  } else {
+    while (waitpid(pid, &stv, 0) < 0 && errno == EINTR)
+      ;
+    ret = WIFEXITED(stv) ? WEXITSTATUS(stv) : NCUSE;
+  }
+out:
+  if (fd >= 0) close(fd);
+  (void)unlink(kr);
+  (void)rmdir(dir);
+  free(v);
+  return ret;
 }
 #endif
 
@@ -1729,6 +1848,17 @@ int ncgpgrun(int argc, char **argv, int isv) {
 #endif
     /* the secret keys count as their certificates */
     ret = verify(r, pos[0], np == 2 ? pos[1] : NULL, s.out, s.yes);
+#ifndef _WIN32
+    if (ret == GDELEG) {
+      if (strcmp(pos[0], "-") == 0) {
+        ncmsg(s.me, "classical signatures on standard input: the system's "
+              "gpgv cannot read them again; give the file");
+        ret = NCUSE;
+      } else {
+        ret = gdeleg(r, argc, argv);
+      }
+    }
+#endif
     goto done;
   }
   /* signing */

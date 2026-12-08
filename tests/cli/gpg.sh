@@ -386,6 +386,32 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
       --assert-pubkey-algo="$apl" --keyring ./r1.gpg r1.sig Release
     has out "ASSERT_PUBKEY_ALGO .* 0 rsa1024" "the system's gpgv refused it"
   fi
+  # apt puts every keyring it trusts into one: classical keys beside
+  # those of noqtis are no part of what must sign (every source was
+  # refused, the keyring "could not be read"), and a source signed by
+  # a classical key alone goes to the system's gpgv with the classical
+  # keys alone, which GnuPG's gpgv can read
+  if GNUPGHOME="$w/gh" gpg --batch --pinentry-mode loopback --passphrase '' \
+    --quick-gen-key "R3 <r3@example.org>" rsa3072 sign never \
+    >/dev/null 2>&1; then
+    GNUPGHOME="$w/gh" gpg --export R3 > r3.gpg
+    GNUPGHOME="$w/gh" gpg --batch -u R3 -b -o r3.sig Release 2>/dev/null
+    gpg --dearmor < home/a.pub > a.bin
+    gpg --dearmor < home/b.pub > b.bin
+    cat a.bin r3.gpg b.bin > merged.gpg
+    ok 0 "a merged keyring, both keys of noqtis signed" "$nq" gpgv \
+      --status-fd 1 --keyring ./merged.gpg Release.gpg Release
+    hasnt out "ERROR noqtis-gpg-keyring" "the classical key not counted"
+    ok 1 "a merged keyring, one key of noqtis signed" "$nq" gpgv \
+      --keyring ./merged.gpg one.asc Release
+    ok 0 "a merged keyring, a classical source" "$nq" gpgv --status-fd 1 \
+      --keyring ./merged.gpg r3.sig Release
+    has out "^\[GNUPG:\] VALIDSIG " "checked by the system's gpgv"
+    ok 1 "a merged keyring, a classical source changed" "$nq" gpgv \
+      --keyring ./merged.gpg r3.sig Changed
+    ok 0 "no keyring left behind" sh -c \
+      "! ls '${TMPDIR:-/tmp}' | grep -q '^noqtis-gpgv\\.'"
+  fi
 fi
 
 # run as gpg and gpgv by name; rpm's command line
