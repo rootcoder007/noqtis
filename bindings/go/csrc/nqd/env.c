@@ -15,6 +15,9 @@
  * their SHA-256 and size, never their bytes. With nqd/fs.c, the only
  * platform code of nqd. */
 #ifndef _WIN32
+#if defined(__linux__)
+#define _GNU_SOURCE /* syscall(), for openat2 */
+#endif
 #define _POSIX_C_SOURCE 200809L
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE /* sysctlbyname */
@@ -31,7 +34,13 @@
 #include <windows.h>
 #else
 #include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <sys/stat.h>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 #if !defined(__wasi__)
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -66,10 +75,19 @@ typedef struct {
 
 typedef struct {
   char root[4096]; /* "" for the system itself */
+  int rfd;         /* root, open (POSIX); -1 for the system itself */
   djs *notes;
   int err; /* NQEMEM once a value could not be made */
   int bad; /* text that was not UTF-8, left out */
 } ectx;
+
+static void rclose(ectx *e) {
+#ifndef _WIN32
+  if (e->rfd >= 0)
+    close(e->rfd);
+#endif
+  e->rfd = -1;
+}
 
 /* ---- building ---- */
 
@@ -103,18 +121,131 @@ static void note(ectx *e, const char *fmt, ...) {
     add(e, e->notes, qdjstr(b));
 }
 
+/* ---- files of the system, or of the root folder ----
+ *
+ * A path is the system's (/etc/os-release); with a root folder it is
+ * looked up inside that folder and never leaves it: on Linux openat2
+ * resolves it with RESOLVE_IN_ROOT (an absolute link, or "..", stays in
+ * the root, as it would in a chroot); elsewhere, or where openat2 is
+ * refused, one component at a time from the root with O_NOFOLLOW, and a
+ * link on the way is not followed at all. Only a regular file is read,
+ * opened with O_NONBLOCK so a FIFO put there never holds the snapshot. */
+#ifdef _WIN32
 /* root + p into out; 0 when it does not fit */
 static int at(const ectx *e, const char *p, char *out, size_t cap) {
   int k = snprintf(out, cap, "%s%s", e->root, p);
   return k > 0 && (size_t)k < cap;
 }
 
+static int rd(const ectx *e, const char *p, size_t max, char **b,
+              size_t *n) {
+  char path[4200];
+  *b = NULL;
+  *n = 0;
+  return at(e, p, path, sizeof path) ? qdread(path, max, b, n) : NQEIO;
+}
+#else
+static int ropen(const ectx *e, const char *p, int fl) {
+  char nm[256];
+  const char *x;
+  int fd, nfd;
+  fl |= O_CLOEXEC;
+  if (e->rfd < 0)
+    return open(p, fl);
+  while (*p == '/')
+    p++;
+  if (*p == '\0')
+    p = ".";
+#if defined(__linux__) && defined(SYS_openat2)
+  {
+    struct {
+      uint64_t flags, mode, resolve;
+    } h;
+    memset(&h, 0, sizeof h);
+    h.flags = (uint64_t)(unsigned)fl;
+    h.resolve = 0x10 | 0x02; /* RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS */
+    fd = (int)syscall(SYS_openat2, e->rfd, p, &h, sizeof h);
+    /* ENOSYS before Linux 5.6, EPERM under a filter that refuses it */
+    if (fd >= 0 || (errno != ENOSYS && errno != EPERM))
+      return fd;
+  }
+#endif
+  fd = fcntl(e->rfd, F_DUPFD_CLOEXEC, 0);
+  while (fd >= 0) {
+    size_t k;
+    int last;
+    while (*p == '/')
+      p++;
+    x = strchr(p, '/');
+    k = x != NULL ? (size_t)(x - p) : strlen(p);
+    last = x == NULL || x[strspn(x, "/")] == '\0';
+    if (k == 0 || k >= sizeof nm || (k == 2 && p[0] == '.' && p[1] == '.')) {
+      close(fd);
+      errno = EACCES;
+      return -1;
+    }
+    memcpy(nm, p, k);
+    nm[k] = '\0';
+    nfd = openat(fd, nm, last ? fl | O_NOFOLLOW
+                              : O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
+                                    O_CLOEXEC);
+    close(fd);
+    if (last)
+      return nfd;
+    fd = nfd;
+    p += k;
+  }
+  return -1;
+}
+
+/* the regular file p, open and blocking again; -1 otherwise (sz: its
+ * size) */
+static int rreg(const ectx *e, const char *p, uint64_t *sz) {
+  struct stat st;
+  int fd = ropen(e, p, O_RDONLY | O_NONBLOCK), fl;
+  if (fd < 0)
+    return -1;
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
+      (fl = fcntl(fd, F_GETFL)) < 0 || fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) != 0) {
+    close(fd);
+    return -1;
+  }
+  *sz = (uint64_t)st.st_size;
+  return fd;
+}
+
+static FILE *rfile(const ectx *e, const char *p, uint64_t *sz) {
+  int fd = rreg(e, p, sz);
+  FILE *f = fd >= 0 ? fdopen(fd, "rb") : NULL;
+  if (fd >= 0 && f == NULL)
+    close(fd);
+  return f;
+}
+
+static int rd(const ectx *e, const char *p, size_t max, char **b,
+              size_t *n) {
+  uint64_t sz;
+  FILE *f = rfile(e, p, &sz);
+  *b = NULL;
+  *n = 0;
+  return f != NULL ? qdreadf(f, max, b, n) : NQEIO;
+}
+
+static DIR *rdir(const ectx *e, const char *p) {
+  int fd = ropen(e, p, O_RDONLY | O_DIRECTORY);
+  DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+  if (fd >= 0 && d == NULL)
+    close(fd);
+  return d;
+}
+#endif
+
 /* the first line of a small file, trailing space cut; 0 if unread */
 static int line1(const ectx *e, const char *p, char *out, size_t cap) {
-  char path[4200], *b = NULL;
+  char *b = NULL;
   size_t n = 0, i;
   out[0] = '\0';
-  if (!at(e, p, path, sizeof path) || qdread(path, 65536, &b, &n) != NQOK)
+  if (rd(e, p, 65536, &b, &n) != NQOK)
     return 0;
   for (i = 0; i < n && b[i] != '\n' && i + 1 < cap; i++)
     out[i] = b[i];
@@ -177,12 +308,10 @@ static void osrel(ectx *e, djs *h, int onlx) {
                                         {"PRETTY_NAME", "os_pretty"},
                                         {"NAME", "os_name"},
                                         {"ID_LIKE", "os_id_like"}};
-  char path[4200], *b = NULL, *p, *nl;
+  char *b = NULL, *p, *nl;
   size_t n = 0, i;
-  if (!at(e, "/etc/os-release", path, sizeof path) ||
-      qdread(path, 65536, &b, &n) != NQOK) {
-    if (!at(e, "/usr/lib/os-release", path, sizeof path) ||
-        qdread(path, 65536, &b, &n) != NQOK) {
+  if (rd(e, "/etc/os-release", 65536, &b, &n) != NQOK) {
+    if (rd(e, "/usr/lib/os-release", 65536, &b, &n) != NQOK) {
       if (onlx)
         note(e, "host: no os-release file");
       return;
@@ -395,11 +524,10 @@ static void field(const char *l, const char *name, char *out, size_t cap) {
 
 /* /var/lib/dpkg/status: paragraphs, those whose Status ends "installed" */
 static int dpkg(ectx *e, djs *a) {
-  char path[4200], *b = NULL, *p, *nl = NULL;
+  char *b = NULL, *p, *nl = NULL;
   char pk[256] = "", ver[256] = "", ar[64] = "", st[128] = "";
   size_t n = 0;
-  if (!at(e, "/var/lib/dpkg/status", path, sizeof path) ||
-      qdread(path, (size_t)64 << 20, &b, &n) != NQOK)
+  if (rd(e, "/var/lib/dpkg/status", (size_t)64 << 20, &b, &n) != NQOK)
     return 0;
   for (p = b;; p = nl + 1) {
     int end = p >= b + n;
@@ -428,11 +556,11 @@ static int dpkg(ectx *e, djs *a) {
 #ifndef _WIN32
 /* /var/lib/pacman/local/<name-version>/desc: %NAME%, %VERSION%, %ARCH% */
 static int pacman(ectx *e, djs *a) {
-  char path[4200], d[4600];
+  static const char path[] = "/var/lib/pacman/local";
+  char d[4600];
   DIR *dp;
   struct dirent *de;
-  if (!at(e, "/var/lib/pacman/local", path, sizeof path) ||
-      (dp = opendir(path)) == NULL)
+  if ((dp = rdir(e, path)) == NULL)
     return 0;
   while ((de = readdir(dp)) != NULL) {
     char *b = NULL, *p, *nl, *want = NULL;
@@ -442,7 +570,7 @@ static int pacman(ectx *e, djs *a) {
       continue;
     if ((size_t)snprintf(d, sizeof d, "%s/%s/desc", path, de->d_name) >=
             sizeof d ||
-        qdread(d, (size_t)1 << 20, &b, &n) != NQOK)
+        rd(e, d, (size_t)1 << 20, &b, &n) != NQOK)
       continue;
     for (p = b; p < b + n; p = nl + 1) {
       if ((nl = memchr(p, '\n', (size_t)(b + n - p))) == NULL)
@@ -596,17 +724,13 @@ static void packages(ectx *e, djs *a, int lx) {
     got |= winprogs(e, a);
 #endif
   {
-    char path[4200];
     int rpmdb = 0;
 #ifndef _WIN32
     DIR *dp;
-    if (at(e, "/var/lib/rpm", path, sizeof path) &&
-        (dp = opendir(path)) != NULL) {
+    if ((dp = rdir(e, "/var/lib/rpm")) != NULL) {
       rpmdb = 1;
       closedir(dp);
     }
-#else
-    (void)path;
 #endif
     if (rpmdb) {
 #ifdef QDRUN
@@ -676,7 +800,7 @@ static void sysw(ectx *e, djs *o, char *path, char *key, int depth,
   DIR *dp;
   struct dirent *de;
   size_t pl = strlen(path), kl = strlen(key);
-  if (depth > 12 || (dp = opendir(path)) == NULL)
+  if (depth > 12 || (dp = rdir(e, path)) == NULL)
     return;
   while ((de = readdir(dp)) != NULL && !e->err) {
     DIR *sub;
@@ -690,10 +814,10 @@ static void sysw(ectx *e, djs *o, char *path, char *key, int depth,
       key[kl] = '.';
     memcpy(key + kl + (kl > 0), de->d_name, dl + 1);
     if (!sysout(key)) {
-      if ((sub = opendir(path)) != NULL) {
+      if ((sub = rdir(e, path)) != NULL) {
         closedir(sub);
         sysw(e, o, path, key, depth + 1, unread);
-      } else if (qdread(path, 4096, &b, &n) != NQOK) {
+      } else if (rd(e, path, 4096, &b, &n) != NQOK) {
         (*unread)++;
       } else {
         for (m = n; m > 0 && (b[m - 1] == '\n' || b[m - 1] == ' ');)
@@ -711,10 +835,8 @@ static void sysw(ectx *e, djs *o, char *path, char *key, int depth,
 
 static void sysctls(ectx *e, djs *o) {
 #ifndef _WIN32
-  char path[4200], key[4200] = "";
+  char path[4200] = "/proc/sys", key[4200] = "";
   unsigned long un = 0;
-  if (!at(e, "/proc/sys", path, sizeof path))
-    return;
   sysw(e, o, path, key, 0, &un);
   if (un > 0)
     note(e, "sysctls: %lu could not be read", un);
@@ -726,16 +848,21 @@ static void sysctls(ectx *e, djs *o) {
 
 /* ---- configs, env ---- */
 
-/* 1 for a regular file of at most 1 GiB: a device, a pipe or a folder is
- * never read (it could block, or never end) */
-static int regf(const char *p) {
+/* the SHA-256 and size of p, a regular file of at most 1 GiB: a device,
+ * a pipe or a folder is never read (it could block, or never end) */
+static int rsha(const ectx *e, const char *p, uint8_t h[32], uint64_t *sz) {
 #ifdef _WIN32
-  (void)p;
-  return 1;
+  char full[4200];
+  return at(e, p, full, sizeof full) ? qdsha(full, h, sz) : NQEIO;
 #else
-  struct stat st;
-  return stat(p, &st) == 0 && S_ISREG(st.st_mode) &&
-         (uint64_t)st.st_size <= ((uint64_t)1 << 30);
+  FILE *f = rfile(e, p, sz);
+  if (f == NULL)
+    return NQEIO;
+  if (*sz > ((uint64_t)1 << 30)) {
+    fclose(f);
+    return NQEIO;
+  }
+  return qdshaf(f, h, sz);
 #endif
 }
 
@@ -750,7 +877,7 @@ static void configs(ectx *e, djs *a, const djs *paths) {
   size_t np = paths != NULL ? paths->n : 0;
   for (i = 0; i < nd + np && !e->err; i++) {
     const char *p = i < nd ? dflt[i] : paths->k[i - nd]->s;
-    char full[4200], hx[65];
+    char hx[65];
     uint8_t h[32];
     uint64_t sz = 0;
     djs *o;
@@ -760,8 +887,7 @@ static void configs(ectx *e, djs *a, const djs *paths) {
       dup |= strcmp(p, dflt[j]) == 0;
     if (dup)
       continue;
-    if (!at(e, p, full, sizeof full) || !regf(full) ||
-        qdsha(full, h, &sz) != NQOK) {
+    if (rsha(e, p, h, &sz) != NQOK) {
       note(e, "configs: %s could not be read", p);
       continue;
     }
@@ -913,11 +1039,10 @@ static void listeners(ectx *e, djs *a) {
   static const char *const pr[] = {"tcp", "tcp6", "udp", "udp6"};
   size_t i, got = 0;
   for (i = 0; i < 4; i++) {
-    char path[4200], rel[32], *b = NULL, *p, *nl;
+    char rel[32], *b = NULL, *p, *nl;
     size_t n = 0;
     snprintf(rel, sizeof rel, "/proc/net/%s", pr[i]);
-    if (!at(e, rel, path, sizeof path) ||
-        qdread(path, (size_t)16 << 20, &b, &n) != NQOK)
+    if (rd(e, rel, (size_t)16 << 20, &b, &n) != NQOK)
       continue;
     got++;
     /* the first line names the columns */
@@ -987,10 +1112,9 @@ static int mncmp(const void *x, const void *y) {
 
 static void mounts(ectx *e, djs *a) {
   static const char *const nm[] = {"device", "path", "type", "options"};
-  char path[4200], *b = NULL, *p, *nl;
+  char *b = NULL, *p, *nl;
   size_t n = 0;
-  if (!at(e, "/proc/mounts", path, sizeof path) ||
-      qdread(path, (size_t)16 << 20, &b, &n) != NQOK) {
+  if (rd(e, "/proc/mounts", (size_t)16 << 20, &b, &n) != NQOK) {
     note(e, "mounts: /proc/mounts could not be read");
     return;
   }
@@ -1218,8 +1342,16 @@ static int snap(const char *root, const ecfg *c, unsigned flags, djs *warn,
     memcpy(e.root, root, rl);
     e.root[rl] = '\0';
   }
+  e.rfd = -1;
+#ifndef _WIN32
+  /* the root itself, as named; nothing under it leaves it (ropen) */
+  if (e.root[0] != '\0' &&
+      (e.rfd = open(e.root, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0)
+    return NQEIO;
+#endif
   if ((t = qdjnew(DJOBJ)) == NULL || (e.notes = qdjnew(DJARR)) == NULL) {
     qdjfree(t);
+    rclose(&e);
     return NQEMEM;
   }
   for (i = 0; warn != NULL && i < warn->n; i++)
@@ -1265,6 +1397,7 @@ static int snap(const char *root, const ecfg *c, unsigned flags, djs *warn,
   if (e.bad > 0)
     note(&e, "%d values were not UTF-8 and were left out", e.bad);
   put(&e, t, "notes", e.notes);
+  rclose(&e);
   if (e.err) {
     qdjfree(t);
     return e.err;
