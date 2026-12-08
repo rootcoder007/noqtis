@@ -83,4 +83,10 @@ void nqe4bu(uint8_t u[56], const uint8_t k[56]);
 int nqedtck(void);
 int nqe4tck(void);
 
+/* For the differential fuzzer (fuzz/fec.c, fuzz/fe4.c): one field or
+ * point operation, numbered op, on the input, its result in out (32 or
+ * 57 bytes); -1 when an input that should be a point is not one. */
+int nqedop(unsigned op, const uint8_t in[64], uint8_t out[32]);
+int nqe4op(unsigned op, const uint8_t in[114], uint8_t out[57]);
+
 #endif

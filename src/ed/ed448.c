@@ -596,3 +596,71 @@ int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
   }
   return rc;
 }
+
+/* For the differential fuzzer (fuzz/fe4.c, which builds this file again
+ * with the other field representation): one field or point operation on
+ * in (two 57-byte halves), its result in out (57 bytes). -1 when an
+ * input that should be a point is not one. */
+int nqe4op(unsigned op, const uint8_t in[114], uint8_t out[57]) {
+  fe a, b;
+  int rc = 0;
+  unpack(a, in);
+  unpack(b, in + 57);
+  memset(out, 0, 57);
+  switch (op % 11) {
+  case 0: mul(a, a, b); break;
+  case 1: sqr(a, a); break;
+  case 2: inv(a, a); break;
+  case 3: add(a, a, b); break;
+  case 4: sub(a, a, b); break;
+  case 5: break; /* the reduction of a non-canonical value */
+  default: {
+    NQWK(e4w, w);
+    if (NQWKNO(w)) return NQEMEM;
+    if (op % 11 == 6) {
+      rc = dec(&w->a, in);
+      if (rc == NQOK) enc(out, &w->a);
+    } else if (op % 11 == 7) {
+      rc = dec(&w->a, in) | dec(&w->p, in + 57);
+      if (rc == NQOK) {
+        pt d;
+        pdbl(&d, &w->a, 1);
+        padd(&w->a, &w->a, &w->p);
+        padd(&w->a, &w->a, &d);
+        enc(out, &w->a);
+      }
+    } else if (op % 11 == 8) {
+      /* the comb against the variable-time multiplication of B */
+      uint8_t s[57], t[57];
+      memcpy(s, in, 57);
+      s[56] = 0;
+      smul(&w->p, s);
+      enc(out, &w->p);
+      (void)dec(&w->a, bb);
+      vmul(&w->p, &w->v, &w->a, s, NULL);
+      enc(t, &w->p);
+      if (!nqcteq(t, out, 57)) rc = 1; /* the two disagree */
+    } else if (op % 11 == 9) {
+      uint8_t s[57], t[57];
+      memcpy(s, in + 57, 57);
+      memcpy(t, in, 57);
+      s[56] = t[56] = 0;
+      rc = dec(&w->a, in);
+      if (rc == NQOK) {
+        vmul(&w->p, &w->v, &w->a, s, t);
+        enc(out, &w->p);
+      }
+    } else {
+      rc = dec(&w->a, in);
+      if (rc == NQOK) {
+        vmul(&w->p, &w->v, &w->a, lb, NULL);
+        out[0] = (uint8_t)isid(&w->p);
+      }
+    }
+    NQWKEND(w);
+    return rc;
+  }
+  }
+  pack(out, a);
+  return rc;
+}

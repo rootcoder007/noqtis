@@ -853,3 +853,81 @@ int nqedvrfy(const uint8_t pk[NQEDPK], const uint8_t *msg, size_t msglen,
   return rc;
 }
 
+
+/* For the differential fuzzer (fuzz/fec.c, which builds this file again
+ * with the other field representation): one field or point operation on
+ * a = in, b = in + 32, its result in out (32 bytes). -1 when an input
+ * that should be a point is not one. */
+int nqedop(unsigned op, const uint8_t in[64], uint8_t out[32]) {
+  fe a, b;
+  int rc = 0;
+  fld(a, in);
+  fld(b, in + 32);
+  memset(out, 0, 32);
+  switch (op % 12) {
+  case 0: fmul(a, a, b); break;
+  case 1: fsq(a, a); break;
+  case 2: finv(a, a); break;
+  case 3: fadd(a, a, b); break;
+  case 4: fsub(a, a, b); break;
+  case 5: break; /* the reduction of a non-canonical value */
+  case 6: fp58(a, a); break;
+  default: {
+    NQWK(edw, w);
+    if (NQWKNO(w)) return NQEMEM;
+    if (op % 12 == 7) {
+      /* decoding, any 32 bytes: -A, encoded again */
+      rc = unneg(w->g[0], in);
+      if (rc == 0) gpack(out, w->g[0]);
+    } else if (op % 12 == 8) {
+      /* A + B and 2A, from two encodings */
+      rc = unneg(w->g[0], in) | unneg(w->g[1], in + 32);
+      if (rc == 0) {
+        gdbl(w->g[2], w->g[0], 1);
+        gadd(w->g[0], w->g[1]);
+        gadd(w->g[0], w->g[2]);
+        gpack(out, w->g[0]);
+      }
+    } else if (op % 12 == 9) {
+      /* the comb from random projective coordinates against the variable
+       * time multiplication of B: both are [s]B */
+      static const uint8_t be[32] = {
+          0x58, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+          0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+          0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66};
+      uint8_t s[32], t[32];
+      memcpy(s, in, 32);
+      s[31] &= 127;
+      if (fisz(b)) f1(b);
+      gcomb(w->g[0], s, b);
+      gpack(out, w->g[0]);
+      (void)unneg(w->g[1], be); /* -B */
+      vmul(w->g[2], &w->v, w->g[1], s, NULL);
+      gpack(t, w->g[2]);
+      t[31] ^= 0x80; /* [s](-B) = -[s]B: the sign of x */
+      /* 1: the two disagree */
+      if (!fisz(w->g[2][0]) && memcmp(t, out, 32) != 0) rc = 1;
+    } else if (op % 12 == 10) {
+      /* [s]A + [t]B in variable time, A from its encoding */
+      uint8_t s[32], t[32];
+      memcpy(s, in + 32, 32);
+      s[31] &= 127;
+      memcpy(t, in, 32);
+      t[31] &= 127;
+      rc = unneg(w->g[1], in);
+      if (rc == 0) {
+        vmul(w->g[0], &w->v, w->g[1], s, t);
+        gpack(out, w->g[0]);
+      }
+    } else {
+      /* the subgroup check */
+      rc = unneg(w->g[1], in);
+      if (rc == 0) out[0] = (uint8_t)prime(w->g[1], w->g[0], &w->v);
+    }
+    NQWKEND(w);
+    return rc;
+  }
+  }
+  fst(out, a);
+  return rc;
+}
