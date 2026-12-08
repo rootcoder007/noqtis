@@ -1111,6 +1111,11 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
             ncesc(r->k[x->key].f.uid), algn(r->k[x->key].f.alg), fp, ts);
   }
   if (bad > 0) return NCBAD;
+  /* as gpgv: a signature that cannot be checked (no key for it, or of
+   * a kind not taken here) fails the file with 2, whatever else signed
+   * it; apt refuses it */
+  for (i = 0; i < ng; i++)
+    if (g[i].res == RNOKEY || g[i].res == RNOSUP) return NCUSE;
   /* no key of the keyring signed (or the keyring has none): never a
    * pass, whatever was asked */
   if (good < need || good == 0) {

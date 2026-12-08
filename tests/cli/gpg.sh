@@ -267,10 +267,16 @@ has err "no secret key \"Changed\"" "the changed key not read"
 # signed by keys not in the keyring
 ok 0 "other key signs" "$nq" gpg --homedir other -u Other -ab -o wrong.asc \
   Release
-ok 1 "a key not in the keyring" "$nq" gpgv --status-fd 1 \
+ok 2 "a key not in the keyring" "$nq" gpgv --status-fd 1 \
   --keyring ./ring.asc wrong.asc Release
 has out "^\[GNUPG:\] NO_PUBKEY " "NO_PUBKEY"
 has out "^\[GNUPG:\] ERRSIG [0-9a-f]\{16\} 30 10 00 [0-9]* 9 " "ERRSIG"
+# good signatures of both keys and one that cannot be checked: exit 2,
+# as gpgv gives (it was 0), and apt refuses the file
+cat Release.gpg wrong.asc > plus.asc
+ok 2 "both signed, and a key not in the keyring" "$nq" gpgv --status-fd 1 \
+  --keyring ./ring.asc plus.asc Release
+has out "^\[GNUPG:\] NO_PUBKEY " "NO_PUBKEY beside the good ones"
 
 # a keyring that holds none of the keys, or no key at all, is never a
 # pass (gpg --verify once exited 0 with an empty keyring)

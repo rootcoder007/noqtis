@@ -213,10 +213,10 @@ until it is taken out or
 says how many keys must sign.
 A signature that does not verify under the key of the keyring it names
 .Pq Li BADSIG
-refuses the file whatever else signed it; a signature by a key that is
-not in the keyring
+refuses the file whatever else signed it (exit status 1), and so does,
+as for gpgv, a signature by a key that is not in the keyring
 .Pq Li ERRSIG , NO_PUBKEY
-is passed over.
+or of a version or an algorithm not taken here (exit status 2).
 A key signs a file once however many signatures it put there.
 A keyring that holds no key, or none that signed, never passes, also
 with
@@ -391,8 +391,9 @@ Every program started from that environment sees it; prefer
 .Sh EXIT STATUS
 0 when the file is signed, or verifies as asked; 1 when a signature
 does not verify, its key has expired, or too few keys signed; 2 on a
-usage or file error, when no signature is found, and when the keyring
-holds no key.
+usage or file error, when no signature is found, when a signature
+cannot be checked (no key for it, or of a kind not taken here), and
+when the keyring holds no key.
 .Sh EXAMPLES
 Two keys of different families for a repository, and its
 .Pa InRelease
