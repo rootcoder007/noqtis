@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The tool as a program drives it: help --json, the --json of hash,
-# verify, keygen, algs and version, and NOQTIS_ERRORS=json. POSIX sh
+# verify, keygen, algs, speed and version, and NOQTIS_ERRORS=json. POSIX sh
 # only (runs under busybox); python3, where there is one, also parses
 # every line of JSON.
 #   tests/cli/json.sh <noqtis>
@@ -152,6 +152,26 @@ has "errors warning" "$(cat e.json)" '{"command":"keygen","level":"warning","mes
 "$nq" verify -p k.pub -s m.sig nofile 2>e.txt
 eq "errors text" "$(cat e.txt)" 'noqtis verify: cannot read nofile: No such file or directory'
 
+# speed: a short run of a signature, a KEM and a hash, every operation
+# timed; an unknown name is refused before anything runs
+"$nq" speed --seconds 0.01 --json ML-DSA-44 ML-KEM-512 sha256 >s.json
+eq "speed --json exit" $? 0
+parses "speed --json" s.json
+for o in '"ML-DSA-44","op":"keygen"' '"ML-DSA-44","op":"sign"' \
+  '"ML-DSA-44","op":"verify"' '"ML-KEM-512","op":"decaps"' \
+  '"sha256","op":"hash"' '"mb_per_s":'; do
+  has "speed --json $o" "$(cat s.json)" "$o"
+done
+"$nq" speed --seconds 0.01 Ed25519 >s.txt
+eq "speed exit" $? 0
+eq "speed lines" "$(grep -c "^Ed25519 " s.txt)" 3
+"$nq" speed --seconds 0.01 nope >s.txt 2>e.txt
+eq "speed unknown exit" $? 2
+eq "speed unknown" "$(cat e.txt)" \
+  'noqtis speed: unknown algorithm nope (see `noqtis algs`)'
+eq "speed unknown runs nothing" "$(cat s.txt)" ""
+"$nq" speed --seconds -1 sha256 >/dev/null 2>&1
+eq "speed --seconds -1" $? 2
 if [ $bad -gt 0 ]; then
   echo "json.sh: $bad of $n checks failed" >&2
   exit 1

@@ -920,6 +920,21 @@ static const nccmd cmds[] = {
    "  Runs nqselftest: known answers for every algorithm family (SLH-DSA\n"
    "  by its key generation only; nqselftest(3) lists the tests). Exit 0\n"
    "  when every one matches, 1 when one does not.\n"},
+  {"speed", ncspeed, "time each algorithm on one thread",
+   "usage: noqtis speed [--seconds <n>] [--json] [<alg>...]\n"
+   "  Times key generation, signing and verification, or key generation,\n"
+   "  encapsulation and decapsulation, of each <alg> (a signature or KEM\n"
+   "  name from `noqtis algs`, or a hash of `noqtis hash`) on one thread,\n"
+   "  with the protections on as they are by default: masked signing and\n"
+   "  decapsulation, and the check after signing. A 32-byte message is\n"
+   "  signed; a hash digests 16 KiB per call. Without <alg>: every\n"
+   "  signature and KEM, and sha256 sha512 sha3-256 shake128 shake256.\n"
+   "  Prints ops/s, microseconds and, on x86-64, time-stamp counter ticks\n"
+   "  (cycles) per operation, and MB/s for a hash.\n"
+   "  --seconds  how long each operation runs (default 1; at least once)\n"
+   "  --json  one line of JSON: version, seconds, message, hashed and the\n"
+   "          results (alg, op, ops_per_s, ns_per_op, cycles_per_op on\n"
+   "          x86-64, mb_per_s for a hash)\n"},
   {"update", ncupd, "install the newest release in place of this one",
    "usage: noqtis update\n"
    "  Installs the newest release the way this copy came. Homebrew is\n"

@@ -1,0 +1,70 @@
+.\" SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 8, 2026
+.Dt NOQTIS-SPEED 1
+.Os
+.Sh NAME
+.Nm noqtis-speed
+.Nd time each algorithm of noqtis on one thread
+.Sh SYNOPSIS
+.Nm noqtis speed
+.Op Fl -seconds Ar n
+.Op Fl -json
+.Op Ar alg ...
+.Sh DESCRIPTION
+.Nm noqtis speed
+times the operations of each
+.Ar alg
+on one thread, through the public API, with the protections on as
+they are by default: ML-DSA and Ed25519 signing and ML-KEM and HQC
+decapsulation masked with fresh randomness, and every signature checked
+before it is returned.
+For a signature algorithm it times key generation, signing (hedged) and
+verification of a 32-byte message; for a KEM key generation,
+encapsulation and decapsulation, and checks that the last
+decapsulation gives the encapsulated secret; for a hash one digest of
+16 KiB.
+.Ar alg
+is a signature or KEM name from
+.Xr noqtis-algs 1 ,
+or a hash name of
+.Xr noqtis-hash 1
+(sha256, sha3-256, shake128 and the others).
+Without one, every signature algorithm and KEM is timed, then sha256,
+sha512, sha3-256, shake128 and shake256; the slow SLH-DSA
+.Dq s
+variants make that a few minutes.
+.Pp
+Each operation runs for
+.Ar n
+seconds, and at least once.
+The columns are operations per second, microseconds per operation, and
+on x86-64 the time-stamp counter ticks per operation (cycles at the
+nominal clock, as SUPERCOP and liboqs count them; none elsewhere), and
+MB/s for a hash.
+The numbers are those of this machine at this moment: pin the process
+to one core
+.Pq Xr taskset 1
+and keep the machine idle for numbers that can be compared.
+docs/perf.md compares noqtis with other libraries.
+.Bl -tag -width Ds
+.It Fl -seconds Ar n
+How long each operation runs (default 1; a decimal number above 0, up
+to 3600).
+.It Fl -json
+Print one line of JSON: version, seconds, message (bytes signed),
+hashed (bytes per hash call) and results, each with alg, op,
+ops_per_s, ns_per_op, cycles_per_op (x86-64 only) and, for a hash,
+mb_per_s.
+.El
+.Sh EXIT STATUS
+0 when every operation ran, 2 on a usage error or when one failed (the
+message names it).
+.Sh EXAMPLES
+.Dl taskset -c 2 noqtis speed ML-KEM-768 ML-DSA-65 sha256
+.Dl noqtis speed --seconds 0.2 --json
+.Sh SEE ALSO
+.Xr noqtis 1 ,
+.Xr noqtis-algs 1 ,
+.Xr noqtis-hash 1 ,
+.Xr noqtis-selftest 1

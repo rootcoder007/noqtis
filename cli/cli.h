@@ -628,6 +628,8 @@ int ncdec(int argc, char **argv);
 int ncbox(int argc, char **argv);
 int ncunbox(int argc, char **argv);
 int nchash(int argc, char **argv);
+/* `noqtis speed` (speed.c) */
+int ncspeed(int argc, char **argv);
 int ncseal(int argc, char **argv);
 int ncchk(int argc, char **argv);
 int ncprove(int argc, char **argv);

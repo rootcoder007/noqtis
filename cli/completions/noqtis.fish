@@ -2,7 +2,7 @@
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # fish completion for noqtis(1).
 
-set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token vault recovery luks armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain chat get algs selftest update version
+set -l cmds keygen passwd sign verify enc dec box unbox keys cert smime pgp gpg gpgv apt rpm token vault recovery luks armor dearmor hash seal check prove export rotate revoke expire idcard inspect timestamp ers data src schema drift diff report env commit reveal cite pack chunk chain chat get algs selftest speed update version
 set -l algs ML-DSA-44 ML-DSA-65 ML-DSA-87 SLH-DSA-SHA2-128s SLH-DSA-SHA2-128f \
     SLH-DSA-SHA2-192s SLH-DSA-SHA2-192f SLH-DSA-SHA2-256s SLH-DSA-SHA2-256f \
     SLH-DSA-SHAKE-128s SLH-DSA-SHAKE-128f SLH-DSA-SHAKE-192s \
@@ -223,6 +223,9 @@ complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a expire -d 'say 
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a idcard -d 'make or check an identity card'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a inspect -d 'show what a seal says'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a selftest -d 'run the known-answer self-test'
+complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a speed -d 'time each algorithm on one thread'
+complete -c noqtis -n "__fish_seen_subcommand_from speed" -l seconds -x -d 'seconds per operation'
+complete -c noqtis -n "__fish_seen_subcommand_from speed" -a "$algs" -d algorithm
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a update -d 'install the newest release in place of this one'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a timestamp -d 'add public timestamps'
 complete -c noqtis -n "not __fish_seen_subcommand_from $cmds" -a ers -d 'start or renew an evidence record'
@@ -444,4 +447,4 @@ complete -c noqtis -n "__fish_seen_subcommand_from chain" -F
 complete -c noqtis -n "__fish_seen_subcommand_from chain" -s p -l pub -r -F -d 'the key of every link'
 complete -c noqtis -n "__fish_seen_subcommand_from chain" -l anchor -r -F -d 'trusted root certificate'
 complete -c noqtis -n "__fish_seen_subcommand_from chain" -s j -l json -d 'JSON output'
-complete -c noqtis -n "__fish_seen_subcommand_from keygen verify hash algs version help" -l json -d 'print as JSON'
+complete -c noqtis -n "__fish_seen_subcommand_from keygen verify hash algs speed version help" -l json -d 'print as JSON'
