@@ -97,6 +97,7 @@ typedef struct nqslws {
   uint8_t b1[NQMSBL * 64];
   uint32_t o0[NQMSBL * 8];       /* and its outputs */
   uint32_t o1[NQMSBL * 8];
+  nqms2bw m2w;                   /* nqslprfn bitsliced SHA-256 state */
   nqslvw v;
 } nqslws;
 

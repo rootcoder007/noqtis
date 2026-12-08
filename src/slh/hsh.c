@@ -86,7 +86,7 @@ void nqslprfn(const nqslc *c, const uint8_t *a, unsigned cnt,
     }
     /* words 0 to 4 are ADRSc's first 20 bytes, public: 5 rounds in the
      * clear */
-    nqms2b(c->m2.h, b0, b1, m, 5, o0, o1, c->g);
+    nqms2bx(c->m2.h, b0, b1, m, 5, o0, o1, &c->w->m2w, c->g);
     for (j = 0; j < m; j++) {
       uint8_t *d = out + (size_t)n * (i + j);
       for (k = 0; k < n; k += 4) {

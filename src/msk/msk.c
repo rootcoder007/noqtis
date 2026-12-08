@@ -500,13 +500,6 @@ static uint32_t ror(uint32_t x, unsigned n) {
   return (x >> n) | (x << (32 - n));
 }
 
-void nqms2b(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
-            unsigned cnt, unsigned pre, uint32_t *o0, uint32_t *o1,
-            nqmrg *g) {
-  nqms2bw m; /* about 15 KB of stack */
-  nqms2bx(h, b0, b1, cnt, pre, o0, o1, &m, g);
-}
-
 void nqms2bx(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
              unsigned cnt, unsigned pre, uint32_t *o0, uint32_t *o1,
              nqms2bw *m, nqmrg *g) {

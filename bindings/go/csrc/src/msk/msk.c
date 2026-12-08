@@ -496,18 +496,13 @@ static void bpub(bsw z, uint32_t v) {
   }
 }
 
-typedef struct {
-  bsw w[16], st[8], t1, t2, u, v, k;
-} b2st;
-
 static uint32_t ror(uint32_t x, unsigned n) {
   return (x >> n) | (x << (32 - n));
 }
 
-void nqms2b(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
-            unsigned cnt, unsigned pre, uint32_t *o0, uint32_t *o1,
-            nqmrg *g) {
-  b2st mm, *m = &mm; /* about 15 KB of stack */
+void nqms2bx(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
+             unsigned cnt, unsigned pre, uint32_t *o0, uint32_t *o1,
+             nqms2bw *m, nqmrg *g) {
   unsigned i, l, b, k;
   memset(m, 0, sizeof *m);
   /* transpose the blocks, share by share */
