@@ -49,7 +49,8 @@ jobs:
           echo "$sdk"; sw_vers; xcrun clang --version
           k=$sdk/System/Library/Frameworks/Kernel.framework/Headers
           ls "$k/IOKit/IOLib.h" "$k/sys/random.h" "$k/mach/kmod.h" \
-             "$sdk/usr/lib/libkmod.a" "$sdk/usr/lib/libcc_kext.a"
+             "$sdk/usr/lib/libkmod.a" \
+             "$(xcrun clang -print-resource-dir)/lib/darwin/libclang_rt.cc_kext.a"
           grep -n 'read_random' "$k/sys/random.h"
           grep -n 'IOMallocZero' "$k/IOKit/IOLib.h"
       - name: build the kext, arm64e and x86_64

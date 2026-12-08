@@ -20,6 +20,7 @@ static int first(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
   uint8_t rho[32], key[32], rhop[64], wb[NQMDK * 192], c0[64];
   uint8_t sig[NQMDSIGMAX];
   nqkctx c;
+  nqmdpl tp; /* nqmdmat's scratch */
   unsigned i, j;
   int32_t lo;
   if (nqmdspl(p, sk, mu, rnd, sig) != NQOK) return 0;
@@ -33,7 +34,7 @@ static int first(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
     nqmdmask(p, y[i].c, rhop, (uint16_t)i);
     nqmdntt(y[i].c);
   }
-  nqmdmat(p, rho, w, y, NULL, NULL);
+  nqmdmat(p, rho, w, y, NULL, NULL, &tp);
   for (i = 0; i < p->k; i++) {
     nqmdred(w[i].c);
     nqmdint(w[i].c);

@@ -32,7 +32,10 @@ KCF = $(NQ) -O2 -mkernel -ffreestanding -nostdinc -mmacosx-version-min=11.0 \
       -isystem $(SDK)/System/Library/Frameworks/Kernel.framework/Headers \
       -isystem $(shell $(KCC) -print-resource-dir)/include \
       -DKERNEL -fstack-protector-strong -Wframe-larger-than=$(FRAME)
-KLF = -nostdlib -Xlinker -kext -lkmod -lcc_kext
+# the compiler runtime for kexts is clang's (libclang_rt.cc_kext.a); the
+# SDK no longer has libcc_kext.a
+KLF = -nostdlib -Xlinker -kext -lkmod \
+      $(shell $(KCC) -print-resource-dir)/lib/darwin/libclang_rt.cc_kext.a
 KA := $(if $(filter arm64,$(shell uname -m)),arm64e,x86_64)
 
 all: $(B)/nqmac.kext

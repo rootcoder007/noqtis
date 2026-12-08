@@ -396,7 +396,7 @@ static void rmkvp(const tg *t, const uint8_t *in) {
 
 /* ML-DSA.KeyGen_internal with rho given and rho', K random: into sk */
 static void mdrho(const nqmdp *p, const uint8_t rho[32], uint8_t *sk) {
-  static nqmdpl s1[NQMDL], s1h[NQMDL], s2[NQMDK], t[NQMDK], t0[NQMDK];
+  static nqmdpl s1[NQMDL], s1h[NQMDL], s2[NQMDK], t[NQMDK], t0[NQMDK], tp;
   uint8_t rp[64], pk[NQMDPKMAX], *q;
   unsigned i, j;
   xrfill(&G, rp, sizeof rp);
@@ -406,7 +406,7 @@ static void mdrho(const nqmdp *p, const uint8_t rho[32], uint8_t *sk) {
     s1h[i] = s1[i];
     nqmdntt(s1h[i].c);
   }
-  nqmdmat(p, rho, t, s1h, NULL, NULL);
+  nqmdmat(p, rho, t, s1h, NULL, NULL, &tp);
   for (i = 0; i < p->k; i++) {
     nqmdred(t[i].c);
     nqmdint(t[i].c);
