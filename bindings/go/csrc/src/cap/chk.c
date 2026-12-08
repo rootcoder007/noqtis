@@ -1306,6 +1306,10 @@ static int kone(nqrep *r, const char *b, size_t n, kst *st) {
   } else if (rc != NQOK) {
     snprintf(why, sizeof why, "the key's own signature");
   }
+  if (rc == NQEMEM) {
+    r->err = rc;
+    goto out;
+  }
   kfp(st->k, st->kn, fp);
   if (rc != NQOK) {
     add(r, "keys", 0, "a statement about key ", fp, ": its signature does "
@@ -1678,15 +1682,19 @@ static int chk1(const char *dir, const nqcopt *o, int depth, nqrep **rep) {
     if (mok && (s.ver == 1 || hok)) {
       rc = nqvrfy(s.alg, key, kn, sb, sn, (const uint8_t *)s.ctx, s.ctxlen,
                   0, s.sig, s.sign);
-      add(r, "signature", rc == NQOK, s.an,
-          s.ver >= 2 ? (rc == NQOK ? " signature over the manifest's head "
-                                     "is valid"
-                                   : " signature over the manifest's head "
-                                     "does not verify")
-                     : (rc == NQOK ? " signature over noqtis.json is valid"
-                                   : " signature over noqtis.json does "
-                                     "not verify"),
-          NULL);
+      if (rc == NQEMEM) {
+        r->err = rc;
+      } else {
+        add(r, "signature", rc == NQOK, s.an,
+            s.ver >= 2 ? (rc == NQOK ? " signature over the manifest's head "
+                                       "is valid"
+                                     : " signature over the manifest's head "
+                                       "does not verify")
+                       : (rc == NQOK ? " signature over noqtis.json is valid"
+                                     : " signature over noqtis.json does "
+                                       "not verify"),
+            NULL);
+      }
     } else if (mok) {
       add(r, "signature", 0, s.an, " signature not checked: no head",
           NULL);
@@ -2310,9 +2318,13 @@ int nqchkp(const char *proof, size_t n, const nqcopt *o, const char *dir,
     }
     rc = nqvrfy(s.alg, key, kn, (const uint8_t *)hb.p, hb.n,
                 (const uint8_t *)s.ctx, s.ctxlen, 0, s.sig, s.sign);
-    add(r, "signature", rc == NQOK, s.an,
-        rc == NQOK ? " signature over the head is valid"
-                   : " signature over the head does not verify", NULL);
+    if (rc == NQEMEM) {
+      r->err = rc;
+    } else {
+      add(r, "signature", rc == NQOK, s.an,
+          rc == NQOK ? " signature over the head is valid"
+                     : " signature over the head does not verify", NULL);
+    }
   }
   {
     int64_t gtv;

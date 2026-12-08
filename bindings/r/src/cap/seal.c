@@ -448,9 +448,9 @@ int nqcsealsg(const char *dir, nqsalg alg, nqcsg sg, void *u, size_t sklen,
   if (rc == NQOK) rc = sg(u, sb, sn, ctx, cl, sig, sz.sig, &siglen);
   /* sk and pk must be one key pair: a seal that cannot verify is never
    * written */
-  if (rc == NQOK &&
-      nqvrfy(alg, pk, pklen, sb, sn, ctx, cl, 0, sig, siglen) != NQOK) {
-    rc = NQEARG;
+  if (rc == NQOK) {
+    rc = nqvrfy(alg, pk, pklen, sb, sn, ctx, cl, 0, sig, siglen);
+    if (rc != NQOK && rc != NQEMEM) rc = NQEARG;
   }
   if (rc == NQOK) rc = sealjson(&s, ver, an, mh, pk, pklen, sig, siglen);
   /* the seal last: a folder holds the new seal only once the new

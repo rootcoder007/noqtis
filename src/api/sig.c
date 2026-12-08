@@ -225,6 +225,8 @@ int nqsxrel(nqsalg alg, const uint8_t *x, size_t xlen, uint8_t *sig,
                  : NQVTB;
   }
   rc = nqrel(sig, n, v, tg, 2);
+  /* a check that ran out of memory is NQEMEM, not a fault */
+  if (rc != NQOK && (rt == NQEMEM || rk == NQEMEM)) rc = NQEMEM;
   nqwipe(t, sizeof t);
   nqwipe(pk, sizeof pk);
   return rc;

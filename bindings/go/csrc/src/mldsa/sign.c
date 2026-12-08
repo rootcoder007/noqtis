@@ -486,7 +486,7 @@ static int sgmu(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
     NQWK(sgws, w);
     uint8_t *pk, *tr;
     uint32_t dt = 1;
-    int rk;
+    int rk, r1 = NQOK, r2 = NQOK;
     if (NQWKNO(w)) {
       rc = NQEMEM;
       goto out;
@@ -500,8 +500,14 @@ static int sgmu(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
     NQMDPUB(mu, 64);
     NQMDPUB(sig, p->sig);
     if (NQFLT(NQFSIG)) sig[p->sig / 2] ^= 1;
-    if (!NQFLT(NQFV1)) v[0] = nqvok(rk | vmu(p, pk, mu, sig), NQVTA);
-    if (!NQFLT(NQFV2)) v[1] = nqvok(rk | vmu2(p, pk, mu, sig), NQVTB);
+    if (!NQFLT(NQFV1)) {
+      r1 = vmu(p, pk, mu, sig);
+      v[0] = nqvok(rk | r1, NQVTA);
+    }
+    if (!NQFLT(NQFV2)) {
+      r2 = vmu2(p, pk, mu, sig);
+      v[1] = nqvok(rk | r2, NQVTB);
+    }
     nqshk(256, pk, p->pk, tr, sizeof w->tr);
     if (!NQFLT(NQFV3)) {
       v[2] = nqvok(rk, nqvif(nqcteq(tr, sk + 64, 64), NQVTC)) &
@@ -514,6 +520,9 @@ static int sgmu(const nqmdp *p, const uint8_t *sk, const uint8_t *mu,
     NQMDPUB(&rk, sizeof rk);
     NQMDPUB(&rc, sizeof rc);
     if (rk != NQOK) rc = rk;
+    /* a check that ran out of memory is NQEMEM, not a fault; sig is
+     * zero either way */
+    else if (r1 == NQEMEM || r2 == NQEMEM) rc = NQEMEM;
     NQWKEND(w);
   }
 out:

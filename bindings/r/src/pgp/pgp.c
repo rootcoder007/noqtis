@@ -634,7 +634,8 @@ static int rawvrfy(int alg, const uint8_t *pub, const uint8_t *dig,
                   3309);
   case AMLDSA87:
     /* both parts must verify */
-    if (nqe4vrfy(pub, dig, dn, NULL, 0, sig) != NQOK) return NQEVRFY;
+    rc = nqe4vrfy(pub, dig, dn, NULL, 0, sig);
+    if (rc != NQOK) return rc == NQEMEM ? NQEMEM : NQEVRFY;
     return nqvrfy(NQMLDSA87, pub + 57, 2592, dig, dn, NULL, 0, 0, sig + 114,
                   4627);
   case ASLH128S:

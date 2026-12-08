@@ -482,7 +482,7 @@ int nqlvwl(const nqlcs *c, const uint8_t *pk, size_t pkn, const char *label,
   rc = scont(&w, label, m, n);
   if (rc == NQOK) rc = nqvrfy(c->salg, pk, pkn, w.p, w.n, NULL, 0, 0, sig, sn);
   nqlwfree(&w);
-  return rc == NQOK ? NQOK : NQEVRFY;
+  return rc == NQOK || rc == NQEMEM ? rc : NQEVRFY;
 }
 
 int nqlskg(const nqlcs *c, uint8_t *pk, uint8_t *sk) {

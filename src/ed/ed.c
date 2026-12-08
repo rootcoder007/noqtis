@@ -638,7 +638,7 @@ int nqedsignz(const uint8_t sk[NQEDSK], const uint8_t *msg, size_t msglen,
         volatile uint32_t v[3] = {0, 0, 0};
         gf *const q2 = w->g[1], *const p2 = w->g[2];
         uint8_t t[32], pk2[32];
-        int ok = 0, rk, rr;
+        int ok = 0, rk, rr, r2 = NQOK;
         NQEDDECL(pk, 32);
         NQEDDECL(out, 64);
         NQEDDECL(k, sizeof w->k);
@@ -659,8 +659,8 @@ int nqedsignz(const uint8_t sk[NQEDSK], const uint8_t *msg, size_t msglen,
          * never leaves this function */
         NQEDDECL(pk2, sizeof pk2);
         if (!NQFLT(NQFV2)) {
-          v[1] = nqvok(rk | edv2(pk2, msg, msglen, ctx, ctxlen, ph, out),
-                       NQVTB);
+          r2 = edv2(pk2, msg, msglen, ctx, ctxlen, ph, out);
+          v[1] = nqvok(rk | r2, NQVTB);
         }
         if (!NQFLT(NQFV3)) {
           v[2] = nqvok(rk, nqvif(nqcteq(pk, pk2, 32), NQVTC));
@@ -672,7 +672,9 @@ int nqedsignz(const uint8_t sk[NQEDSK], const uint8_t *msg, size_t msglen,
         /* the whole signature at the end, released or zero, with no
          * branch on the verdicts: sig may overlap msg */
         memcpy(sig, out, NQEDSIG);
-        rc = rk != NQOK ? rk : rr;
+        /* a check that ran out of memory is NQEMEM, not a fault; the
+         * signature is zero either way */
+        rc = rk != NQOK ? rk : r2 == NQEMEM ? NQEMEM : rr;
       }
     }
     NQWKEND(w);

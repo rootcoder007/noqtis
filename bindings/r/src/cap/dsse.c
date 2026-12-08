@@ -168,10 +168,9 @@ int nqdssevrfy(nqsalg alg, const uint8_t *pk, size_t pklen,
         nqb64du(sv->str, sv->len, sg, sz.sig, &gn) != NQOK) {
       continue;
     }
-    if (nqvrfy(alg, pk, pklen, (const uint8_t *)m.p, m.n, NULL, 0, 0, sg,
-               gn) == NQOK) {
-      rc = NQOK;
-    }
+    rc = nqvrfy(alg, pk, pklen, (const uint8_t *)m.p, m.n, NULL, 0, 0, sg,
+                gn);
+    if (rc != NQOK && rc != NQEMEM) rc = NQEVRFY;
   }
   if (rc != NQOK) goto out;
   if (type != NULL) {

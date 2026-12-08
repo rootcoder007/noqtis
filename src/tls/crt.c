@@ -337,6 +337,7 @@ int nqtlcv(nqtls *t, uint16_t scheme, const uint8_t *th, const uint8_t *sig,
     }
     rc = nqvrfy(a, leaf->key.key.p, leaf->key.key.n, m, mn, NULL, 0, 0, sig,
                 sn);
+    if (rc == NQEMEM) return rc;
     return rc == NQOK ? NQOK
                       : nqtlfail(t, NQEVRFY, 51, "the server's "
                                  "CertificateVerify does not verify");

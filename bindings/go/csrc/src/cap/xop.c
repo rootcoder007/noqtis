@@ -40,10 +40,9 @@ static int compv(const nqxcmp *a, const uint8_t *pk, size_t pkn,
   mp[n++] = 0; /* len(ctx): the empty context */
   if (nqhash(a->ph, msg, mn, mp + n, phn) != NQOK) return NQEVRFY;
   n += phn;
-  if (nqvrfy(a->ml, pk, z.pk, mp, n, (const uint8_t *)a->label, ln, 0, sig,
-             z.sig) != NQOK) {
-    return NQEVRFY;
-  }
+  rc = nqvrfy(a->ml, pk, z.pk, mp, n, (const uint8_t *)a->label, ln, 0, sig,
+              z.sig);
+  if (rc != NQOK) return rc == NQEMEM ? NQEMEM : NQEVRFY;
   tpk = pk + z.pk;
   tpn = pkn - z.pk;
   tsig = sig + z.sig;
@@ -81,7 +80,7 @@ static int compv(const nqxcmp *a, const uint8_t *pk, size_t pkn,
     return NQENOSUP;
   }
   nqwipe(mp, sizeof mp);
-  return rc == NQOK ? NQOK : NQEVRFY;
+  return rc == NQOK || rc == NQEMEM ? rc : NQEVRFY;
 }
 
 static int xvrfy(void *user, const nqxvreq *r) {
@@ -93,7 +92,7 @@ static int xvrfy(void *user, const nqxvreq *r) {
   if (r->alg.kind == NQXPQ) {
     rc = nqvrfy(r->alg.pq, r->key->key.p, r->key->key.n, r->msg.p,
                 r->msg.n, NULL, 0, 0, r->sig.p, r->sig.n);
-    return rc == NQOK ? NQOK : NQEVRFY;
+    return rc == NQOK || rc == NQEMEM ? rc : NQEVRFY;
   }
   if (r->alg.kind == NQXCOMP) {
     const nqxcmp *a = nqxcomp(r->alg.comp);
