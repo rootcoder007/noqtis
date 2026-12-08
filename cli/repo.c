@@ -7,7 +7,8 @@
  * signs packages through rpmsign and a repository's repomd.xml.
  */
 #ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L /* symlink, mkdtemp, setenv */
+#define _POSIX_C_SOURCE 200809L /* symlinkat, mkdtemp, setenv */
+#define _XOPEN_SOURCE 700 /* realpath */
 /* NetBSD hides POSIX 2008 calls (symlink) under that alone */
 #if defined(__NetBSD__)
 #define _NETBSD_SOURCE 1
@@ -23,6 +24,8 @@
 #include <string.h>
 
 #ifndef _WIN32
+#include <fcntl.h>
+#include <limits.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -221,10 +224,99 @@ static int rootonly(const char *path) {
   }
 }
 
+/* the uid taken for root's (0; in a build with test hooks, NQTESTROOT
+ * when set, so tests/cli/hook.sh can be root without being it), and
+ * whether this run is root's */
+static int asroot(uid_t *ru) {
+  *ru = 0;
+#ifdef NQTEST
+  {
+    const char *t = getenv("NQTESTROOT");
+    if (t != NULL && *t != '\0') {
+      *ru = (uid_t)strtoul(t, NULL, 10);
+      return 1;
+    }
+  }
+#endif
+  return geteuid() == 0;
+}
+
+/* The folder of the absolute path, its links resolved (realpath) and
+ * then opened from / one component at a time with O_NOFOLLOW, so what
+ * was looked at is what is held; with mk the last folder is made when it
+ * is missing (0755). With root, / and every folder on the way must be
+ * root's (or ru's) and writable by no group or others, else -1 with
+ * errno EPERM. The descriptor, or -1 (errno); bn gets the last
+ * component (bc bytes of room). */
+static int hookdir(const char *path, int mk, int root, uid_t ru, char *bn,
+                   size_t bc) {
+  char d[4200], r[PATH_MAX + 4200], *s;
+  const char *b = strrchr(path, '/'), *nm = b != NULL ? b + 1 : path;
+  size_t n = b != NULL ? (size_t)(b - path) : 0;
+  int fd;
+  if (*nm == '\0' || strlen(nm) >= bc || n >= sizeof d) {
+    errno = EINVAL;
+    return -1;
+  }
+  strcpy(bn, nm);
+  /* the folder: "." for a name alone, "/" for one in / */
+  memcpy(d, path, n);
+  strcpy(d + n, b == NULL ? "." : n == 0 ? "/" : "");
+  if (realpath(d, r) == NULL) {
+    /* only the last folder may be missing, to be made */
+    char *p = strrchr(d, '/');
+    if (!mk || errno != ENOENT || p == NULL || p[1] == '\0')
+      return -1;
+    *p = '\0';
+    if (realpath(*d != '\0' ? d : "/", r) == NULL)
+      return -1;
+    if (strlen(r) + 2 + strlen(p + 1) >= sizeof r) {
+      errno = ENAMETOOLONG;
+      return -1;
+    }
+    if (strcmp(r, "/") != 0) strcat(r, "/");
+    strcat(r, p + 1);
+  }
+  fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  s = r;
+  for (;;) {
+    struct stat st;
+    char *e;
+    int nfd;
+    if (fd < 0) return -1;
+    if (root && (fstat(fd, &st) != 0 || (st.st_uid != 0 && st.st_uid != ru) ||
+                 (st.st_mode & (S_IWGRP | S_IWOTH)) != 0)) {
+      close(fd);
+      errno = EPERM;
+      return -1;
+    }
+    while (*s == '/') s++;
+    if (*s == '\0') return fd;
+    if ((e = strchr(s, '/')) != NULL) *e = '\0';
+    nfd = openat(fd, s, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (nfd < 0 && errno == ENOENT && mk && e == NULL &&
+        mkdirat(fd, s, 0755) == 0)
+      nfd = openat(fd, s, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    close(fd);
+    fd = nfd;
+    s = e != NULL ? e + 1 : s + strlen(s);
+  }
+}
+
+static int hookno(const char *link, const char *conf) {
+  ncmsg("apt", "the folder of %s or of %s, or a folder above it, is not "
+        "root's alone (owned by another user, or writable by a group or "
+        "others): apt would run as root what another user put there",
+        ncesc(link), ncesc(conf));
+  return NCUSE;
+}
+
 static int hook(int on, const char *link, const char *conf) {
-  char self[4200], line[4400];
+  char self[4200], line[4400], bn[1024], tn[32];
   struct stat st;
   const char *c;
+  uid_t ru;
+  int root = asroot(&ru), d;
   /* the link goes into apt.conf between quotes: an absolute path with
    * nothing that would end or escape them */
   for (c = link; *c != '\0'; c++)
@@ -244,17 +336,26 @@ static int hook(int on, const char *link, const char *conf) {
   }
   if (!on) {
     int rc = NCOK;
-    if (lstat(link, &st) == 0 && !S_ISLNK(st.st_mode)) {
+    if ((d = hookdir(link, 0, root, ru, bn, sizeof bn)) < 0 && errno == EPERM)
+      return hookno(link, conf);
+    if (d >= 0 && fstatat(d, bn, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+        !S_ISLNK(st.st_mode)) {
       ncmsg("apt", "%s is not a link: left alone", ncesc(link));
       rc = NCUSE;
-    } else if (ncrmfile(link) != 0 && errno != ENOENT) {
+    } else if (d >= 0 && unlinkat(d, bn, 0) != 0 && errno != ENOENT) {
       ncmsg("apt", "cannot remove %s: %s", ncesc(link), strerror(errno));
       rc = NCUSE;
     }
-    if (ncrmfile(conf) != 0 && errno != ENOENT) {
+    if (d >= 0)
+      close(d);
+    if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn)) < 0 && errno == EPERM)
+      return hookno(link, conf);
+    if (d >= 0 && unlinkat(d, bn, 0) != 0 && errno != ENOENT) {
       ncmsg("apt", "cannot remove %s: %s", conf, strerror(errno));
       rc = NCUSE;
     }
+    if (d >= 0)
+      close(d);
     if (rc == NCOK) printf("removed %s and %s\n", conf, link);
     return rc;
   }
@@ -277,34 +378,59 @@ static int hook(int on, const char *link, const char *conf) {
           ncesc(self));
     return NCUSE;
   }
-  {
-    char d[4200];
-    size_t l = strlen(link);
-    char *s;
-    if (l >= sizeof d) return NCUSE;
-    memcpy(d, link, l + 1);
-    s = strrchr(d, '/');
-    if (s != NULL && s != d) {
-      *s = '\0';
-      if (mkdir(d, 0755) != 0 && errno != EEXIST) {
-        ncmsg("apt", "cannot make %s: %s", d, strerror(errno));
-        return NCUSE;
-      }
-    }
+  /* the conf's folder root's alone too, looked at before anything is
+   * made */
+  if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn)) < 0) {
+    if (errno == EPERM) return hookno(link, conf);
+    ncwfail("apt", conf, 1);
+    return NCUSE;
   }
-  if (lstat(link, &st) == 0) {
-    if (!S_ISLNK(st.st_mode)) {
-      ncmsg("apt", "%s exists and is not a link: left alone",
-            ncesc(link));
-      return NCUSE;
-    }
-    (void)ncrmfile(link);
-  }
-  if (symlink(self, link) != 0) {
-    ncmsg("apt", "cannot make the link %s: %s", ncesc(link),
+  close(d);
+  /* the link is made beside its name and renamed over it, in its
+   * folder held open: as root that folder and every one above it must
+   * be root's alone, or another user could put another program there,
+   * or a link in place of a folder, for apt to run as root */
+  if ((d = hookdir(link, 1, root, ru, bn, sizeof bn)) < 0) {
+    if (errno == EPERM) return hookno(link, conf);
+    ncmsg("apt", "cannot make the folder of %s: %s", ncesc(link),
           strerror(errno));
     return NCUSE;
   }
+  if (fstatat(d, bn, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+      !S_ISLNK(st.st_mode)) {
+    ncmsg("apt", "%s exists and is not a link: left alone", ncesc(link));
+    close(d);
+    return NCUSE;
+  }
+  {
+    uint8_t rb[8];
+    int k, rc = -1;
+    for (k = 0; k < 4 && rc != 0; k++) {
+      int j;
+      if (nqrand(rb, sizeof rb) != NQOK) break;
+      memcpy(tn, ".noqtis.", 8);
+      for (j = 0; j < 8; j++) {
+        tn[8 + 2 * j] = "0123456789abcdef"[rb[j] >> 4];
+        tn[9 + 2 * j] = "0123456789abcdef"[rb[j] & 15];
+      }
+      memcpy(tn + 24, ".tmp", 5);
+      rc = symlinkat(self, d, tn);
+      if (rc != 0 && errno != EEXIST) break;
+    }
+    if (rc == 0 && renameat(d, tn, d, bn) != 0) {
+      int e = errno;
+      (void)unlinkat(d, tn, 0);
+      errno = e;
+      rc = -1;
+    }
+    if (rc != 0) {
+      ncmsg("apt", "cannot make the link %s: %s", ncesc(link),
+            strerror(errno));
+      close(d);
+      return NCUSE;
+    }
+  }
+  close(d);
   /* apt 2.x hands it to apt-key, which reads it with apt-config; apt
    * 3.x runs it itself, and no longer sqv */
   snprintf(line, sizeof line,

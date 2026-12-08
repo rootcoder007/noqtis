@@ -147,6 +147,14 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 300)
 endif()
+# apt hook install as root refused where another user could write
+# (tests/cli/hook.sh, POSIX sh), through the tool with its test hooks;
+# skipped (exit 77) without /usr/bin/gpgv
+if(NOT WIN32 AND NOT EMSCRIPTEN)
+  add_test(NAME thook COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/hook.sh
+           $<TARGET_FILE:nqclit>)
+  set_tests_properties(thook PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+endif()
 # tbl: interop with rmoriebricklayer, live, both ways (tests/interop/
 # run.sh); skipped (exit 77) without Rscript and the R package
 if(NOT WIN32)
