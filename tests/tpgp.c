@@ -250,6 +250,76 @@ static void trfc(void) {
          NQEARG);
 }
 
+/* the body of the nth packet of type tag in p (new format, as nqpgpgen
+ * writes it) and its length; NULL when there is none */
+static uint8_t *pktat(uint8_t *p, size_t n, int tag, int nth, size_t *bn) {
+  size_t i = 0, h, l;
+  while (i + 2 <= n) {
+    if (p[i + 1] < 192) {
+      h = 2;
+      l = p[i + 1];
+    } else if (p[i + 1] < 224) {
+      h = 3;
+      l = ((size_t)(p[i + 1] - 192) << 8) + p[i + 2] + 192;
+    } else {
+      h = 6;
+      l = ((size_t)p[i + 2] << 24) | ((size_t)p[i + 3] << 16) |
+          ((size_t)p[i + 4] << 8) | p[i + 5];
+    }
+    if ((p[i] & 0x3f) == tag && nth-- == 0) {
+      *bn = l;
+      return p + i + h;
+    }
+    i += h + l;
+  }
+  return NULL;
+}
+
+/* a damaged key is not read: any one self-signature that does not
+ * verify (the user ID's alone once left the key read, without its user
+ * ID), or, in a key not under a passphrase, secret material that is not
+ * its public key's (a version 6 key has no checksum for it) */
+static void tdamage(uint8_t *sec, size_t sn, uint8_t *pub, size_t pn,
+                    int open) {
+  nqpgpk k;
+  uint8_t *b;
+  size_t bn = 0, at[3], j;
+  int i, tag;
+  for (i = 0; (b = pktat(pub, pn, 2, i, &bn)) != NULL; i++) {
+    b[bn - 10] ^= 0x01;
+    NQTEQI(nqpgpinfo(pub, pn, &k), NQEVRFY);
+    b[bn - 10] ^= 0x01;
+  }
+  NQTCHK(i >= 2);
+  NQTEQI(nqpgpinfo(pub, pn, &k), NQOK);
+  if (!open) return;
+  for (tag = 5; tag <= 7; tag += 2) {
+    b = pktat(sec, sn, tag, 0, &bn);
+    if (b == NULL) continue;
+    /* after the public fields and the octet 0 (not under a
+     * passphrase): its first byte, the one after its middle (of
+     * SLH-DSA PK.seed: SK.prf before it cannot be checked), its last
+     * (of ML-KEM-768 the last of d);
+     * bit 4, which X25519 does not clamp away */
+    at[0] = 10 + ((size_t)b[6] << 24 | (size_t)b[7] << 16 |
+                  (size_t)b[8] << 8 | b[9]) + 1;
+    /* of ML-KEM-768 the seed z, which only makes the key it gives
+     * for a ciphertext not its own, cannot be checked either */
+    at[2] = b[5] == NQPGPMLKEM768 ? bn - 33 : bn - 1;
+    at[1] = at[0] + (bn - at[0]) / 2;
+    for (j = 0; j < 3; j++) {
+      size_t n = 0;
+      b[at[j]] ^= 0x10;
+      NQTEQI(nqpgpinfo(sec, sn, &k), NQEVRFY);
+      if (tag == 5)
+        NQTCHK(nqpgpsign(sec, sn, NULL, 0, (const uint8_t *)"a", 1,
+                         NQPGPDETACHED, T0, big, sizeof big, &n) != NQOK);
+      b[at[j]] ^= 0x10;
+    }
+  }
+  NQTEQI(nqpgpinfo(sec, sn, &k), NQOK);
+}
+
 /* a key of the algorithms made here, and everything done with it */
 static void talg(int sa, int ea, const char *pw) {
   static uint8_t sec[1 << 17], pub[1 << 17], sec2[1 << 17], pub2[1 << 17],
@@ -275,6 +345,7 @@ static void talg(int sa, int ea, const char *pw) {
   NQTCHK(strcmp(k.uid, "Ada Example <ada@example.org>") == 0);
   NQTEQI(nqpgpinfo(sec, sn, &k), NQOK);
   NQTCHK(k.secret && k.locked == (pw != NULL));
+  tdamage(sec, sn, pub, pn, pw == NULL);
   /* the secret part alone, and back: the same key, byte for byte */
   {
     static uint8_t so[1 << 16], jo[1 << 17];

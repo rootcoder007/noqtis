@@ -198,6 +198,28 @@ static int pgpexport(const char *path, const char *out, int force) {
   return ret;
 }
 
+/* whether the packets at p (new format, as noqtis writes them) hold a
+ * signature: a secret part alone holds none */
+static int hassig(const uint8_t *p, size_t n) {
+  size_t i = 0, l;
+  while (i + 2 <= n && (p[i] & 0xc0) == 0xc0) {
+    if ((p[i] & 0x3f) == 2) return 1;
+    if (p[i + 1] < 192) {
+      l = 2 + (size_t)p[i + 1];
+    } else if (p[i + 1] < 224 && i + 3 <= n) {
+      l = 3 + ((size_t)(p[i + 1] - 192) << 8) + p[i + 2] + 192;
+    } else if (p[i + 1] == 255 && i + 6 <= n) {
+      l = 6 + ((size_t)p[i + 2] << 24 | (size_t)p[i + 3] << 16 |
+               (size_t)p[i + 4] << 8 | p[i + 5]);
+    } else {
+      return 0;
+    }
+    if (l > n - i) return 0;
+    i += l;
+  }
+  return 0;
+}
+
 static int pgpshow(const char *path) {
   uint8_t *k = NULL;
   size_t kn = 0;
@@ -208,7 +230,7 @@ static int pgpshow(const char *path) {
   rc = nqpgpinfo(k, kn, &f);
   /* a Secret Key packet (new format, type 5) that reads as no whole key:
    * the secret part alone, from pgp export --secret-only */
-  if (rc == NQEVRFY && kn > 0 && k[0] == 0xC5) {
+  if (rc == NQEVRFY && kn > 0 && k[0] == 0xC5 && !hassig(k, kn)) {
     ncfree(k, KEYMAX, 1);
     printf("kind         secret part alone (pgp export --secret-only); "
            "noqtis gpg signs with it when its certificate is beside it\n");

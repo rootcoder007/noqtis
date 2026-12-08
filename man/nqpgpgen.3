@@ -101,6 +101,17 @@ typedef struct {
 .Ed
 .Pp
 Only what a self-signature of the primary key binds is taken.
+A key with a self-signature that does not verify (the direct-key
+signature, a user ID binding or a subkey binding) is not read at all,
+nor is a revoked one.
+A secret key not under a passphrase is not read when its secret
+material is not that of its public key: version 6 keeps no checksum of
+it, so the public key is made again from it and compared (SK.prf of an
+SLH-DSA key, which only randomizes its signatures, and the seed z of an
+ML-KEM-768 key, which only gives the key for a ciphertext not its own,
+cannot be checked so).
+Every function here that reads a key reads it the same way, and checks
+the secret material of a key under a passphrase once it is opened.
 .Pp
 .Fn nqpgpsign
 signs

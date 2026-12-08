@@ -1350,7 +1350,14 @@ NQAPI int nqsmdec(nqkalg alg, const uint8_t *sk, size_t sklen,
  * nqpgpinfo reads a certificate or a secret key: its algorithms,
  * fingerprints (SHA-256 of the key packet), user ID and times. Only
  * what a self-signature of the primary key binds is taken; NQEVRFY for
- * a key with no such signature or a revoked one.
+ * a key with no such signature, a revoked one, one with any
+ * self-signature (direct-key, user ID or subkey binding) that does not
+ * verify, and a secret key not under a passphrase whose secret
+ * material is not that of its public key (version 6 keeps no checksum
+ * of it; SLH-DSA's SK.prf and ML-KEM's seed z alone cannot be checked
+ * so). Every function
+ * that reads a key reads it so, and checks a key under a passphrase
+ * the same way once it is opened.
  *
  * nqpgpsign signs msg with the secret key (pw its passphrase, or
  * NULL): mode NQPGPINLINE a signed message that carries the data,

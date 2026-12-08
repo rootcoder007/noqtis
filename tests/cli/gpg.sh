@@ -194,6 +194,27 @@ ok 2 "a damaged key in the keyring" "$nq" gpgv --status-fd 1 \
 has out "ERROR noqtis-gpg-keyring 1" "the keyring error line"
 ok 0 "a damaged key, --signatures 1" "$nq" gpgv --signatures 1 \
   --keyring ./home/a.pub --keyring "$v/dmg.pgp" one.asc Release
+# its user ID's self-signature alone broken: not read either (it was,
+# with no user ID, and counted among the keys)
+ok 2 "a key with its user ID signature damaged" "$nq" gpgv --status-fd 1 \
+  --keyring ./home/a.pub --keyring "$v/uid.pgp" one.asc Release
+has out "ERROR noqtis-gpg-keyring 1" "the keyring error line, user ID"
+ok 1 "pgp show, a key with its user ID signature damaged" "$nq" pgp show \
+  "$v/uid.pgp"
+# a secret key not under a passphrase with a byte of its secret
+# material changed (version 6 has no checksum there): not read, so not
+# used to sign (it was, and pgp show showed it)
+"$nq" pgp keygen -a ed25519 --sign-only -n "Changed <x@example.org>" \
+  -o x >/dev/null || exit 2
+mkdir -p xh
+chmod 700 xh
+awk 'NR == 4 { c = substr($0, 7, 1); $0 = substr($0, 1, 6) \
+  (c == "A" ? "B" : "A") substr($0, 8) } { print }' x > xh/x
+chmod 600 xh/x
+ok 1 "pgp show, a secret key changed" "$nq" pgp show xh/x
+ok 2 "gpg signs with a secret key changed" "$nq" gpg --homedir "$w/xh" \
+  -u Changed -ab -o x.asc Release
+has err "no secret key \"Changed\"" "the changed key not read"
 
 # signed by keys not in the keyring
 ok 0 "other key signs" "$nq" gpg --homedir other -u Other -ab -o wrong.asc \

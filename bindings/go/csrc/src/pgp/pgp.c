@@ -502,9 +502,10 @@ static int keyread(const ppkt *k, pkey *o) {
 }
 
 /* the secret key material of a secret packet into out (secsz bytes):
- * as it is, or opened with the passphrase (section 5.5.3) */
-static int keysec(const pkey *k, const uint8_t *pw, size_t pwn,
-                  uint8_t *out) {
+ * as it is, or opened with the passphrase (section 5.5.3); keysec
+ * checks it against the public key as well */
+static int keyopen(const pkey *k, const uint8_t *pw, size_t pwn,
+                   uint8_t *out) {
   const uint8_t *r = k->rest, *sp, *iv, *ct;
   size_t n = k->restlen, want = secsz(k->alg), kl, nl, sl, cn;
   uint8_t key[32], kek[32], info[4], *ad;
@@ -928,8 +929,10 @@ static int selfsig(const uint8_t *p, const psig *s, const pkey *k,
 
 /* reads the first certificate (or secret key) at p: the primary key,
  * its user ID, its encryption subkey, each taken only with a
- * self-signature that verifies; NQEVRFY for a key with none, a revoked
- * one, or one expired at the time at (0: not asked) */
+ * self-signature that verifies; NQEVRFY for a key with none, with a
+ * self-signature that does not verify (direct-key, user ID or subkey
+ * binding: a damaged key is not read in part), a revoked one, or one
+ * expired at the time at (0: not asked) */
 static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
   ppkt k;
   pkey sub;
@@ -938,7 +941,8 @@ static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
   parts x;
   const uint8_t *uid = NULL;
   size_t i = 0, uidn = 0;
-  int rc, self = 0, revoked = 0, havesub = 0, first = 1, good;
+  int rc, self = 0, revoked = 0, havesub = 0, first = 1, good, mine,
+      broken = 0;
   memset(c, 0, sizeof *c);
   memset(&sub, 0, sizeof sub);
   nqdwini(&kp);
@@ -976,6 +980,7 @@ static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
     case TUID:
       /* a user ID in the caller's bytes; one that came in parts (never
        * written so) is passed over */
+      uid = NULL;
       if (k.own == NULL) {
         uid = k.b;
         uidn = k.n;
@@ -1007,9 +1012,14 @@ static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
       memset(&x, 0, sizeof x);
       addpart(&x, kp.p, kp.n);
       good = 0;
+      /* a signature this key made (by its issuer, or naming none), and
+       * not voided by a critical subpacket: it must verify */
+      mine = !s.crit && (!s.hasissuer ||
+                         memcmp(s.issuer, c->prim.fp, FP) == 0);
       if (s.type == 0x1f || s.type == 0x20) {
         good = selfsig(p, &s, &c->prim, &x);
         if (good && s.type == 0x20) revoked = 1;
+        if (!good && mine) broken = 1;
       } else if (s.type >= 0x10 && s.type <= 0x13 && uid != NULL) {
         addpart(&x, up.p, up.n);
         good = selfsig(p, &s, &c->prim, &x);
@@ -1017,6 +1027,7 @@ static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
           c->uid = uid;
           c->uidlen = uidn;
         }
+        if (!good && mine) broken = 1;
       } else if ((s.type == 0x18 || s.type == 0x28) && havesub) {
         addpart(&x, sp.p, sp.n);
         if (selfsig(p, &s, &c->prim, &x)) {
@@ -1026,6 +1037,8 @@ static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
             c->enc = sub;
             c->hasenc = 1;
           }
+        } else if (mine) {
+          broken = 1;
         }
       }
       /* what a self-signature of the primary key says about it */
@@ -1036,6 +1049,12 @@ static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
       }
       pktfree(&k);
       break;
+    case TUATTR:
+      /* what is signed after it is the attribute, not the user ID */
+      uid = NULL;
+      havesub = 0;
+      pktfree(&k);
+      break;
     default:
       pktfree(&k);
       break;
@@ -1043,7 +1062,7 @@ static int certread(const uint8_t *p, size_t n, int64_t at, pcert *c) {
   }
   rc = NQOK;
   if (first) rc = NQEDEC;
-  else if (!self || revoked) rc = NQEVRFY;
+  else if (!self || revoked || broken) rc = NQEVRFY;
   else if (at > 0 && c->expires != 0 &&
            at > (int64_t)c->prim.created + (int64_t)c->expires)
     rc = NQEVRFY;
@@ -1068,22 +1087,18 @@ static void keybody(nqdw *w, int alg, int64_t at, const uint8_t *pub) {
   nqdwraw(w, pub, pubsz(alg));
 }
 
-/* new key material for alg: the secret part (secsz) and the public
- * part (pubsz) */
-static int newkey(int alg, uint8_t *sec, uint8_t *pub) {
+/* the public part of alg (pubsz) of its secret part (secsz); of an
+ * SLH-DSA key, of the three seeds that begin it */
+static int pubof(int alg, const uint8_t *sec, uint8_t *pub) {
   nqssz z;
   nqksz kz;
-  uint8_t seed[192], *sk = NULL;
+  uint8_t t[128], *sk = NULL;
   int rc;
   switch (alg) {
   case AX25519:
-    rc = nqrand(sec, 32);
-    if (rc == NQOK) rc = nqx25519b(pub, sec);
-    return rc;
+    return nqx25519b(pub, sec);
   case AED25519:
   case AMLDSA65:
-    rc = nqrand(sec, alg == AED25519 ? 32 : 64);
-    if (rc != NQOK) return rc;
     rc = nqssize(NQED25519, &z);
     if (rc != NQOK) return rc;
     sk = (uint8_t *)nqmal(z.sk);
@@ -1100,8 +1115,7 @@ static int newkey(int alg, uint8_t *sec, uint8_t *pub) {
     return rc;
   case AMLDSA87:
     /* the Ed448 secret key, then the ML-DSA-87 seed */
-    rc = nqrand(sec, 57 + 32);
-    if (rc == NQOK) rc = nqe4kg(sec, pub);
+    rc = nqe4kg(sec, pub);
     if (rc != NQOK) return rc;
     rc = nqssize(NQMLDSA87, &z);
     if (rc != NQOK) return rc;
@@ -1114,15 +1128,12 @@ static int newkey(int alg, uint8_t *sec, uint8_t *pub) {
   case ASLH128F:
   case ASLH256S:
     /* SK.seed, SK.prf, PK.seed; the secret key is all four values */
-    rc = nqrand(seed, 3 * pubsz(alg) / 2);
-    if (rc == NQOK)
-      rc = nqskgd(slhalg(alg), seed, 3 * pubsz(alg) / 2, pub, pubsz(alg),
-                  sec, secsz(alg));
-    nqwipe(seed, sizeof seed);
+    rc = nqskgd(slhalg(alg), sec, 3 * pubsz(alg) / 2, pub, pubsz(alg), t,
+                secsz(alg));
+    nqwipe(t, sizeof t);
     return rc;
   case AMLKEM768:
-    rc = nqrand(sec, 96);
-    if (rc == NQOK) rc = nqx25519b(pub, sec);
+    rc = nqx25519b(pub, sec);
     if (rc != NQOK) return rc;
     rc = nqksize(NQMLKEM768, &kz);
     if (rc != NQOK) return rc;
@@ -1134,6 +1145,52 @@ static int newkey(int alg, uint8_t *sec, uint8_t *pub) {
   default:
     return NQENOSUP;
   }
+}
+
+/* new key material for alg: the secret part (secsz) and the public
+ * part (pubsz) */
+static int newkey(int alg, uint8_t *sec, uint8_t *pub) {
+  uint8_t seed[96];
+  int rc;
+  if (secsz(alg) == 0) return NQENOSUP;
+  if (alg == ASLH128S || alg == ASLH128F || alg == ASLH256S) {
+    /* SK.seed, SK.prf, PK.seed, then PK.root of them */
+    rc = nqrand(seed, 3 * pubsz(alg) / 2);
+    if (rc == NQOK)
+      rc = nqskgd(slhalg(alg), seed, 3 * pubsz(alg) / 2, pub, pubsz(alg),
+                  sec, secsz(alg));
+    nqwipe(seed, sizeof seed);
+    return rc;
+  }
+  rc = nqrand(sec, secsz(alg));
+  return rc == NQOK ? pubof(alg, sec, pub) : rc;
+}
+
+/* keyopen, and the secret key material then checked against the public
+ * key: a version 6 key that is not under a passphrase has no checksum,
+ * so a changed byte would otherwise go unseen (NQEVRFY). SLH-DSA's
+ * SK.prf, which only randomizes the signatures, and ML-KEM's seed z,
+ * which only gives the key for a ciphertext not its own, cannot be
+ * checked so. */
+static int keysec(const pkey *k, const uint8_t *pw, size_t pwn,
+                  uint8_t *out) {
+  uint8_t *p;
+  size_t pn = pubsz(k->alg), sn = secsz(k->alg);
+  int rc = keyopen(k, pw, pwn, out);
+  p = rc == NQOK ? (uint8_t *)nqmal(pn) : NULL;
+  if (p == NULL) {
+    if (rc == NQOK) rc = NQEMEM;
+  } else {
+    rc = pubof(k->alg, out, p);
+    if (rc == NQOK && memcmp(p, k->pub, pn) != 0) rc = NQEVRFY;
+    /* an SLH-DSA secret key ends in its public key */
+    if (rc == NQOK && k->alg >= ASLH128S && k->alg <= ASLH256S &&
+        memcmp(out + sn - pn, k->pub, pn) != 0)
+      rc = NQEVRFY;
+    nqfree(p, pn);
+  }
+  if (rc != NQOK) nqwipe(out, sn);
+  return rc;
 }
 
 /* a Secret Key or Secret Subkey packet: the public fields, then the
@@ -1352,6 +1409,20 @@ int nqpgpinfo(const uint8_t *key, size_t n, nqpgpk *o) {
   if (n > PGPMAX) return NQELIM;
   rc = certread(key, n, 0, &c);
   if (rc != NQOK) return rc;
+  /* the secret material of a key not under a passphrase is checked
+   * now, as there is no passphrase to wait for */
+  {
+    uint8_t sec[128];
+    if (c.prim.sec && c.prim.rest[0] == 0)
+      rc = keysec(&c.prim, NULL, 0, sec);
+    if (rc == NQOK && c.hasenc && c.enc.sec && c.enc.rest[0] == 0)
+      rc = keysec(&c.enc, NULL, 0, sec);
+    nqwipe(sec, sizeof sec);
+    if (rc != NQOK) {
+      certfree(&c);
+      return rc;
+    }
+  }
   o->alg = c.prim.alg;
   o->secret = c.prim.sec;
   /* a secret key under a passphrase says so in its first octet */
