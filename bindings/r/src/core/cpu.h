@@ -41,6 +41,20 @@
 #define NQA64 1
 #endif
 
+/* The vector forms of the ML-KEM and ML-DSA transforms and of the four
+ * SHAKE sponges (NQVX): AVX2 on x86-64 (mlkem/avx.c, mldsa/avx.c), NEON
+ * on AArch64 with GCC or clang (mlkem/neon.c, mldsa/neon.c); NQCVX is the
+ * feature bit that lets them run. MSVC on arm64 keeps the portable C:
+ * its NEON types are not the ones the code is written for. */
+#if defined(NQX64)
+#define NQVX 1
+#define NQCVX NQCAVX2
+#elif defined(NQA64) && (defined(__GNUC__) || defined(__clang__))
+#define NQVX 1
+#define NQNEON 1
+#define NQCVX NQCNEON
+#endif
+
 #define NQCAVX2 1u  /* AVX2 usable */
 #define NQCNEON 2u  /* NEON (always, on AArch64) */
 #define NQCSHA 4u   /* x86-64: the SHA extensions, with SSSE3 and SSE4.1 */

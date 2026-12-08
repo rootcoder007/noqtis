@@ -73,11 +73,13 @@ OBJECTS = \
   hqc/mul.o \
   mldsa/avx.o \
   mldsa/msk.o \
+  mldsa/neon.o \
   mldsa/poly.o \
   mldsa/sign.o \
   mlkem/avx.o \
   mlkem/kem.o \
   mlkem/mdec.o \
+  mlkem/neon.o \
   mls/cod.o \
   mls/cs.o \
   mls/grp.o \

@@ -56,8 +56,8 @@ static const int16_t zetas[128] = {
 void nqmkntt(nqmkpoly *a) {
   int16_t *r = a->c;
   unsigned k = 1, len, st, j;
-#ifdef NQX64
-  if (nqcpu() & NQCAVX2) {
+#ifdef NQVX
+  if (nqcpu() & NQCVX) {
     nqmknttx(r, zetas);
     return;
   }
@@ -81,8 +81,8 @@ void nqmkint(nqmkpoly *a) {
   /* 2^-7 * 2^32 mod q: the 1/128 of the inverse, and the Montgomery
    * factor of the products before it */
   const int16_t f = 1441;
-#ifdef NQX64
-  if (nqcpu() & NQCAVX2) {
+#ifdef NQVX
+  if (nqcpu() & NQCVX) {
     nqmkintx(r, zetas);
     return;
   }
@@ -157,8 +157,8 @@ void nqmkcan(nqmkpoly *a) {
 
 void nqmkdot(nqmkpoly *r, const nqmkpoly *a, const nqmkpoly *b, int k) {
   int i;
-#ifdef NQX64
-  if (nqcpu() & NQCAVX2) {
+#ifdef NQVX
+  if (nqcpu() & NQCVX) {
     nqmkdotx(r->c, a->c, b->c, k);
     return;
   }

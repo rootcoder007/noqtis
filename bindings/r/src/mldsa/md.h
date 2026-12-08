@@ -83,8 +83,8 @@ void nqmdpw(int32_t c[NQMDN], const int32_t a[NQMDN],
 void nqmdpwa(int32_t c[NQMDN], const int32_t a[NQMDN],
              const int32_t b[NQMDN]);
 
-#ifdef NQX64
-/* the AVX2 forms of the three above (avx.c): the same results bit for
+#ifdef NQVX
+/* the vector forms of the three above (avx.c, neon.c): the same results bit for
  * bit; nqmdpwx adds to c when acc is 1 */
 void nqmdnttx(int32_t a[NQMDN]);
 void nqmdintx(int32_t a[NQMDN]);
