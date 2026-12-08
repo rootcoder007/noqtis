@@ -74,6 +74,58 @@ function Install-Noqtis {
     if ($b -ge 1KB) { return ('{0:N1} KiB' -f ($b / 1KB)) }
     return "$b B"
   }
+  # The logo's motif, the name and the tagline after the file table,
+  # then the first commands: 24-bit colour in Windows Terminal or where
+  # COLORTERM says so, the same characters uncoloured otherwise. Rows are
+  # tokens (cRRGGBB a colour, else a hex code point), from dev/banner.py.
+  function Write-Row([string]$row, [string]$tail = '') {
+    $e = [char]27
+    $c = $env:WT_SESSION -or ($env:COLORTERM -in 'truecolor', '24bit')
+    $s = ''
+    foreach ($t in ($row -split ' ')) {
+      if ($t -eq '') { continue }
+      if ($t[0] -eq 'c' -and $t.Length -eq 7) {
+        if ($c) {
+          $v = [Convert]::ToInt32($t.Substring(1), 16)
+          $s += "${e}[38;2;$(($v -shr 16) -band 255);$(($v -shr 8) -band 255);$($v -band 255)m"
+        }
+      } else { $s += [string][char][Convert]::ToInt32($t, 16) }
+    }
+    if ($c) { $s += "${e}[0m" }
+    [Console]::Error.WriteLine("  $s$tail")
+  }
+  function Write-NqBanner([string]$ver) {
+    $enc = [Console]::OutputEncoding
+    try {
+      [Console]::OutputEncoding = [Text.Encoding]::UTF8
+      [Console]::Error.WriteLine('')
+      foreach ($r in @(
+    '20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 c6c90ef 2880 c708cef 28c0 c7488ef 2840',
+    '20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 c6498ee 28e0 c6894ee 281e c6c90ef 28c9 c708cef 28c0 c7488ef 28c8 c7884f0 28f3 c7c80f0 28c4 20 c8577f1 2880 c8973f1 2874 c8d6ff2 281a c916cf1 2809 c9469f0 2809 c9866ee 2819 c9b63ed 2832 c9e60eb 28c4 20 20 20 20 20 20 cb64be1 2880 cba48e0 28c0 cbd45de 28e4 cc042dd 2824 cc43fdb 2824 cc73cda 28c0',
+    '20 20 20 20 20 20 20 c36c6ea 2880 c3ac2ea 28e0 c3ebeea 2834 c42baeb 2812 c47b5eb 2812 c4bb1ec 2812 c4fadec 2812 c53a9ec 2822 c57a5ed 2884 c5ba1ed 28e4 c5f9dee 2876 c6498ee 280b c6894ee 2809 20 20 20 20 c7c80f0 2808 c817bf1 28ff cffffff 289b 28e4 2836 2836 28a6 28c4 c9b63ed 2824 c9e60eb 282c ca25dea 2833 ca55ae8 2852 ca957e7 2812 cac54e5 28f2 caf51e4 2816 cb34ee3 289b cb64be1 287f cba48e0 282b cbd45de 2824 cc042dd 288d cc43fdb 28d1 cc73cda 287a ccb39d8 2895 cce36d7 28c4',
+    'c19e3e7 28c0 c1ddfe7 2864 c21dbe8 28b6 c25d7e8 28cb c2ad2e9 286d c2ecee9 281d c32cae9 280b c36c6ea 2809 c3ac2ea 2832 c3ebeea 28a4 c42baeb 2840 c47b5eb 2880 c4bb1ec 28e0 c4fadec 2834 c53a9ec 280a c57a5ed 28a1 c5ba1ed 280f c5f9dee 2832 c6498ee 28c4 20 20 20 20 c7884f0 2880 c7c80f0 281e c817bf1 2801 cffffff 287f 2801 20 20 20 2839 2847 20 ca25dea 2880 ca55ae8 287c ca957e7 28af 20 caf51e4 28a0 cb34ee3 280e 20 20 20 20 20 cc73cda 2809 ccb39d8 2819 cce36d7 281b cd134d5 2837 cd531d4 28a4 cd82ed2 28c0 cdc2bd1 28e4 cdf28cf 28d6 ce225ce 28d2 ce622cc 2836 ce91fcb 28e6 ced1cc9 28e4 cf019c8 28c0',
+    'c19e3e7 2809 c1ddfe7 281b c21dbe8 283b c25d7e8 282d c2ad2e9 283f c2ecee9 2836 c32cae9 28e4 c36c6ea 28a4 c3ac2ea 28e4 c3ebeea 28d6 c42baeb 281b c47b5eb 28af c4bb1ec 2840 20 c53a9ec 2870 c57a5ed 2803 20 20 c6498ee 2808 c6894ee 2833 c6c90ef 2884 c708cef 28c0 c7488ef 28f0 c7884f0 282f c7c80f0 2812 c817bf1 2803 cffffff 28f7 2840 20 20 20 28f0 2847 c9e60eb 28f4 ca25dea 284b 20 20 cac54e5 28f3 caf51e4 28c7 20 20 20 20 20 20 20 ccb39d8 2880 cce36d7 28e0 cd134d5 2874 cd531d4 281a cd82ed2 2819 cdc2bd1 282f cdf28cf 28bf ce225ce 28db ce622cc 287b ce91fcb 283f ced1cc9 281b cf019c8 2809',
+    '20 20 20 20 20 20 c32cae9 2808 c36c6ea 2811 c3ac2ea 2826 c3ebeea 28c8 c42baeb 28c9 c47b5eb 28d9 c4bb1ec 287f c4fadec 283a c53a9ec 28d6 c57a5ed 2812 c5ba1ed 2812 c5f9dee 2812 c6498ee 2812 c6894ee 280a c6c90ef 28e9 c708cef 281f c7488ef 28a6 c7884f0 2840 20 20 cffffff 2808 281b 2836 2836 289e 282b c9b63ed 280a 20 ca25dea 2808 ca55ae8 2811 ca957e7 2876 cac54e5 2825 caf51e4 28c8 cb34ee3 28f3 cb64be1 28c4 cba48e0 28c0 cbd45de 2860 cc042dd 2824 cc43fdb 2896 cc73cda 28eb ccb39d8 2815 cce36d7 280b',
+    '20 20 20 20 20 20 20 20 20 20 20 20 20 20 c53a9ec 2808 c57a5ed 2819 c5ba1ed 2812 c5f9dee 2816 c6498ee 2812 c6894ee 280b 20 20 20 c7884f0 2808 c7c80f0 2813 c817bf1 2822 c8577f1 2824 c8973f1 2824 c8d6ff2 2816 c916cf1 281b c9469f0 28a7 c9866ee 2840 20 20 ca25dea 28e0 ca55ae8 281e 20 20 20 20 20 cba48e0 2809 cbd45de 2809 cc042dd 2809 cc43fdb 2809',
+    '20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 c9866ee 2809 c9b63ed 2813 c9e60eb 2809 ca25dea 2801')) {
+        Write-Row $r
+        Start-Sleep -Milliseconds 40
+      }
+      [Console]::Error.WriteLine('')
+      Write-Row ('c19e3e7 4e c48b4eb 4f c7785f0 51 ca25cea 54 cc93bd9 49 cf019c8 53' -replace ' (c[0-9a-f]{6})', ' 20 $1') "  $ver"
+      [Console]::Error.WriteLine("  post-quantum seals for the files your results came from")
+    } finally { [Console]::OutputEncoding = $enc }
+  }
+  function Write-NqNext {
+    [Console]::Error.WriteLine('')
+    foreach ($n in @(
+    @('make a key:', 'noqtis keygen -a ML-DSA-65 -o me'),
+    @('seal a folder:', 'noqtis seal -k me results/'),
+    @('check it:', 'noqtis check -p me.pub results/'),
+    @('every command:', 'noqtis help'))) {
+      [Console]::Error.WriteLine(('  {0,-16}{1}' -f $n[0], $n[1]))
+    }
+  }
   function Fail([string]$m) {
     if ($script:nqCopied) { $tail = 'the install into the prefix may be incomplete' }
     else { $tail = 'nothing was installed' }
@@ -1830,11 +1882,13 @@ PRsbz50=
     }
     if ($script:nqTty) {
       [Console]::Error.WriteLine('')
-      [Console]::Error.WriteLine((' {0,-40} {1,-10} {2}' -f 'File', 'Size', 'Check'))
-      [Console]::Error.WriteLine((' {0,-40} {1,-10} {2}' -f 'SHA256SUMS',
+      # the first column as wide as the longest file name, so the columns hold
+      $fmt = ' {0,-' + [Math]::Max(10, $name.Length) + '}  {1,-10} {2}'
+      [Console]::Error.WriteLine(($fmt -f 'File', 'Size', 'Check'))
+      [Console]::Error.WriteLine(($fmt -f 'SHA256SUMS',
           (Get-Size (Join-Path $tmp 'SHA256SUMS')), 'signature: see step 2'))
-      [Console]::Error.WriteLine((' {0,-40} {1,-10} {2}' -f $name, (Get-Size $zip),
-          'SHA-256 matches'))
+      [Console]::Error.WriteLine(($fmt -f $name, (Get-Size $zip), 'SHA-256 matches'))
+      Write-NqBanner $ver
       [Console]::Error.WriteLine('')
       Mark " noqtis $ver" 'Green' "($target) installed into $prefix"
     } else {
@@ -1853,6 +1907,7 @@ PRsbz50=
       Say "add $bin to PATH, for example (for your user, new windows):"
       Say "  [Environment]::SetEnvironmentVariable('PATH', `"$bin;`" + [Environment]::GetEnvironmentVariable('PATH', 'User'), 'User')"
     }
+    if ($script:nqTty) { Write-NqNext }
   } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
