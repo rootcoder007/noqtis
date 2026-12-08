@@ -6,8 +6,8 @@
  *
  * NQSIMDWANT=avx2 fails the test unless the AVX2 paths are the ones the
  * library chose (with sha: the SHA extensions too; a64s2: the ARMv8
- * SHA-256 instructions), and NQSIMDWANT=none unless it chose the
- * portable C:
+ * SHA-256 instructions; neon: the NEON transforms and sponges), and
+ * NQSIMDWANT=none unless it chose the portable C:
  * CI's canary that a vector leg really ran the vector code, and that a
  * CPU without AVX2 (an emulator's) gets the fallback. */
 #include "../fuzz/fsimd.c"
@@ -33,6 +33,17 @@ int main(void) {
       (nqcpu() & NQCA64S2) == 0) {
     puts("tsimd: the ARMv8 SHA-256 instructions wanted, not chosen");
     return 1;
+  }
+  if (want != NULL && strstr(want, "neon") != NULL) {
+#ifdef NQNEON
+    if ((nqcpu() & NQCNEON) == 0) {
+      puts("tsimd: NEON wanted, the portable C chosen");
+      return 1;
+    }
+#else
+    puts("tsimd: NEON wanted, not compiled in");
+    return 1;
+#endif
   }
   if (want != NULL && strcmp(want, "none") == 0 && nqcpu() != 0) {
     puts("tsimd: the portable C wanted, a vector path chosen");

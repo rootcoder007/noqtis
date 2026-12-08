@@ -6,8 +6,9 @@
  * output or return code aborts. The first byte picks the operation and
  * the parameter set; the rest is the seed, message, ciphertext or
  * signature: ML-KEM, FrodoKEM, ML-DSA, the transforms, SHAKE and the
- * bitslicing of the masked code. On a machine without a vector unit
- * both runs are the portable C and the target checks only itself. */
+ * bitslicing of the masked code: AVX2 on x86-64, NEON on AArch64. On
+ * a machine without a vector unit both runs are the portable C and the
+ * target checks only itself. */
 #include "fz.h"
 
 #include "core/cpu.h"
@@ -107,17 +108,25 @@ static void dsa(int k, const uint8_t *d, size_t len) {
 }
 
 /* the transforms, the NTT-domain products and the reductions after
- * them, on coefficients of any size the callers can pass */
+ * them, on coefficients of any size the callers can pass; and the
+ * products alone on any 16- and 32-bit words, the most negative ones
+ * among them (where a doubling multiply-high would saturate) */
 static void ntt(const uint8_t *d, size_t len) {
-  static nqmkpoly a[3], f[2][3];
-  static nqmdpl b[3], g[2][3];
+  static nqmkpoly a[3], f[2][3], h[2];
+  static nqmdpl b[3], g[2][3], e[2];
   int v, i;
   uint8_t raw[1024];
   take(raw, sizeof raw, d, len);
   for (i = 0; i < 256; i++) {
     a[2].c[i] = (int16_t)nqmkbr((int16_t)(raw[2 * i] | raw[2 * i + 1] << 8));
     b[2].c[i] = nqmdrd((int32_t)(nqld32l(raw + 4 * i) & 0x7fffffffu) >> 8);
+    a[0].c[i] = (int16_t)(raw[2 * i] | raw[2 * i + 1] << 8);
+    a[1].c[i] = (int16_t)(raw[512 + 2 * i] | raw[513 + 2 * i] << 8);
+    b[0].c[i] = (int32_t)nqld32l(raw + 4 * i);
+    b[1].c[i] = (int32_t)nqld32l(raw + 4 * ((i + 7) % 256));
   }
+  a[0].c[0] = a[1].c[0] = INT16_MIN;
+  b[0].c[0] = b[1].c[0] = INT32_MIN;
   for (v = 0; v < 2; v++) {
     nqcpuoff(v);
     f[v][0] = a[2];
@@ -133,10 +142,14 @@ static void ntt(const uint8_t *d, size_t len) {
     nqmdred(g[v][1].c);
     g[v][2] = g[v][1];
     nqmdint(g[v][2].c);
+    nqmkdot(&h[v], &a[0], &a[1], 1);
+    nqmdpw(e[v].c, b[0].c, b[1].c);
   }
   nqcpuoff(0);
   same(f[0], f[1], sizeof f[0], 0, 0);
   same(g[0], g[1], sizeof g[0], 0, 0);
+  same(&h[0], &h[1], sizeof h[0], 0, 0);
+  same(&e[0], &e[1], sizeof e[0], 0, 0);
 }
 
 /* Keccak: SHAKE128 and SHAKE256 absorbed and squeezed a byte at a time
