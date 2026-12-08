@@ -37,6 +37,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h> /* close, read: WASI too */
 #if defined(__linux__)
 #include <sys/syscall.h>
 #include <unistd.h>

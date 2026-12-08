@@ -1037,7 +1037,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     }
     at += hl + bl;
   }
-  if (ng == 0) {
+  if (ng <= 0) {
     ncmsg(gme, "no signature found");
     st("NODATA 1");
     return NCUSE;
@@ -1053,7 +1053,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
 #endif
   /* the data hashed once for every signature, then each checked under
    * the keys */
-  hs = (nqpgpst *)calloc((size_t)ng, sizeof *hs);
+  hs = (nqpgpst *)calloc((size_t)(unsigned int)ng, sizeof *hs);
   if (hs == NULL) return nclib(gme, "memory", NQEMEM);
   for (i = 0; i < ng; i++)
     g[i].brc = g[i].res == RNOSUP ? NQOK

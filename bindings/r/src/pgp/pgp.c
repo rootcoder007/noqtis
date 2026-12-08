@@ -2156,12 +2156,14 @@ done:
 
 int nqpgpbeg(nqpgpst *st, const uint8_t *sig, size_t sn) {
   ppkt k;
+  /* set by sigread and hashof before any use; zeroed for MSVC (C4701) */
   psig s;
-  nqhalg h;
+  nqhalg h = NQS512;
   size_t i = 0;
   int rc;
   if (st == NULL || (sig == NULL && sn != 0)) return NQEARG;
   memset(st, 0, sizeof *st);
+  memset(&s, 0, sizeof s);
   if (sn > PGPMAX) return NQELIM;
   if (sig == NULL) {
     rc = nqrand(st->salt, sizeof st->salt);
