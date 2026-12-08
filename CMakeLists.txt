@@ -457,6 +457,22 @@ if(NQTESTS)
   add_test(NAME tconf-flip COMMAND tconf flip ${NQCONFV})
   set_tests_properties(tconf-flip PROPERTIES WILL_FAIL TRUE)
 
+  # the known-answer suites of everything with a vector path again on the
+  # portable C (NOQTIS_NOSIMD, src/core/cpu.h), so that the two cannot
+  # drift apart unseen; tsimd compares them directly
+  foreach(t thash tkt tmlkem tmlkemct tmldsa tmldsact tfrodo thqc tslh)
+    add_test(NAME ${t}-nosimd COMMAND ${t}
+             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests)
+    set_tests_properties(${t}-nosimd PROPERTIES ENVIRONMENT NOQTIS_NOSIMD=1)
+  endforeach()
+  add_test(NAME tconf-nosimd COMMAND tconf ${NQCONFV})
+  set_tests_properties(tconf-nosimd PROPERTIES ENVIRONMENT NOQTIS_NOSIMD=1)
+  # and the switch itself: forced off, the library must choose the C
+  add_test(NAME tsimd-nosimd COMMAND tsimd
+           WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests)
+  set_tests_properties(tsimd-nosimd PROPERTIES
+                       ENVIRONMENT "NOQTIS_NOSIMD=1;NQSIMDWANT=none")
+
   # the fault tests: the library's sources again, with the fault hooks
   # that NQTEST compiles in (src/core/int.h); the library and the other
   # tests never have them
@@ -541,6 +557,9 @@ if(NQTESTS)
                                  ${PROJECT_SOURCE_DIR}/tests)
       target_compile_options(xossl PRIVATE ${NQWARN})
       add_test(NAME xossl COMMAND xossl)
+      add_test(NAME xossl-nosimd COMMAND xossl)
+      set_tests_properties(xossl-nosimd PROPERTIES
+                           ENVIRONMENT NOQTIS_NOSIMD=1)
       message(STATUS "noqtis: cross-check against OpenSSL ${OPENSSL_VERSION}")
     endif()
   endif()
