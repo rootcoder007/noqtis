@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The TLS client's certificate checks, offline, on the test PKI of
  * vectors/tls/pki (gen.sh): PEM bundles, the path and its refusals

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Chunk digests (nqdchunk, nqdpiece, the "chunks" member): the digests
  * against SHA-256 of each run of bytes computed here, the element's

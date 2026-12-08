@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* A test client for tests/tls/srv.sh and net.sh: connects to 127.0.0.1
  * (::1 with -6, the host itself with -n) on a port, runs the TLS 1.3

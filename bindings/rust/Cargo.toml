@@ -1,12 +1,11 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 [package]
 name = "noqtis"
 version = "0.3.0"
 edition = "2021"
 rust-version = "1.73"
 description = "Post-quantum signatures (ML-DSA, SLH-DSA), KEMs (ML-KEM, HQC), hashes and sealed file capsules: the noqtis C library, compiled in"
-license = "GPL-2.0-or-later"
+license = "MIT OR Apache-2.0 WITH LLVM-exception"
 authors = ["Vansh Singh Ruhela"]
 repository = "https://github.com/rootcoder007/noqtis"
 homepage = "https://noqtis.dev/"
@@ -21,7 +20,8 @@ include = [
   "Cargo.toml",
   "build.rs",
   "README.md",
-  "LICENSE",
+  "LICENSE-APACHE",
+  "LICENSE-MIT",
   "src/**/*.rs",
   "tests/**/*.rs",
   "examples/**/*.rs",

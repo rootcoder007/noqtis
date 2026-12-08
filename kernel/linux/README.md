@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception -->
 <!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
 
 # noqtis in the Linux kernel
@@ -152,24 +152,36 @@ export `nqsetal`, `nqsetrng`, `nqsetprog`, `nqsetstop` or `nqsettmp`.
 
 ## Licensing
 
-noqtis is `GPL-2.0-or-later`, one of the identifiers the kernel lists in
-`LICENSES/preferred/GPL-2.0` [gpl2]. Every source file carries that SPDX
-line.
+noqtis is `MIT OR Apache-2.0 WITH LLVM-exception`. In the kernel, the
+MIT option is the one that matters:
 
-`MODULE_LICENSE` is `"GPL"`. license-rules.rst says this string means
-the module "is licensed under GPL version 2" and "does not express any
-distinction between GPL-2.0-only or GPL-2.0-or-later. The exact license
-information can only be determined via the license information in the
-corresponding source files" [rules]. "GPL v2" is the same string kept
-"for historic reasons" [rules].
+- `LICENSES/preferred/MIT` lists MIT among the licences that "should be
+  used" when possible [rules].
+- `LICENSES/dual/Apache-2.0` says Apache-2.0 is "not GPL2 compatible" and
+  may only appear dual-licensed, with OR, beside a GPL-2.0-compatible
+  licence [apache]. noqtis's own SPDX expression already has that form:
+  Apache-2.0 OR MIT.
+
+`MODULE_LICENSE` is `"Dual MIT/GPL"`. The kernel accepts exactly six
+strings as free software (`include/linux/license.h`,
+`license_is_gpl_compatible`): "GPL", "GPL v2", "GPL and additional
+rights", "Dual BSD/GPL", "Dual MIT/GPL" and "Dual MPL/GPL". There is no
+string for MIT alone or for Apache-2.0. Of the six:
+
+- license-rules.rst names "Dual MIT/GPL" as "the correct way of
+  expressing that the module is dual licensed under a GPL v2 variant or
+  MIT license choice" [rules]. MIT allows anyone to sublicense, so a
+  recipient may take noqtis under GPL-2.0 as well, and "Dual MIT/GPL"
+  describes the rights they have.
+- The same document calls "GPL and additional rights" a historical
+  variant not to use in new code [rules].
 
 The string does not replace the SPDX lines in the sources. It only tells
 the module loader and user-space tools that the module is free software
 [rules]. Its practical effects are that the kernel is not tainted
 "proprietary" and that the module may use `EXPORT_SYMBOL_GPL` symbols
-[module.h]. noqtis exports its own functions with plain `EXPORT_SYMBOL`.
-A module that links them is still a work based on noqtis, so the GPL
-applies to it when it is distributed.
+[module.h]. noqtis exports its own functions with plain `EXPORT_SYMBOL`,
+so modules under any licence can call them.
 
 ## Sources
 
@@ -186,8 +198,10 @@ applies to it when it is distributed.
   <https://raw.githubusercontent.com/torvalds/linux/master/drivers/char/random.c>
 - [rules] Documentation/process/license-rules.rst:
   <https://raw.githubusercontent.com/torvalds/linux/master/Documentation/process/license-rules.rst>
-- [gpl2] LICENSES/preferred/GPL-2.0:
-  <https://raw.githubusercontent.com/torvalds/linux/master/LICENSES/preferred/GPL-2.0>
+- [apache] LICENSES/dual/Apache-2.0:
+  <https://raw.githubusercontent.com/torvalds/linux/master/LICENSES/dual/Apache-2.0>;
+  LICENSES/preferred/MIT:
+  <https://raw.githubusercontent.com/torvalds/linux/master/LICENSES/preferred/MIT>
 - [module.h] include/linux/module.h (the comment above `MODULE_LICENSE`)
   and include/linux/license.h, as installed with the kernel headers.
 - [lwn] D. Howells, "x509, pkcs7, crypto: Add ML-DSA and RSASSA-PSS

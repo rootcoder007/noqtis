@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqtest.ko: known answers from tests/vectors (kat.h, written by
  * mkkat.py), run through noqtis.ko's exports at load: ML-KEM, ML-DSA and
@@ -195,6 +195,6 @@ static void __exit nqtexit(void)
 
 module_init(nqtinit);
 module_exit(nqtexit);
-MODULE_LICENSE("GPL");
+MODULE_LICENSE("Dual MIT/GPL");
 MODULE_DESCRIPTION("noqtis known-answer tests");
 MODULE_AUTHOR("Vansh Singh Ruhela (rootcoder007)");

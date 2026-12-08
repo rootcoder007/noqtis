@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* SLH-DSA (FIPS 205): parameter sets, key generation, the internal and
  * external signing and verification interfaces, and HashSLH-DSA. */

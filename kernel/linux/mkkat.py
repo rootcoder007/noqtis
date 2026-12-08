@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Writes kat.h, the known answers of nqtest.c, from tests/vectors: a few
 vectors per algorithm, inputs as bytes, outputs as their SHA3-256.
@@ -107,7 +107,7 @@ for sk, pk, es, ct, ss in rows:
         dg(bytes.fromhex(ss))))
 w("};")
 
-print("/* SPDX-License-Identifier: GPL-2.0-or-later */")
+print("/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */")
 print("/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */")
 print("/* Written by mkkat.py from tests/vectors; do not edit. */")
 print("\n".join(out))

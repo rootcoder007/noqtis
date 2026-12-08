@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The token's JSON (nqlk.h), read with the library's strict JSON reader:
  * exactly the fields of version 1, each of its type, base64 that is

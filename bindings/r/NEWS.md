@@ -1,7 +1,7 @@
 # noqtis 0.3.0
 
 - New: environment snapshots. `nqenvsnap()` records the machine R runs on (OS release, packages, kernel settings, hashes of chosen files, chosen environment variables, mounts; the host name, systemd units and listening sockets only when asked for), `nqenvput()` writes one into a capsule folder as `noqtis.env.json`, `nqseal(env = TRUE)` does so before sealing, `nqenvlike()` takes one as a recorded one was, `nqenvdiff()` lists the differences as a data frame and `nqenvcfg()` checks a config.
-- noqtis is now licensed under the GNU GPL, version 2 or later. Releases up to 0.2.2 remain under Apache-2.0 WITH LLVM-exception.
+- The package is now available under MIT or Apache 2.0, at the user's option (earlier releases: Apache 2.0 with the LLVM exception).
 - New key encapsulation algorithms for `nqkeygen()`, `nqencap()`, `nqdecap()`, `nqkseal()` and the sealed streams: FrodoKEM, on plain (unstructured) lattices, in its twelve sets (FrodoKEM-640, -976 and -1344 with AES or SHAKE, and the ephemeral eFrodoKEM, which the sealing functions refuse); X-Wing (X25519 with ML-KEM-768); and X25519 or X448 with FrodoKEM. `?nqencap` gives their sizes and seeds.
 - New: `nqboxto()` and `nqunboxfrom()` seal a file to several ML-KEM keys at once, optionally signed by its sender; the secret key of any one recipient opens it.
 - New: text armor (RFC 7468), `nqarmor()` and `nqdearmor()`.

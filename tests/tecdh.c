@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ECDH over P-256 and P-384 (src/cls/ec.c): the OpenSSL known answers
  * in vectors/ossl/ecdh.json (public key from the private one, and the

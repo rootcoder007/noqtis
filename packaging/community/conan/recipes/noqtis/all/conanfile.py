@@ -10,7 +10,7 @@ required_conan_version = ">=2.1"
 class NoqtisConan(ConanFile):
     name = "noqtis"
     description = "Post-quantum signing, KEMs and sealed input records in C11"
-    license = "GPL-2.0-or-later"
+    license = "MIT OR Apache-2.0 WITH LLVM-exception"
     url = "https://github.com/conan-io/conan-center-index"
     homepage = "https://github.com/rootcoder007/noqtis"
     topics = ("cryptography", "post-quantum", "ml-dsa", "ml-kem", "slh-dsa", "signatures")

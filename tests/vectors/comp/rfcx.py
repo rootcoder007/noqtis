@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Writes rfc10073.txt from the RFC's text: the JSON of appendix E with the
 # page breaks taken out, one line per test case: tcId, x5c, pk and s

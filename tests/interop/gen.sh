@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Makes the rmoriebricklayer fixtures in tests/vectors/interop/bl, which
 # tcli checks with noqtis on every platform (no R needed there): two

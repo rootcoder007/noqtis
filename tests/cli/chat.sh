@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # noqtis chat end to end: a local relay and three users (alice, bob,
 # carol) in one group. Messages each way, an update, a removal after

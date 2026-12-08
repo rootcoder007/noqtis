@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* BLAKE2b (RFC 7693): keyed and unkeyed, any digest length from 1 to 64
  * bytes. Additions, XORs and rotations of 64-bit words only, so the time

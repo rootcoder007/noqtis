@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Makes the name-constraint fixtures (nc/, RFC 5280 4.2.1.10) for
 # tests/tx509.c: a P-256 root, intermediates under it that carry

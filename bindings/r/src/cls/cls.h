@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Classical signature verification (internal API): RSA PKCS#1 v1.5 and
  * RSASSA-PSS (RFC 8017; moduli of 2048 to 4096 bits, odd public exponent

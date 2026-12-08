@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqdsetal: every public function of nqd under an allocator that fails
  * the Nth allocation, for N = 0, 1, ... until a call makes no more than

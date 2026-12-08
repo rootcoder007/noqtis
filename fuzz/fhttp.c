@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over the HTTPS client's HTTP layer (src/web/http.c):
  * the input is a server's whole reply to a GET over http://, read by

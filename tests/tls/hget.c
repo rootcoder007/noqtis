@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* A driver for the library's HTTPS client (nqhreq), for tests/tls/srv.sh
  * and tests/tls/net.sh, on the public API alone:

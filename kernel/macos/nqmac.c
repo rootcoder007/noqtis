@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* noqtis in the macOS kernel: the kext's start gives the NQKERN library
  * the kernel's allocator (IOMallocZero, IOFree) and random source

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The TLS 1.2 client handshake (RFC 5246), for servers that do not speak
  * TLS 1.3, offered unless the caller refused it (NQTLV13). Kept to the

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* AES-OCB (RFC 7253) and AES-EAX, both with a 128-bit tag: the two
  * AEAD modes OpenPGP (RFC 9580) names beside GCM. OCB takes a nonce of

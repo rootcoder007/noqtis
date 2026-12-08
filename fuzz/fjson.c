@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over the strict JSON reader (src/core/json.c) and the
  * canonical writer (RFC 8785, src/cap/jw.c). Whatever parses is written

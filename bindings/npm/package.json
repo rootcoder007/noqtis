@@ -16,7 +16,7 @@
     "kem",
     "webassembly"
   ],
-  "license": "GPL-2.0-or-later",
+  "license": "(MIT OR Apache-2.0 WITH LLVM-exception)",
   "author": "Vansh Singh Ruhela (https://orcid.org/0009-0004-1750-3592)",
   "homepage": "https://noqtis.dev/",
   "repository": {
@@ -69,7 +69,8 @@
     "lib/node.d.ts",
     "lib/node.d.cts",
     "dist/noqtis.wasm",
-    "LICENSE",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
     "README.md"
   ],
   "sideEffects": false,

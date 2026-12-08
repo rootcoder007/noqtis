@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ASCII armor (nqarmlen, nqarmenc, nqarmdec): every length from nothing
  * to four lines there and back, the exact text of a small one, line

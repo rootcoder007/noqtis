@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* nqtsreq and nqtsput: the RFC 3161 request over a seal's signature, and
  * the TSA's reply checked and stored as the seal's "timestamp". The

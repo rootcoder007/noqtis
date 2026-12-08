@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* noqtis luks: unlocking a LUKS2 volume through a token of type noqtis
  * (noqtis-luks(1), luks/nqlk.h). enroll adds a keyslot of a random

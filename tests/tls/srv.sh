@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The TLS client (1.3, and 1.2) against OpenSSL's s_server (3.5 or later, for
 # X25519MLKEM768) on the loopback, one server per case, with the test

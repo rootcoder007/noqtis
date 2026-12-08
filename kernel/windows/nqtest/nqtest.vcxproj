@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception -->
 <!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
 <!-- nqtest.sys: a WDM test driver (no INF: a legacy kernel service,
      sc create nqtest type= kernel) linked with noqtis.lib, the glue

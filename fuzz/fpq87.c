@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over ML-DSA-87+Ed448 in OpenPGP (RFC 9980, pgp/pgp.c)
  * and Ed448 itself (ed/ed448.c). At start it makes an ML-DSA-87+Ed448

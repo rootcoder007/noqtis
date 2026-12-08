@@ -2,7 +2,7 @@
     "version": "0.0.0",
     "description": "Post-quantum signing, KEMs and sealed input records in C11",
     "homepage": "https://github.com/rootcoder007/noqtis",
-    "license": "GPL-2.0-or-later",
+    "license": "MIT|Apache-2.0 WITH LLVM-exception",
     "suggest": {
         "vcredist": "extras/vcredist2022"
     },

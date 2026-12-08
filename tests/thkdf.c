@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* HKDF tests: the SHA-256 cases of RFC 5869 appendix A (the SHA-1 ones
  * do not apply: noqtis has no SHA-1 HMAC), every Wycheproof HKDF-SHA-256,

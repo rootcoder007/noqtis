@@ -61,7 +61,7 @@ Description: Post-quantum signatures, key encapsulation and sealed records,
     Dierks and Rescorla (2008) <doi:10.17487/RFC5246> for a server without
     1.3, checked against the system's trust anchors. Keys and one-time
     values come from the operating system's random generator.
-License: GPL (>= 2)
+License: MIT + file LICENSE | Apache License (== 2.0)
 Copyright: see file inst/COPYRIGHTS
 URL: https://rootcoder007.github.io/noqtis/,
     https://github.com/rootcoder007/noqtis

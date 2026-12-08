@@ -392,13 +392,24 @@ who reviewed this work.
 
 ## Licence
 
-Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+Licensed under either of
 
-noqtis is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License as published by the Free
-Software Foundation, either version 2 of the License, or (at your
-option) any later version (SPDX: `GPL-2.0-or-later`). The text is in
-[LICENSE](LICENSE).
+- the Apache License, Version 2.0, with the LLVM exception
+  ([LICENSE-APACHE](LICENSE-APACHE)), or
+- the MIT license ([LICENSE-MIT](LICENSE-MIT) or
+  <https://opensource.org/licenses/MIT>),
 
-Contributions are accepted under the same licence; see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+at your option (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+
+The MIT option makes noqtis usable where the Apache License alone is not:
+the Linux kernel takes code under licences compatible with the GPL version
+2, among them MIT, and not under Apache-2.0 alone. Closed products, other
+kernels and drivers may use either licence. The kernel build
+(`-DNQKERN=ON`) keeps every stack frame within 1 KiB and takes its working
+memory from the caller's allocator; [kernel/](kernel/) has a Linux module, a
+library for Windows drivers and a macOS kext built on it.
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.

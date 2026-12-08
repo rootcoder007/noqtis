@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Opens every ML-KEM-768 and ML-KEM-1024 record of kat.txt without
 # noqtis: the key pair from the 64-byte seed d || z and the shared

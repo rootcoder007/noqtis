@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The tool as a program drives it: help --json, the --json of hash,
 # verify, keygen, algs and version, and NOQTIS_ERRORS=json. POSIX sh

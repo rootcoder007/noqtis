@@ -1,5 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Alpine Linux. `abuild checksum` fills sha512sums for a release.
 pkgname=noqtis
 pkgver=0.3.0
@@ -7,7 +6,7 @@ pkgrel=0
 pkgdesc="Post-quantum signing, KEMs and sealed input records in C11"
 url="https://github.com/rootcoder007/noqtis"
 arch="all"
-license="GPL-2.0-or-later"
+license="MIT OR Apache-2.0 WITH LLVM-exception"
 makedepends="cmake samurai"
 subpackages="$pkgname-dev $pkgname-doc
 	$pkgname-bash-completion
@@ -31,5 +30,5 @@ check() {
 
 package() {
 	DESTDIR="$pkgdir" cmake --install build
-	install -Dm644 LICENSE -t "$pkgdir"/usr/share/licenses/$pkgname
+	install -Dm644 LICENSE-APACHE LICENSE-MIT -t "$pkgdir"/usr/share/licenses/$pkgname
 }

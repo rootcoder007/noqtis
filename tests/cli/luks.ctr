@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Runs tests/cli/luks.sh as root in a privileged Fedora container (the
 # device mapper and loop devices of the host; dm_crypt loaded from its

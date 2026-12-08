@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception -->
 <!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
 # noqtis in the macOS kernel
 
@@ -139,12 +139,11 @@ notarization need the account's certificate and are not part of CI.
 
 ## Licence
 
-noqtis is under the GNU GPL, version 2 or later ([LICENSE](../../LICENSE)).
-A kext that links the noqtis library and is distributed is a work based on noqtis,
-so its source has to be offered under the same terms (GPL-2.0 section 3).
-The macOS kernel itself counts as a system component under that section,
-so linking against it does not bring it under the GPL. Anyone who needs
-other terms can ask the copyright holder for a separate licence.
+noqtis is `MIT OR Apache-2.0 WITH LLVM-exception`. Both allow a closed
+kext. Under MIT, the copyright and permission notice go with the
+copies; under Apache-2.0, the LLVM exception lets portions of noqtis
+compiled into object form be redistributed without the conditions of
+its sections 4(a), 4(b) and 4(d) ([LICENSE-APACHE](../../LICENSE-APACHE)).
 
 ## References
 

@@ -1,5 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 #
 # The Rust crate (bindings/rust): rustfmt and clippy, the tests (known
 # answers, round trips, the golden capsule) on Linux, macOS and Windows,
@@ -121,7 +120,8 @@ jobs:
           cargo package --allow-dirty -l > list.txt
           grep -q '^vendor/include/noqtis.h$' list.txt
           grep -q '^vendor/src/core/core.c$' list.txt
-          grep -q '^LICENSE$' list.txt
+          grep -q '^LICENSE-APACHE$' list.txt
+          grep -q '^LICENSE-MIT$' list.txt
       - name: test the packaged crate outside the repository
         run: |
           d="$RUNNER_TEMP/crate"

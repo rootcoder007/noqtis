@@ -1,5 +1,5 @@
 #!/bin/bash -eu
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # OSS-Fuzz build script for noqtis: builds every target with the
 # repository's own fuzz/build.sh (which honours CC, CFLAGS and

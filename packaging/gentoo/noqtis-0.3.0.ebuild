@@ -1,5 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Gentoo (an overlay, dev-libs/noqtis). For a release, rename the file to
 # the new version and run `ebuild <file> manifest`.
 
@@ -11,7 +10,7 @@ DESCRIPTION="Post-quantum signing, KEMs and sealed input records in C11"
 HOMEPAGE="https://github.com/rootcoder007/noqtis"
 SRC_URI="https://github.com/rootcoder007/noqtis/archive/refs/tags/v${PV}.tar.gz -> ${P}.tar.gz"
 
-LICENSE="GPL-2+"
+LICENSE="|| ( MIT Apache-2.0-with-LLVM-exceptions )"
 SLOT="0"
 KEYWORDS="~amd64 ~arm64"
 IUSE="test"

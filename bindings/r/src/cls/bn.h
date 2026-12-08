@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Fixed-size unsigned integers for the classical verifiers: little-endian
  * 32-bit limbs, at most NQBL of them (4096 bits), and Montgomery

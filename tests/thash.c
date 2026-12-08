@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Hash tests: every NIST ACVP SHA-2, SHA-3, SHAKE and HMAC vector set in
  * vectors/acvp, Wycheproof's HMAC-SHA-2 and HMAC-SHA-3 sets, known answers, incremental use, and the API's errors.

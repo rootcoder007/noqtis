@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* SLH-DSA constant-time check. Built with -DNQCTGRIND (library sources
  * included, see below) and run under valgrind memcheck, the seed, the

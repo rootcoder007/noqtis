@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* FrodoKEM (frodo.h): LWE over Z_q^(n x n) with q = 2^15 or 2^16, the
  * matrix A expanded from a 16-byte seed with AES-128 or SHAKE128, and the

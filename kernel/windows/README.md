@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception -->
 <!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
 # noqtis in the Windows kernel
 
@@ -178,12 +178,14 @@ test fails. Then `sc stop nqtest` and `sc delete nqtest`.
 
 ## Licence
 
-noqtis is under the GNU GPL, version 2 or later ([LICENSE](../../LICENSE)).
-A driver that links `noqtis.lib` and is distributed is a work based on noqtis,
-so its source has to be offered under the same terms (GPL-2.0 section 3).
-The Windows kernel itself counts as a system component under that section,
-so linking against it does not bring it under the GPL. Anyone who needs
-other terms can ask the copyright holder for a separate licence.
+noqtis is under MIT OR Apache-2.0 WITH LLVM-exception (`LICENSE-MIT`,
+`LICENSE-APACHE`), at the user's choice. Neither licence requires a
+program that links the library to publish its own source, so
+`noqtis.lib` can go into a closed-source driver. Under MIT, the
+copyright and permission notice go with copies of the library. Under
+Apache-2.0, the LLVM exception lets the compiled library ship inside a
+driver binary without the notice conditions of sections 4(a), 4(b) and
+4(d) (`LICENSE-APACHE`, end of file).
 
 ## References
 

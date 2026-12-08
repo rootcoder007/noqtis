@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Cross-checks against OpenSSL 3.5:
  * - SHA-2, SHA-3, SHAKE and HMAC: the same digests of random inputs;

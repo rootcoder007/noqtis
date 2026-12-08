@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Line and branch coverage of the library (src/) by the library's own
 # tests: configures a build with -DNQCOV=ON (gcc --coverage), runs ctest

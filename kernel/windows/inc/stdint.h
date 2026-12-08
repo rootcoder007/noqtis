@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* stdint.h for the kernel-mode build (noqtis.vcxproj, nqtest.vcxproj).
  * The WDK's kernel C headers (km/crt) have none, and MSVC's own pulls in

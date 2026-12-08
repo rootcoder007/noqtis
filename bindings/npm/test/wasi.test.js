@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 // The WASI host (lib/wasi.js) on its own, against a memory laid out as
 // wasi-libc lays out its arguments: files, folders, offsets, listings,

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The AES inverse cipher, AES Key Wrap (RFC 3394), AES-OCB (RFC 7253)
  * and AES-EAX: the published vectors, every length through three

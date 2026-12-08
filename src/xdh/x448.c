@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X448 (RFC 7748 section 5), for the X448 + FrodoKEM hybrids, over the
  * field of xdh/f448.h. The ladder swaps under a mask and inverts

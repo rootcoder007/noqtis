@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The RFC 9420 test vectors (github.com/mlswg/mls-implementations,
  * test-vectors/; tests/vectors/mls/SOURCES.md) against src/mls: tree

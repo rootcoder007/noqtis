@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "Post-quantum signing, KEMs and sealed input records in C11",
   "homepage": "https://github.com/rootcoder007/noqtis",
-  "license": "GPL-2.0-or-later",
+  "license": "MIT OR Apache-2.0 WITH LLVM-exception",
   "supports": "!uwp & !xbox",
   "dependencies": [
     {

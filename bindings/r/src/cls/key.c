@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Public keys and parameters from DER: SubjectPublicKeyInfo (RFC 5280,
  * RFC 3279, RFC 4055, RFC 5480), RSAPublicKey (RFC 8017), RSASSA-PSS-params

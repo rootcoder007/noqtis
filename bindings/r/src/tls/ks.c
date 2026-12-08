@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The TLS 1.3 key schedule (RFC 8446 section 7.1) and traffic keys
  * (section 7.3), without PSK: the early secret is HKDF-Extract of zeros

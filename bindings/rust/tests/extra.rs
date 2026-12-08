@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! Armor, certificates, CMS and S/MIME, OpenPGP, the key store, and (with
 //! NQTOKPATH naming the software token of tests/p11) keys on a token.

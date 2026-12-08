@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Environment snapshots (nqdenv, nqdenvcfg, nqdenvdiff, nqdenvlike,
  * nqdenvput): a config's refusals and warnings, a snapshot of a mocked

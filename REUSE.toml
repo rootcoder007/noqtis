@@ -4,7 +4,7 @@ version = 1
 path = "**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Vansh Singh Ruhela (rootcoder007)"
-SPDX-License-Identifier = "GPL-2.0-or-later"
+SPDX-License-Identifier = "MIT OR Apache-2.0 WITH LLVM-exception"
 
 [[annotations]]
 path = ["tests/vectors/acvp/**", "tests/vectors/cavp/**", "fuzz/corpus/fjson/cb28450c24afb7bf24330af8b6e6cdb3625fd589", "fuzz/corpus/fjson/5aa8e1d5d92d707dbc65a99debafa2b82fbdf59b", "fuzz/corpus/fjson/b7236aa4ab5f9d8094160402d9603eb0bbbda776"]

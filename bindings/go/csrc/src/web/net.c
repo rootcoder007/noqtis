@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The HTTPS client's transport: TCP sockets (POSIX, or Winsock 2 on
  * Windows), with one deadline over the whole request that every phase

@@ -1,5 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 #
 # Nix: `nix build` builds noqtis (shared, every test run in checkPhase);
 # `nix build .#consumer` (also a flake check) builds the consumer program
@@ -32,7 +31,7 @@
             description =
               "Post-quantum signing, KEMs and sealed input records in C11";
             homepage = "https://github.com/rootcoder007/noqtis";
-            license = pkgs.lib.licenses.gpl2Plus;
+            license = with pkgs.lib.licenses; [ mit asl20 llvm-exception ];
             platforms = pkgs.lib.platforms.unix;
           };
         };

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* dudect: timing leakage test of every secret operation (Reparaz,
  * Balasch and Verbauwhede, "Dude, is my code constant time?", DATE 2017).

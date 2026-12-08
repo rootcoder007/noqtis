@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Makes the drift test vectors (tests/vectors/nqd/drift/) and the values
 # tests/nqd/tddft.c checks nqd against: R's stats::ks.test and

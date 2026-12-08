@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* noqtis's hooks for a Windows kernel driver: memory from non-paged pool
  * (ExAllocatePool2; nqfree wipes a block before it comes back here) and

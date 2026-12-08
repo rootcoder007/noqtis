@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* SLH-DSA internals shared by the files of src/slh/: the hash functions
  * of FIPS 205 section 11, addresses (section 4.2), and the WOTS+, XMSS,

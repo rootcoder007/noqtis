@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The CI harness: nqtest.sys's DriverEntry as a user-mode program, over
  * the same glue (nqwin.c built with NQWUSER: the process heap for pool)

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-DSA (FIPS 204): key generation, the unmasked signer, verification,
  * the message representative mu (pure, pre-hash, internal, external mu)

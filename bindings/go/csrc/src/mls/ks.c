@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The key schedule (RFC 9420 section 8) and the secret tree with its
  * ratchets (section 9), with the deletion schedule of section 9.2: a

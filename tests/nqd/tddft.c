@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Drift statistics against R (tests/nqd/drift.R made
  * vectors/nqd/drift/expect.txt from ks.test, chisq.test and the

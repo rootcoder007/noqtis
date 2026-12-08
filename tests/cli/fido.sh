@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The FIDO2 factor against a CTAP2 authenticator that libfido2 finds as a
 # HID device: a vault made with it (two touches), opened with its PIN, a

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Builds use.c against an installed noqtis found with find_package:
 #   cmake -S tests/consumer -B b -DCMAKE_PREFIX_PATH=<prefix>
