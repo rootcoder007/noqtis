@@ -73,6 +73,29 @@ finding.
 
 To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
 
+## Protections
+
+What NOQTIS does by default that OpenSSL 4.1.1, wolfSSL 5.9.4 and
+liboqs 0.16.0 do not, each checked against their sources
+([docs/protections.md](docs/protections.md) has the whole table and
+where each cell comes from; nobody outside the project has reviewed
+it):
+
+| By default | NOQTIS | OpenSSL | wolfSSL | liboqs |
+|---|---|---|---|---|
+| ML-KEM decapsulation and ML-DSA signing masked (first order) | yes | no | no | no |
+| Every signature verified before it is returned (fault check) | yes | no | opt-in, partial | no |
+| Constant-time check (valgrind) and dudect in CI | every push | valgrind daily | not found | valgrind weekly |
+| Hybrid and three-part profile KEMs and signatures | yes | hybrid KEMs for TLS | hybrid KEMs for TLS | no |
+
+The protections cost time: on one x86-64 machine masked ML-KEM-768
+decapsulation ran about 18 times slower than unmasked, and masked,
+checked ML-DSA-44 signing about 10 times slower than neither.
+[docs/perf.md](docs/perf.md) says why and how to get the table beside
+other libraries, and `noqtis speed` measures noqtis on your machine. The ML-KEM
+and ML-DSA code that liboqs ships has machine-checked proofs (CBMC over
+all its C, HOL Light for its assembly) that NOQTIS does not have.
+
 ## API and ABI stability
 
 0.3.0 is the first release whose C interface is meant to last. From it
