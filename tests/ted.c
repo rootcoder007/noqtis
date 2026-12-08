@@ -4,7 +4,8 @@
  * Ed25519ph (key generation, the exact signature, verification, and a
  * changed signature refused), every Wycheproof Ed25519 verification test
  * (vectors/wycheproof/ed25519_test.json), random round trips in all three
- * variants, signing in place, and the argument checks. */
+ * variants, signing in place, the argument checks, and every entry of
+ * the precomputed tables of src/ed/edtb.h. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -195,6 +196,9 @@ static void targs(void) {
 }
 
 int main(void) {
+  /* the comb and verification tables (dev/edtb.py) against the point
+   * arithmetic */
+  NQTEQI(nqedtck(), 0);
   trfc();
   twyc();
   tround();

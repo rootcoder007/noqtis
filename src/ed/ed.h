@@ -70,12 +70,12 @@ int nqe4sign(const uint8_t sk[NQE4SK], const uint8_t *msg, size_t n,
 int nqe4vrfy(const uint8_t pk[NQE4PK], const uint8_t *msg, size_t n,
              const uint8_t *ctx, size_t cn, const uint8_t sig[NQE4SIG]);
 
-#ifdef NQEDTEST
-/* the curve constants, recomputed from their definitions, for tests */
-void nqedcst(uint8_t d[32], uint8_t d2[32], uint8_t i[32], uint8_t bx[32],
-             uint8_t by[32]);
-void nqedtbl(uint8_t d[32], uint8_t d2[32], uint8_t i[32], uint8_t bx[32],
-             uint8_t by[32]);
-#endif
+/* The Montgomery u-coordinate of [k]B, k clamped as X25519 clamps it:
+ * X25519's public key of k, through Ed25519's fixed-base comb. */
+void nqedbu(uint8_t u[32], const uint8_t k[32]);
+
+/* For the tests: 0 when every precomputed multiple of B (src/ed/edtb.h)
+ * is what the point arithmetic gives, -1 otherwise. */
+int nqedtck(void);
 
 #endif

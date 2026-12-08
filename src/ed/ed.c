@@ -1,19 +1,31 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
-/* Ed25519 (RFC 8032) in portable C11: field elements of GF(2^255 - 19)
- * as 16 limbs of 16 bits in int64_t (no 128-bit type, so MSVC builds it
- * too), points in extended coordinates (X, Y, Z, T), a constant-time
- * ladder for every scalar multiplication. The arithmetic follows the
- * public-domain TweetNaCl, written here without shifting negative values
- * (floor division by a power of two instead): int64_t is two's
- * complement by definition, so & on it is exact. */
+/* Ed25519 (RFC 8032) in portable C11: the field is xdh/f25519.h, shared
+ * with X25519 (five 51-bit limbs where the compiler has a 128-bit
+ * integer, ten of 25.5 bits elsewhere), points in extended coordinates
+ * (X, Y, Z, T) with the formulas of Hisil, Wong, Carter and Dawson.
+ *
+ * A secret multiple of the base point B goes through a fixed-base comb:
+ * the scalar in 64 signed digits of radix 16, each picking one of eight
+ * precomputed multiples (src/ed/edtb.h, from dev/edtb.py) by reading all
+ * eight under a mask, then 64 mixed additions and four doublings. Time
+ * and memory addresses depend on neither the scalar nor its digits.
+ * Verification, on public values only, multiplies in variable time:
+ * [S]B + [k](-A) through width-5 sliding windows over both scalars at
+ * once, with the odd multiples of B precomputed and those of A made on
+ * the fly. Scalars mod L follow the public-domain TweetNaCl, written
+ * here without shifting negative values (floor division by a power of
+ * two instead): int64_t is two's complement by definition, so & on it
+ * is exact. */
 #include <string.h>
 
 #include "noqtis.h"
 #include "core/int.h"
 #include "core/lk.h"
 #include "ed/ed.h"
+#include "ed/edtb.h"
 #include "hash/h.h"
+#include "xdh/f25519.h"
 
 /* Constant-time checking (tests/tedct.c, built with -DNQCTGRIND): what the
  * check after signing works on is public once the signature is out (the
@@ -26,26 +38,13 @@
 #define NQEDDECL(p, n) ((void)0)
 #endif
 
-typedef int64_t gf[16];
-
-static const gf g0 = {0};
-static const gf g1 = {1};
-/* d = -121665/121666, 2d, sqrt(-1), and the base point's x and y */
-static const gf cd = {0x78a3, 0x1359, 0x4dca, 0x75eb, 0xd8ab, 0x4141,
-                      0x0a4d, 0x0070, 0xe898, 0x7779, 0x4079, 0x8cc7,
-                      0xfe73, 0x2b6f, 0x6cee, 0x5203};
-static const gf cd2 = {0xf159, 0x26b2, 0x9b94, 0xebd6, 0xb156, 0x8283,
-                       0x149a, 0x00e0, 0xd130, 0xeef3, 0x80f2, 0x198e,
-                       0xfce7, 0x56df, 0xd9dc, 0x2406};
-static const gf ci = {0xa0b0, 0x4a0e, 0x1b27, 0xc4ee, 0xe478, 0xad2f,
-                      0x1806, 0x2f43, 0xd7a7, 0x3dfb, 0x0099, 0x2b4d,
-                      0xdf0b, 0x4fc1, 0x2480, 0x2b83};
-static const gf cx = {0xd51a, 0x8f25, 0x2d60, 0xc956, 0xa7b2, 0x9525,
-                      0xc760, 0x692c, 0xdc5c, 0xfdd6, 0xe231, 0xc0a4,
-                      0x53fe, 0xcd6e, 0x36d3, 0x2169};
-static const gf cy = {0x6658, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666,
-                      0x6666, 0x6666, 0x6666, 0x6666, 0x6666, 0x6666,
-                      0x6666, 0x6666, 0x6666, 0x6666};
+/* d = -121665/121666, 2d and sqrt(-1), as little-endian words */
+static const uint64_t cd[4] = {0x75eb4dca135978a3u, 0x00700a4d4141d8abu,
+                               0x8cc740797779e898u, 0x52036cee2b6ffe73u};
+static const uint64_t cd2[4] = {0xebd69b9426b2f159u, 0x00e0149a8283b156u,
+                                0x198e80f2eef3d130u, 0x2406d9dc56dffce7u};
+static const uint64_t ci[4] = {0xc4ee1b274a0ea0b0u, 0x2f431806ad2fe478u,
+                               0x2b4d00993dfbd7a7u, 0x2b8324804fc1df0bu};
 /* the group order L = 2^252 + 27742317777372353535851937790883648493 */
 static const int64_t cl[32] = {0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12,
                                0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9,
@@ -59,189 +58,126 @@ static int64_t fl(int64_t v, unsigned k) {
   return (v - (v & m)) / ((int64_t)1 << k);
 }
 
-static void fcpy(gf r, const gf a) {
-  int i;
-  for (i = 0; i < 16; i++) r[i] = a[i];
-}
-
-static void car(gf o) {
-  int i;
-  int64_t c;
-  for (i = 0; i < 16; i++) {
-    c = fl(o[i], 16);
-    o[i] -= c * 65536;
-    if (i < 15) {
-      o[i + 1] += c;
-    } else {
-      o[0] += 38 * c;
-    }
-  }
-}
-
-/* p, q = q, p when b is 1; unchanged when 0; no branch on b */
-static void sel(gf p, gf q, int b) {
-  uint64_t c = (uint64_t)0 - (uint64_t)b, t;
-  int i;
-  for (i = 0; i < 16; i++) {
-    t = c & ((uint64_t)p[i] ^ (uint64_t)q[i]);
-    p[i] = (int64_t)((uint64_t)p[i] ^ t);
-    q[i] = (int64_t)((uint64_t)q[i] ^ t);
-  }
-}
-
-static int64_t b16(int64_t v) { return (int64_t)(((uint64_t)v >> 16) & 1); }
-
-static void pack(uint8_t o[32], const gf n) {
-  int i, j;
-  int64_t b;
-  gf m, t;
-  fcpy(t, n);
-  car(t);
-  car(t);
-  car(t);
-  for (j = 0; j < 2; j++) {
-    m[0] = t[0] - 0xffed;
-    for (i = 1; i < 15; i++) {
-      m[i] = t[i] - 0xffff - b16(m[i - 1]);
-      m[i - 1] &= 0xffff;
-    }
-    m[15] = t[15] - 0x7fff - b16(m[14]);
-    b = b16(m[15]);
-    m[14] &= 0xffff;
-    sel(t, m, (int)(1 - b));
-  }
-  for (i = 0; i < 16; i++) {
-    o[2 * i] = (uint8_t)(t[i] & 0xff);
-    o[2 * i + 1] = (uint8_t)((t[i] >> 8) & 0xff);
-  }
-}
-
-/* 1 when a and b differ, in time independent of their values */
-static int neq(const gf a, const gf b) {
-  uint8_t c[32], d[32];
-  unsigned acc = 0;
-  int i;
-  pack(c, a);
-  pack(d, b);
-  for (i = 0; i < 32; i++) acc |= (unsigned)(c[i] ^ d[i]);
-  return acc != 0;
-}
-
-static int par(const gf a) {
-  uint8_t d[32];
-  pack(d, a);
-  return d[0] & 1;
-}
-
-static int isz(const gf a) {
+/* 1 when f is 0 mod p; f's low bit; the time is the same for every f */
+static int fisz(const fe f) {
   uint8_t d[32];
   unsigned acc = 0;
   int i;
-  pack(d, a);
+  fst(d, f);
   for (i = 0; i < 32; i++) acc |= d[i];
   return acc == 0;
 }
 
-static void unpk(gf o, const uint8_t n[32]) {
-  int i;
-  for (i = 0; i < 16; i++) {
-    o[i] = (int64_t)n[2 * i] + ((int64_t)n[2 * i + 1] << 8);
+static int fpar(const fe f) {
+  uint8_t d[32];
+  fst(d, f);
+  return d[0] & 1;
+}
+
+/* 1 when f = g mod p */
+static int feq(const fe f, const fe g) {
+  fe t;
+  fsub(t, f, g);
+  return fisz(t);
+}
+
+/* ---- points ---- */
+
+typedef fe ge[4]; /* X, Y, Z, T: x = X/Z, y = Y/Z, x y = T/Z */
+
+/* a point ready to be added: Y + X, Y - X, Z, 2d T (Z = 1 for the
+ * table entries) */
+typedef struct {
+  fe yp, ym, z, t2;
+} gc;
+
+static void g0(ge p) {
+  f0(p[0]);
+  f1(p[1]);
+  f1(p[2]);
+  f0(p[3]);
+}
+
+/* r = p + q, or p - q when neg (public); q's Z is taken as 1 when aff.
+ * r may be p. The temporaries here and in gdbl and gsel are not wiped
+ * (each call would cost a third of the time): the callers that work on
+ * secrets wipe their own and leave the rest to the next call's frame. */
+static void gadc(ge r, ge p, const gc *q, int aff, int neg) {
+  fe a, b, c, d;
+  fsub(a, p[1], p[0]);
+  fmul(a, a, neg ? q->yp : q->ym);
+  fadd(b, p[1], p[0]);
+  fmul(b, b, neg ? q->ym : q->yp);
+  fmul(c, p[3], q->t2);
+  if (aff) {
+    fadd(d, p[2], p[2]);
+  } else {
+    fmul(d, p[2], q->z);
+    fadd(d, d, d);
   }
-  o[15] &= 0x7fff;
-}
-
-static void fa(gf o, const gf a, const gf b) {
-  int i;
-  for (i = 0; i < 16; i++) o[i] = a[i] + b[i];
-}
-
-static void fz(gf o, const gf a, const gf b) {
-  int i;
-  for (i = 0; i < 16; i++) o[i] = a[i] - b[i];
-}
-
-static void fm(gf o, const gf a, const gf b) {
-  int64_t t[31];
-  int i, j;
-  for (i = 0; i < 31; i++) t[i] = 0;
-  for (i = 0; i < 16; i++) {
-    for (j = 0; j < 16; j++) t[i + j] += a[i] * b[j];
+  fsub(r[3], b, a);           /* E */
+  fadd(b, b, a);              /* H */
+  if (neg) {
+    fadd(a, d, c);            /* F */
+    fsub(c, d, c);            /* G */
+  } else {
+    fsub(a, d, c);
+    fadd(c, d, c);
   }
-  for (i = 0; i < 15; i++) t[i] += 38 * t[i + 16];
-  for (i = 0; i < 16; i++) o[i] = t[i];
-  car(o);
-  car(o);
+  fmul(r[0], r[3], a);
+  fmul(r[1], c, b);
+  fmul(r[2], a, c);
+  fmul(r[3], r[3], b);
 }
 
-static void fs(gf o, const gf a) { fm(o, a, a); }
-
-/* a^(p - 2) = 1/a */
-static void finv(gf o, const gf a) {
-  gf c;
-  int k;
-  fcpy(c, a);
-  for (k = 253; k >= 0; k--) {
-    fs(c, c);
-    if (k != 2 && k != 4) fm(c, c, a);
-  }
-  fcpy(o, c);
+/* r = 2p; p's T is not read, and r's is made only when t is 1 (public):
+ * a doubling followed by another needs none. r may be p. */
+static void gdbl(ge r, ge p, int t) {
+  fe a, b, c, d;
+  fsq(a, p[0]);               /* XX */
+  fsq(b, p[1]);               /* YY */
+  fsq(c, p[2]);
+  fadd(c, c, c);              /* 2 ZZ */
+  fadd(d, p[0], p[1]);
+  fsq(d, d);                  /* (X + Y)^2 */
+  fadd(r[1], b, a);           /* YY + XX */
+  fsub(b, b, a);              /* YY - XX */
+  fsub(a, d, r[1]);           /* X' */
+  fsub(c, c, b);              /* T' */
+  fmul(r[0], a, c);
+  if (t) fmul(r[3], a, r[1]);
+  fmul(r[1], r[1], b);
+  fmul(r[2], b, c);
 }
 
-/* a^((p - 5) / 8), for the square root */
-static void fp58(gf o, const gf a) {
-  gf c;
-  int k;
-  fcpy(c, a);
-  for (k = 250; k >= 0; k--) {
-    fs(c, c);
-    if (k != 1) fm(c, c, a);
-  }
-  fcpy(o, c);
+/* p for gadc */
+static void gcache(gc *q, ge p) {
+  fe t;
+  fadd(q->yp, p[1], p[0]);
+  fsub(q->ym, p[1], p[0]);
+  fcp(q->z, p[2]);
+  flw(t, cd2);
+  fmul(q->t2, p[3], t);
 }
 
-typedef gf ge[4];
-
-/* p = p + q; p and q may be one point. Two temporaries: c and d of
- * the formula go to p[3] and p[2] once those are read, q's sum to p[0]
- * after its last read, and e, h, f and g are made in place (h = 2b - e
- * = b + a, g = 2d - f = d + c, limb for limb the same integers as the
- * plain sums). */
+/* p = p + q, both extended */
 static void gadd(ge p, ge q) {
-  gf a, b;
-  fm(p[3], p[3], q[3]);
-  fm(p[3], p[3], cd2);  /* c */
-  fm(p[2], p[2], q[2]);
-  fa(p[2], p[2], p[2]); /* d */
-  fz(a, p[1], p[0]);
-  fz(b, q[1], q[0]);
-  fm(a, a, b);
-  fa(b, p[0], p[1]);
-  fa(p[0], q[0], q[1]);
-  fm(b, b, p[0]);
-  fz(a, b, a);          /* e */
-  fa(b, b, b);
-  fz(b, b, a);          /* h */
-  fz(p[3], p[2], p[3]); /* f */
-  fa(p[2], p[2], p[2]);
-  fz(p[2], p[2], p[3]); /* g */
-  fm(p[0], a, p[3]);
-  fm(p[1], b, p[2]);
-  fm(p[2], p[2], p[3]);
-  fm(p[3], a, b);
-}
-
-static void gswap(ge p, ge q, int b) {
-  int i;
-  for (i = 0; i < 4; i++) sel(p[i], q[i], b);
+  gc c;
+  gcache(&c, q);
+  gadc(p, p, &c, 0, 0);
+  nqwipe(&c, sizeof c);
 }
 
 static void gpack(uint8_t r[32], ge p) {
-  gf tx, ty, zi;
+  fe zi, x, y;
   finv(zi, p[2]);
-  fm(tx, p[0], zi);
-  fm(ty, p[1], zi);
-  pack(r, ty);
-  r[31] = (uint8_t)(r[31] ^ (par(tx) << 7));
+  fmul(x, p[0], zi);
+  fmul(y, p[1], zi);
+  fst(r, y);
+  r[31] = (uint8_t)(r[31] ^ (fpar(x) << 7));
+  nqwipe(zi, sizeof zi);
+  nqwipe(x, sizeof x);
+  nqwipe(y, sizeof y);
 }
 
 /* TVLA build: every limb of a point's coordinates to the hook */
@@ -249,7 +185,7 @@ static void gpack(uint8_t r[32], ge p) {
 static void lkg(ge p) {
   int i, j;
   for (i = 0; i < 4; i++) {
-    for (j = 0; j < 16; j++) NQLK((uint64_t)p[i][j], NQLKSH);
+    for (j = 0; j < NL; j++) NQLK((uint64_t)p[i][j], NQLKSH);
   }
 }
 #define NQLKG(p) lkg(p)
@@ -257,30 +193,164 @@ static void lkg(ge p) {
 #define NQLKG(p) ((void)0)
 #endif
 
-/* p = [s]q; q is used as scratch */
-static void gmul(ge p, ge q, const uint8_t s[32]) {
-  int i, b;
-  fcpy(p[0], g0);
-  fcpy(p[1], g1);
-  fcpy(p[2], g1);
-  fcpy(p[3], g0);
-  for (i = 255; i >= 0; i--) {
-    b = (s[i / 8] >> (i & 7)) & 1;
-    gswap(p, q, b);
-    gadd(q, p);
-    gadd(p, p);
-    gswap(p, q, b);
+/* ---- fixed base, constant time ---- */
+
+/* s (s[31] < 128) as 64 digits in [-8, 8], s = sum e[i] 16^i */
+static void rec16(int8_t e[64], const uint8_t s[32]) {
+  int i, c = 0, v;
+  for (i = 0; i < 32; i++) {
+    e[2 * i] = (int8_t)(s[i] & 15);
+    e[2 * i + 1] = (int8_t)(s[i] >> 4);
+  }
+  for (i = 0; i < 63; i++) {
+    v = e[i] + c;
+    c = (v + 8) >> 4; /* v + 8 is not negative */
+    e[i] = (int8_t)(v - c * 16);
+  }
+  e[63] = (int8_t)(e[63] + c);
+}
+
+/* q = b 16^(2 i) B (b in [-8, 8]) from row i of the table: all eight
+ * entries read, the one wanted kept under a mask, negated under a mask */
+static void gsel(gc *q, int i, int b) {
+  const uint32_t neg = (uint32_t)b >> 31;
+  const uint32_t ub = (uint32_t)b;
+  const uint32_t ab = ub ^ ((0u - neg) & (ub ^ (0u - ub))); /* |b| */
+  uint64_t w[12] = {1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0};
+  fe t;
+  int j, k;
+  for (j = 0; j < 8; j++) {
+    /* the barrier on the bit itself, or the compiler branches on it */
+    const uint32_t eq = nqctbar(1u & ~nqctmask(ab ^ (uint32_t)(j + 1)));
+    const uint64_t m = (uint64_t)0 - (uint64_t)eq;
+    for (k = 0; k < 12; k++) w[k] ^= m & (w[k] ^ edtb[i][j][k]);
+  }
+  flw(q->yp, w);
+  flw(q->ym, w + 4);
+  flw(q->t2, w + 8);
+  fcsw(q->yp, q->ym, neg);
+  fneg(t, q->t2);
+  fcmv(q->t2, t, neg);
+}
+
+/* p = [s]B (s[31] < 128), from the identity in the projective
+ * coordinates (0 : l : l : 0): with l random, no intermediate is a fixed
+ * function of s. ref10's order: the odd digits, four doublings, the even
+ * digits. */
+static void gcomb(ge p, const uint8_t s[32], const fe l) {
+  int8_t e[64];
+  gc q;
+  int i;
+  rec16(e, s);
+  f0(p[0]);
+  fcp(p[1], l);
+  fcp(p[2], l);
+  f0(p[3]);
+  for (i = 1; i < 64; i += 2) {
+    gsel(&q, i / 2, e[i]);
+    gadc(p, p, &q, 1, 0);
     NQLKG(p);
+  }
+  for (i = 0; i < 4; i++) gdbl(p, p, i == 3);
+  for (i = 0; i < 64; i += 2) {
+    gsel(&q, i / 2, e[i]);
+    gadc(p, p, &q, 1, 0);
+    NQLKG(p);
+  }
+  nqwipe(e, sizeof e);
+  nqwipe(&q, sizeof q);
+}
+
+/* the Montgomery u = (1 + y) / (1 - y) of [k]B, for nqx25519b; k is
+ * clamped as X25519 does */
+void nqedbu(uint8_t u[32], const uint8_t k[32]) {
+  uint8_t e[32];
+  ge p;
+  fe a, b;
+  memcpy(e, k, 32);
+  e[0] &= 248;
+  e[31] &= 127;
+  e[31] |= 64;
+  f1(a);
+  gcomb(p, e, a);
+  fadd(a, p[2], p[1]);
+  fsub(b, p[2], p[1]);
+  finv(b, b);
+  fmul(a, a, b);
+  fst(u, a);
+  nqwipe(e, sizeof e);
+  nqwipe(p, sizeof p);
+  nqwipe(a, sizeof a);
+  nqwipe(b, sizeof b);
+}
+
+/* ---- variable time, for public scalars and points ---- */
+
+/* r[0 .. 255]: the width-5 signed sliding-window digits of a (each 0 or
+ * odd, |r[i]| <= 15), a = sum r[i] 2^i; ref10's slide */
+static void slide(int8_t r[256], const uint8_t a[32]) {
+  int i, b, k;
+  for (i = 0; i < 256; i++) r[i] = (int8_t)(1 & (a[i >> 3] >> (i & 7)));
+  for (i = 0; i < 256; i++) {
+    if (r[i] == 0) continue;
+    for (b = 1; b <= 6 && i + b < 256; b++) {
+      if (r[i + b] == 0) continue;
+      if (r[i] + (r[i + b] << b) <= 15) {
+        r[i] = (int8_t)(r[i] + (r[i + b] << b));
+        r[i + b] = 0;
+      } else if (r[i] - (r[i + b] << b) >= -15) {
+        r[i] = (int8_t)(r[i] - (r[i + b] << b));
+        for (k = i + b; k < 256; k++) {
+          if (r[k] == 0) {
+            r[k] = 1;
+            break;
+          }
+          r[k] = 0;
+        }
+      } else {
+        break;
+      }
+    }
   }
 }
 
-/* p = [s]B; q is scratch */
-static void gbase(ge p, ge q, const uint8_t s[32]) {
-  fcpy(q[0], cx);
-  fcpy(q[1], cy);
-  fcpy(q[2], g1);
-  fm(q[3], cx, cy);
-  gmul(p, q, s);
+/* the scratch of vmul */
+typedef struct {
+  gc ai[8], bi[8];
+  int8_t sa[256], sb[256];
+} vw;
+
+/* p = [a]A + [b]B in variable time (b NULL: [a]A alone) */
+static void vmul(ge p, vw *v, ge a, const uint8_t ka[32],
+                 const uint8_t *kb) {
+  ge t;
+  int i, j;
+  slide(v->sa, ka);
+  memset(v->sb, 0, sizeof v->sb);
+  if (kb != NULL) slide(v->sb, kb);
+  gcache(&v->ai[0], a);
+  gdbl(t, a, 1);
+  gcache(&v->bi[0], t); /* 2A, until the odd multiples of B come */
+  memcpy(p, a, sizeof(ge));
+  for (j = 1; j < 8; j++) {
+    gadc(p, p, &v->bi[0], 0, 0);
+    gcache(&v->ai[j], p);
+  }
+  for (j = 0; j < 8; j++) {
+    flw(v->bi[j].yp, edodd[j]);
+    flw(v->bi[j].ym, edodd[j] + 4);
+    flw(v->bi[j].t2, edodd[j] + 8);
+  }
+  for (i = 255; i >= 0 && v->sa[i] == 0 && v->sb[i] == 0; i--) {
+  }
+  g0(p);
+  for (; i >= 0; i--) {
+    gdbl(p, p, v->sa[i] != 0 || v->sb[i] != 0);
+    if (v->sa[i] > 0) gadc(p, p, &v->ai[v->sa[i] / 2], 0, 0);
+    if (v->sa[i] < 0) gadc(p, p, &v->ai[-v->sa[i] / 2], 0, 1);
+    if (v->sb[i] > 0) gadc(p, p, &v->bi[v->sb[i] / 2], 1, 0);
+    if (v->sb[i] < 0) gadc(p, p, &v->bi[-v->sb[i] / 2], 1, 1);
+  }
 }
 
 /* r = x mod L, x as 64 signed limbs of 8 bits */
@@ -320,36 +390,30 @@ static void red(uint8_t r[64]) {
   nqwipe(x, sizeof x);
 }
 
+
 /* ---- first-order masking of the secret scalar ---- */
 
 /* a nonzero field element from the random source (1 in the TVLA
  * control, where every mask is zero) */
-static int rfe(gf o) {
+static int rfe(fe o) {
   uint8_t b[32];
   int rc;
   do {
     rc = nqrand(b, sizeof b);
     b[31] &= 127;
-    unpk(o, b);
-  } while (rc == NQOK && isz(o));
-  if (NQLKZM(1) == 0) fcpy(o, g1);
+    fld(o, b);
+  } while (rc == NQOK && fisz(o));
+  if (NQLKZM(1) == 0) f1(o);
   nqwipe(b, sizeof b);
   return rc;
 }
 
-/* p = [s]B with the base point in random projective coordinates:
- * (lx, ly, l, lxy) is B for every nonzero l, so no intermediate of the
- * ladder is a fixed function of s; q is scratch */
-static int gbasem(ge p, ge q, const uint8_t s[32]) {
-  gf l;
+/* p = [s]B (s below L) through the comb, from the identity in random
+ * projective coordinates */
+static int gbasem(ge p, const uint8_t s[32]) {
+  fe l;
   int rc = rfe(l);
-  fm(q[0], cx, l);
-  fm(q[1], cy, l);
-  fcpy(q[2], l);
-  fm(q[3], cx, cy);
-  fm(q[3], q[3], l);
-  gmul(p, q, s);
-  nqwipe(q, sizeof(ge));
+  gcomb(p, s, l);
   nqwipe(l, sizeof l);
   return rc;
 }
@@ -421,52 +485,68 @@ static int split(const uint8_t sk[NQEDSK], uint8_t h[64], uint8_t a0[32],
   return rc;
 }
 
-/* A = [a0]B + [a1]B, each share through its own randomised ladder; g
- * is three points of scratch */
+
+/* A = [a0]B + [a1]B, each share through its own randomised comb; g is
+ * two points of scratch */
 static int pubm(uint8_t pk[32], const uint8_t a0[32], const uint8_t a1[32],
                 ge *g) {
-  int rc = gbasem(g[0], g[2], a0);
-  if (rc == NQOK) rc = gbasem(g[1], g[2], a1);
+  int rc = gbasem(g[0], a0);
+  if (rc == NQOK) rc = gbasem(g[1], a1);
   gadd(g[0], g[1]);
   gpack(pk, g[0]);
-  nqwipe(g, 3 * sizeof(ge));
+  nqwipe(g, 2 * sizeof(ge));
+  return rc;
+}
+
+/* R = [r]B, r split afresh into two shares mod L as a is */
+static int nonce(uint8_t out[32], const uint8_t r[32], ge *g) {
+  uint8_t u[64], r1[32];
+  int i, rc = nqrand(u, sizeof u);
+  for (i = 0; i < 64; i++) u[i] = (uint8_t)NQLKZM(u[i]);
+  red(u);
+  scsub(r1, r, u);
+  if (rc == NQOK) rc = pubm(out, u, r1, g);
+  nqwipe(u, sizeof u);
+  nqwipe(r1, sizeof r1);
   return rc;
 }
 
 /* -A from its encoding, or -1 when the encoding is not canonical or not
  * a point */
 static int unneg(ge r, const uint8_t p[32]) {
-  gf t, num, den, chk; /* chk holds den^2 first */
-  uint8_t c[32];
+  fe u, v, t, c;
+  uint8_t e[32];
   int s = p[31] >> 7;
-  fcpy(r[2], g1);
-  unpk(r[1], p);
-  pack(c, r[1]);
-  c[31] = (uint8_t)(c[31] | (p[31] & 0x80));
-  if (memcmp(c, p, 32) != 0) return -1; /* y >= 2^255 - 19 */
-  fs(num, r[1]);
-  fm(den, num, cd);
-  fz(num, num, r[2]);
-  fa(den, r[2], den);
-  fs(chk, den);      /* den^2 */
-  fs(t, chk);        /* den^4 */
-  fm(t, t, chk);     /* den^6 */
-  fm(t, t, num);
-  fm(t, t, den);
-  fp58(t, t);
-  fm(t, t, num);
-  fm(t, t, den);
-  fm(t, t, den);
-  fm(r[0], t, den);
-  fs(chk, r[0]);
-  fm(chk, chk, den);
-  if (neq(chk, num)) fm(r[0], r[0], ci);
-  fs(chk, r[0]);
-  fm(chk, chk, den);
-  if (neq(chk, num)) return -1;
-  if (isz(r[0]) && s) return -1; /* x = 0 with the sign bit set */
-  if (par(r[0]) == s) fz(r[0], g0, r[0]);
-  fm(r[3], r[0], r[1]);
+  fld(r[1], p);
+  fst(e, r[1]);
+  e[31] = (uint8_t)(e[31] | (p[31] & 0x80));
+  if (memcmp(e, p, 32) != 0) return -1; /* y >= 2^255 - 19 */
+  f1(r[2]);
+  fsq(u, r[1]);
+  flw(t, cd);
+  fmul(v, u, t);
+  fsub(u, u, r[2]);     /* y^2 - 1 */
+  fadd(v, v, r[2]);     /* d y^2 + 1 */
+  fsq(t, v);
+  fmul(t, t, v);        /* v^3 */
+  fsq(c, t);
+  fmul(c, c, v);        /* v^7 */
+  fmul(c, c, u);
+  fp58(c, c);
+  fmul(c, c, t);
+  fmul(r[0], c, u);     /* x = u v^3 (u v^7)^((p - 5) / 8) */
+  fsq(c, r[0]);
+  fmul(c, c, v);
+  if (!feq(c, u)) {
+    flw(t, ci);
+    fmul(r[0], r[0], t);
+  }
+  fsq(c, r[0]);
+  fmul(c, c, v);
+  if (!feq(c, u)) return -1;
+  if (fisz(r[0]) && s) return -1; /* x = 0 with the sign bit set */
+  if (fpar(r[0]) == s) fneg(r[0], r[0]);
+  fmul(r[3], r[0], r[1]);
   return 0;
 }
 
@@ -477,21 +557,66 @@ static const uint8_t lb[32] = {0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12,
                                0,    0,    0,    0,    0,    0,    0,
                                0,    0,    0,    0x10};
 
+/* 1 when p is the identity: X = 0, Y = Z */
+static int gisid(ge p) { return fisz(p[0]) && feq(p[1], p[2]); }
+
 /* 1 when the point is of prime order L (no torsion part) and not the
- * identity: [L]P is the identity and P is not. A key with a small-order
+ * identity: [L]A is the identity and A is not. A key with a small-order
  * part lets one signature verify for several messages or keys
  * (Wycheproof's SmallOrderPublicKey and MixedOrderPublicKey cases); the
- * identity verifies anything. */
-static int prime(ge a, ge p, ge q) {
-  static const uint8_t id[32] = {1};
-  uint8_t e[32];
-  int i;
-  for (i = 0; i < 4; i++) fcpy(q[i], a[i]);
-  gpack(e, q);
-  if (memcmp(e, id, 32) == 0) return 0;
-  gmul(p, q, lb);
-  gpack(e, p);
-  return memcmp(e, id, 32) == 0;
+ * identity verifies anything. p is scratch. */
+static int prime(ge a, ge p, vw *v) {
+  if (gisid(a)) return 0;
+  vmul(p, v, a, lb, NULL);
+  return gisid(p);
+}
+
+/* 1 when the table entry w (y + x, y - x, 2d x y) is p */
+static int tce(const uint64_t *w, ge p) {
+  fe zi, x, y, a, b;
+  int ok;
+  finv(zi, p[2]);
+  fmul(x, p[0], zi);
+  fmul(y, p[1], zi);
+  fadd(a, y, x);
+  flw(b, w);
+  ok = feq(a, b);
+  fsub(a, y, x);
+  flw(b, w + 4);
+  ok &= feq(a, b);
+  fmul(a, x, y);
+  flw(b, cd2);
+  fmul(a, a, b);
+  flw(b, w + 8);
+  return ok & feq(a, b);
+}
+
+int nqedtck(void) {
+  /* B's encoding: y = 4/5, x even */
+  static const uint8_t be[32] = {
+      0x58, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+      0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+      0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66};
+  ge g, p, q;
+  int i, j, bad = 0;
+  if (unneg(g, be) != 0) return -1;
+  fneg(g[0], g[0]);
+  fneg(g[3], g[3]);
+  memcpy(p, g, sizeof p);
+  gdbl(q, g, 1);
+  for (j = 0; j < 8; j++) {
+    if (j > 0) gadd(p, q);
+    bad |= !tce(edodd[j], p);
+  }
+  for (i = 0; i < 32; i++) {
+    memcpy(p, g, sizeof p);
+    for (j = 0; j < 8; j++) {
+      if (j > 0) gadd(p, g);
+      bad |= !tce(edtb[i][j], p);
+    }
+    for (j = 0; j < 8; j++) gdbl(g, g, 1);
+  }
+  return bad ? -1 : 0;
 }
 
 static const char dom[] = "SigEd25519 no Ed25519 collisions";
@@ -521,6 +646,7 @@ static void hdom(uint8_t out[64], int ph, const uint8_t *ctx, size_t ctxlen,
  * off the stack (NQWK), as kernel stacks are small. */
 typedef struct {
   ge g[4];
+  vw v;
   int64_t x[64];
   uint8_t h[64], r[64], k[64], mh[64], out[64], zb[64 + 128];
 } edw;
@@ -606,11 +732,10 @@ int nqedsignz(const uint8_t sk[NQEDSK], const uint8_t *msg, size_t msglen,
     }
     if (rc == NQOK) {
       red(r);
-      rc = gbasem(w->g[0], w->g[1], r);
+      rc = nonce(out, r, w->g);
     }
     if (rc == NQOK) {
       int64_t *const x = w->x;
-      gpack(out, w->g[0]);
       /* k = H(dom2 || R || A || M) mod L; S = (r + k a0) + k a1 mod L,
        * the shares reduced apart */
       hdom(k, ph, ctx, ctxlen, out, 32, pk, 32, m, ml);
@@ -636,7 +761,7 @@ int nqedsignz(const uint8_t sk[NQEDSK], const uint8_t *msg, size_t msglen,
          * nqsign(3).) */
         static const uint32_t tg[3] = {NQVTA, NQVTB, NQVTC};
         volatile uint32_t v[3] = {0, 0, 0};
-        gf *const q2 = w->g[1], *const p2 = w->g[2];
+        fe *const q2 = w->g[1], *const p2 = w->g[2];
         uint8_t t[32], pk2[32];
         int ok = 0, rk, rr, r2 = NQOK;
         NQEDDECL(pk, 32);
@@ -646,9 +771,7 @@ int nqedsignz(const uint8_t sk[NQEDSK], const uint8_t *msg, size_t msglen,
         memset(pk2, 0, sizeof pk2);
         if (NQFLT(NQFSIG)) out[40] ^= 1;
         if (unneg(q2, pk) == 0) {
-          gmul(p2, q2, k);
-          gbase(q2, w->g[3], out + 32);
-          gadd(p2, q2);
+          vmul(p2, &w->v, q2, k, out + 32);
           gpack(t, p2);
           ok = nqcteq(t, out, 32);
         }
@@ -693,9 +816,9 @@ static int vfy(edw *w, const uint8_t pk[NQEDPK], const uint8_t *msg,
   uint8_t t[32];
   const uint8_t *m = msg;
   size_t ml = msglen;
-  gf *const p = w->g[0], *const q = w->g[1];
+  fe *const p = w->g[0], *const q = w->g[1];
   int i;
-  if (unneg(q, pk) != 0 || !prime(q, w->g[2], w->g[3])) return NQEDEC;
+  if (unneg(q, pk) != 0 || !prime(q, p, &w->v)) return NQEDEC;
   /* S < L, compared from the top byte down */
   for (i = 31; i >= 0; i--) {
     if (sig[32 + i] < cl[i]) break;
@@ -710,9 +833,7 @@ static int vfy(edw *w, const uint8_t pk[NQEDPK], const uint8_t *msg,
   }
   hdom(w->k, ph, ctx, ctxlen, sig, 32, pk, 32, m, ml);
   red(w->k);
-  gmul(p, q, w->k);              /* [k](-A) */
-  gbase(q, w->g[2], sig + 32);   /* [S]B */
-  gadd(p, q);
+  vmul(p, &w->v, q, w->k, sig + 32); /* [k](-A) + [S]B */
   gpack(t, p);
   return memcmp(t, sig, 32) == 0 ? NQOK : NQEVRFY;
 }
@@ -731,3 +852,4 @@ int nqedvrfy(const uint8_t pk[NQEDPK], const uint8_t *msg, size_t msglen,
   }
   return rc;
 }
+
