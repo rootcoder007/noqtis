@@ -90,6 +90,30 @@ void nqs3(unsigned bits, const uint8_t *in, size_t len, uint8_t *out);
 void nqshk(unsigned bits, const uint8_t *in, size_t len, uint8_t *out,
            size_t outlen);
 
+/* ---- four SHAKE sponges at once (k4.c) ----
+ *
+ * Only where a vector unit is compiled in (NQK4): callers ask nqk4ok()
+ * and otherwise, and in every freestanding build, take the one-sponge
+ * path above; the bytes are the same. */
+#include "core/cpu.h"
+#ifdef NQX64
+#define NQK4 1
+#endif
+#ifdef NQK4
+typedef struct {
+  uint64_t s[25][4]; /* lane i of sponge j in s[i][j] */
+  size_t rate;
+} nqk4ctx;
+
+int nqk4ok(void);
+/* SHAKE128 or SHAKE256 (bits) of in[j], len bytes each, absorbed and
+ * padded. */
+void nqk4abs(nqk4ctx *c, unsigned bits, const uint8_t *const in[4],
+             size_t len);
+/* The next block, rate bytes, of each sponge into out[j]. */
+void nqk4sqz(nqk4ctx *c, uint8_t *const out[4]);
+#endif
+
 /* ---- TurboSHAKE and KangarooTwelve (RFC 9861; kt.c) ---- */
 
 typedef struct {
