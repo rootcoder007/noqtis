@@ -55,6 +55,11 @@ void nqs5upd(nqs5ctx *c, const uint8_t *in, size_t len);
 void nqs5fin(nqs5ctx *c, uint8_t *out);
 void nqs5bit(nqs5ctx *c, uint8_t last, unsigned nb, uint8_t *out);
 
+/* n (1 to 8) independent SHA-256 compressions: h[i] (a state, as
+ * nqs2ctx.h holds it) absorbs the 64-byte block b[i]. Eight at once with
+ * AVX2; for SLH-DSA's hash chains. */
+void nqs2cn(uint32_t h[][8], const uint8_t *const *b, unsigned n);
+
 /* One-shot SHA-256 and SHA-512. */
 void nqs256(const uint8_t *in, size_t len, uint8_t out[32]);
 void nqs512(const uint8_t *in, size_t len, uint8_t out[64]);

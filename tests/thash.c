@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "noqtis.h"
+#include "core/cpu.h"
 #include "core/int.h"
 #include "core/json.h"
 #include "hash/h.h"
@@ -814,11 +815,45 @@ static void wycmac(const char *f, nqhalg alg) {
   nqjfree(v);
 }
 
+/* the vector paths against the portable one: SHA-256 and SHA-512 of
+ * every length to 300 bytes in one piece, and nqs2cn for 1 to 8 lanes,
+ * with the features on and off (nqcpuoff) */
+static void tvec(void) {
+  uint8_t m[300], a[64], b[64];
+  uint32_t h0[8][8], h1[8][8];
+  const uint8_t *bl[8];
+  size_t n;
+  unsigned i, j, k;
+  for (n = 0; n < sizeof m; n++) m[n] = (uint8_t)(n * 151 + 7);
+  for (n = 0; n <= sizeof m; n++) {
+    nqcpuoff(1);
+    nqs256(m, n, a);
+    nqs512(m, n, b);
+    nqcpuoff(0);
+    nqs256(m, n, a + 32);
+    NQTEQM(a, a + 32, 32);
+    nqs512(m, n, a);
+    NQTEQM(a, b, 64);
+  }
+  for (k = 1; k <= 8; k++) {
+    for (i = 0; i < k; i++) {
+      for (j = 0; j < 8; j++) h0[i][j] = h1[i][j] = 0x01010101u * (i + j);
+      bl[i] = m + 13 * i;
+    }
+    nqcpuoff(1);
+    nqs2cn(h0, bl, k);
+    nqcpuoff(0);
+    nqs2cn(h1, bl, k);
+    NQTEQM(h0, h1, sizeof(uint32_t) * 8 * k);
+  }
+}
+
 int main(void) {
   const char *env = getenv("NQLDT");
   size_t i;
   ldt = env != NULL && strcmp(env, "1") == 0;
   tkat();
+  tvec();
   tsplit();
   thmac();
   terr();

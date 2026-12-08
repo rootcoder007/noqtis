@@ -41,8 +41,10 @@
 #define NQA64 1
 #endif
 
-#define NQCAVX2 1u /* AVX2 usable */
-#define NQCNEON 2u /* NEON (always, on AArch64) */
+#define NQCAVX2 1u  /* AVX2 usable */
+#define NQCNEON 2u  /* NEON (always, on AArch64) */
+#define NQCSHA 4u   /* x86-64: the SHA extensions, with SSSE3 and SSE4.1 */
+#define NQCA64S2 8u /* AArch64: the SHA-256 instructions */
 
 /* The units above that this process may use; 0 when forced off. */
 unsigned nqcpu(void);

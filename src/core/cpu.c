@@ -10,14 +10,16 @@
 #include <cpuid.h>
 #elif defined(NQX64)
 #include <intrin.h>
+#elif defined(NQA64) && defined(__linux__)
+#include <sys/auxv.h>
 #endif
 
 #ifdef NQX64
 static unsigned probe(void) {
-  unsigned b, c;
-  unsigned long long x;
+  unsigned b, c, f = 0;
+  unsigned long long x = 0;
 #if defined(__GNUC__) || defined(__clang__)
-  unsigned a, d;
+  unsigned a, d, c7;
   if (__get_cpuid_max(0, NULL) < 7) return 0;
   __cpuid(1, a, b, c, d);
 #else
@@ -28,25 +30,38 @@ static unsigned probe(void) {
   c = (unsigned)r[2];
 #endif
   /* OSXSAVE and AVX; then XCR0: the OS saves the XMM and YMM state */
-  if ((c & (1u << 27)) == 0 || (c & (1u << 28)) == 0) return 0;
+  if ((c & (1u << 27)) != 0 && (c & (1u << 28)) != 0) {
 #if defined(__GNUC__) || defined(__clang__)
-  {
     unsigned lo, hi;
     __asm__ __volatile__("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
     x = ((unsigned long long)hi << 32) | lo;
-  }
-  __cpuid_count(7, 0, a, b, c, d);
 #else
-  x = _xgetbv(0);
+    x = _xgetbv(0);
+#endif
+  }
+  /* the SHA extensions need SSSE3 and SSE4.1 beside them (CPUID.1:ECX
+   * bits 9 and 19), not the YMM state */
+  if ((c & (1u << 9)) == 0 || (c & (1u << 19)) == 0) c = 0;
+#if defined(__GNUC__) || defined(__clang__)
+  __cpuid_count(7, 0, a, b, c7, d);
+  (void)c7;
+#else
   __cpuidex(r, 7, 0);
   b = (unsigned)r[1];
 #endif
-  if ((x & 6u) != 6u) return 0;
-  return (b & (1u << 5)) ? NQCAVX2 : 0; /* CPUID.7.0:EBX bit 5, AVX2 */
+  if ((x & 6u) == 6u && (b & (1u << 5))) f |= NQCAVX2; /* EBX 5: AVX2 */
+  if (c != 0 && (b & (1u << 29))) f |= NQCSHA;         /* EBX 29: SHA */
+  return f;
 }
 #elif defined(NQA64)
 static unsigned probe(void) {
-  return NQCNEON;
+  unsigned f = NQCNEON;
+#if defined(__APPLE__)
+  f |= NQCA64S2; /* every Apple arm64 processor */
+#elif defined(__linux__)
+  if (getauxval(AT_HWCAP) & (1ul << 6)) f |= NQCA64S2; /* HWCAP_SHA2 */
+#endif
+  return f;
 }
 #else
 static unsigned probe(void) {
