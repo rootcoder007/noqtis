@@ -186,12 +186,20 @@ endif()
 # the guards (docs/guards.md), minutes each, so only when asked for
 # (-DNQGUARDS=ON; the guards workflow does): filesystem races and hostile
 # paths against every command that writes files (tests/race, label race;
-# NQRACE_SECS seconds a race)
-option(NQGUARDS "Run the race guards" OFF)
+# NQRACE_SECS seconds a race), and noqtis gpgv and gpg beside GnuPG and
+# sqv on the same command lines (tests/compat, label compat; exit 77,
+# skipped, without gpg and gpgv)
+option(NQGUARDS "Run the race and gpg compatibility guards" OFF)
 if(NQGUARDS AND NOT WIN32)
   add_test(NAME trace COMMAND sh ${PROJECT_SOURCE_DIR}/tests/race/run.sh
            $<TARGET_FILE:nqcli>)
+  add_test(NAME tcompat COMMAND sh ${PROJECT_SOURCE_DIR}/tests/compat/run.sh
+           $<TARGET_FILE:nqcli>)
   set_tests_properties(trace PROPERTIES LABELS race TIMEOUT 3600
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1")
+  set_tests_properties(tcompat PROPERTIES LABELS compat TIMEOUT 900
+    SKIP_RETURN_CODE 77
     ENVIRONMENT
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1")
 endif()
