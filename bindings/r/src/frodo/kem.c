@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "aead/aead.h"
+#include "core/cpu.h"
 #include "core/int.h"
 #include "frodo/frodo.h"
 #include "hash/h.h"
@@ -76,7 +77,7 @@ typedef struct {
   uint16_t m2[NQFRN * 8];         /* B unpacked from the public key */
   uint16_t m3[NQFRN * 8];         /* B'' (decapsulation) */
   uint16_t st[NQFRN * 8];         /* S^T from the secret key */
-  uint16_t row[NQFRN];            /* one row of A */
+  uint16_t row[4 * NQFRN];        /* four rows of A, NQFRN apart */
   uint16_t c[64], v[64];
   uint8_t sb[256];                /* the AES S-box, for pubaes */
 } frwk;
@@ -247,18 +248,85 @@ static void decode(const nqfrp *p, uint8_t *u, const uint16_t *in) {
   }
 }
 
+/* rows i .. i + 3 of A into row, NQFRN apart: with SHAKE and a vector
+ * unit four sponges at once (the bytes are arow's), else one by one */
+static void arow4(const nqfrp *p, const nqaes *ak, const uint8_t *sb,
+                  const uint8_t sa[16], unsigned i, uint16_t *row) {
+  unsigned t;
+#ifdef NQK4
+  if (!p->aes && nqk4ok()) {
+    uint8_t in[4][18], *o[4];
+    const uint8_t *ip[4];
+    nqk4ctx c;
+    size_t b;
+    for (t = 0; t < 4; t++) {
+      in[t][0] = (uint8_t)(i + t);
+      in[t][1] = (uint8_t)((i + t) >> 8);
+      memcpy(in[t] + 2, sa, 16);
+      ip[t] = in[t];
+    }
+    nqk4abs(&c, 128, ip, 18);
+    /* whole blocks: 2 NQFRN bytes is 16 of them, room for any n */
+    for (b = 0; b < 2 * (size_t)p->n; b += 168) {
+      for (t = 0; t < 4; t++) o[t] = (uint8_t *)(row + (size_t)t * NQFRN) + b;
+      nqk4sqz(&c, o);
+    }
+    for (t = 0; t < 4; t++) lew(row + (size_t)t * NQFRN, p->n);
+    return;
+  }
+#endif
+  for (t = 0; t < 4; t++) arow(p, ak, sb, sa, i + t, row + (size_t)t * NQFRN);
+}
+
+/* the products of one row of A: out[k] += row . s_k for the 8 rows of
+ * S^T, and o_k += s_k row for the 8 coefficients s_k of S' (the AVX2
+ * copies are the same C, which the compiler vectorizes for AVX2) */
+#define DOT8                                                             \
+  {                                                                      \
+    unsigned j, k;                                                       \
+    for (k = 0; k < 8; k++) {                                            \
+      const uint16_t *s = st + (size_t)k * n;                            \
+      uint32_t acc = 0;                                                  \
+      for (j = 0; j < n; j++) acc += (uint32_t)row[j] * s[j];            \
+      out[k] = (uint16_t)(out[k] + acc);                                 \
+    }                                                                    \
+  }
+#define AXPY8                                                            \
+  {                                                                      \
+    unsigned i, k;                                                       \
+    for (k = 0; k < 8; k++) {                                            \
+      uint16_t *o = out + (size_t)k * n;                                 \
+      const uint32_t s = sp[(size_t)k * n];                              \
+      for (i = 0; i < n; i++) o[i] = (uint16_t)(o[i] + s * row[i]);      \
+    }                                                                    \
+  }
+static void dot8(const uint16_t *row, const uint16_t *st, unsigned n,
+                 uint16_t *out) DOT8
+static void axpy8(const uint16_t *row, const uint16_t *sp, unsigned n,
+                  uint16_t *out) AXPY8
+#ifdef NQX64
+NQAVX2 static void dot8x(const uint16_t *row, const uint16_t *st,
+                         unsigned n, uint16_t *out) DOT8
+NQAVX2 static void axpy8x(const uint16_t *row, const uint16_t *sp,
+                          unsigned n, uint16_t *out) AXPY8
+#endif
+
 /* out (n x 8) = A S + E, with S as S^T (8 x n), E in out already */
 static void asplus(const nqfrp *p, const nqaes *ak, const uint8_t *sb,
                    const uint8_t *sa, uint16_t *row, const uint16_t *st,
                    uint16_t *out) {
-  unsigned i, j, k;
-  for (i = 0; i < p->n; i++) {
-    arow(p, ak, sb, sa, i, row);
-    for (k = 0; k < 8; k++) {
-      const uint16_t *s = st + (size_t)k * p->n;
-      uint32_t acc = 0;
-      for (j = 0; j < p->n; j++) acc += (uint32_t)row[j] * s[j];
-      out[i * 8 + k] = (uint16_t)(out[i * 8 + k] + acc);
+  unsigned i, t;
+  for (i = 0; i < p->n; i += 4) {
+    arow4(p, ak, sb, sa, i, row);
+    for (t = 0; t < 4; t++) {
+      const uint16_t *r = row + (size_t)t * NQFRN;
+#ifdef NQX64
+      if (nqcpu() & NQCAVX2) {
+        dot8x(r, st, p->n, out + (i + t) * 8);
+        continue;
+      }
+#endif
+      dot8(r, st, p->n, out + (i + t) * 8);
     }
   }
 }
@@ -267,13 +335,18 @@ static void asplus(const nqfrp *p, const nqaes *ak, const uint8_t *sb,
 static void saplus(const nqfrp *p, const nqaes *ak, const uint8_t *sb,
                    const uint8_t *sa, uint16_t *row, const uint16_t *sp,
                    uint16_t *out) {
-  unsigned i, j, k;
-  for (j = 0; j < p->n; j++) {
-    arow(p, ak, sb, sa, j, row);
-    for (k = 0; k < 8; k++) {
-      uint16_t *o = out + (size_t)k * p->n;
-      const uint32_t s = sp[(size_t)k * p->n + j];
-      for (i = 0; i < p->n; i++) o[i] = (uint16_t)(o[i] + s * row[i]);
+  unsigned j, t;
+  for (j = 0; j < p->n; j += 4) {
+    arow4(p, ak, sb, sa, j, row);
+    for (t = 0; t < 4; t++) {
+      const uint16_t *r = row + (size_t)t * NQFRN;
+#ifdef NQX64
+      if (nqcpu() & NQCAVX2) {
+        axpy8x(r, sp + j + t, p->n, out);
+        continue;
+      }
+#endif
+      axpy8(r, sp + j + t, p->n, out);
     }
   }
 }

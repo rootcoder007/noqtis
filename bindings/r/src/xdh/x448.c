@@ -3,10 +3,12 @@
 /* X448 (RFC 7748 section 5), for the X448 + FrodoKEM hybrids, over the
  * field of xdh/f448.h. The ladder swaps under a mask and inverts
  * with the fixed exponent p - 2: time depends on neither the scalar nor
- * the point. */
+ * the point. A public key, the multiple of u = 5, goes through Ed448's
+ * fixed-base comb instead (nqe4bu). */
 #include <string.h>
 
 #include "core/int.h"
+#include "ed/ed.h"
 #include "xdh/f448.h"
 #include "xdh/xdh.h"
 
@@ -23,8 +25,8 @@ typedef struct {
 static uint32_t ladder(lad *w, const uint8_t *k, const uint8_t *u) {
   /* DA, CB, AA, BB in this order (a is read before it is squared),
    * from one call site: eleven inlined copies of mul made the frame */
-  uint32_t *const pr[4] = {w->d, w->c, w->a, w->b};
-  const uint32_t *const py[4] = {w->a, w->b, w->a, w->b};
+  f4w *const pr[4] = {w->d, w->c, w->a, w->b};
+  const f4w *const py[4] = {w->a, w->b, w->a, w->b};
   uint32_t swap = 0, kt;
   int t, j;
   memcpy(w->e, k, 56);
@@ -49,9 +51,9 @@ static uint32_t ladder(lad *w, const uint8_t *k, const uint8_t *u) {
     sub(w->d, w->x3, w->z3);
     for (j = 0; j < 4; j++) mul(pr[j], pr[j], py[j]);
     add(w->x3, w->d, w->c);
-    mul(w->x3, w->x3, w->x3);
+    sqr(w->x3, w->x3);
     sub(w->z3, w->d, w->c);
-    mul(w->z3, w->z3, w->z3);
+    sqr(w->z3, w->z3);
     mul(w->z3, w->z3, w->x1);
     sub(w->z2, w->a, w->b); /* E */
     mul(w->x2, w->a, w->b);
@@ -90,8 +92,12 @@ int nqx448(uint8_t *out, const uint8_t *k, const uint8_t *u) {
 }
 
 int nqx448b(uint8_t *pk, const uint8_t *sk) {
-  uint8_t u[56];
-  memset(u, 0, sizeof u);
-  u[0] = 5;
-  return nqx448(pk, sk, u);
+  uint8_t z = 0;
+  int i;
+  if (pk == NULL || sk == NULL) return NQEARG;
+  /* through Ed448's fixed-base comb (ed/ed448.c) */
+  nqe4bu(pk, sk);
+  for (i = 0; i < 56; i++) z |= pk[i];
+  NQXPUB(&z, 1);
+  return z == 0 ? NQEVRFY : NQOK;
 }

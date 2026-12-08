@@ -169,6 +169,68 @@ void nqslth(const nqslc *c, const uint8_t *a, const uint8_t *in,
   }
 }
 
+void nqslfp(const nqslc *c, const uint8_t *const *a, uint8_t *const *x,
+            unsigned cnt) {
+  const unsigned n = c->p->n;
+  unsigned i, j, k;
+  if (!c->p->sha2) {
+    i = 0;
+#ifdef NQK4
+    /* SHAKE256(PK.seed || ADRS || M): four sponges at once, one block
+     * each (2n + 32 bytes fit the rate of 136) */
+    if (nqk4ok()) {
+      nqk4ctx k4;
+      uint8_t m[4][2 * NQSLNMX + 32], o[4][136];
+      const uint8_t *mp[4];
+      uint8_t *op[4];
+      for (; i + 4 <= cnt; i += 4) {
+        for (j = 0; j < 4; j++) {
+          memcpy(m[j], c->pks, n);
+          memcpy(m[j] + n, a[i + j], 32);
+          memcpy(m[j] + n + 32, x[i + j], n);
+          mp[j] = m[j];
+          op[j] = o[j];
+        }
+        nqk4abs(&k4, 256, mp, 2 * (size_t)n + 32);
+        nqk4sqz(&k4, op);
+        for (j = 0; j < 4; j++) memcpy(x[i + j], o[j], n);
+      }
+      nqwipe(&k4, sizeof k4);
+      nqwipe(m, sizeof m);
+      nqwipe(o, sizeof o);
+    }
+#endif
+    for (; i < cnt; i++) nqslth(c, a[i], x[i], 1, x[i]);
+    return;
+  }
+  for (i = 0; i < cnt; i += 8) {
+    /* F is one SHA-256 compression after PK.seed's block: ADRSc || M,
+     * padded (64 + 22 + n bytes, n at most 32) */
+    uint8_t b[8][64];
+    uint32_t h[8][8];
+    const uint8_t *bp[8];
+    const unsigned m = cnt - i < 8 ? cnt - i : 8;
+    for (j = 0; j < m; j++) {
+      memset(b[j], 0, 64);
+      adrc(a[i + j], b[j]);
+      memcpy(b[j] + 22, x[i + j], n);
+      b[j][22 + n] = 0x80;
+      nqst64b(b[j] + 56, (uint64_t)(64 + 22 + n) * 8);
+      memcpy(h[j], c->m2.h, sizeof h[j]);
+      bp[j] = b[j];
+    }
+    nqs2cn(h, bp, m);
+    for (j = 0; j < m; j++) {
+      for (k = 0; k < n; k += 4) {
+        uint8_t w[4];
+        nqst32b(w, h[j][k / 4]);
+        memcpy(x[i + j] + k, w, n - k < 4 ? n - k : 4);
+      }
+    }
+    nqwipe(b, sizeof b);
+  }
+}
+
 void nqslpm(const nqslp *p, const uint8_t *skp, const uint8_t *rnd,
             const uint8_t *pre, size_t prelen, const uint8_t *msg,
             size_t msglen, uint8_t *out) {

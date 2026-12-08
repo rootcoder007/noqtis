@@ -49,8 +49,9 @@ const char *nqerr(int err) {
 }
 
 /* C23's memset_explicit where the build is C23 and the C library has it
- * (NQHAVEMSX, from CMake's check); elsewhere stores through a volatile
- * pointer, which cannot be removed as dead stores either. */
+ * (NQHAVEMSX, from CMake's check); memset and a compiler barrier with
+ * GCC and clang; elsewhere stores through a volatile pointer, which
+ * cannot be removed as dead stores either. */
 #if defined(NQHAVEMSX) && defined(__STDC_VERSION__) && \
     __STDC_VERSION__ >= 202311L
 #define NQMSX 1
@@ -64,6 +65,13 @@ void nqwipe(void *p, size_t len) {
   }
 #if NQMSX
   memset_explicit(p, 0, len);
+#elif defined(__GNUC__) || defined(__clang__)
+  /* memset at full speed, then an empty asm the compiler must assume
+   * reads the buffer, so the stores are not dead (the volatile loop
+   * below stores a byte at a time, which the masked code, wiping its
+   * gadgets' locals, pays for many times over) */
+  memset(p, 0, len);
+  __asm__ __volatile__("" : : "r"(p) : "memory");
 #else
   {
     volatile unsigned char *v = (volatile unsigned char *)p;

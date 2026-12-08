@@ -56,6 +56,12 @@ static const int16_t zetas[128] = {
 void nqmkntt(nqmkpoly *a) {
   int16_t *r = a->c;
   unsigned k = 1, len, st, j;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    nqmknttx(r, zetas);
+    return;
+  }
+#endif
   for (len = 128; len >= 2; len >>= 1) {
     for (st = 0; st < 256; st += 2 * len) {
       const int16_t z = zetas[k++];
@@ -75,6 +81,12 @@ void nqmkint(nqmkpoly *a) {
   /* 2^-7 * 2^32 mod q: the 1/128 of the inverse, and the Montgomery
    * factor of the products before it */
   const int16_t f = 1441;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    nqmkintx(r, zetas);
+    return;
+  }
+#endif
   for (len = 2; len <= 128; len <<= 1) {
     for (st = 0; st < 256; st += 2 * len) {
       const int16_t z = zetas[k--];
@@ -145,6 +157,12 @@ void nqmkcan(nqmkpoly *a) {
 
 void nqmkdot(nqmkpoly *r, const nqmkpoly *a, const nqmkpoly *b, int k) {
   int i;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    nqmkdotx(r->c, a->c, b->c, k);
+    return;
+  }
+#endif
   pmul(r, &a[0], &b[0]);
   for (i = 1; i < k; i++) pmac(r, &a[i], &b[i]);
   pred(r);
@@ -218,13 +236,27 @@ static void tomsg(uint8_t m[32], const nqmkpoly *a) {
 
 /* ---- sampling ---- */
 
+/* SampleNTT's rejection: the coefficients below q from len bytes of
+ * the stream go to a->c[n..]; the new count */
+static int rej(nqmkpoly *a, int n, const uint8_t *buf, size_t len) {
+  size_t p;
+  for (p = 0; p + 3 <= len && n < 256; p += 3) {
+    const uint16_t d1 =
+        (uint16_t)(buf[p] | ((uint16_t)(buf[p + 1] & 0x0f) << 8));
+    const uint16_t d2 =
+        (uint16_t)((buf[p + 1] >> 4) | ((uint16_t)buf[p + 2] << 4));
+    if (d1 < NQMKQ) a->c[n++] = (int16_t)d1;
+    if (d2 < NQMKQ && n < 256) a->c[n++] = (int16_t)d2;
+  }
+  return n;
+}
+
 /* SampleNTT(rho || i || j): rejection on public bytes */
 static void sntt(nqmkpoly *a, const uint8_t rho[32], uint8_t i,
                  uint8_t j) {
   uint8_t seed[34], buf[168];
   nqkctx c;
   int n = 0;
-  size_t p;
   memcpy(seed, rho, 32);
   seed[32] = i;
   seed[33] = j;
@@ -232,20 +264,70 @@ static void sntt(nqmkpoly *a, const uint8_t rho[32], uint8_t i,
   nqkabs(&c, seed, sizeof seed);
   while (n < 256) {
     nqksqz(&c, buf, sizeof buf);
-    for (p = 0; p + 3 <= sizeof buf && n < 256; p += 3) {
-      const uint16_t d1 =
-          (uint16_t)(buf[p] | ((uint16_t)(buf[p + 1] & 0x0f) << 8));
-      const uint16_t d2 =
-          (uint16_t)((buf[p + 1] >> 4) | ((uint16_t)buf[p + 2] << 4));
-      if (d1 < NQMKQ) a->c[n++] = (int16_t)d1;
-      if (d2 < NQMKQ && n < 256) a->c[n++] = (int16_t)d2;
-    }
+    n = rej(a, n, buf, sizeof buf);
   }
   nqwipe(&c, sizeof c);
 }
 
+#ifdef NQK4
+/* four entries m[t] = SampleNTT(rho || ij[t][0] || ij[t][1]) at once */
+static void sntt4(nqmkpoly *const m[4], const uint8_t rho[32],
+                  const uint8_t ij[4][2]) {
+  uint8_t seed[4][34], buf[4][168];
+  const uint8_t *in[4];
+  uint8_t *out[4];
+  nqk4ctx c;
+  int n[4] = {0, 0, 0, 0}, t, more;
+  for (t = 0; t < 4; t++) {
+    memcpy(seed[t], rho, 32);
+    seed[t][32] = ij[t][0];
+    seed[t][33] = ij[t][1];
+    in[t] = seed[t];
+    out[t] = buf[t];
+  }
+  nqk4abs(&c, 128, in, 34);
+  do {
+    nqk4sqz(&c, out);
+    more = 0;
+    for (t = 0; t < 4; t++) {
+      n[t] = rej(m[t], n[t], buf[t], sizeof buf[t]);
+      more |= n[t] < 256;
+    }
+  } while (more);
+}
+
+/* the matrix four entries at a time; a short last group repeats its
+ * last entry */
+static void mat4(nqmkpoly *m, const uint8_t rho[32], int k, int tr) {
+  nqmkpoly *d[4];
+  uint8_t ij[4][2];
+  int e, t = 0;
+  for (e = 0; e < k * k; e++) {
+    const int i = e / k, j = e % k;
+    d[t] = &m[i * NQMKKX + j];
+    ij[t][0] = (uint8_t)(tr ? i : j);
+    ij[t][1] = (uint8_t)(tr ? j : i);
+    if (++t == 4 || e == k * k - 1) {
+      for (; t < 4; t++) {
+        d[t] = d[t - 1];
+        ij[t][0] = ij[t - 1][0];
+        ij[t][1] = ij[t - 1][1];
+      }
+      sntt4(d, rho, (const uint8_t(*)[2])ij);
+      t = 0;
+    }
+  }
+}
+#endif
+
 void nqmkmat(nqmkpoly *m, const uint8_t rho[32], int k, int tr) {
   int i, j;
+#ifdef NQK4
+  if (nqk4ok()) {
+    mat4(m, rho, k, tr);
+    return;
+  }
+#endif
   for (i = 0; i < k; i++) {
     for (j = 0; j < k; j++) {
       /* A-hat[i][j] = SampleNTT(rho || j || i) */
@@ -280,6 +362,46 @@ void nqmkprf(nqmkpoly *a, const uint8_t s[32], uint8_t n, int eta) {
   nqwipe(buf, sizeof buf);
 }
 
+#ifdef NQK4
+/* cnt (at most 4) polynomials a[t] = nqmkprf(s, n + t), at once */
+static void prf4(nqmkpoly *a, const uint8_t s[32], uint8_t n, int cnt,
+                 int eta) {
+  uint8_t in[4][33], buf[4][272];
+  const uint8_t *ip[4];
+  uint8_t *op[4], *op2[4];
+  nqk4ctx c;
+  int t;
+  for (t = 0; t < 4; t++) {
+    memcpy(in[t], s, 32);
+    in[t][32] = (uint8_t)(n + (t < cnt ? t : cnt - 1));
+    ip[t] = in[t];
+    op[t] = buf[t];
+    op2[t] = buf[t] + 136;
+  }
+  nqk4abs(&c, 256, ip, 33);
+  nqk4sqz(&c, op);
+  if (eta == 3) nqk4sqz(&c, op2); /* 192 bytes: a second block */
+  for (t = 0; t < cnt; t++) cbd(&a[t], buf[t], eta);
+  nqwipe(in, sizeof in);
+  nqwipe(buf, sizeof buf);
+  nqwipe(&c, sizeof c);
+}
+#endif
+
+void nqmkprfv(nqmkpoly *a, const uint8_t s[32], uint8_t n, int cnt,
+              int eta) {
+  int i;
+#ifdef NQK4
+  if (nqk4ok()) {
+    for (i = 0; i < cnt; i += 4) {
+      prf4(&a[i], s, (uint8_t)(n + i), cnt - i < 4 ? cnt - i : 4, eta);
+    }
+    return;
+  }
+#endif
+  for (i = 0; i < cnt; i++) nqmkprf(&a[i], s, (uint8_t)(n + i), eta);
+}
+
 /* ---- K-PKE ---- */
 
 int nqmkekd(nqmkpoly *t, const uint8_t *ek, int k) {
@@ -303,15 +425,14 @@ static void pkekg(const nqmkprm *p, uint8_t *ek, uint8_t *dk,
                   const uint8_t d[32], pkst *w) {
   const int k = p->k;
   int i, j;
-  uint8_t n = 0;
   /* G(d || k): appending k separates the parameter sets */
   memcpy(w->in, d, 32);
   w->in[32] = (uint8_t)k;
   nqs3(512, w->in, 33, w->g);
   NQMKPUB(w->g, 32); /* rho is published in ek */
   nqmkmat(w->a, w->g, k, 0);
-  for (i = 0; i < k; i++) nqmkprf(&w->s[i], w->g + 32, n++, p->eta1);
-  for (i = 0; i < k; i++) nqmkprf(&w->e[i], w->g + 32, n++, p->eta1);
+  nqmkprfv(w->s, w->g + 32, 0, k, p->eta1);
+  nqmkprfv(w->e, w->g + 32, (uint8_t)k, k, p->eta1);
   for (i = 0; i < k; i++) nqmkntt(&w->s[i]);
   for (i = 0; i < k; i++) nqmkntt(&w->e[i]);
   for (i = 0; i < k; i++) {
@@ -332,12 +453,11 @@ static int pkenc(const nqmkprm *p, uint8_t *ct, const uint8_t *ek,
                  const uint8_t m[32], const uint8_t r[32], pkst *w) {
   const int k = p->k;
   int i, j;
-  uint8_t n = 0;
   if (nqmkekd(w->t, ek, k)) return 1;
   nqmkmat(w->a, ek + 384 * k, k, 1);
-  for (i = 0; i < k; i++) nqmkprf(&w->s[i], r, n++, p->eta1);
-  for (i = 0; i < k; i++) nqmkprf(&w->e[i], r, n++, 2);
-  nqmkprf(&w->e2, r, n++, 2);
+  nqmkprfv(w->s, r, 0, k, p->eta1);
+  nqmkprfv(w->e, r, (uint8_t)k, k, 2);
+  nqmkprf(&w->e2, r, (uint8_t)(2 * k), 2);
   for (i = 0; i < k; i++) nqmkntt(&w->s[i]);
   for (i = 0; i < k; i++) {
     nqmkdot(&w->u[i], &w->a[i * NQMKKX], w->s, k);

@@ -31,20 +31,61 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
+
+#include "core/cpu.h"
+#include "core/int.h"
+#include "core/lk.h"
+
+/* key stream blocks per refill: eight for the AVX2 refill (eight blocks
+ * at once), else one, which keeps the generator small enough for a
+ * kernel's stack frames */
+#ifdef NQX64
+#define NQMRBL 8
+#else
+#define NQMRBL 1
+#endif
 
 typedef struct {
-  uint8_t k[32]; /* ChaCha20 key */
-  uint8_t b[64]; /* the current key stream block */
+  uint8_t k[32];          /* ChaCha12 key */
+  uint8_t b[64 * NQMRBL]; /* the current key stream blocks */
   uint32_t ctr;
   unsigned pos;
 } nqmrg;
 
 /* Keys g from nqrand; NQOK or the error of nqrand. */
 int nqmrini(nqmrg *g);
-uint32_t nqmr32(nqmrg *g);
-uint64_t nqmr64(nqmrg *g);
+/* The next NQMRBL blocks into b (pos back to 0). */
+void nqmrfil(nqmrg *g);
+
+/* The masks are drawn a word at a time, millions of them a signature:
+ * inline, with the refill out of line. Zero only in the TVLA control. */
+static inline uint32_t nqmr32(nqmrg *g) {
+  uint32_t v;
+  if (g->pos + 4 > sizeof g->b) nqmrfil(g);
+  memcpy(&v, g->b + g->pos, sizeof v); /* any byte order will do */
+  g->pos += 4;
+  return NQLKZM(v);
+}
+
+static inline uint64_t nqmr64(nqmrg *g) {
+  uint64_t v;
+  if (g->pos + 8 > sizeof g->b) nqmrfil(g);
+  memcpy(&v, g->b + g->pos, sizeof v);
+  g->pos += 8;
+  return NQLKZM(v);
+}
+
 /* Random bytes for a share (zero in the TVLA control). */
 void nqmrb(nqmrg *g, uint8_t *out, size_t n);
+
+/* Bitslices 32 values, one share at a time (linear): o[b] gets bit b of
+ * v[j] as its bit j, for b < bits (bits at most 32). nqmub is the
+ * inverse: v[j] gets bit j of o[b] as its bit b, the bits above zero.
+ * With AVX2 a byte-wise movemask per plane, else a 32 x 32 bit
+ * transpose; the same words either way. */
+void nqmbs(uint32_t *o, const uint32_t v[32], int bits);
+void nqmub(uint32_t v[32], const uint32_t *o, int bits);
 
 /* A Keccak sponge on shares: rate in bytes, dom the padding byte (0x06
  * for SHA-3, 0x1f for SHAKE); share 1 of the input is in1's first in1len

@@ -4,11 +4,11 @@
  * hybrid KEMs, and X448 for the X448 + FrodoKEM hybrids; internal API,
  * not part of noqtis.h.
  *
- * The field GF(2^255 - 19) is held in ten unsigned limbs of 26 and 25
- * bits alternately (radix 2^25.5), multiplied with 32 x 32 -> 64-bit
- * products; every value stays non-negative (a subtraction adds 4p
- * first), so no shift ever sees a negative number. The ladder swaps
- * under a mask and inverts with a fixed exponent: time depends on
+ * The field GF(2^255 - 19) is xdh/f25519.h (five 51-bit limbs with
+ * 128-bit products, or ten of 25.5 bits where there is no 128-bit
+ * type); every value stays non-negative (a subtraction adds 4p first),
+ * so no shift ever sees a negative number. The ladder swaps under a
+ * mask and inverts with a fixed exponent: time depends on
  * neither the scalar nor the point. */
 #ifndef NQXDH_H
 #define NQXDH_H

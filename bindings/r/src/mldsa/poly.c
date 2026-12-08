@@ -26,8 +26,8 @@ const nqmdp *nqmdpar(int alg) {
   return NULL;
 }
 
-/* zetas[i] = 2^32 * 1753^brv8(i) mod q, centred; index 0 is never read */
-static const int32_t zetas[NQMDN] = {
+/* nqmdzt[i] = 2^32 * 1753^brv8(i) mod q, centred; index 0 is never read */
+const int32_t nqmdzt[NQMDN] = {
   0, 25847, -2608894, -518909, 237124, -777960, -876248, 466468, 1826347,
   2353451, -359251, -2091905, 3119733, -2884855, 3111497, 2680103, 2725464,
   1024112, -1079900, 3585928, -549488, -1119584, 2619752, -2108549, -2118186,
@@ -65,9 +65,15 @@ static const int32_t zetas[NQMDN] = {
 
 void nqmdntt(int32_t a[NQMDN]) {
   unsigned len, start, j, k = 0;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    nqmdnttx(a);
+    return;
+  }
+#endif
   for (len = 128; len > 0; len >>= 1) {
     for (start = 0; start < NQMDN; start += 2 * len) {
-      int32_t z = zetas[++k];
+      int32_t z = nqmdzt[++k];
       for (j = start; j < start + len; j++) {
         int32_t t = nqmdmr((int64_t)z * a[j + len]);
         a[j + len] = a[j] - t;
@@ -80,9 +86,15 @@ void nqmdntt(int32_t a[NQMDN]) {
 void nqmdint(int32_t a[NQMDN]) {
   const int32_t f = 41978; /* 2^64 / 256 mod q */
   unsigned len, start, j, k = NQMDN;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    nqmdintx(a);
+    return;
+  }
+#endif
   for (len = 1; len < NQMDN; len <<= 1) {
     for (start = 0; start < NQMDN; start += 2 * len) {
-      int32_t z = -zetas[--k];
+      int32_t z = -nqmdzt[--k];
       for (j = start; j < start + len; j++) {
         int32_t t = a[j];
         a[j] = t + a[j + len];
@@ -97,12 +109,24 @@ void nqmdint(int32_t a[NQMDN]) {
 void nqmdpw(int32_t c[NQMDN], const int32_t a[NQMDN],
             const int32_t b[NQMDN]) {
   unsigned i;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    nqmdpwx(c, a, b, 0);
+    return;
+  }
+#endif
   for (i = 0; i < NQMDN; i++) c[i] = nqmdmr((int64_t)a[i] * b[i]);
 }
 
 void nqmdpwa(int32_t c[NQMDN], const int32_t a[NQMDN],
              const int32_t b[NQMDN]) {
   unsigned i;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    nqmdpwx(c, a, b, 1);
+    return;
+  }
+#endif
   for (i = 0; i < NQMDN; i++) c[i] += nqmdmr((int64_t)a[i] * b[i]);
 }
 
@@ -118,10 +142,23 @@ void nqmdcadd(int32_t a[NQMDN]) {
 
 /* ---- sampling ---- */
 
+/* RejNTTPoly's rejection: the 23-bit candidates below q from len bytes
+ * of the stream go to a[ctr..]; the new count */
+static unsigned rejq(int32_t *a, unsigned ctr, const uint8_t *buf,
+                     size_t len) {
+  size_t pos;
+  for (pos = 0; ctr < NQMDN && pos + 3 <= len; pos += 3) {
+    uint32_t t = (uint32_t)buf[pos] | ((uint32_t)buf[pos + 1] << 8) |
+                 ((uint32_t)(buf[pos + 2] & 0x7f) << 16);
+    if (t < (uint32_t)NQMDQ) a[ctr++] = (int32_t)t;
+  }
+  return ctr;
+}
+
 void nqmdunif(int32_t a[NQMDN], const uint8_t rho[32], uint16_t nonce) {
   uint8_t ext[34], buf[168];
   nqkctx c;
-  unsigned ctr = 0, pos;
+  unsigned ctr = 0;
   memcpy(ext, rho, 32);
   ext[32] = (uint8_t)nonce;
   ext[33] = (uint8_t)(nonce >> 8);
@@ -129,11 +166,7 @@ void nqmdunif(int32_t a[NQMDN], const uint8_t rho[32], uint16_t nonce) {
   nqkabs(&c, ext, sizeof ext);
   while (ctr < NQMDN) {
     nqksqz(&c, buf, sizeof buf);
-    for (pos = 0; ctr < NQMDN && pos + 3 <= sizeof buf; pos += 3) {
-      uint32_t t = (uint32_t)buf[pos] | ((uint32_t)buf[pos + 1] << 8) |
-                   ((uint32_t)(buf[pos + 2] & 0x7f) << 16);
-      if (t < (uint32_t)NQMDQ) a[ctr++] = (int32_t)t;
-    }
+    ctr = rejq(a, ctr, buf, sizeof buf);
   }
 }
 
@@ -347,9 +380,70 @@ void nqmdw1p(const nqmdp *p, uint8_t *r, const int32_t a[NQMDN]) {
 
 /* ---- the matrix ---- */
 
+#ifdef NQK4
+/* four entries of A at once: a[t] = RejNTTPoly(rho || nonce[t]) */
+static void unif4(nqmdpl a[4], const uint8_t rho[32],
+                  const uint16_t nonce[4]) {
+  uint8_t ext[4][34], buf[4][168];
+  const uint8_t *in[4];
+  uint8_t *out[4];
+  unsigned ctr[4] = {0, 0, 0, 0}, t;
+  nqk4ctx c;
+  int more;
+  for (t = 0; t < 4; t++) {
+    memcpy(ext[t], rho, 32);
+    ext[t][32] = (uint8_t)nonce[t];
+    ext[t][33] = (uint8_t)(nonce[t] >> 8);
+    in[t] = ext[t];
+    out[t] = buf[t];
+  }
+  nqk4abs(&c, 128, in, 34);
+  do {
+    nqk4sqz(&c, out);
+    more = 0;
+    for (t = 0; t < 4; t++) {
+      ctr[t] = rejq(a[t].c, ctr[t], buf[t], sizeof buf[t]);
+      more |= ctr[t] < NQMDN;
+    }
+  } while (more);
+}
+
+/* nqmdmat with the entries drawn four at a time, in the same order */
+static void mat4(const nqmdp *p, const uint8_t rho[32], nqmdpl *w0,
+                 const nqmdpl *v0, nqmdpl *w1, const nqmdpl *v1) {
+  nqmdpl a[4];
+  uint16_t nonce[4];
+  unsigned e, t, n = p->k * p->l;
+  for (e = 0; e < n; e += 4) {
+    unsigned cnt = n - e < 4 ? n - e : 4;
+    for (t = 0; t < 4; t++) {
+      unsigned f = e + (t < cnt ? t : cnt - 1);
+      nonce[t] = (uint16_t)(((f / p->l) << 8) + f % p->l);
+    }
+    unif4(a, rho, nonce);
+    for (t = 0; t < cnt; t++) {
+      unsigned i = (e + t) / p->l, j = (e + t) % p->l;
+      if (j == 0) {
+        nqmdpw(w0[i].c, a[t].c, v0[0].c);
+        if (w1 != NULL) nqmdpw(w1[i].c, a[t].c, v1[0].c);
+      } else {
+        nqmdpwa(w0[i].c, a[t].c, v0[j].c);
+        if (w1 != NULL) nqmdpwa(w1[i].c, a[t].c, v1[j].c);
+      }
+    }
+  }
+}
+#endif
+
 void nqmdmat(const nqmdp *p, const uint8_t rho[32], nqmdpl *w0,
              const nqmdpl *v0, nqmdpl *w1, const nqmdpl *v1, nqmdpl *a) {
   unsigned i, j;
+#ifdef NQK4
+  if (nqk4ok()) {
+    mat4(p, rho, w0, v0, w1, v1);
+    return;
+  }
+#endif
   for (i = 0; i < p->k; i++) {
     for (j = 0; j < p->l; j++) {
       nqmdunif(a->c, rho, (uint16_t)((i << 8) + j));

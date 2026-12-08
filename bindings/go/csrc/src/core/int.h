@@ -117,20 +117,21 @@ static inline void nqst32l(uint8_t *p, uint32_t v) {
   p[3] = (uint8_t)(v >> 24);
 }
 
+/* written out byte by byte, not as a loop: GCC and clang turn this
+ * form, and not the loop, into one load or store */
 static inline uint64_t nqld64l(const uint8_t *p) {
-  uint64_t v = 0;
-  int i;
-  for (i = 7; i >= 0; i--) {
-    v = (v << 8) | p[i];
-  }
-  return v;
+  return (uint64_t)nqld32l(p) | ((uint64_t)nqld32l(p + 4) << 32);
 }
 
 static inline void nqst64l(uint8_t *p, uint64_t v) {
-  int i;
-  for (i = 0; i < 8; i++) {
-    p[i] = (uint8_t)(v >> (8 * i));
-  }
+  p[0] = (uint8_t)v;
+  p[1] = (uint8_t)(v >> 8);
+  p[2] = (uint8_t)(v >> 16);
+  p[3] = (uint8_t)(v >> 24);
+  p[4] = (uint8_t)(v >> 32);
+  p[5] = (uint8_t)(v >> 40);
+  p[6] = (uint8_t)(v >> 48);
+  p[7] = (uint8_t)(v >> 56);
 }
 
 /* ---- releasing a signature after its checks ---- */

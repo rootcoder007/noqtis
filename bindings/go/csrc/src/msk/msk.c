@@ -4,9 +4,14 @@
 #include <string.h>
 
 #include "noqtis.h"
+#include "core/cpu.h"
 #include "core/int.h"
 #include "core/lk.h"
 #include "msk/msk.h"
+
+#ifdef NQX64
+#include <immintrin.h>
+#endif
 
 /* ---- masks ---- */
 
@@ -17,7 +22,7 @@
 
 /* the ChaCha block function (RFC 8439 2.3) with 12 rounds, as Rust's
  * StdRng uses: the masks need only be unpredictable; nonce zero */
-static void refill(nqmrg *g) {
+static void block(const nqmrg *g, uint32_t ctr, uint8_t *out) {
   uint32_t x[16], s[16];
   int i;
   s[0] = 0x61707865u;
@@ -25,7 +30,7 @@ static void refill(nqmrg *g) {
   s[2] = 0x79622d32u;
   s[3] = 0x6b206574u;
   for (i = 0; i < 8; i++) s[4 + i] = nqld32l(g->k + 4 * i);
-  s[12] = g->ctr++;
+  s[12] = ctr;
   s[13] = s[14] = s[15] = 0;
   memcpy(x, s, sizeof x);
   for (i = 0; i < 6; i++) {
@@ -38,44 +43,187 @@ static void refill(nqmrg *g) {
     QR(x[2], x[7], x[8], x[13]);
     QR(x[3], x[4], x[9], x[14]);
   }
-  for (i = 0; i < 16; i++) nqst32l(g->b + 4 * i, x[i] + s[i]);
-  g->pos = 0;
+  for (i = 0; i < 16; i++) nqst32l(out + 4 * i, x[i] + s[i]);
   nqwipe(x, sizeof x);
   nqwipe(s, sizeof s);
+}
+
+#ifdef NQX64
+/* eight blocks at once, word i of block l in lane l of x[i]; stored as
+ * they lie (a permutation of the key stream is as unpredictable) */
+#define V8ROT(v, n)                                                      \
+  _mm256_or_si256(_mm256_slli_epi32((v), (n)),                           \
+                  _mm256_srli_epi32((v), 32 - (n)))
+#define V8X(a, b) _mm256_xor_si256((a), (b))
+#define V8QR(a, b, c, d)                                                 \
+  (a = _mm256_add_epi32(a, b), d = _mm256_shuffle_epi8(V8X(d, a), r16),  \
+   c = _mm256_add_epi32(c, d), b = V8ROT(V8X(b, c), 12),                 \
+   a = _mm256_add_epi32(a, b), d = _mm256_shuffle_epi8(V8X(d, a), r8),   \
+   c = _mm256_add_epi32(c, d), b = V8ROT(V8X(b, c), 7))
+NQAVX2 static void fil8(nqmrg *g) {
+  __m256i x[16], s[16];
+  const __m256i r16 = _mm256_setr_epi8(
+      2, 3, 0, 1, 6, 7, 4, 5, 10, 11, 8, 9, 14, 15, 12, 13, 2, 3, 0, 1, 6,
+      7, 4, 5, 10, 11, 8, 9, 14, 15, 12, 13);
+  const __m256i r8 = _mm256_setr_epi8(
+      3, 0, 1, 2, 7, 4, 5, 6, 11, 8, 9, 10, 15, 12, 13, 14, 3, 0, 1, 2, 7,
+      4, 5, 6, 11, 8, 9, 10, 15, 12, 13, 14);
+  int i;
+  s[0] = _mm256_set1_epi32(0x61707865);
+  s[1] = _mm256_set1_epi32(0x3320646e);
+  s[2] = _mm256_set1_epi32(0x79622d32);
+  s[3] = _mm256_set1_epi32(0x6b206574);
+  for (i = 0; i < 8; i++) {
+    s[4 + i] = _mm256_set1_epi32((int)nqld32l(g->k + 4 * i));
+  }
+  s[12] = _mm256_add_epi32(_mm256_set1_epi32((int)g->ctr),
+                           _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+  s[13] = s[14] = s[15] = _mm256_setzero_si256();
+  for (i = 0; i < 16; i++) x[i] = s[i];
+  for (i = 0; i < 6; i++) {
+    V8QR(x[0], x[4], x[8], x[12]);
+    V8QR(x[1], x[5], x[9], x[13]);
+    V8QR(x[2], x[6], x[10], x[14]);
+    V8QR(x[3], x[7], x[11], x[15]);
+    V8QR(x[0], x[5], x[10], x[15]);
+    V8QR(x[1], x[6], x[11], x[12]);
+    V8QR(x[2], x[7], x[8], x[13]);
+    V8QR(x[3], x[4], x[9], x[14]);
+  }
+  for (i = 0; i < 16; i++) {
+    _mm256_storeu_si256((__m256i *)(void *)(g->b + 32 * i),
+                        _mm256_add_epi32(x[i], s[i]));
+  }
+  g->ctr += 8;
+  nqwipe(x, sizeof x);
+  nqwipe(s, sizeof s);
+}
+#endif
+
+void nqmrfil(nqmrg *g) {
+  int i;
+  /* a new key before the counter wraps */
+  if (g->ctr > 0xffffffffu - NQMRBL) {
+    (void)nqrand(g->k, sizeof g->k);
+    g->ctr = 0;
+  }
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    fil8(g);
+    g->pos = 0;
+    return;
+  }
+#endif
+  for (i = 0; i < NQMRBL; i++) block(g, g->ctr++, g->b + 64 * i);
+  g->pos = 0;
 }
 
 int nqmrini(nqmrg *g) {
   int rc = nqrand(g->k, sizeof g->k);
   g->ctr = 0;
-  refill(g);
+  nqmrfil(g);
   return rc;
-}
-
-uint32_t nqmr32(nqmrg *g) {
-  uint32_t v;
-  if (g->pos + 4 > sizeof g->b) {
-    if (g->ctr == 0xffffffffu) (void)nqrand(g->k, sizeof g->k);
-    refill(g);
-  }
-  v = NQLKZM(nqld32l(g->b + g->pos)); /* zero only in the TVLA control */
-  g->pos += 4;
-  return v;
-}
-
-uint64_t nqmr64(nqmrg *g) {
-  uint64_t v;
-  if (g->pos + 8 > sizeof g->b) {
-    if (g->ctr == 0xffffffffu) (void)nqrand(g->k, sizeof g->k);
-    refill(g);
-  }
-  v = NQLKZM(nqld64l(g->b + g->pos)); /* zero only in the TVLA control */
-  g->pos += 8;
-  return v;
 }
 
 void nqmrb(nqmrg *g, uint8_t *out, size_t n) {
   size_t i;
   for (i = 0; i < n; i++) out[i] = (uint8_t)nqmr32(g);
+}
+
+/* transposes the 32 x 32 bit matrix a in place: bit j of a[i] trades
+ * places with bit i of a[j] (five rounds of masked swaps, not 1024 bit
+ * moves) */
+static void nqmtr(uint32_t a[32]) {
+  uint32_t m = 0x0000ffffu, t;
+  unsigned j, k;
+  /* swap the off-diagonal j x j blocks, j = 16, 8, 4, 2, 1; k runs over
+   * the rows whose bit j is clear */
+  for (j = 16; j != 0; j >>= 1, m ^= m << j) {
+    for (k = 0; k < 32; k = (k + j + 1) & ~j) {
+      t = ((a[k] >> j) ^ a[k + j]) & m;
+      a[k] ^= t << j;
+      a[k + j] ^= t;
+    }
+  }
+}
+
+#ifdef NQX64
+NQAVX2 static void bs8(uint32_t *o, const uint32_t v[32], int bits) {
+  const __m256i m = _mm256_set1_epi32(0xff);
+  const __m256i ord = _mm256_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7);
+  __m256i x[4], y;
+  int k, p, b;
+  for (k = 0; k < 4; k++) {
+    x[k] = _mm256_loadu_si256((const __m256i *)(const void *)(v + 8 * k));
+  }
+  for (p = 0; 8 * p < bits; p++) {
+    __m256i c[4];
+    for (k = 0; k < 4; k++) {
+      c[k] = _mm256_and_si256(
+          _mm256_srl_epi32(x[k], _mm_cvtsi32_si128(8 * p)), m);
+    }
+    /* byte j of y: byte p of v[j] */
+    y = _mm256_packus_epi16(_mm256_packus_epi32(c[0], c[1]),
+                            _mm256_packus_epi32(c[2], c[3]));
+    y = _mm256_permutevar8x32_epi32(y, ord);
+    for (b = 8 * p; b < bits && b < 8 * p + 8; b++) {
+      o[b] = (uint32_t)_mm256_movemask_epi8(
+          _mm256_sll_epi16(y, _mm_cvtsi32_si128(7 - (b - 8 * p))));
+    }
+  }
+  nqwipe(x, sizeof x);
+  nqwipe(&y, sizeof y);
+}
+
+NQAVX2 static void ub8(uint32_t v[32], const uint32_t *o, int bits) {
+  const __m256i one = _mm256_set1_epi32(1);
+  __m256i acc[4], idx[4];
+  int k, b;
+  for (k = 0; k < 4; k++) {
+    acc[k] = _mm256_setzero_si256();
+    idx[k] = _mm256_add_epi32(_mm256_set1_epi32(8 * k),
+                              _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+  }
+  for (b = 0; b < bits; b++) {
+    const __m256i w = _mm256_set1_epi32((int)o[b]);
+    for (k = 0; k < 4; k++) {
+      __m256i t = _mm256_and_si256(_mm256_srlv_epi32(w, idx[k]), one);
+      acc[k] = _mm256_or_si256(acc[k],
+                               _mm256_sll_epi32(t, _mm_cvtsi32_si128(b)));
+    }
+  }
+  for (k = 0; k < 4; k++) {
+    _mm256_storeu_si256((__m256i *)(void *)(v + 8 * k), acc[k]);
+  }
+  nqwipe(acc, sizeof acc);
+}
+#endif
+
+void nqmbs(uint32_t *o, const uint32_t v[32], int bits) {
+  uint32_t a[32];
+  int b;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    bs8(o, v, bits);
+    return;
+  }
+#endif
+  memcpy(a, v, sizeof a);
+  nqmtr(a);
+  for (b = 0; b < bits; b++) o[b] = a[b];
+  nqwipe(a, sizeof a);
+}
+
+void nqmub(uint32_t v[32], const uint32_t *o, int bits) {
+  int b;
+#ifdef NQX64
+  if (nqcpu() & NQCAVX2) {
+    ub8(v, o, bits);
+    return;
+  }
+#endif
+  for (b = 0; b < 32; b++) v[b] = b < bits ? o[b] : 0;
+  nqmtr(v);
 }
 
 static uint32_t op32(uint32_t x) {
@@ -102,33 +250,49 @@ static const uint64_t krc[24] = {
     0x000000000000800au, 0x800000008000000au, 0x8000000080008081u,
     0x8000000000008080u, 0x0000000080000001u, 0x8000000080008008u};
 
-static const unsigned krho[25] = {0,  1,  62, 28, 27, 36, 44, 6,  55,
-                                  20, 3,  10, 43, 25, 39, 41, 45, 15,
-                                  21, 8,  18, 2,  61, 56, 14};
-
 static uint64_t rotl(uint64_t x, unsigned n) {
-  return n ? (x << n) | (x >> (64 - n)) : x;
+  return (x << n) | (x >> (64 - n));
 }
 
 /* theta, rho, pi on one share (linear) */
 static void klin(uint64_t a[25]) {
-  uint64_t c[5], b[25];
-  int x, y;
-  for (x = 0; x < 5; x++) {
-    c[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
-  }
-  for (x = 0; x < 5; x++) {
-    const uint64_t d = c[(x + 4) % 5] ^ rotl(c[(x + 1) % 5], 1);
-    for (y = 0; y < 25; y += 5) a[y + x] ^= d;
-  }
-  for (x = 0; x < 5; x++) {
-    for (y = 0; y < 5; y++) {
-      b[y + 5 * ((2 * x + 3 * y) % 5)] =
-          rotl(a[x + 5 * y], krho[x + 5 * y]);
-    }
-  }
+  uint64_t c0, c1, c2, c3, c4, d0, d1, d2, d3, d4, b[25];
+  c0 = a[0] ^ a[5] ^ a[10] ^ a[15] ^ a[20];
+  c1 = a[1] ^ a[6] ^ a[11] ^ a[16] ^ a[21];
+  c2 = a[2] ^ a[7] ^ a[12] ^ a[17] ^ a[22];
+  c3 = a[3] ^ a[8] ^ a[13] ^ a[18] ^ a[23];
+  c4 = a[4] ^ a[9] ^ a[14] ^ a[19] ^ a[24];
+  d0 = c4 ^ rotl(c1, 1);
+  d1 = c0 ^ rotl(c2, 1);
+  d2 = c1 ^ rotl(c3, 1);
+  d3 = c2 ^ rotl(c4, 1);
+  d4 = c3 ^ rotl(c0, 1);
+  b[0] = a[0] ^ d0;
+  b[10] = rotl(a[1] ^ d1, 1);
+  b[20] = rotl(a[2] ^ d2, 62);
+  b[5] = rotl(a[3] ^ d3, 28);
+  b[15] = rotl(a[4] ^ d4, 27);
+  b[16] = rotl(a[5] ^ d0, 36);
+  b[1] = rotl(a[6] ^ d1, 44);
+  b[11] = rotl(a[7] ^ d2, 6);
+  b[21] = rotl(a[8] ^ d3, 55);
+  b[6] = rotl(a[9] ^ d4, 20);
+  b[7] = rotl(a[10] ^ d0, 3);
+  b[17] = rotl(a[11] ^ d1, 10);
+  b[2] = rotl(a[12] ^ d2, 43);
+  b[12] = rotl(a[13] ^ d3, 25);
+  b[22] = rotl(a[14] ^ d4, 39);
+  b[23] = rotl(a[15] ^ d0, 41);
+  b[8] = rotl(a[16] ^ d1, 45);
+  b[18] = rotl(a[17] ^ d2, 15);
+  b[3] = rotl(a[18] ^ d3, 21);
+  b[13] = rotl(a[19] ^ d4, 8);
+  b[14] = rotl(a[20] ^ d0, 18);
+  b[24] = rotl(a[21] ^ d1, 2);
+  b[9] = rotl(a[22] ^ d2, 61);
+  b[19] = rotl(a[23] ^ d3, 56);
+  b[4] = rotl(a[24] ^ d4, 14);
   memcpy(a, b, sizeof b);
-  nqwipe(c, sizeof c);
   nqwipe(b, sizeof b);
 }
 
@@ -146,6 +310,7 @@ static void mandn64(uint64_t z[2], uint64_t x0, uint64_t x1, uint64_t y0,
 }
 
 static void kfm(uint64_t s0[25], uint64_t s1[25], nqmrg *g) {
+  static const unsigned char n1[5] = {1, 2, 3, 4, 0}, n2[5] = {2, 3, 4, 0, 1};
   uint64_t o0[5], o1[5], t[2];
   int r, y, x;
   for (r = 0; r < 24; r++) {
@@ -154,7 +319,7 @@ static void kfm(uint64_t s0[25], uint64_t s1[25], nqmrg *g) {
     for (y = 0; y < 25; y += 5) {
       /* chi: a ^ (~b & c) */
       for (x = 0; x < 5; x++) {
-        const int i1 = y + (x + 1) % 5, i2 = y + (x + 2) % 5;
+        const int i1 = y + n1[x], i2 = y + n2[x];
         mandn64(t, s0[i1], s1[i1], s0[i2], s1[i2], nqmr64(g));
         o0[x] = op64(s0[y + x] ^ t[0]);
         o1[x] = op64(s1[y + x] ^ t[1]);

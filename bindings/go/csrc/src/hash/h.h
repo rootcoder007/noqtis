@@ -55,6 +55,11 @@ void nqs5upd(nqs5ctx *c, const uint8_t *in, size_t len);
 void nqs5fin(nqs5ctx *c, uint8_t *out);
 void nqs5bit(nqs5ctx *c, uint8_t last, unsigned nb, uint8_t *out);
 
+/* n (1 to 8) independent SHA-256 compressions: h[i] (a state, as
+ * nqs2ctx.h holds it) absorbs the 64-byte block b[i]. Eight at once with
+ * AVX2; for SLH-DSA's hash chains. */
+void nqs2cn(uint32_t h[][8], const uint8_t *const *b, unsigned n);
+
 /* One-shot SHA-256 and SHA-512. */
 void nqs256(const uint8_t *in, size_t len, uint8_t out[32]);
 void nqs512(const uint8_t *in, size_t len, uint8_t out[64]);
@@ -89,6 +94,30 @@ void nqksqz(nqkctx *c, uint8_t *out, size_t len);
 void nqs3(unsigned bits, const uint8_t *in, size_t len, uint8_t *out);
 void nqshk(unsigned bits, const uint8_t *in, size_t len, uint8_t *out,
            size_t outlen);
+
+/* ---- four SHAKE sponges at once (k4.c) ----
+ *
+ * Only where a vector unit is compiled in (NQK4): callers ask nqk4ok()
+ * and otherwise, and in every freestanding build, take the one-sponge
+ * path above; the bytes are the same. */
+#include "core/cpu.h"
+#ifdef NQX64
+#define NQK4 1
+#endif
+#ifdef NQK4
+typedef struct {
+  uint64_t s[25][4]; /* lane i of sponge j in s[i][j] */
+  size_t rate;
+} nqk4ctx;
+
+int nqk4ok(void);
+/* SHAKE128 or SHAKE256 (bits) of in[j], len bytes each, absorbed and
+ * padded. */
+void nqk4abs(nqk4ctx *c, unsigned bits, const uint8_t *const in[4],
+             size_t len);
+/* The next block, rate bytes, of each sponge into out[j]. */
+void nqk4sqz(nqk4ctx *c, uint8_t *const out[4]);
+#endif
 
 /* ---- TurboSHAKE and KangarooTwelve (RFC 9861; kt.c) ---- */
 

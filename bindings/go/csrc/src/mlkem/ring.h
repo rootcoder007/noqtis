@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/cpu.h"
+
 #define NQMKQ 3329
 #define NQMKKX 4 /* the largest rank */
 
@@ -73,6 +75,15 @@ static inline int16_t nqmkdc(uint16_t x, int d) {
   return (int16_t)(((uint32_t)x * NQMKQ + (1u << (d - 1))) >> d);
 }
 
+#ifdef NQX64
+/* the AVX2 forms (avx.c), equal bit for bit: the transforms on the 256
+ * coefficients at r with the zeta table zt, and nqmkdot on k
+ * consecutive polynomials at a and b */
+void nqmknttx(int16_t *r, const int16_t *zt);
+void nqmkintx(int16_t *r, const int16_t *zt);
+void nqmkdotx(int16_t *r, const int16_t *a, const int16_t *b, int k);
+#endif
+
 void nqmkntt(nqmkpoly *r);
 void nqmkint(nqmkpoly *r);
 /* r = sum_i a[i] * b[i] in the NTT domain (times 2^-16), reduced. */
@@ -93,6 +104,9 @@ void nqmkmat(nqmkpoly *m, const uint8_t rho[32], int k, int tr);
 
 /* SamplePolyCBD_eta(PRF_eta(s, n)). */
 void nqmkprf(nqmkpoly *a, const uint8_t s[32], uint8_t n, int eta);
+/* a[t] = SamplePolyCBD_eta(PRF_eta(s, n + t)) for t < cnt. */
+void nqmkprfv(nqmkpoly *a, const uint8_t s[32], uint8_t n, int cnt,
+              int eta);
 
 /* t-hat from ek; 1 when a coefficient is >= q (modulus check fails). */
 int nqmkekd(nqmkpoly *t, const uint8_t *ek, int k);

@@ -42,6 +42,7 @@ OBJECTS = \
   cms/cms.o \
   core/bar.o \
   core/core.o \
+  core/cpu.o \
   core/json.o \
   core/rand.o \
   der/chain.o \
@@ -59,7 +60,10 @@ OBJECTS = \
   hash/hash.o \
   hash/hkdf.o \
   hash/hmac.o \
+  hash/k4.o \
   hash/kt.o \
+  hash/s2a.o \
+  hash/s2x.o \
   hash/sha1.o \
   hash/sha2.o \
   hash/sha3.o \
@@ -67,9 +71,11 @@ OBJECTS = \
   hqc/kem.o \
   hqc/mdec.o \
   hqc/mul.o \
+  mldsa/avx.o \
   mldsa/msk.o \
   mldsa/poly.o \
   mldsa/sign.o \
+  mlkem/avx.o \
   mlkem/kem.o \
   mlkem/mdec.o \
   mls/cod.o \

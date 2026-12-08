@@ -85,6 +85,7 @@ typedef struct nqslvw {
   uint8_t tops[NQSLLMX * NQSLNMX];  /* WOTS+ chain ends */
   uint8_t roots[NQSLKMX * NQSLNMX]; /* FORS roots */
   uint32_t dig[NQSLLMX];            /* WOTS+ digits */
+  uint32_t st[NQSLLMX];             /* and the chains' other bound */
   uint32_t idx[NQSLKMX];            /* FORS indices */
 } nqslvw;
 
@@ -139,6 +140,12 @@ void nqslprfn(const nqslc *c, const uint8_t *a, unsigned cnt,
 /* F, H or T_l over nb n-byte blocks; out may overlap in. */
 void nqslth(const nqslc *c, const uint8_t *a, const uint8_t *in,
             unsigned nb, uint8_t *out);
+/* F in place on cnt independent values: x[i] = F(a[i], x[i]). With
+ * SHA-2, eight at a time through nqs2cn (AVX2 where there is one); with
+ * SHAKE, four at a time through the four-sponge Keccak (hash/k4.c)
+ * where it is compiled in and usable. */
+void nqslfp(const nqslc *c, const uint8_t *const *a, uint8_t *const *x,
+            unsigned cnt);
 /* PRF_msg(SK.prf, opt_rand, M'), with M' = pre || msg: n bytes. */
 void nqslpm(const nqslp *p, const uint8_t *skp, const uint8_t *rnd,
             const uint8_t *pre, size_t prelen, const uint8_t *msg,
