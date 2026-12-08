@@ -379,10 +379,10 @@ static int ringent(gring *r, const char *path) {
   if (fd < 0) {
     /* gone meanwhile: no key */
     if (errno == ENOENT) return NCOK;
-    /* a link (ELOOP, EMLINK on FreeBSD), or a file this user cannot
-     * open: not read, and, as a key it might hold must still sign,
-     * counted as a key that could not be read */
-    if (errno == ELOOP || errno == EMLINK)
+    /* a link (ELOOP; EMLINK on FreeBSD, EFTYPE on NetBSD), or a file
+     * this user cannot open: not read, and, as a key it might hold
+     * must still sign, counted as a key that could not be read */
+    if (nclnk(errno))
       ncmsg(gme, "%s is a link: not read (put the key itself there)",
             ncesc(path));
     else
