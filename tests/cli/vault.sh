@@ -465,6 +465,28 @@ if [ -n "$nqt" ] && [ -z "$win" ]; then
   nq=$nq0
 fi
 
+# what is written reaches the disk (the test hooks note each sync in
+# NQTESTSYNC): new files, then the folder or the file system; a file put
+# over another is synced itself before its rename
+if [ -n "$nqt" ] && [ -z "$win" ]; then
+  nq0=$nq
+  nq=$nqt
+  rm -rf sy sy.nqv && mkdir sy
+  ok 0 "a vault to extract" v create sy.nqv --pass-fd 3 $W
+  ok 0 "with files" v add sy.nqv --pass-fd 3 --weak d
+  NQTESTSYNC=$w/sync.log
+  export NQTESTSYNC
+  : >sync.log
+  ok 0 "extract, new files" v extract sy.nqv --pass-fd 3 --weak -C sy
+  has sync.log "^[ds]$" "new files: their folders or file system synced"
+  : >sync.log
+  ok 0 "extract over them" v extract sy.nqv --pass-fd 3 --weak --force -C sy
+  has sync.log "^f$" "files put over others: each synced"
+  has sync.log "^[ds]$" "and their folders"
+  unset NQTESTSYNC
+  nq=$nq0
+fi
+
 # a PKCS #11 token key as the factor; the module the record names is a
 # copy here, writable by no one else, as the loader wants (as root, a
 # build tree another user owns is refused, rightly)

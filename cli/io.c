@@ -1492,30 +1492,182 @@ int ncmvopen(FILE *f) {
 }
 #endif
 
+/* ---- what is written reaches the disk ----
+ *
+ * An output is synced (fsync; F_FULLFSYNC on macOS, where fsync leaves
+ * it in the drive's cache; FlushFileBuffers on Windows) before it gets
+ * its name, and the folder it was named in afterwards, so a power cut
+ * leaves the old file or the new one whole, never an empty one under the
+ * name. The folders are synced once each, at the end (dsync, run at
+ * exit or before a filled folder is named), not once per file. */
+#ifdef NQTEST
+/* tests/cli/vault.sh: each sync, a line in the file NQTESTSYNC names
+ * ("f" a file, "d" a folder, "s" a file system) */
+static void tsync(const char *k) {
+  const char *t = getenv("NQTESTSYNC");
+  FILE *f = t != NULL ? fopen(t, "a") : NULL;
+  if (f != NULL) {
+    fprintf(f, "%s\n", k);
+    fclose(f);
+  }
+}
+#else
+#define tsync(k) ((void)0)
+#endif
+
+static int fsyncfd(int fd) {
+#ifdef NQTEST
+#ifndef _WIN32
+  struct stat st;
+  tsync(fstat(fd, &st) == 0 && S_ISDIR(st.st_mode) ? "d" : "f");
+#else
+  tsync("f");
+#endif
+#endif
+#ifdef _WIN32
+  HANDLE h = (HANDLE)_get_osfhandle(fd);
+  return h != INVALID_HANDLE_VALUE && FlushFileBuffers(h) ? 0 : -1;
+#else
+#if defined(__APPLE__) && defined(F_FULLFSYNC)
+  if (fcntl(fd, F_FULLFSYNC) == 0)
+    return 0;
+#endif
+  if (fsync(fd) == 0)
+    return 0;
+  /* a file system that cannot sync (EINVAL) has nothing to wait for */
+  return errno == EINVAL || errno == ENOTSUP ? 0 : -1;
+#endif
+}
+
+#ifndef _WIN32
+#define NDSYNC 32
+static int dsfd[NDSYNC];
+static dev_t dsdev[NDSYNC];
+static ino_t dsino[NDSYNC];
+static int dsn, dsat;
+
+#if defined(__linux__)
+static int dsfs; /* a new file was named without its own sync */
+#endif
+
+/* syncs the folders named in since the last call; on Linux, where new
+ * files were left to it, each file system they are on at once */
+static void dsync(void) {
+  while (dsn > 0) {
+    dsn--;
+#if defined(__linux__)
+    if (dsfs) {
+      int k, seen = 0;
+      for (k = 0; k < dsn; k++)
+        seen |= dsdev[k] == dsdev[dsn];
+      if (!seen && syncfs(dsfd[dsn]) == 0) {
+        tsync("s");
+        close(dsfd[dsn]);
+        continue;
+      }
+    }
+#endif
+    (void)fsyncfd(dsfd[dsn]);
+    close(dsfd[dsn]);
+  }
+#if defined(__linux__)
+  dsfs = 0;
+#endif
+}
+
+/* 1 when the output of slot i, a new name, is left to dsync: on Linux
+ * one syncfs then does for every file a command writes, where a sync
+ * of each costs milliseconds (2000 files extracted from a vault: 13 s
+ * against 3 s). A file put over one that is there is synced before the
+ * rename always, so a power cut leaves the old one or the new one. */
+static int later(int i) {
+#if defined(__linux__)
+  struct stat st;
+  int d = pdfd[i] >= 0 ? pdfd[i] : AT_FDCWD;
+  const char *p = pdfd[i] >= 0 ? pfin[i] + pbs[i] : pfin[i];
+  if (pisd[i] || fstatat(d, p, &st, AT_SYMLINK_NOFOLLOW) == 0 ||
+      errno != ENOENT)
+    return 0;
+  dsfs = 1;
+  return 1;
+#else
+  (void)i;
+  return 0;
+#endif
+}
+
+/* notes the folder d (a descriptor, kept as it is) to be synced */
+static void dsadd(int d) {
+  struct stat st;
+  int i, nd;
+  if (fstat(d, &st) != 0)
+    return;
+  for (i = 0; i < dsn; i++)
+    if (dsdev[i] == st.st_dev && dsino[i] == st.st_ino)
+      return;
+  if (dsn == NDSYNC)
+    dsync();
+  if ((nd = fcntl(d, F_DUPFD_CLOEXEC, 0)) < 0) {
+#if defined(__linux__)
+    if (dsfs && syncfs(d) == 0) {
+      tsync("s");
+      return;
+    }
+#endif
+    (void)fsyncfd(d);
+    return;
+  }
+  dsfd[dsn] = nd;
+  dsdev[dsn] = st.st_dev;
+  dsino[dsn] = st.st_ino;
+  dsn++;
+  if (!dsat)
+    dsat = atexit(dsync) == 0;
+}
+
+/* notes the folder of path */
+static void dsaddp(const char *path) {
+  size_t bs;
+  int d = dirof(path, &bs);
+  if (d >= 0) {
+    dsadd(d);
+    close(d);
+  }
+}
+#endif
+
 static int place(int i) {
 #ifdef _WIN32
   wchar_t *wt = wide(pnd[i]), *wp = wide(pfin[i]);
   int ok = wt != NULL && wp != NULL &&
            ((pfrc[i] && posixmv(wt, wp)) ||
-            MoveFileExW(wt, wp, pfrc[i] ? MOVEFILE_REPLACE_EXISTING : 0));
+            MoveFileExW(wt, wp,
+                        MOVEFILE_WRITE_THROUGH |
+                            (pfrc[i] ? MOVEFILE_REPLACE_EXISTING : 0)));
   free(wt);
   free(wp);
   return ok ? NCOK : NCUSE;
 #else
-  int d = pdfd[i] >= 0 ? pdfd[i] : AT_FDCWD;
+  int d = pdfd[i] >= 0 ? pdfd[i] : AT_FDCWD, rc;
   const char *t = pdfd[i] >= 0 ? pnd[i] + pbs[i] : pnd[i];
   const char *p = pdfd[i] >= 0 ? pfin[i] + pbs[i] : pfin[i];
-  if (pfrc[i])
-    return renameat(d, t, d, p) == 0 ? NCOK : NCUSE;
-  /* a hard link fails on a name that is there (even a link); a file
-   * system without hard links gets a rename that does not replace */
-  if (linkat(d, t, d, p, 0) == 0) {
+  if (pfrc[i]) {
+    rc = renameat(d, t, d, p) == 0 ? NCOK : NCUSE;
+  } else if (linkat(d, t, d, p, 0) == 0) {
+    /* a hard link fails on a name that is there (even a link); a file
+     * system without hard links gets a rename that does not replace */
     (void)unlinkat(d, t, 0);
-    return NCOK;
+    rc = NCOK;
+  } else {
+    rc = errno == EEXIST ? NCUSE : mvnew(d, t, p);
   }
-  if (errno == EEXIST)
-    return NCUSE;
-  return mvnew(d, t, p);
+  if (rc == NCOK) {
+    if (pdfd[i] >= 0)
+      dsadd(pdfd[i]);
+    else
+      dsaddp(pfin[i]);
+  }
+  return rc;
 #endif
 }
 
@@ -1524,12 +1676,24 @@ static int place(int i) {
 static int placed(const char *t, const char *p) {
 #ifdef _WIN32
   wchar_t *wt = wide(t), *wp = wide(p);
-  int ok = wt != NULL && wp != NULL && MoveFileExW(wt, wp, 0);
+  int ok = wt != NULL && wp != NULL &&
+           MoveFileExW(wt, wp, MOVEFILE_WRITE_THROUGH);
   free(wt);
   free(wp);
   return ok ? NCOK : NCUSE;
 #else
-  return mvnew(AT_FDCWD, t, p);
+  int rc, d;
+  /* what is in it first (its folders were noted as files were named in
+   * them), the folder itself, then the folder it is named in */
+  dsync();
+  if ((d = open(t, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)) >= 0) {
+    (void)fsyncfd(d);
+    close(d);
+  }
+  rc = mvnew(AT_FDCWD, t, p);
+  if (rc == NCOK)
+    dsaddp(p);
+  return rc;
 #endif
 }
 
@@ -1797,6 +1961,15 @@ int nckeep(FILE *f, int bad) {
     ;
   if (fflush(f) != 0 || ferror(f)) {
     ncerr = errno;
+    bad = 1;
+  }
+  /* on the disk before it gets its name */
+#ifdef _WIN32
+  if (!bad && i < NCPEND && fsyncfd(_fileno(f)) != 0) {
+#else
+  if (!bad && i < NCPEND && !later(i) && fsyncfd(fileno(f)) != 0) {
+#endif
+    ncerr = errno != 0 ? errno : EIO;
     bad = 1;
   }
   if (fclose(f) != 0) {

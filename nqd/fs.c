@@ -12,6 +12,7 @@
 #include "int.h"
 #include "lock.h"
 
+#include <errno.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,14 +55,53 @@ FILE *qdfopen(const char *path, const char *mode) {
 #endif
 }
 
+/* fd's bytes on the disk (F_FULLFSYNC on macOS, where fsync leaves them
+ * in the drive's cache); a file system that cannot sync passes */
+static int qdsync(int fd) {
+#ifdef _WIN32
+  HANDLE h = (HANDLE)_get_osfhandle(fd);
+  return h != INVALID_HANDLE_VALUE && FlushFileBuffers(h) ? 0 : -1;
+#else
+#if defined(__APPLE__) && defined(F_FULLFSYNC)
+  if (fcntl(fd, F_FULLFSYNC) == 0)
+    return 0;
+#endif
+  if (fsync(fd) == 0)
+    return 0;
+  return errno == EINVAL || errno == ENOTSUP ? 0 : -1;
+#endif
+}
+
+#ifndef _WIN32
+/* the folder of path synced, so a rename in it lasts a power cut */
+static void dsyncp(const char *path) {
+  const char *s = strrchr(path, '/');
+  char d[4200];
+  int fd;
+  size_t n = s != NULL ? (size_t)(s - path) : 0;
+  if (n >= sizeof d)
+    return;
+  memcpy(d, path, n);
+  strcpy(d + n, s == NULL ? "." : n == 0 ? "/" : "");
+  if ((fd = open(d, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0) {
+    (void)qdsync(fd);
+    close(fd);
+  }
+}
+#endif
+
 static int drename(const char *from, const char *to) {
 #ifdef _WIN32
   wchar_t a[WMAX], b[WMAX];
   int ok = wide(from, a) && wide(to, b) &&
-           MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING) != 0;
+           MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING |
+                                 MOVEFILE_WRITE_THROUGH) != 0;
   return ok ? 0 : -1;
 #else
-  return rename(from, to);
+  if (rename(from, to) != 0)
+    return -1;
+  dsyncp(to);
+  return 0;
 #endif
 }
 
@@ -258,6 +298,13 @@ int qdwrite(const char *path, const char *b, size_t len) {
   if (f == NULL)
     return NQEIO;
   bad = fwrite(b, 1, len, f) != len;
+  /* on the disk before it gets its name */
+  bad |= fflush(f) != 0;
+#ifdef _WIN32
+  bad = bad || qdsync(_fileno(f)) != 0;
+#else
+  bad = bad || qdsync(fileno(f)) != 0;
+#endif
   bad |= fclose(f) != 0;
   if (bad || drename(tmp, path) != 0) {
     dremove(tmp);
@@ -680,6 +727,8 @@ int qdwriteat(const char *dir, const char *rel, const char *b, size_t len) {
       }
       done += (size_t)k;
     }
+    /* on the disk before it gets its name, the name after */
+    bad = bad || qdsync(fd) != 0;
     bad |= close(fd) != 0;
     if (bad || renameat(pfd, tmp, pfd, last) != 0) {
       unlinkat(pfd, tmp, 0);
@@ -687,6 +736,7 @@ int qdwriteat(const char *dir, const char *rel, const char *b, size_t len) {
       close(pfd);
       return NQEIO;
     }
+    (void)qdsync(pfd);
     tmpev(NQTEND, tp);
     close(pfd);
     return NQOK;
