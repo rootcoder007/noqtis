@@ -76,10 +76,10 @@ for u in alice bob carol; do
 done
 ok 2 "init twice" alice init alice --suite "$suite"
 
-# dave's folder holds a link where the identity's temporary file goes, and
-# a world-readable leftover where the salt's goes: neither is written
-# through, and both files end up owner-only
-mkdir "$w/dave"
+# dave's folder holds a link where the identity's temporary file went
+# (<file>.tmp before), and a world-readable leftover where the salt's
+# went: neither is written through, and both files end up owner-only
+mkdir -m 700 "$w/dave"
 : >"$w/target"
 ln -s "$w/target" "$w/dave/id.tmp"
 : >"$w/dave/salt.tmp"
@@ -94,6 +94,20 @@ for f in id salt; do
     *) fail "$f is not owner-only: $(ls -l "$w/dave/$f")" ;;
   esac
 done
+
+# a folder that is there must be the user's alone: one others can read
+# or write, or a link to one, is refused and nothing is written in it
+mkdir -m 755 "$w/eve"
+ok 2 "init in a folder others can read" eve init eve --suite "$suite" -n 0
+n=$((n + 1))
+grep -q "not yours alone" "$w/err" || fail "the refusal is said"
+n=$((n + 1))
+[ -z "$(ls -A "$w/eve")" ] || fail "something was written in it"
+mkdir -m 700 "$w/real"
+ln -s "$w/real" "$w/fred"
+ok 2 "init through a link" fred init fred --suite "$suite" -n 0
+n=$((n + 1))
+[ -z "$(ls -A "$w/real")" ] || fail "something was written through the link"
 
 ok 0 "create" alice create team
 g=$(cat "$w/out")

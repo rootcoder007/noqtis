@@ -480,17 +480,43 @@ static void fname(const char *s, char *o) {
   hexs(h, 32, o);
 }
 
+/* The folder, held open from open_ on: every file in it is reached
+ * from this descriptor (openat, O_NOFOLLOW), never by a path a rename of
+ * a folder above it could send elsewhere; and it must be the user's own
+ * and closed to everyone else. */
+static int cdfd = -1;
+static const char *cdir = "";
+
+/* a name in the folder, relative to it (cdfd) */
 static void path(const cl *c, char *o, size_t cap, const char *a,
                  const char *b) {
-  snprintf(o, cap, "%s/%s%s%s", c->dir, a, b ? "/" : "", b ? b : "");
+  (void)c;
+  snprintf(o, cap, "%s%s%s", a, b ? "/" : "", b ? b : "");
+}
+
+/* a folder in the folder, opened to read */
+static DIR *dopen(const char *p) {
+  int fd = openat(cdfd, p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+  if (fd >= 0 && d == NULL) close(fd);
+  return d;
 }
 
 /* a whole file; 0, or -1 when absent or unreadable */
 static int rdf(const char *p, buf *b) {
-  FILE *f = fopen(p, "rb");
+  /* a plain file only, never a link or a FIFO */
+  int fd = openat(cdfd, p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  struct stat st;
+  FILE *f = NULL;
   uint8_t x[4096];
   size_t k;
-  if (f == NULL) return -1;
+  if (fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) &&
+      fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK) == 0)
+    f = fdopen(fd, "rb");
+  if (f == NULL) {
+    if (fd >= 0) close(fd);
+    return -1;
+  }
   b->n = 0;
   while ((k = fread(x, 1, sizeof x, f)) > 0)
     if (bput(b, x, k) != 0) break;
@@ -500,21 +526,31 @@ static int rdf(const char *p, buf *b) {
   return k ? -1 : 0;
 }
 
-/* writes owner-only through a temporary name, then renames */
+/* writes owner-only through a new temporary name beside it (random,
+ * made with O_EXCL | O_NOFOLLOW, so never a file or link put there),
+ * then renames */
 static int wrf(const char *p, const uint8_t *b, size_t n) {
-  char t[4200];
-  int fd, ok;
-  snprintf(t, sizeof t, "%s.tmp", p);
-  /* a fresh file, owner-only: a leftover with other permissions, or a
-   * link put there, is not written through */
-  (void)unlink(t);
-  fd = open(t, O_WRONLY | O_CREAT | O_EXCL, 0600);
-  if (fd < 0) return -1;
+  char t[4200], hx[17];
+  const char *sl = strrchr(p, '/');
+  int pl = sl != NULL ? (int)(sl - p) + 1 : 0, fd = -1, ok, k;
+  uint8_t r[8];
+  for (k = 0; k < 4 && fd < 0; k++) {
+    if (nqrand(r, sizeof r) != NQOK) break;
+    hexs(r, sizeof r, hx);
+    snprintf(t, sizeof t, "%.*s.%s.tmp", pl, p, hx);
+    fd = openat(cdfd, t, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+                0600);
+    if (fd < 0 && errno != EEXIST) break;
+  }
+  if (fd < 0) {
+    ncmsg("chat", "cannot write %s/%s", ncesc(cdir), ncesc(p));
+    return -1;
+  }
   ok = wall(fd, b, n) == 0 && fsync(fd) == 0;
   ok = close(fd) == 0 && ok;
-  if (!ok || rename(t, p) != 0) {
-    unlink(t);
-    ncmsg("chat", "cannot write %s", ncesc(p));
+  if (!ok || renameat(cdfd, t, cdfd, p) != 0) {
+    unlinkat(cdfd, t, 0);
+    ncmsg("chat", "cannot write %s/%s", ncesc(cdir), ncesc(p));
     return -1;
   }
   return 0;
@@ -564,6 +600,27 @@ static int open_(cl *c, const ncpw *pw, int make) {
       ncmsg("chat", "cannot make %s", ncesc(c->dir));
       goto out;
     }
+  }
+  /* a folder that was there may be anyone's: it is used only when it is
+   * the user's own, and no one else can read or write it */
+  {
+    struct stat st;
+    if (cdfd >= 0) close(cdfd);
+    cdfd = open(c->dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    cdir = c->dir;
+    if (cdfd < 0) {
+      ncmsg("chat", "%s is not a folder that can be opened (or is a link)",
+            ncesc(c->dir));
+      goto out;
+    }
+    if (fstat(cdfd, &st) != 0 || st.st_uid != geteuid() ||
+        (st.st_mode & 077) != 0) {
+      ncmsg("chat", "%s is not yours alone (owned by another user, or "
+            "open to a group or others): refused", ncesc(c->dir));
+      goto out;
+    }
+  }
+  if (make) {
     if (rdf(p, &s) == 0) {
       ncmsg("chat", "%s already holds an identity", ncesc(c->dir));
       goto out;
@@ -609,7 +666,7 @@ static int pin(const cl *c, const char *name, const char *fp) {
   int rc = 0;
   fname(name, h);
   path(c, p, sizeof p, "pins", NULL);
-  (void)mkdir(p, 0700);
+  (void)mkdirat(cdfd, p, 0700);
   path(c, p, sizeof p, "pins", h);
   if (rdf(p, &b) == 0) {
     rc = b.n == 30 && memcmp(b.p, fp, 30) == 0 ? 0 : -1;
@@ -642,14 +699,14 @@ static int publish(cl *c, int n) {
     } else {
       hexs(r, sizeof r, f);
       path(c, p, sizeof p, "kp", NULL);
-      (void)mkdir(p, 0700);
+      (void)mkdirat(cdfd, p, 0700);
       path(c, p, sizeof p, "kp", f);
       rc = seal(c, p, sec, sn) != 0 ? NCUSE : NCOK;
       if (rc == NCOK &&
           (bs16(&body, c->name) != 0 || bput(&body, kp, kn) != 0 ||
            ask(c->relay, 'P', &body, &st, &a) != 0 || st != '+')) {
         ncmsg("chat", "the relay did not take the KeyPackage");
-        unlink(p);
+        unlinkat(cdfd, p, 0);
         rc = NCUSE;
       }
     }
@@ -700,9 +757,9 @@ static int gsave(const cl *c, const nqgr *g) {
   id[i.gidn] = 0;
   fname(id, h);
   path(c, p, sizeof p, "g", NULL);
-  (void)mkdir(p, 0700);
+  (void)mkdirat(cdfd, p, 0700);
   path(c, p, sizeof p, "g", h);
-  if (i.gone) return unlink(p) == 0 ? NCOK : NCUSE;
+  if (i.gone) return unlinkat(cdfd, p, 0) == 0 ? NCOK : NCUSE;
   rc = nqgrsave(g, c->key, NULL, 0, &n);
   if (rc != NQEARG && rc != NQEBUF) return nclib("chat", "save", rc);
   if ((b = (uint8_t *)malloc(n)) == NULL) return nclib("chat", "memory", NQEMEM);
@@ -719,7 +776,7 @@ static uint32_t cur(const cl *c, const char *what, uint32_t set, int put) {
   uint32_t v = 0;
   fname(what, h);
   path(c, p, sizeof p, "cur", NULL);
-  (void)mkdir(p, 0700);
+  (void)mkdirat(cdfd, p, 0700);
   path(c, p, sizeof p, "cur", h);
   if (put) {
     snprintf(t, sizeof t, "%u\n", (unsigned)set);
@@ -925,7 +982,7 @@ static int mail(cl *c) {
     at += 8;
     if (n > a.n - at) break;
     from = idx + 1;
-    if ((d = opendir(kd)) == NULL) break;
+    if ((d = dopen(kd)) == NULL) break;
     while (!done && (e = readdir(d)) != NULL) {
       char p[4400];
       buf sec = {NULL, 0, 0};
@@ -943,7 +1000,7 @@ static int mail(cl *c) {
         printf("* a Welcome was refused: %s\n", nqerr(r));
         continue;
       }
-      unlink(p); /* a KeyPackage is used once */
+      unlinkat(cdfd, p, 0); /* a KeyPackage is used once */
       {
         nqgrinf i;
         char id[256];
@@ -973,7 +1030,7 @@ static int recvall(cl *c) {
   struct dirent *e;
   int rc = mail(c);
   path(c, p, sizeof p, "g", NULL);
-  if ((d = opendir(p)) == NULL) return rc;
+  if ((d = dopen(p)) == NULL) return rc;
   while (rc == NCOK && (e = readdir(d)) != NULL) {
     char f[4400], id[256];
     nqgr *g = NULL;
