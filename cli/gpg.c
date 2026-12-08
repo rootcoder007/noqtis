@@ -830,6 +830,19 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     if (g[i].res == RBAD) bad++;
   }
   keys = distinct(r);
+  /* every key of the keyring must sign: a key there that could not be
+   * read (its self-signatures do not verify, it is revoked, or it is of
+   * a kind not taken here) still counts, so the number asked for never
+   * falls without a word; with --signatures the caller says how many */
+  if (minsig == 0 && r->other > 0) {
+    st("ERROR noqtis-gpg-keyring %d", r->other);
+    ncmsg(gme,
+          "%d key%s of the keyring could not be read (damaged, revoked, "
+          "or of a version or algorithm not taken here); every key must "
+          "sign, so nothing is accepted: remove %s or give --signatures",
+          r->other, r->other == 1 ? "" : "s", r->other == 1 ? "it" : "them");
+    return NCUSE;
+  }
   need = minsig > 0 ? minsig : keys;
   for (i = 0; i < ng; i++) {
     const gres *x = &g[i];
@@ -949,18 +962,30 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
     *tn += b - a;
     first = 0;
   }
-  /* the signature armors, and nothing after them */
-  if (dearmall(in + i, n - i, "SIGNATURE", sig, sn, &scap) < 1)
-    return NQEDEC;
+  /* the signature armors, one after another with only blank lines
+   * between them, and nothing after the last: no text, and no second
+   * signed message, may hide between or behind them */
   {
-    size_t j = n;
     static const char se[] = "-----END PGP SIGNATURE-----";
-    while (j > i && (in[j - 1] == '\n' || in[j - 1] == '\r' ||
-                     in[j - 1] == ' '))
-      j--;
-    if (j - i < sizeof se - 1 || memcmp(in + j - (sizeof se - 1), se,
-                                        sizeof se - 1) != 0)
-      return NQEDEC;
+    size_t p = i, cnt = 0;
+    for (;;) {
+      size_t q, z;
+      while (p < n && (in[p] == '\n' || in[p] == '\r' || in[p] == ' ')) p++;
+      if (p == n) break;
+      if (n - p < sizeof sb - 1 || memcmp(in + p, sb, sizeof sb - 1) != 0 ||
+          (p > 0 && in[p - 1] != '\n'))
+        return NQEDEC;
+      for (q = p + sizeof sb - 1; q + sizeof se - 1 <= n; q++)
+        if (in[q - 1] == '\n' && memcmp(in + q, se, sizeof se - 1) == 0)
+          break;
+      if (q + sizeof se - 1 > n) return NQEDEC;
+      z = q + sizeof se - 1;
+      if (dearmall(in + p, z - p, "SIGNATURE", sig, sn, &scap) != 1)
+        return NQEDEC;
+      cnt++;
+      p = z;
+    }
+    if (cnt == 0) return NQEDEC;
   }
   return NQOK;
 }

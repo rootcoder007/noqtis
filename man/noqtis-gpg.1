@@ -181,7 +181,8 @@ or
 .Pa .gpg ,
 of the file of the name without it.
 A cleartext signature is read as apt reads one: nothing may come before
-or after it, and a line of the text that starts with a dash must be
+or after it, nothing but blank lines may come between its signature
+blocks, and a line of the text that starts with a dash must be
 escaped.
 .Pp
 The verification passes when the signatures of at least
@@ -190,6 +191,14 @@ keys of the keyring verify
 .Pq Fl -signatures Ar n , No or the variable Ev NOQTIS_GPG_SIGNATURES ;
 by default every key of the keyring, so a keyring of two keys asks for
 both, and a file signed by only one of them is refused.
+A key in the keyring that cannot be read (its self-signatures do not
+verify, or it is of a version or an algorithm not taken here) is not
+passed over: by default nothing is then accepted, with exit status 2
+and the line
+.Li ERROR noqtis-gpg-keyring ,
+until it is taken out or
+.Fl -signatures
+says how many keys must sign.
 A signature that does not verify under the key of the keyring it names
 .Pq Li BADSIG
 refuses the file whatever else signed it; a signature by a key that is

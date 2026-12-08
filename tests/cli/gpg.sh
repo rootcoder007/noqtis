@@ -172,6 +172,28 @@ ok 2 "text before the cleartext signature" "$nq" gpgv --keyring ./ring.asc \
 } > after.in
 ok 2 "text after the cleartext signature" "$nq" gpgv --keyring ./ring.asc \
   after.in
+{
+  cat InRelease
+  echo "-----BEGIN PGP SIGNED MESSAGE-----"
+  echo
+  echo "Suite: injected"
+  sed -n '/^-----BEGIN PGP SIGNATURE/,$p' InRelease
+} > second.in
+ok 2 "a second, unsigned message between signature blocks" "$nq" gpgv \
+  --keyring ./ring.asc second.in
+{
+  cat InRelease
+  sed -n '/^-----BEGIN PGP SIGNATURE/,$p' InRelease
+} > twice.in
+ok 0 "the signature block twice" "$nq" gpgv --keyring ./ring.asc twice.in
+
+# a keyring key that cannot be read still has to sign: a's signature
+# over a keyring of a and a damaged certificate is refused
+ok 2 "a damaged key in the keyring" "$nq" gpgv --status-fd 1 \
+  --keyring ./home/a.pub --keyring "$v/dmg.pgp" one.asc Release
+has out "ERROR noqtis-gpg-keyring 1" "the keyring error line"
+ok 0 "a damaged key, --signatures 1" "$nq" gpgv --signatures 1 \
+  --keyring ./home/a.pub --keyring "$v/dmg.pgp" one.asc Release
 
 # signed by keys not in the keyring
 ok 0 "other key signs" "$nq" gpg --homedir other -u Other -ab -o wrong.asc \
