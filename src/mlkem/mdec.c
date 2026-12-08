@@ -42,45 +42,15 @@
 #include "hash/h.h"
 #include "mlkem/mlkem.h"
 #include "mlkem/ring.h"
+#include "msk/msk.h"
 
-/* ---- randomness: SHAKE128 seeded from nqrand ---- */
-
-typedef struct {
-  nqkctx x;
-  uint8_t b[168];
-  size_t pos;
-} mrng;
-
-static int rini(mrng *g) {
-  uint8_t s[32];
-  int rc = nqrand(s, sizeof s);
-  nqshkini(&g->x, 128);
-  nqkabs(&g->x, s, sizeof s);
-  g->pos = sizeof g->b;
-  nqwipe(s, sizeof s);
-  return rc;
-}
-
-static uint32_t r32(mrng *g) {
-  uint32_t v;
-  if (g->pos + 4 > sizeof g->b) {
-    nqksqz(&g->x, g->b, sizeof g->b);
-    g->pos = 0;
-  }
-  v = NQLKZM(nqld32l(g->b + g->pos)); /* zero only in the TVLA control */
-  g->pos += 4;
-  return v;
-}
-
-static uint64_t r64(mrng *g) {
-  const uint64_t h = r32(g);
-  return (h << 32) | r32(g);
-}
+/* ---- randomness: the mask generator of src/msk (ChaCha12 keyed from
+ * nqrand) ---- */
 
 /* uniform on [0, q) from 64 random bits by multiply and shift, no loop
  * (distance from uniform below 2^-32) */
-static int16_t rq(mrng *g) {
-  const uint64_t r = r64(g);
+static int16_t rq(nqmrg *g) {
+  const uint64_t r = nqmr64(g);
   const uint64_t lo = ((r & 0xffffffffu) * NQMKQ) >> 32;
   const uint64_t hi = (r >> 32) * NQMKQ + lo;
   return (int16_t)(hi >> 32);
@@ -90,12 +60,6 @@ static int16_t rq(mrng *g) {
 static int16_t caddq(int32_t v) {
   const uint32_t m = nqmkop(0u - ((uint32_t)v >> 31));
   return (int16_t)(int32_t)((uint32_t)v + (NQMKQ & m));
-}
-
-static uint64_t op64(uint64_t x) {
-  volatile uint64_t v = x;
-  NQLK(x, NQLKKC);
-  return v;
 }
 
 /* TVLA build: every coefficient of one share polynomial to the hook */
@@ -153,26 +117,30 @@ static void bsclr(bsl *z, int from) {
 
 /* one share's 32 values, bitsliced */
 static void slice(uint32_t o[NB], const int16_t v[32], int bits) {
-  int b, j;
+  uint32_t a[32];
+  int b;
+  for (b = 0; b < 32; b++) a[b] = (uint16_t)v[b];
+  nqmbs(o, a, bits);
+  for (b = bits; b < NB; b++) o[b] = 0;
+  nqwipe(a, sizeof a);
+}
+
+/* the same for one public value in every lane: each word 0 or all ones */
+static void slice1(uint32_t o[NB], int c, int bits) {
+  int b;
   for (b = 0; b < NB; b++) {
-    uint32_t w = 0;
-    if (b < bits) {
-      for (j = 0; j < 32; j++) {
-        w |= (((uint32_t)(uint16_t)v[j] >> b) & 1u) << j;
-      }
-    }
-    o[b] = w;
+    o[b] = b < bits ? 0u - (((unsigned)c >> b) & 1u) : 0;
   }
 }
 
 /* Boolean shares of one arithmetic share's values, re-masked: two
  * arithmetic shares never meet unmasked in one Boolean sharing */
-static void bshare(bsl *o, const int16_t v[32], mrng *g) {
+static void bshare(bsl *o, const int16_t v[32], nqmrg *g) {
   uint32_t w[NB];
   int b;
   slice(w, v, NB);
   for (b = 0; b < NB; b++) {
-    const uint32_t r = r32(g);
+    const uint32_t r = nqmr32(g);
     o->w[b][0] = nqmkop(w[b] ^ r);
     o->w[b][1] = r;
   }
@@ -180,27 +148,26 @@ static void bshare(bsl *o, const int16_t v[32], mrng *g) {
 }
 
 /* z = x + y mod 2^bits, ripple carry; z must not alias x or y */
-static void sadd(bsl *z, const bsl *x, const bsl *y, int bits, mrng *g) {
+static void sadd(bsl *z, const bsl *x, const bsl *y, int bits, nqmrg *g) {
   uint32_t c[2] = {0, 0}, p[2], h[2], t[2];
   int i;
   for (i = 0; i < bits; i++) {
     mxor(p, x->w[i], y->w[i]);
     mxor(z->w[i], p, c);
     if (i + 1 < bits) {
-      mand(t, x->w[i], y->w[i], r32(g));
-      mand(h, c, p, r32(g));
+      mand(t, x->w[i], y->w[i], nqmr32(g));
+      mand(h, c, p, nqmr32(g));
       mxor(c, t, h);
     }
   }
   bsclr(z, bits);
 }
 
-/* z = x + c mod 2^bits for public lane constants c */
-static void saddp(bsl *z, const bsl *x, const int16_t c[32], int bits,
-                  mrng *g) {
-  uint32_t cw[NB], k[2] = {0, 0}, p[2], t[2], h[2];
+/* z = x + c mod 2^bits for public lane constants c, bitsliced in cw */
+static void saddw(bsl *z, const bsl *x, const uint32_t cw[NB], int bits,
+                  nqmrg *g) {
+  uint32_t k[2] = {0, 0}, p[2], t[2], h[2];
   int i;
-  slice(cw, c, bits);
   for (i = 0; i < bits; i++) {
     p[0] = nqmkop(x->w[i][0] ^ cw[i]);
     p[1] = x->w[i][1];
@@ -210,36 +177,61 @@ static void saddp(bsl *z, const bsl *x, const int16_t c[32], int bits,
       t[0] = nqmkop(x->w[i][0] & cw[i]); /* x & c is linear */
       NQLKKD(NQLKPB);
       t[1] = nqmkop(x->w[i][1] & cw[i]);
-      mand(h, k, p, r32(g));
+      mand(h, k, p, nqmr32(g));
       mxor(k, t, h);
     }
   }
   bsclr(z, bits);
 }
 
-/* lane-wise x < c (both below 2^(NB - 1)): the sign of x - c */
-static void sless(uint32_t s[2], const bsl *x, const int16_t c[32],
-                  mrng *g) {
-  int16_t n[32];
-  bsl d;
-  int j;
-  for (j = 0; j < 32; j++) n[j] = (int16_t)((1 << NB) - c[j]);
-  saddp(&d, x, n, NB, g);
-  s[0] = d.w[NB - 1][0];
-  s[1] = d.w[NB - 1][1];
-  nqwipe(&d, sizeof d);
+/* z = x + c mod 2^bits, c the same public value in every lane */
+static void saddc(bsl *z, const bsl *x, int c, int bits, nqmrg *g) {
+  uint32_t cw[NB];
+  slice1(cw, c, bits);
+  saddw(z, x, cw, bits, g);
 }
 
-static void slessc(uint32_t s[2], const bsl *x, int16_t c, mrng *g) {
-  int16_t cs[32];
+/* s = bit NB - 1 of x + c (c bitsliced in cw): saddw's carry chain
+ * without the sum words below the top */
+static void stop(uint32_t s[2], const bsl *x, const uint32_t cw[NB],
+                 nqmrg *g) {
+  uint32_t k[2] = {0, 0}, p[2], t[2], h[2];
+  int i;
+  for (i = 0; i < NB - 1; i++) {
+    p[0] = nqmkop(x->w[i][0] ^ cw[i]);
+    p[1] = x->w[i][1];
+    NQLKKD(NQLKPB);
+    t[0] = nqmkop(x->w[i][0] & cw[i]);
+    NQLKKD(NQLKPB);
+    t[1] = nqmkop(x->w[i][1] & cw[i]);
+    mand(h, k, p, nqmr32(g));
+    mxor(k, t, h);
+  }
+  p[0] = nqmkop(x->w[NB - 1][0] ^ cw[NB - 1]);
+  p[1] = x->w[NB - 1][1];
+  mxor(s, p, k);
+}
+
+/* lane-wise x < c (both below 2^(NB - 1)): the sign of x - c */
+static void sless(uint32_t s[2], const bsl *x, const int16_t c[32],
+                  nqmrg *g) {
+  int16_t n[32];
+  uint32_t cw[NB];
   int j;
-  for (j = 0; j < 32; j++) cs[j] = c;
-  sless(s, x, cs, g);
+  for (j = 0; j < 32; j++) n[j] = (int16_t)((1 << NB) - c[j]);
+  slice(cw, n, NB);
+  stop(s, x, cw, g);
+}
+
+static void slessc(uint32_t s[2], const bsl *x, int16_t c, nqmrg *g) {
+  uint32_t cw[NB];
+  slice1(cw, (1 << NB) - c, NB);
+  stop(s, x, cw, g);
 }
 
 /* T = a0 + a1 in [0, 2q - 2] as Boolean shares */
 static void ssum(bsl *t, const int16_t a0[32], const int16_t a1[32],
-                 mrng *g) {
+                 nqmrg *g) {
   bsl x, y;
   bshare(&x, a0, g);
   bshare(&y, a1, g);
@@ -250,31 +242,28 @@ static void ssum(bsl *t, const int16_t a0[32], const int16_t a1[32],
 
 /* z = s ? x : y, lane-wise */
 static void ssel(bsl *z, const uint32_t s[2], const bsl *x, const bsl *y,
-                 mrng *g) {
+                 nqmrg *g) {
   uint32_t d[2], t[2];
   int b;
   for (b = 0; b < NB; b++) {
     mxor(d, x->w[b], y->w[b]);
-    mand(t, s, d, r32(g));
+    mand(t, s, d, nqmr32(g));
     mxor(z->w[b], y->w[b], t);
   }
 }
 
 /* T mod q for T in [0, 2q) */
-static void sredq(bsl *o, const bsl *t, mrng *g) {
-  int16_t nq[32];
+static void sredq(bsl *o, const bsl *t, nqmrg *g) {
   uint32_t s[2];
   bsl tm;
-  int j;
-  for (j = 0; j < 32; j++) nq[j] = (int16_t)((1 << NB) - NQMKQ);
-  saddp(&tm, t, nq, NB, g); /* T - q */
+  saddc(&tm, t, (1 << NB) - NQMKQ, NB, g); /* T - q */
   slessc(s, t, NQMKQ, g);   /* T < q: keep T */
   ssel(o, s, t, &tm, g);
   nqwipe(&tm, sizeof tm);
 }
 
 /* the AND of all 32 lanes, in bit 0 */
-static void sall(uint32_t o[2], const uint32_t x[2], mrng *g) {
+static void sall(uint32_t o[2], const uint32_t x[2], nqmrg *g) {
   uint32_t a[2], t[2];
   unsigned k;
   a[0] = x[0];
@@ -282,7 +271,7 @@ static void sall(uint32_t o[2], const uint32_t x[2], mrng *g) {
   for (k = 16; k >= 1; k >>= 1) {
     t[0] = nqmkop(a[0] >> k);
     t[1] = nqmkop(a[1] >> k);
-    mand(a, a, t, r32(g));
+    mand(a, a, t, nqmr32(g));
   }
   o[0] = a[0] & 1u;
   o[1] = a[1] & 1u;
@@ -291,7 +280,7 @@ static void sall(uint32_t o[2], const uint32_t x[2], mrng *g) {
 /* masked Compress_1: bit 1 exactly when x in [833, 2496]; with T the
  * share sum, x is T or T - q, so [833 <= T < 2497] ^ [4162 <= T < 5826] */
 static void sdec1(uint32_t b[2], const int16_t a0[32],
-                  const int16_t a1[32], mrng *g) {
+                  const int16_t a1[32], nqmrg *g) {
   static const int16_t kc[4] = {833, 2497, 4162, 5826};
   uint32_t l[4][2], n[2], p[2], q[2];
   bsl t;
@@ -299,9 +288,9 @@ static void sdec1(uint32_t b[2], const int16_t a0[32],
   ssum(&t, a0, a1, g);
   for (i = 0; i < 4; i++) slessc(l[i], &t, kc[i], g);
   mnot(n, l[0]);
-  mand(p, n, l[1], r32(g));
+  mand(p, n, l[1], nqmr32(g));
   mnot(n, l[2]);
-  mand(q, n, l[3], r32(g));
+  mand(q, n, l[3], nqmr32(g));
   mxor(b, p, q);
   nqwipe(&t, sizeof t);
   nqwipe(l, sizeof l);
@@ -309,7 +298,7 @@ static void sdec1(uint32_t b[2], const int16_t a0[32],
 
 /* lane j: (x_j - lo_j) mod q < w_j, for shares in [0, q), 0 < w <= q */
 static void sint(uint32_t o[2], const int16_t a0[32], const int16_t a1[32],
-                 const int16_t lo[32], const int16_t w[32], mrng *g) {
+                 const int16_t lo[32], const int16_t w[32], nqmrg *g) {
   int16_t s0[32], cq[32];
   uint32_t a[2], b[2], c[2], d[2];
   bsl t;
@@ -323,7 +312,7 @@ static void sint(uint32_t o[2], const int16_t a0[32], const int16_t a1[32],
   slessc(b, &t, NQMKQ, g); /* T < q */
   sless(c, &t, cq, g);     /* T < q + w */
   mnot(b, b);
-  mand(d, b, c, r32(g));
+  mand(d, b, c, nqmr32(g));
   mxor(o, a, d);
   nqwipe(s0, sizeof s0);
   nqwipe(&t, sizeof t);
@@ -332,8 +321,9 @@ static void sint(uint32_t o[2], const int16_t a0[32], const int16_t a1[32],
 /* Boolean (values below q) to arithmetic shares mod q: a1 fresh,
  * a0 = (v - a1) mod q computed in the Boolean domain, then recombined
  * (uniform whatever v is) */
-static void sb2a(int16_t a0[32], int16_t a1[32], const bsl *v, mrng *g) {
+static void sb2a(int16_t a0[32], int16_t a1[32], const bsl *v, nqmrg *g) {
   bsl m, y; /* m, once added, holds the reduced sum */
+  uint32_t t[32];
   int j, b;
   /* r goes straight into a1, and q - r waits in a0 until a0 is made */
   for (j = 0; j < 32; j++) {
@@ -343,13 +333,10 @@ static void sb2a(int16_t a0[32], int16_t a1[32], const bsl *v, mrng *g) {
   bshare(&m, a0, g);
   sadd(&y, v, &m, NB, g); /* v + q - r in [1, 2q) */
   sredq(&m, &y, g);
-  for (j = 0; j < 32; j++) {
-    uint32_t val = 0;
-    for (b = 0; b < NB; b++) {
-      val |= (((m.w[b][0] ^ m.w[b][1]) >> j) & 1u) << b;
-    }
-    a0[j] = (int16_t)val;
-  }
+  for (b = 0; b < NB; b++) t[b] = m.w[b][0] ^ m.w[b][1];
+  nqmub(t, t, NB);
+  for (j = 0; j < 32; j++) a0[j] = (int16_t)t[j];
+  nqwipe(t, sizeof t);
   nqwipe(&m, sizeof m);
   nqwipe(&y, sizeof y);
 }
@@ -357,8 +344,7 @@ static void sb2a(int16_t a0[32], int16_t a1[32], const bsl *v, mrng *g) {
 /* masked SamplePolyCBD_eta for coefficients l0 .. l0 + 31; b0 ^ b1 is
  * the PRF output */
 static void scbd(int16_t a0[32], int16_t a1[32], const uint8_t *b0,
-                 const uint8_t *b1, int l0, int eta, mrng *g) {
-  int16_t c[32];
+                 const uint8_t *b1, int l0, int eta, nqmrg *g) {
   bsl ax, ay, bit, sum; /* after the loop: ~y in bit, x + ~y in sum,
                          * the result in ax */
   int k, s, j, b;
@@ -387,137 +373,13 @@ static void scbd(int16_t a0[32], int16_t a1[32], const uint8_t *b0,
   memset(&bit, 0, sizeof bit);
   for (b = 0; b < 4; b++) mnot(bit.w[b], ay.w[b]);
   sadd(&sum, &ax, &bit, 4, g);
-  for (j = 0; j < 32; j++) c[j] = (int16_t)(eta + 1);
-  saddp(&ax, &sum, c, 4, g); /* in [0, 2 eta] */
+  saddc(&ax, &sum, eta + 1, 4, g); /* in [0, 2 eta] */
   sb2a(a0, a1, &ax, g);
   for (j = 0; j < 32; j++) a0[j] = caddq((int32_t)a0[j] - eta);
   nqwipe(&ax, sizeof ax);
   nqwipe(&ay, sizeof ay);
   nqwipe(&bit, sizeof bit);
   nqwipe(&sum, sizeof sum);
-}
-
-/* ---- masked Keccak-f[1600] and sponge ---- */
-
-static const uint64_t krc[24] = {
-    0x0000000000000001u, 0x0000000000008082u, 0x800000000000808au,
-    0x8000000080008000u, 0x000000000000808bu, 0x0000000080000001u,
-    0x8000000080008081u, 0x8000000000008009u, 0x000000000000008au,
-    0x0000000000000088u, 0x0000000080008009u, 0x000000008000000au,
-    0x000000008000808bu, 0x800000000000008bu, 0x8000000000008089u,
-    0x8000000000008003u, 0x8000000000008002u, 0x8000000000000080u,
-    0x000000000000800au, 0x800000008000000au, 0x8000000080008081u,
-    0x8000000000008080u, 0x0000000080000001u, 0x8000000080008008u};
-
-static const unsigned krho[25] = {0,  1,  62, 28, 27, 36, 44, 6,  55,
-                                  20, 3,  10, 43, 25, 39, 41, 45, 15,
-                                  21, 8,  18, 2,  61, 56, 14};
-
-static uint64_t rotl(uint64_t x, unsigned n) {
-  return n ? (x << n) | (x >> (64 - n)) : x;
-}
-
-/* theta, rho, pi on one share (linear) */
-static void klin(uint64_t a[25]) {
-  uint64_t c[5], b[25];
-  int x, y;
-  for (x = 0; x < 5; x++) {
-    c[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
-  }
-  for (x = 0; x < 5; x++) {
-    const uint64_t d = c[(x + 4) % 5] ^ rotl(c[(x + 1) % 5], 1);
-    for (y = 0; y < 25; y += 5) a[y + x] ^= d;
-  }
-  for (x = 0; x < 5; x++) {
-    for (y = 0; y < 5; y++) {
-      b[y + 5 * ((2 * x + 3 * y) % 5)] =
-          rotl(a[x + 5 * y], krho[x + 5 * y]);
-    }
-  }
-  memcpy(a, b, sizeof b);
-  nqwipe(c, sizeof c);
-  nqwipe(b, sizeof b);
-}
-
-/* z = ~x & y on 64-bit shares, Trichina */
-static void mandn64(uint64_t z[2], uint64_t x0, uint64_t x1, uint64_t y0,
-                    uint64_t y1, uint64_t r) {
-  uint64_t t;
-  x0 = op64(~x0);
-  t = op64(r ^ (x0 & y0));
-  t = op64(t ^ (x0 & y1));
-  t = op64(t ^ (x1 & y0));
-  t = op64(t ^ (x1 & y1));
-  z[0] = r;
-  z[1] = t;
-}
-
-static void kfm(uint64_t s0[25], uint64_t s1[25], mrng *g) {
-  uint64_t o0[5], o1[5], t[2];
-  int r, y, x;
-  for (r = 0; r < 24; r++) {
-    klin(s0);
-    klin(s1);
-    for (y = 0; y < 25; y += 5) {
-      /* chi: a ^ (~b & c) */
-      for (x = 0; x < 5; x++) {
-        const int i1 = y + (x + 1) % 5, i2 = y + (x + 2) % 5;
-        mandn64(t, s0[i1], s1[i1], s0[i2], s1[i2], r64(g));
-        o0[x] = op64(s0[y + x] ^ t[0]);
-        o1[x] = op64(s1[y + x] ^ t[1]);
-      }
-      memcpy(s0 + y, o0, sizeof o0);
-      memcpy(s1 + y, o1, sizeof o1);
-    }
-    s0[0] ^= krc[r]; /* iota, into one share */
-  }
-  nqwipe(o0, sizeof o0);
-  nqwipe(o1, sizeof o1);
-  nqwipe(t, sizeof t);
-}
-
-/* in0 ^ in1 is the input (in1 NULL: share 1 is zero), out0 ^ out1 the
- * output; rate in bytes, dom the padding byte (0x06 SHA-3, 0x1f SHAKE) */
-static void msponge(uint8_t *out0, uint8_t *out1, size_t outlen,
-                    const uint8_t *in0, const uint8_t *in1, size_t inlen,
-                    size_t rate, uint8_t dom, mrng *g) {
-  uint64_t s0[25], s1[25];
-  size_t off = 0, pos, i;
-  memset(s0, 0, sizeof s0);
-  memset(s1, 0, sizeof s1);
-  for (;;) {
-    const size_t take = inlen - off < rate ? inlen - off : rate;
-    for (i = 0; i < take; i++) {
-      s0[i / 8] ^= (uint64_t)in0[off + i] << (8 * (i % 8));
-    }
-    if (in1 != NULL) {
-      for (i = 0; i < take; i++) {
-        s1[i / 8] ^= (uint64_t)in1[off + i] << (8 * (i % 8));
-      }
-    }
-    off += take;
-    if (take < rate) {
-      s0[take / 8] ^= (uint64_t)dom << (8 * (take % 8));
-      s0[(rate - 1) / 8] ^= (uint64_t)0x80 << (8 * ((rate - 1) % 8));
-      kfm(s0, s1, g);
-      break;
-    }
-    kfm(s0, s1, g);
-  }
-  for (pos = 0;;) {
-    const size_t take = outlen - pos < rate ? outlen - pos : rate;
-    for (i = 0; i < take; i++) {
-      out0[pos + i] = (uint8_t)(s0[i / 8] >> (8 * (i % 8)));
-    }
-    for (i = 0; i < take; i++) {
-      out1[pos + i] = (uint8_t)(s1[i / 8] >> (8 * (i % 8)));
-    }
-    pos += take;
-    if (pos >= outlen) break;
-    kfm(s0, s1, g);
-  }
-  nqwipe(s0, sizeof s0);
-  nqwipe(s1, sizeof s1);
 }
 
 /* ---- masked decapsulation ---- */
@@ -536,31 +398,34 @@ typedef struct {
   int16_t lo[2048], wd[2048], l[32], wl[32], c0[32], c1[32];
   uint32_t all[2], o[2], ok[2], msk[2], kp[2], kq[2], d[2], x[2];
   bsl mb;
-  mrng g;
+  nqmrg g;
 } mdst;
 
-/* the cyclic interval of canonical x with Compress_d(x) == c, every c */
+/* the cyclic interval of canonical x with Compress_d(x) == c, every c:
+ * Compress_d rounds x 2^d / q half up, so the interval of c starts at
+ * ceil((2c - 1) q / 2^(d + 1)), that of 0 as if it were 2^d's (public
+ * values, so the division is harmless) */
 static void cint(int16_t *lo, int16_t *w, int d) {
   const int n = 1 << d;
-  int c, x;
-  for (c = 0; c < n; c++) lo[c] = w[c] = 0;
-  for (x = 0; x < NQMKQ; x++) {
-    const uint16_t cc = nqmkcp((int16_t)x, d);
-    const uint16_t pv = nqmkcp((int16_t)((x + NQMKQ - 1) % NQMKQ), d);
-    w[cc]++;
-    if (pv != cc) lo[cc] = (int16_t)x;
+  int c;
+  for (c = 0; c < n; c++) {
+    const int cc = c ? c : n;
+    lo[c] = (int16_t)(((2 * cc - 1) * NQMKQ + 2 * n - 1) / (2 * n));
+  }
+  for (c = 0; c < n; c++) {
+    w[c] = (int16_t)((lo[(c + 1) & (n - 1)] - lo[c] + NQMKQ) % NQMKQ);
   }
 }
 
 static void mprf(nqmkpoly *p0, nqmkpoly *p1, mdst *s, uint8_t n, int eta,
-                 mrng *g) {
+                 nqmrg *g) {
   int q;
   memcpy(s->pi0, s->g0 + 32, 32);
   memcpy(s->pi1, s->g1 + 32, 32);
   s->pi0[32] = n;
   s->pi1[32] = 0;
-  msponge(s->pb0, s->pb1, (size_t)64 * (size_t)eta, s->pi0, s->pi1, 33,
-          136, 0x1f, g);
+  nqmkec(s->pb0, s->pb1, (size_t)64 * (size_t)eta, s->pi0, s->pi1, 33, 32,
+         136, 0x1f, g);
   for (q = 0; q < 8; q++) {
     scbd(p0->c + 32 * q, p1->c + 32 * q, s->pb0, s->pb1, 32 * q, eta, g);
   }
@@ -568,18 +433,18 @@ static void mprf(nqmkpoly *p0, nqmkpoly *p1, mdst *s, uint8_t n, int eta,
 
 /* o = AND over lanes of [Compress_d(x) == c] for 32 coefficients */
 static void mcmp(mdst *s, const int16_t *x0, const int16_t *x1,
-                 const int16_t *cv, mrng *g) {
+                 const int16_t *cv, nqmrg *g) {
   int j;
   for (j = 0; j < 32; j++) {
     s->l[j] = s->lo[cv[j]];
     s->wl[j] = s->wd[cv[j]];
   }
   sint(s->o, x0, x1, s->l, s->wl, g);
-  mand(s->all, s->all, s->o, r32(g));
+  mand(s->all, s->all, s->o, nqmr32(g));
 }
 
 static void mdec(const nqmkprm *p, const uint8_t *dk, const uint8_t *ct,
-                 uint8_t *ss, mdst *s, mrng *g) {
+                 uint8_t *ss, mdst *s, nqmrg *g) {
   const int k = p->k;
   const uint8_t *ek = dk + 384 * k, *h = ek + p->ek, *z = h + 32;
   int i, j, q, bad;
@@ -645,18 +510,18 @@ static void mdec(const nqmkprm *p, const uint8_t *dk, const uint8_t *ct,
   memcpy(s->gi0 + 32, h, 32);
   memcpy(s->gi1, s->m1, 32);
   memset(s->gi1 + 32, 0, 32);
-  msponge(s->g0, s->g1, 64, s->gi0, s->gi1, 64, 72, 0x06, g);
+  nqmkec(s->g0, s->g1, 64, s->gi0, s->gi1, 64, 32, 72, 0x06, g);
 
   /* 6. K-bar = J(z || c), z split afresh */
   NQLKST(6);
-  for (i = 0; i < 32; i++) s->j1[i] = (uint8_t)r32(g);
+  for (i = 0; i < 32; i++) s->j1[i] = (uint8_t)nqmr32(g);
   for (i = 0; i < 32; i++) {
     NQLK(z[i], NQLKUN);
     s->j0[i] = (uint8_t)(z[i] ^ s->j1[i]);
   }
   memcpy(s->j0 + 32, ct, p->ct);
   memset(s->j1 + 32, 0, p->ct);
-  msponge(s->kb0, s->kb1, 32, s->j0, s->j1, 32 + p->ct, 136, 0x1f, g);
+  nqmkec(s->kb0, s->kb1, 32, s->j0, s->j1, 32 + p->ct, 32, 136, 0x1f, g);
 
   /* 7. re-encryption of m' under r, in shares */
   NQLKST(7);
@@ -740,7 +605,7 @@ static void mdec(const nqmkprm *p, const uint8_t *dk, const uint8_t *ct,
     s->kq[0] = nqld32l(s->kb0 + 4 * i);
     s->kq[1] = nqld32l(s->kb1 + 4 * i);
     mxor(s->d, s->kp, s->kq);
-    mand(s->x, s->msk, s->d, r32(g));
+    mand(s->x, s->msk, s->d, nqmr32(g));
     mxor(s->d, s->kq, s->x);
     out = s->d[0] ^ s->d[1]; /* the shared secret, the output */
     NQLK(out, NQLKOUT);
@@ -764,7 +629,7 @@ int nqmkdec(int k, const uint8_t *dk, size_t dklen, const uint8_t *ct,
     if (NQWKNO(s)) {
       rc = NQEMEM;
     } else {
-      rc = rini(&s->g);
+      rc = nqmrini(&s->g);
       if (rc == NQOK) mdec(&p, dk, ct, ss, s, &s->g);
       NQWKEND(s);
     }
