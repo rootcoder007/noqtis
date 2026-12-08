@@ -84,6 +84,20 @@ has "$w/err" "give packages" "a part that is not one is named"
 ok 2 "env --with sysctls" "$nq" env --with sysctls
 ok 2 "env --root missing" "$nq" env --root "$w/none"
 
+# the root's files stay in it: an absolute link to os-release leads to
+# the root's own, never the host's, and a FIFO is never waited on
+m2=$w/m2
+mkdir -p "$m2/etc" "$m2/usr/lib" "$m2/proc/sys/kernel"
+echo Linux > "$m2/proc/sys/kernel/ostype"
+printf 'ID=inroot\n' > "$m2/usr/lib/os-release"
+ln -s /usr/lib/os-release "$m2/etc/os-release"
+to=
+command -v timeout >/dev/null 2>&1 && to="timeout 60"
+if mkfifo "$m2/proc/sys/kernel/arch" 2>/dev/null; then
+  ok 0 "env --root, a link out and a FIFO" $to "$nq" env --root "$m2"
+  has "$w/out" '"os_id":"inroot"' "the root's os-release, not the host's"
+fi
+
 # config files
 printf '{"config_paths":["/etc/app.conf"],"env_keys":["NQENVT"],"x":1}' \
   > "$w/c.json"

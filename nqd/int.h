@@ -268,6 +268,9 @@ int qdread(const char *path, size_t max, char **buf, size_t *len);
 int qdwrite(const char *path, const char *b, size_t len);
 /* SHA-256 and size of a file */
 int qdsha(const char *path, uint8_t h[32], uint64_t *size);
+/* qdread and qdsha of a file already open (closed by them) */
+int qdreadf(FILE *f, size_t max, char **buf, size_t *len);
+int qdshaf(FILE *f, uint8_t h[32], uint64_t *size);
 void qdhex(const uint8_t *in, size_t n, char *out);
 /* a new file for writing, never an existing one or a link (NULL then) */
 FILE *qdfnew(const char *path);

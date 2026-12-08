@@ -182,7 +182,7 @@ int qdjoin(const char *dir, const char *rel, char *out, size_t cap) {
 }
 
 /* reads f to its end (and closes it) */
-static int readf(FILE *f, size_t max, char **buf, size_t *len) {
+int qdreadf(FILE *f, size_t max, char **buf, size_t *len) {
   dbuf b;
   char t[8192];
   size_t k;
@@ -221,7 +221,7 @@ int qdread(const char *path, size_t max, char **buf, size_t *len) {
   *len = 0;
   if (f == NULL)
     return NQEIO;
-  return readf(f, max, buf, len);
+  return qdreadf(f, max, buf, len);
 }
 
 /* The k-th name (0 to 15) a file is written through before it is
@@ -316,7 +316,7 @@ int qdwrite(const char *path, const char *b, size_t len) {
 }
 
 /* the SHA-256 and size of f's bytes (and closes it) */
-static int shaf(FILE *f, uint8_t h[32], uint64_t *size) {
+int qdshaf(FILE *f, uint8_t h[32], uint64_t *size) {
   nqhctx c;
   uint8_t t[16384];
   size_t k;
@@ -342,7 +342,7 @@ int qdsha(const char *path, uint8_t h[32], uint64_t *size) {
   FILE *f = qdfopen(path, "rb");
   if (f == NULL)
     return NQEIO;
-  return shaf(f, h, size);
+  return qdshaf(f, h, size);
 }
 
 void qdhex(const uint8_t *in, size_t n, char *out) {
@@ -752,7 +752,7 @@ int qdreadat(const char *dir, const char *rel, size_t max, char **buf,
   *len = 0;
   if ((rc = qdopen(dir, rel, &f)) != NQOK)
     return rc;
-  return readf(f, max, buf, len);
+  return qdreadf(f, max, buf, len);
 }
 
 int qdshaat(const char *dir, const char *rel, uint8_t h[32],
@@ -762,7 +762,7 @@ int qdshaat(const char *dir, const char *rel, uint8_t h[32],
   *size = 0;
   if ((rc = qdopen(dir, rel, &f)) != NQOK)
     return rc;
-  return shaf(f, h, size);
+  return qdshaf(f, h, size);
 }
 
 int nqdsha(const char *dir, const char *path, uint8_t h[32],
