@@ -608,7 +608,12 @@ int ncrdx(const char *path, int sec, size_t max, uint8_t **buf,
     struct stat st;
     int k = fstat(fileno(f), &st);
 #endif
-    if (k == 0 && (st.st_mode & S_IFMT) == S_IFREG && st.st_size > 0 &&
+#ifdef _WIN32
+    int reg = (st.st_mode & _S_IFMT) == _S_IFREG;
+#else
+    int reg = S_ISREG(st.st_mode);
+#endif
+    if (k == 0 && reg && st.st_size > 0 &&
         (unsigned long long)st.st_size > (unsigned long long)max) {
       if (!std)
         fclose(f);
