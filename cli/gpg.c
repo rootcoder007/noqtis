@@ -1323,6 +1323,19 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     free(o);
     goto done;
   }
+  /* a cleartext signature or a signed message given with a file to
+   * check it against: as gpgv, not a detached signature (its signature
+   * block was once taken for one, over the file) */
+  if (dp != NULL &&
+      ((sn >= 34 &&
+        memcmp(s, "-----BEGIN PGP SIGNED MESSAGE-----", 34) == 0) ||
+       (sn >= 27 && memcmp(s, "-----BEGIN PGP MESSAGE-----", 27) == 0) ||
+       ismsg(s, sn))) {
+    ncmsg(gme, "%s is not a detached signature: give it alone",
+          ncesc(sp));
+    st("NODATA 3");
+    goto done;
+  }
   /* a detached signature: armored (one block or more) or binary */
   if (dp == NULL) {
     size_t l = strlen(sp);

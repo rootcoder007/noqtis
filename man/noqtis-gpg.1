@@ -193,6 +193,9 @@ for standard input) or, when no file is given and the name ends in
 or
 .Pa .gpg ,
 of the file of the name without it.
+A cleartext signature or a signed message given with a
+.Ar file
+is refused, as gpgv refuses it: it is not a detached signature.
 A cleartext signature is read as apt reads one: nothing may come before
 or after it, nothing but blank lines may come between its signature
 blocks, and a line of the text that starts with a dash must be

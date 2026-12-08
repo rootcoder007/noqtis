@@ -165,6 +165,16 @@ ok 0 "gpg --verify an armored signed message" "$nq" gpg \
 ok 1 "a binary signed message under another key" "$nq" gpgv \
   --keyring ./home/b.pub signed.bin
 
+# a cleartext signature given with a file is not a detached one, as
+# gpgv has it (its signature block was taken for one, over the file)
+printf 'Origin: no line end' > nonl
+ok 0 "clearsign a text with no line end" "$nq" gpg -u "$fa" -u "$fb" \
+  --clearsign -o nonl.asc nonl
+ok 0 "which verifies alone" "$nq" gpgv --keyring ./ring.asc nonl.asc
+ok 2 "a cleartext signature and a file" "$nq" gpgv --keyring ./ring.asc \
+  nonl.asc nonl
+has err "is not a detached signature" "named"
+
 # one of the two keys
 ok 0 "sign with a alone" "$nq" gpg -u "$fa" -ab -o one.asc Release
 ok 1 "one signature of two" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \
