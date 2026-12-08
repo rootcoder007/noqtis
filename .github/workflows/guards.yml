@@ -101,8 +101,9 @@ jobs:
     name: compat fedora (sqv)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # fedora:latest
-    container: fedora@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+    # fedora:45: its sqv (1.5.0-2) takes SLH-DSA-128f, which the policy
+    # of Fedora 44 refused ("not considered secure")
+    container: fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     steps:
       - name: build tools, gnupg2 and sequoia-sqv
         run: dnf -y install gcc cmake make git findutils gnupg2 sequoia-sqv
