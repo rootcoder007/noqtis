@@ -72,7 +72,28 @@ jobs:
           case "${{ matrix.kind }}" in
             debug|asan) export NQSLSUB=8 NQFAST=1 ;;
           esac
+          # these runners have AVX2: tsimd fails if the library chose the
+          # portable C anyway, so the vector code is what this tested
+          export NQSIMDWANT=avx2
           ctest --test-dir build -j4
+      - name: test again on the portable C alone
+        # NOQTIS_NOSIMD turns every vector path off (src/core/cpu.h): the
+        # whole suite must pass on the C the vector code is checked against
+        if: matrix.kind == 'release'
+        run: NOQTIS_NOSIMD=1 NQSIMDWANT=none ctest --test-dir build -j4
+      - name: a CPU without AVX2 gets the portable C, and the right answers
+        # qemu's Nehalem has no AVX: CPUID, not the switch, must choose the
+        # fallback; the known-answer tests that finish under emulation
+        if: matrix.kind == 'release'
+        working-directory: tests
+        run: |
+          sudo apt-get install -y -q qemu-user
+          for t in tsimd thash tkt tmlkem tconf; do
+            a=
+            [ "$t" = tconf ] && a=conformance/mlkem-external.txt
+            # shellcheck disable=SC2086 # $a is empty or one argument
+            NQSIMDWANT=none qemu-x86_64 -cpu Nehalem ../build/$t $a
+          done
       - name: install and build the consumer against it
         # the ASan build's library needs the sanitizer runtime to link
         if: matrix.kind != 'asan'
