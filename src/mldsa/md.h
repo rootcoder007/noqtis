@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "noqtis.h"
+#include "core/cpu.h"
 
 #define NQMDQ 8380417
 #define NQMDN 256
@@ -69,6 +70,9 @@ static inline int32_t nqmdcq(int32_t a) {
   return a + ((a >> 31) & NQMDQ);
 }
 
+/* 2^32 * 1753^brv8(i) mod q, centred (index 0 unused) */
+extern const int32_t nqmdzt[NQMDN];
+
 void nqmdntt(int32_t a[NQMDN]);
 /* inverse NTT, output times 2^32 (Montgomery form) */
 void nqmdint(int32_t a[NQMDN]);
@@ -78,6 +82,15 @@ void nqmdpw(int32_t c[NQMDN], const int32_t a[NQMDN],
 /* c += a * b * 2^-32 */
 void nqmdpwa(int32_t c[NQMDN], const int32_t a[NQMDN],
              const int32_t b[NQMDN]);
+
+#ifdef NQX64
+/* the AVX2 forms of the three above (avx.c): the same results bit for
+ * bit; nqmdpwx adds to c when acc is 1 */
+void nqmdnttx(int32_t a[NQMDN]);
+void nqmdintx(int32_t a[NQMDN]);
+void nqmdpwx(int32_t c[NQMDN], const int32_t a[NQMDN],
+             const int32_t b[NQMDN], int acc);
+#endif
 void nqmdred(int32_t a[NQMDN]);
 void nqmdcadd(int32_t a[NQMDN]);
 
