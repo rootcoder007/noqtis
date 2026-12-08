@@ -101,7 +101,7 @@ void nqshk(unsigned bits, const uint8_t *in, size_t len, uint8_t *out,
  * and otherwise, and in every freestanding build, take the one-sponge
  * path above; the bytes are the same. */
 #include "core/cpu.h"
-#ifdef NQX64
+#ifdef NQVX
 #define NQK4 1
 #endif
 #ifdef NQK4

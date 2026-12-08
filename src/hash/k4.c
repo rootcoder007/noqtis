@@ -2,7 +2,11 @@
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Four SHAKE sponges side by side (see h.h): Keccak-f[1600] on four
  * states at once, one 64-bit lane of each in the four words of an AVX2
- * register. The matrices of ML-KEM and ML-DSA and FrodoKEM's A are
+ * register; with NEON on two at a time, in the two words of a 128-bit
+ * register, twice: the same round in the same order, so that one
+ * set of checks covers both. (Whether two NEON states at once beat two
+ * scalar ones depends on the core; this has not been measured.) The
+ * matrices of ML-KEM and ML-DSA and FrodoKEM's A are
  * many independent SHAKE128 streams of the same length, which is what
  * this is for. */
 #include <string.h>
@@ -13,13 +17,31 @@
 
 #ifdef NQK4
 
+#ifdef NQX64
 #include <immintrin.h>
 
+typedef __m256i V; /* lane i of four states */
+#define VF NQAVX2
 #define X(a, b) _mm256_xor_si256((a), (b))
 /* ~a & b */
 #define N(a, b) _mm256_andnot_si256((a), (b))
 #define R(a, n)                                                          \
   _mm256_or_si256(_mm256_slli_epi64((a), (n)), _mm256_srli_epi64((a), 64 - (n)))
+#define RC(x) _mm256_set1_epi64x((long long)(x))
+#define W 4 /* states a register */
+#else
+#include <arm_neon.h>
+
+typedef uint64x2_t V; /* lane i of two states */
+#define VF
+#define X(a, b) veorq_u64((a), (b))
+/* ~a & b */
+#define N(a, b) vbicq_u64((b), (a))
+/* the shift left, and the bits shifted out inserted at the right */
+#define R(a, n) vsriq_n_u64(vshlq_n_u64((a), (n)), (a), 64 - (n))
+#define RC(x) vdupq_n_u64(x)
+#define W 2
+#endif
 
 static const uint64_t rc[24] = {
     0x0000000000000001u, 0x0000000000008082u, 0x800000000000808au,
@@ -31,15 +53,15 @@ static const uint64_t rc[24] = {
     0x000000000000800au, 0x800000008000000au, 0x8000000080008081u,
     0x8000000000008080u, 0x0000000080000001u, 0x8000000080008008u};
 
-/* the round of sha3.c, unrolled the same way, on four states */
-NQAVX2 static void kp4(__m256i s[25]) {
-  __m256i a0, a1, a2, a3, a4, a5, a6, a7, a8,
+/* the round of sha3.c, unrolled the same way, on W states */
+VF static void kp4(V s[25]) {
+  V a0, a1, a2, a3, a4, a5, a6, a7, a8,
       a9, a10, a11, a12, a13, a14, a15, a16, a17,
       a18, a19, a20, a21, a22, a23, a24;
-  __m256i e0, e1, e2, e3, e4, e5, e6, e7, e8,
+  V e0, e1, e2, e3, e4, e5, e6, e7, e8,
       e9, e10, e11, e12, e13, e14, e15, e16, e17,
       e18, e19, e20, e21, e22, e23, e24;
-  __m256i b0, b1, b2, b3, b4, c0, c1, c2, c3, c4, d0, d1, d2, d3, d4;
+  V b0, b1, b2, b3, b4, c0, c1, c2, c3, c4, d0, d1, d2, d3, d4;
   unsigned r;
   a0 = s[0];
   a1 = s[1];
@@ -127,7 +149,7 @@ NQAVX2 static void kp4(__m256i s[25]) {
     e22 = X(b2, N(b3, b4));
     e23 = X(b3, N(b4, b0));
     e24 = X(b4, N(b0, b1));
-    e0 = X(e0, _mm256_set1_epi64x((long long)rc[r]));
+    e0 = X(e0, RC(rc[r]));
     c0 = X(X(X(e0, e5), X(e10, e15)), e20);
     c1 = X(X(X(e1, e6), X(e11, e16)), e21);
     c2 = X(X(X(e2, e7), X(e12, e17)), e22);
@@ -188,7 +210,7 @@ NQAVX2 static void kp4(__m256i s[25]) {
     a22 = X(b2, N(b3, b4));
     a23 = X(b3, N(b4, b0));
     a24 = X(b4, N(b0, b1));
-    a0 = X(a0, _mm256_set1_epi64x((long long)rc[r + 1]));
+    a0 = X(a0, RC(rc[r + 1]));
   }
   s[0] = a0;
   s[1] = a1;
@@ -217,20 +239,30 @@ NQAVX2 static void kp4(__m256i s[25]) {
   s[24] = a24;
 }
 
-NQAVX2 static void perm(nqk4ctx *c) {
-  __m256i s[25];
-  int i;
-  for (i = 0; i < 25; i++) {
-    s[i] = _mm256_loadu_si256((const __m256i *)(const void *)c->s[i]);
-  }
-  kp4(s);
-  for (i = 0; i < 25; i++) {
-    _mm256_storeu_si256((__m256i *)(void *)c->s[i], s[i]);
+VF static void perm(nqk4ctx *c) {
+  V s[25];
+  int i, h;
+  for (h = 0; h < 4; h += W) {
+    for (i = 0; i < 25; i++) {
+#ifdef NQX64
+      s[i] = _mm256_loadu_si256((const __m256i *)(const void *)c->s[i]);
+#else
+      s[i] = vreinterpretq_u64_u8(vld1q_u8((const uint8_t *)(c->s[i] + h)));
+#endif
+    }
+    kp4(s);
+    for (i = 0; i < 25; i++) {
+#ifdef NQX64
+      _mm256_storeu_si256((__m256i *)(void *)c->s[i], s[i]);
+#else
+      vst1q_u8((uint8_t *)(c->s[i] + h), vreinterpretq_u8_u64(s[i]));
+#endif
+    }
   }
 }
 
 int nqk4ok(void) {
-  return (nqcpu() & NQCAVX2) != 0;
+  return (nqcpu() & NQCVX) != 0;
 }
 
 void nqk4abs(nqk4ctx *c, unsigned bits, const uint8_t *const in[4],
