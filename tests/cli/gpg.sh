@@ -483,9 +483,20 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
     GNUPGHOME="$w/gh" gpg --batch -u R1 -b -o r1.sig Release 2>/dev/null
     ok 0 "an RSA-1024 signature, no list" "$nq" gpgv --keyring ./r1.gpg \
       r1.sig Release
-    ok 1 "an RSA-1024 signature under apt's list" "$nq" gpgv --status-fd 1 \
-      --assert-pubkey-algo="$apl" --keyring ./r1.gpg r1.sig Release
-    has out "ASSERT_PUBKEY_ALGO .* 0 rsa1024" "the system's gpgv refused it"
+    if /usr/bin/gpgv --dump-options 2>/dev/null |
+      grep -q '^--assert-pubkey-algo$'; then
+      ok 1 "an RSA-1024 signature under apt's list" "$nq" gpgv \
+        --status-fd 1 --assert-pubkey-algo="$apl" --keyring ./r1.gpg \
+        r1.sig Release
+      has out "ASSERT_PUBKEY_ALGO .* 0 rsa1024" "the system's gpgv refused it"
+    else
+      # a gpgv that does not know the option (GnuPG before 2.4, as on
+      # EL9) is not given it, as apt would not give it
+      ok 0 "an RSA-1024 signature, a gpgv that knows no list" "$nq" gpgv \
+        --status-fd 1 --assert-pubkey-algo="$apl" --keyring ./r1.gpg \
+        r1.sig Release
+      has err "does not know --assert-pubkey-algo" "the list not passed on"
+    fi
   fi
   # apt puts every keyring it trusts into one: classical keys beside
   # those of noqtis are no part of what must sign (every source was

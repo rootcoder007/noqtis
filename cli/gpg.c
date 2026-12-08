@@ -1557,27 +1557,87 @@ static const char *sysgpgv(void) {
   return NULL;
 }
 
+/* whether the system's gpgv sys lists --assert-pubkey-algo in its
+ * --dump-options. apt passes the option only to a gpgv that lists it
+ * (GnuPG's before 2.4, as on EL9, does not, and stops at it with exit
+ * status 2); noqtis lists it, so a gpgv that does not know it is given
+ * the arguments without it, as apt would have given them. 1 also when
+ * it cannot be told: the option is then kept */
+static int sysap(const char *sys) {
+  static const char want[] = "--assert-pubkey-algo";
+  char l[64], c;
+  size_t n = 0;
+  ssize_t k;
+  int fd[2], stv, has = 0;
+  pid_t pid;
+  if (pipe(fd) != 0) return 1;
+  fflush(NULL);
+  pid = fork();
+  if (pid == 0) {
+    char *v[3];
+    static char dop[] = "--dump-options";
+    v[0] = (char *)(uintptr_t)sys;
+    v[1] = dop;
+    v[2] = NULL;
+    (void)close(fd[0]);
+    if (dup2(fd[1], 1) >= 0 && setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0)
+      execv(sys, v);
+    _exit(127);
+  }
+  (void)close(fd[1]);
+  if (pid < 0) {
+    (void)close(fd[0]);
+    return 1;
+  }
+  /* line by line: a line of exactly want */
+  for (;;) {
+    k = read(fd[0], &c, 1);
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0 || c == '\n') {
+      if (n == sizeof want - 1 && memcmp(l, want, n) == 0) has = 1;
+      n = 0;
+      if (k <= 0) break;
+    } else if (n < sizeof l) {
+      l[n++] = c;
+    } else {
+      n = sizeof l; /* too long to be it */
+    }
+  }
+  (void)close(fd[0]);
+  while (waitpid(pid, &stv, 0) < 0 && errno == EINTR)
+    ;
+  /* a gpgv that did not run its --dump-options: unknown, keep it */
+  if (!has && !(WIFEXITED(stv) && WEXITSTATUS(stv) == 0)) return 1;
+  return has;
+}
+
 /* the arguments for the system's gpgv into v (argc + 3 places): argv
- * less --signatures, noqtis's own, and with kr not NULL less every
- * --keyring, which kr then is */
+ * less --signatures, noqtis's own, with kr not NULL less every
+ * --keyring, which kr then is, and less --assert-pubkey-algo when the
+ * system's gpgv does not know it (sysap) */
 static void sysargs(int argc, char **argv, const char *sys, char *kr,
                     char **v) {
   static char ko[] = "--keyring";
-  int k, j = 1;
+  int k, j = 1, ap = apalgs == NULL || sysap(sys);
   v[0] = (char *)(uintptr_t)sys;
+  if (!ap)
+    ncmsg("gpgv", "%s does not know --assert-pubkey-algo: it is not "
+          "passed on (as apt would not pass it)", sys);
   if (kr != NULL) {
     v[j++] = ko;
     v[j++] = kr;
   }
   for (k = 1; k < argc; k++) {
     if ((strcmp(argv[k], "--signatures") == 0 ||
-         (kr != NULL && strcmp(argv[k], "--keyring") == 0)) &&
+         (kr != NULL && strcmp(argv[k], "--keyring") == 0) ||
+         (!ap && strcmp(argv[k], "--assert-pubkey-algo") == 0)) &&
         k + 1 < argc) {
       k++;
       continue;
     }
     if (strncmp(argv[k], "--signatures=", 13) == 0 ||
-        (kr != NULL && strncmp(argv[k], "--keyring=", 10) == 0))
+        (kr != NULL && strncmp(argv[k], "--keyring=", 10) == 0) ||
+        (!ap && strncmp(argv[k], "--assert-pubkey-algo=", 21) == 0))
       continue;
     v[j++] = argv[k];
   }
