@@ -1767,10 +1767,15 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
     }
     break;
   case ODIGEST:
-    if (!same(val, "SHA512") && !same(val, "SHA-512")) {
+    /* rpm passes its own (%_gpg_digest_algo, SHA256 by default): taken,
+     * as noqtis signs over SHA-512 whatever is asked, a digest of at
+     * least 256 bits as RFC 9980 asks; a shorter one is refused */
+    if (!same(val, "SHA512") && !same(val, "SHA-512") &&
+        !same(val, "SHA384") && !same(val, "SHA-384") &&
+        !same(val, "SHA256") && !same(val, "SHA-256")) {
       ncmsg(me, "--digest-algo %s: noqtis signs over SHA-512 (RFC 9980 "
-            "asks for a digest of at least 256 bits); only SHA512 is "
-            "taken", ncesc(val));
+            "asks for a digest of at least 256 bits); SHA256, SHA384 and "
+            "SHA512 are taken", ncesc(val));
       return NCUSE;
     }
     break;

@@ -392,7 +392,13 @@ has err 'invalid option "--encrypt"' "named"
 ok 2 "gpgv --assert-signer, which gpgv does not have" "$nq" gpgv \
   --assert-signer x
 has err 'invalid option.*assert-signer' "the words apt-key looks for"
-ok 2 "--digest-algo SHA256" "$nq" gpg --digest-algo SHA256 -u A -b Release
+# rpm passes --digest-algo SHA256 by default: taken (it was refused),
+# and the signature is over SHA-512 as ever; SHA1 is refused
+ok 0 "--digest-algo SHA256, as rpm passes it" "$nq" gpg --digest-algo \
+  SHA256 -u "$fa" -b -o d256.sig Release
+ok 0 "which verifies" "$nq" gpgv --keyring ./home/a.pub d256.sig Release
+ok 2 "--digest-algo SHA1" "$nq" gpg --digest-algo SHA1 -u "$fa" -b \
+  -o d1.sig Release
 ok 2 "gpgv does not sign" "$nq" gpgv -u A Release
 ok 0 "--dump-options, as apt asks" "$nq" gpgv --dump-options
 has out "^--status-fd\$" "an option listed"

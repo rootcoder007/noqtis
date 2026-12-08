@@ -164,9 +164,10 @@ or the first line of the file (a carriage return before its end taken
 off); else from the variable
 .Ev NOQTIS_PGP_PASS .
 Every key given takes the same one.
-.It Fl -digest-algo Ar SHA512
-Only SHA512 is taken: noqtis signs over SHA-512 (RFC 9980 asks for a
-digest of at least 256 bits).
+.It Fl -digest-algo Ar SHA512 | SHA384 | SHA256
+Taken (rpm passes SHA256): noqtis signs over SHA-512 whatever is asked
+(RFC 9980 asks for a digest of at least 256 bits); a shorter digest is
+refused.
 .El
 .Pp
 For each key the status descriptor gets
