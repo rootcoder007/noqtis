@@ -243,7 +243,8 @@ g "garbage" --keyring "$K" --verify garbage.sig d
   "$nq" pgp keygen -a mldsa65-ed25519 --sign-only -n "No <no@example.org>" \
     -o pq/c >/dev/null 2>&1 ||
   { echo "compat: noqtis pgp keygen failed" >&2; exit 2; }
-pf() { "$nq" pgp show "$1" | sed -n 's/^fingerprint *//p'; }
+# in capitals, as noqtis gpg writes them in its status lines
+pf() { "$nq" pgp show "$1" | sed -n 's/^fingerprint *//p' | tr a-f A-F; }
 fa=$(pf pq/a.pub)
 fb=$(pf pq/b.pub)
 fc=$(pf pq/c.pub)
@@ -312,7 +313,7 @@ p "pq, armored keyring" 0 --keyring "$w/pq.asc" --status-fd 3 pq.sig d
 p "pq, one key of two" 1 $PA pqa.sig d
 s "pq, one key of two" --signatures 2 --keyring pq.asc pqa.sig d
 p "pq, one key of two, --signatures 1" 0 $PA --signatures 1 pqa.sig d
-p "pq, by a key not in the keyring" 1 $PA pqc.sig d
+p "pq, by a key not in the keyring" 2 $PA pqc.sig d
 s "pq, by a key not in the keyring" --keyring pq.asc pqc.sig d
 p "pq, data changed" 1 $PA pq.sig d2
 s "pq, data changed" --keyring pq.asc pq.sig d2
@@ -324,15 +325,20 @@ p "pq, empty signature" 2 $PA empty.sig d
 in=d p "pq, data on standard input" 0 $PA pq.sig -
 # apt joins every Signed-By file into one keyring, and with no
 # Signed-By every file of trusted.gpg.d: a classical key beside the
-# post-quantum ones. noqtis gpgv then reads a key it does not take, so
-# by noqtis-gpg(1) it accepts nothing (2) unless --signatures says how
-# many keys must sign; GnuPG's gpgv reads no version 6 key
+# post-quantum ones. By noqtis-gpg(1) the classical key is no part of
+# the keys that must sign: the post-quantum keys' signatures pass, with
+# --signatures 2 or without; GnuPG's gpgv reads no version 6 key. Post-
+# quantum first: a signature by the classical key alone is refused (1),
+# never handed to the system's gpgv, as the post-quantum keys did not
+# sign
 for o in "pq ed" "ed pq"; do
   set -- $o
   cat "$w/$1.gpg" "$w/$2.gpg" >mixed.gpg
   v "a mixed keyring ($o), signed by Ed25519" --ignore-time-conflict \
     --keyring "$w/mixed.gpg" --status-fd 3 ed.sig d
-  p "a mixed keyring ($o), signed by the post-quantum keys" 2 \
+  p "a mixed keyring ($o), signed by Ed25519" 1 --ignore-time-conflict \
+    --keyring "$w/mixed.gpg" --status-fd 3 ed.sig d
+  p "a mixed keyring ($o), signed by the post-quantum keys" 0 \
     --ignore-time-conflict --keyring "$w/mixed.gpg" --status-fd 3 pq.sig d
   p "a mixed keyring ($o), signed by the post-quantum keys, --signatures 2" \
     0 --ignore-time-conflict --keyring "$w/mixed.gpg" --status-fd 3 \

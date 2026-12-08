@@ -300,12 +300,25 @@ with the same arguments, less
 .Fl -signatures .
 apt puts every keyring it trusts for a source into one: a classical key
 there (version 4, or an algorithm noqtis does not take) is no part of
-the keys that must sign, and when none of the signatures is of version
-6 the system's gpgv checks them, given a keyring of the classical keys
-alone (GnuPG's gpgv cannot read one with a version 6 key in it), written
-in a new folder under
+the keys that must sign.
+When none of the signatures is of version 6 and the keyring holds no
+post-quantum key of noqtis (ML-DSA or SLH-DSA; Ed25519 keys of version
+6 alone do not count), the system's gpgv checks them, given a keyring
+of the classical keys alone (GnuPG's gpgv cannot read one with a
+version 6 key in it), written in a new folder under
 .Ev TMPDIR
 that only this user reads, and removed after.
+When the keyring holds a post-quantum key of noqtis, its threshold
+applies: a file signed by classical keys alone is refused (exit status
+1, the line
+.Li ERROR noqtis-gpg-classical Ar n ,
+and
+.Dq the keyring holds post-quantum keys: a classical signature alone is not accepted ) ,
+whatever
+.Fl -signatures
+says, as one classical key could make such a signature; and a key of
+noqtis's kind there that could not be read refuses it with exit status
+2, as above.
 Every key of noqtis in the keyring must still sign: a keyring of
 .Pa /etc/apt/trusted.gpg.d
 that holds the keys of several post-quantum repositories asks each of
@@ -405,7 +418,8 @@ Every program started from that environment sees it; prefer
 .El
 .Sh EXIT STATUS
 0 when the file is signed, or verifies as asked; 1 when a signature
-does not verify, its key has expired, or too few keys signed; 2 on a
+does not verify, its key has expired, too few keys signed, or only
+classical keys signed over a keyring with post-quantum keys; 2 on a
 usage or file error, when no signature is found, when a signature
 cannot be checked (no key for it, or of a kind not taken here), and
 when the keyring holds no key.

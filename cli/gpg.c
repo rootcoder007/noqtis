@@ -1069,11 +1069,26 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
   }
 #ifndef _WIN32
   /* as gpgv, signatures none of which is of version 6 are the system
-   * gpgv's, over the classical keys of the keyring (gdeleg) */
+   * gpgv's, over the classical keys of the keyring (gdeleg), but only
+   * where the keyring holds no post-quantum key of noqtis: where it
+   * does, those keys must sign, and a classical signature alone, which
+   * one classical key could make, is refused. A key of noqtis's kind
+   * that could not be read may be post-quantum: refused too (unread) */
   if (gpgvmode) {
     for (i = 0; i < ng && g[i].s.ver != 6; i++)
       ;
-    if (i == ng) return GDELEG;
+    if (i == ng) {
+      for (j = 0; j < r->n && r->k[j].f.alg == NQPGPED25519; j++)
+        ;
+      if (j < r->n) {
+        st("ERROR noqtis-gpg-classical %d", ng);
+        ncmsg(gme, "the keyring holds post-quantum keys: a classical "
+              "signature alone is not accepted");
+        return NCBAD;
+      }
+      if (unread(r)) return NCUSE;
+      return GDELEG;
+    }
   }
 #endif
   /* the data hashed once for every signature, then each checked under
