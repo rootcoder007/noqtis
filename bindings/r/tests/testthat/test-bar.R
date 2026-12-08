@@ -11,7 +11,9 @@ test_that("the progress bar on the R console follows NOQTIS_PROGRESS", {
     else Sys.setenv(NOQTIS_PROGRESS = old)
     load1()
   })
-  alg <- "SLH-DSA-SHAKE-256s"
+  # the quickest set whose signing runs past the third of a second the
+  # bar waits for
+  alg <- "SLH-DSA-SHAKE-128s"
   k <- nqkeygen(alg)
   Sys.setenv(NOQTIS_PROGRESS = "0")
   load1()

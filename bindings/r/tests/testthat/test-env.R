@@ -117,8 +117,9 @@ C <- function(f, ...) .Call(get(f, envir = asNamespace("noqtis")), ...)
 test_that("the C entry points check what they are given", {
   expect_error(C("Cenv", NULL, NULL, "x"), "one integer")
   expect_error(C("Cenvput", tempdir(), NULL, NULL, "x"), "one integer")
+  # 256: skip the package list, the slow part of the snapshot
   expect_error(C("Cenvput", file.path(tempdir(), "nqnone", "x"), NULL,
-                 NULL, 0L), "environment")
+                 NULL, 256L), "environment")
   expect_error(nqenvsnap("{not json"), "environment")
 })
 

@@ -6,11 +6,21 @@ sigs <- function() {
   n <- a$name[a$type == "sig"]
   # the profile signatures (SLH-DSA s + ML-DSA + EdDSA): tests/tps.c
   n <- n[!grepl("s+", n, fixed = TRUE)]
-  # the SLH-DSA "s" (small) sets take seconds per signature
-  if (!identical(Sys.getenv("NOT_CRAN"), "true")) {
-    n <- n[!grepl("^SLH-DSA-.*s$", n)]
+  # the SLH-DSA "s" (small) sets take seconds per signature: their stored
+  # signatures in fixtures/slhs.txt are checked below instead
+  n[!grepl("^SLH-DSA-.*s$", n)]
+}
+
+# The SLH-DSA small sets: algorithm, public key and the deterministic
+# signature of "message for <algorithm>" under the context "ctx"
+slhs <- function() {
+  l <- readLines(testthat::test_path("fixtures", "slhs.txt"))
+  f <- strsplit(l[!startsWith(l, "#")], " ", fixed = TRUE)
+  hx <- function(s) {
+    as.raw(strtoi(substring(s, seq(1L, nchar(s), 2L),
+                            seq(2L, nchar(s), 2L)), 16L))
   }
-  n
+  lapply(f, function(x) list(alg = x[1], pk = hx(x[2]), sig = hx(x[3])))
 }
 
 test_that("every signature algorithm round trips and rejects tampering", {
@@ -36,6 +46,51 @@ test_that("every signature algorithm round trips and rejects tampering", {
     expect_false(nqverify(k$pk, m, sc, a), label = a)
     expect_false(nqverify(k$pk, m, sc, a, ctx = "ctX"), label = a)
     expect_false(nqverify(k$pk, m, s, a, ctx = "ctx"), label = a)
+  }
+})
+
+test_that("the SLH-DSA small sets verify and reject tampering", {
+  r <- slhs()
+  expect_setequal(
+    vapply(r, `[[`, "", "alg"),
+    grep("^SLH-DSA-.*s$", nqalgs()$name, value = TRUE)
+  )
+  for (x in r) {
+    a <- x$alg
+    sz <- nqalgs()[nqalgs()$name == a, ]
+    pk <- x$pk
+    s <- x$sig
+    expect_length(pk, sz$pk)
+    expect_length(s, sz$sig)
+    m <- charToRaw(paste("message for", a))
+    expect_true(nqverify(pk, m, s, a, ctx = "ctx"), label = a)
+    expect_false(nqverify(pk, m, s, a), label = a)
+    expect_false(nqverify(pk, m, s, a, ctx = "ctX"), label = a)
+    expect_false(nqverify(pk, flip(m), s, a, ctx = "ctx"), label = a)
+    expect_false(nqverify(pk, m, flip(s, length(s)), a, ctx = "ctx"),
+                 label = a)
+    expect_false(nqverify(pk, m, s[-1], a, ctx = "ctx"), label = a)
+    expect_false(nqverify(pk, m, c(s, as.raw(0)), a, ctx = "ctx"), label = a)
+    expect_false(nqverify(pk, m, raw(0), a, ctx = "ctx"), label = a)
+    expect_false(nqverify(flip(pk, 2L), m, s, a, ctx = "ctx"), label = a)
+    expect_false(nqverify(pk[-1], m, s, a, ctx = "ctx"), label = a)
+  }
+})
+
+test_that("the SLH-DSA small sets make the stored keys and signatures", {
+  # a small-set signature takes seconds: one set signs here, every set
+  # makes its key
+  skip_on_cran()
+  for (x in slhs()) {
+    a <- x$alg
+    n <- 3L * as.integer(sub(".*-([0-9]+)s$", "\\1", a)) %/% 8L
+    k <- nqkeygen(a, seed = as.raw(seq_len(n) - 1L))
+    expect_identical(k$pk, x$pk, label = a)
+    expect_length(k$sk, nqalgs()$sk[nqalgs()$name == a])
+    if (a == "SLH-DSA-SHAKE-128s") {
+      m <- paste("message for", a)
+      expect_identical(nqsign(k$sk, m, a, ctx = "ctx", det = TRUE), x$sig)
+    }
   }
 })
 
