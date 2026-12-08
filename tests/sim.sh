@@ -15,7 +15,7 @@ SIMCTL_CHILD_NQCWD=$(pwd)
 export SIMCTL_CHILD_NQCWD
 SIMCTL_CHILD_TMPDIR=${TMPDIR:-/tmp}
 export SIMCTL_CHILD_TMPDIR
-for v in $(env | sed -n 's/^\(NQ[A-Z0-9_]*\)=.*/\1/p'); do
+for v in $(env | sed -n 's/^\(NQ[A-Z0-9_]*\|NOQTIS_[A-Z0-9_]*\)=.*/\1/p'); do
   eval "export SIMCTL_CHILD_$v=\"\${$v}\""
 done
 exec xcrun simctl spawn "${NQSIM:-booted}" "$@"
