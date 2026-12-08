@@ -33,7 +33,8 @@ $ KEY2=$(noqtis pgp show ~/repo-keys/slh.pub | sed -n 's/^fingerprint *//p')
 
 `keygen` prints nothing when it succeeds; `noqtis pgp show` gives each
 key's fingerprint, which the signing commands below take as `$KEY1` and
-`$KEY2`. The SLH-DSA key takes a few minutes to make. Keep only keys in
+`$KEY2`. The SLH-DSA key takes up to a minute or so to make (44 s on the
+laptop of the table below). Keep only keys in
 the keyring folder (`~/repo-keys` here): every file in it is read as a
 key.
 
@@ -200,11 +201,38 @@ Which rpm reads the signatures:
   ML-DSA-87+Ed448 key is still imported, and packages install, verified
   by that one key. Fedora 45 imports both.
 
+## What it costs
+
+Measured on 2026-12-08 with the `noqtis` command of this release
+(a Release build) on l14, a laptop with an Intel Core i5-10310U at
+1.70 GHz under Fedora 44 (Linux 7.3.7), shared with other jobs at the
+time; each time is the median of three runs, for a detached signature
+of a 1 MiB file (the time hardly depends on the file's size):
+
+| | ML-DSA-87+Ed448 | SLH-DSA-SHAKE-256s | both |
+|---|---|---|---|
+| make the key | 0.1 s | 44 s | |
+| sign (`noqtis gpg -b`) | 1.2 s | 22 s | 19 to 22 s |
+| verify (`noqtis gpgv`) | 0.07 s | 0.08 s | 0.12 s |
+| signature | 4,832 bytes | 29,886 bytes | 34,718 bytes |
+| certificate (armored) | 16,799 bytes | 81,153 bytes | |
+| secret key (armored) | 16,923 bytes | 81,330 bytes | |
+| secret part alone (`--secret-only`) | | 356 bytes | |
+
+Signing is the SLH-DSA-SHAKE-256s key's: a few seconds to a minute per
+file, depending on the machine. `InRelease` and `Release.gpg` are two
+signatures of each key, so a suite takes twice that; verifying is fast
+for both keys.
+
 ## What each client did
 
 Measured by `tests/interop/pqrepo.sh` on 2026-12-06 against
 repositories signed with one ML-DSA-87+Ed448 key and one
-SLH-DSA-SHAKE-128f key. The cases: **good**, `InRelease` and
+SLH-DSA-SHAKE-128f key, before the guide settled on SLH-DSA-SHAKE-256s;
+what each client did turns on the packet forms and on whether it
+knows the algorithms of RFC 9980, which are the same for both
+parameter sets, but the run has not been repeated with
+SLH-DSA-SHAKE-256s. The cases: **good**, `InRelease` and
 `Release.gpg` signed by both keys; **detached**, `Release` and
 `Release.gpg` only; **one**, signed by one of the two; **badone**, both
 signatures there, one over other text; **tampered**, `InRelease`
