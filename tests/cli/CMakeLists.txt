@@ -183,3 +183,15 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 300)
 endif()
+# the guards (docs/guards.md), minutes each, so only when asked for
+# (-DNQGUARDS=ON; the guards workflow does): filesystem races and hostile
+# paths against every command that writes files (tests/race, label race;
+# NQRACE_SECS seconds a race)
+option(NQGUARDS "Run the race guards" OFF)
+if(NQGUARDS AND NOT WIN32)
+  add_test(NAME trace COMMAND sh ${PROJECT_SOURCE_DIR}/tests/race/run.sh
+           $<TARGET_FILE:nqcli>)
+  set_tests_properties(trace PROPERTIES LABELS race TIMEOUT 3600
+    ENVIRONMENT
+    "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1")
+endif()
