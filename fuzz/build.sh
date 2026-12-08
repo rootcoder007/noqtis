@@ -36,7 +36,8 @@
 # tests/vectors/mls/tree-validation.json; fmlw, fmlm and fmls from a
 # group the targets make at start (fuzz/fml.h; run one with
 # NQFZSEED=fuzz/corpus -runs=0 to write them again); fchat from a run of
-# relay requests. fdiff's corpus
+# relay requests; fsimd from one input per operation and parameter
+# set. fdiff's corpus
 # also keeps inputs found by fuzzing that reach new coverage; to add more,
 # fuzz with fuzz/run.sh, then keep only what is new:
 #   build-fuzz/fdiff -merge=1 fuzz/corpus/fdiff build-fuzz/run/fdiff/corpus
