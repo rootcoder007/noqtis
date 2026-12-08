@@ -35,7 +35,7 @@ w_vault() {
 }
 w_apt() { "$nq" apt sign -k "$k/pgp/p" suite; }
 w_rpm() { "$nq" rpm sign -k "$k/pgp/p" repo; }
-w_hook() { "$nq" apt hook "${1:-install}" --link "$wk/o/gpgv" --conf "$o"; }
+w_hook() { "$nq" apt hook "${1:-install}" --link "$wk/o/apt-gpgv" --conf "$o"; }
 
 # the attacks on $o and $o2: a link to the secret, a hard link to a
 # canary file, and the temporary file beside the name made a link
@@ -97,7 +97,7 @@ outs "rpm sign" w_rpm "" "$wk/repo/repodata/repomd.xml.asc"
 # the link the hook makes is an output too; it is made by symlink(),
 # which never follows a link at its name
 if [ -x /usr/bin/gpgv ] || [ -x /usr/bin/gpgv-sq ]; then
-  outs "apt hook install --conf" w_hook "" "$wk/o/50noqtis" "$wk/o/gpgv"
+  outs "apt hook install --conf" w_hook "" "$wk/o/50noqtis" "$wk/o/apt-gpgv"
   w_hook remove >/dev/null 2>&1
 else
   echo "race: no /usr/bin/gpgv; apt hook install not attacked"
