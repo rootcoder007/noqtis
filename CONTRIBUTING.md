@@ -58,7 +58,7 @@ parts:
 | `NQCLIWRAP="valgrind -q --error-exitcode=9 --leak-check=full"` | `tcli` runs every command under a wrapper |
 | `NQNET=1` | `tlnet` talks TLS to public HTTPS servers (`tests/tls/net.sh`); skipped otherwise |
 | `NOQTIS_NOSIMD=1` | the library uses its portable C, never the vector code (any value but empty or `0`); the `*-nosimd` CTest runs set it |
-| `NQSIMDWANT=...` | `tsimd` fails unless the library chose the path named: `avx2`, `sha` (the x86-64 SHA extensions), `a64s2` (the ARMv8 SHA-256 instructions), several in one value (`avx2,sha`), or `none` (the portable C, alone); CI's check that a vector job ran the vector code |
+| `NQSIMDWANT=...` | `tsimd` fails unless the library chose the path named: `avx2`, `sha` (the x86-64 SHA extensions), `a64s2` (the ARMv8 SHA-256 instructions), `neon` (the 64-bit Arm vector code), several in one value (`avx2,sha`), or `none` (the portable C, alone); CI's check that a vector job ran the vector code |
 
 For a quick loop while you work, sample as the Debug CI jobs do:
 
