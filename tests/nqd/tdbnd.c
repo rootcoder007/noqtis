@@ -7,6 +7,10 @@
  * behind, and the removal of what an unpack wrote. Run from tests/. */
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L /* symlink, unlink */
+/* NetBSD hides POSIX 2008 calls (symlink, dirfd) under that alone */
+#if defined(__NetBSD__)
+#define _NETBSD_SOURCE 1
+#endif
 #endif
 #include "nqd/int.h"
 #include "nqt.h"
