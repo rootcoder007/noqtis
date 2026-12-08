@@ -67,13 +67,21 @@ void nqms2(const uint32_t h[8], const uint8_t b0[64], const uint8_t b1[64],
 
 /* The same for cnt (at most NQMSBL) lanes at once, bitsliced: lane l's
  * block is b0 + 64 l (and b1 + 64 l), its result o0 + 8 l, o1 + 8 l.
- * Its working state (about 15 KB) is on the stack. */
+ * Its working state (about 15 KB) is on the stack; nqms2bx takes it
+ * from the caller instead (the kernel build, see NQWK), and wipes it. */
 #define NQMSBL 64
+typedef struct {
+  uint64_t w[16][2][32], st[8][2][32];
+  uint64_t t1[2][32], t2[2][32], u[2][32], v[2][32], k[2][32];
+} nqms2bw;
 /* pre (at most 16): how many leading message words are public in every
  * lane (share 1 zero there); those rounds run in the clear. */
 void nqms2b(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
             unsigned cnt, unsigned pre, uint32_t *o0, uint32_t *o1,
             nqmrg *g);
+void nqms2bx(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
+             unsigned cnt, unsigned pre, uint32_t *o0, uint32_t *o1,
+             nqms2bw *m, nqmrg *g);
 
 /* For the tests: z0 ^ z1 = (x0 ^ x1) + (y0 ^ y1) mod 2^32. */
 void nqmsadd(uint32_t z[2], const uint32_t x[2], const uint32_t y[2],
