@@ -11,6 +11,14 @@
  * it calls. */
 #ifndef NQF448_H
 #define NQF448_H
+/* NQKERN: the multiply and the inversion stay out of line, so a
+ * function using the field keeps under the kernel's 1 KiB frame limit
+ * (inlined, their temporaries pile up in the caller's frame). */
+#if defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
+#define NQFEBIG static __attribute__((noinline, unused))
+#else
+#define NQFEBIG static inline
+#endif
 
 #include <stdint.h>
 #include <string.h>
@@ -81,7 +89,7 @@ static inline void red(fe r, nqw128 c[8]) {
  * hh = a1 b1, mm = (a0 + a1)(b0 + b1): three 4 x 4 products where the
  * schoolbook takes four. mm - lo has no negative column. The columns
  * 8 to 10 fold back as 2^(56 i) = 2^(56 (i - 8)) (2^224 + 1). */
-static inline void kmul(fe r, const f4w *a, const f4w *b, int sq) {
+NQFEBIG void kmul(fe r, const f4w *a, const f4w *b, int sq) {
   nqw128 c[11], lo[7], hh[7], mm[7];
   uint64_t sa[4], sb[4];
   int i, j;
@@ -122,7 +130,7 @@ static inline void kmul(fe r, const f4w *a, const f4w *b, int sq) {
   red(r, c);
 }
 
-static inline void mul(fe r, const fe a, const fe b) { kmul(r, a, b, 0); }
+NQFEBIG void mul(fe r, const fe a, const fe b) { kmul(r, a, b, 0); }
 static inline void sqr(fe r, const fe a) { kmul(r, a, a, 1); }
 
 static inline void mul1(fe r, const fe a, uint32_t k) {
@@ -186,7 +194,7 @@ static inline void red(fe r, uint64_t c[16]) {
   carry(r);
 }
 
-static inline void mul(fe r, const fe a, const fe b) {
+NQFEBIG void mul(fe r, const fe a, const fe b) {
   uint64_t c[31];
   int i, j;
   memset(c, 0, sizeof c);
@@ -247,7 +255,7 @@ static inline void pw(fe r, const fe a, unsigned n) {
 
 /* r = a^(p - 2) = 1 / a (0 for 0); p - 2 = 2^448 - 2^224 - 3 has every
  * bit set but 224 and 1: (2^223 - 1) 2^225 + (2^222 - 1) 4 + 1 */
-static inline void inv(fe r, const fe a) {
+NQFEBIG void inv(fe r, const fe a) {
   fe t, u;
   pw(u, a, 222);
   sqr(t, u);

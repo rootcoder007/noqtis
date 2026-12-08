@@ -14,6 +14,14 @@
  * what it calls. */
 #ifndef NQF25519_H
 #define NQF25519_H
+/* NQKERN: the multiply and the inversion stay out of line, so a
+ * function using the field keeps under the kernel's 1 KiB frame limit
+ * (inlined, their temporaries pile up in the caller's frame). */
+#if defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
+#define NQFEBIG static __attribute__((noinline, unused))
+#else
+#define NQFEBIG static inline
+#endif
 
 #include <stdint.h>
 #include <string.h>
@@ -78,7 +86,7 @@ static inline void fred(fe h, nqu128 t0, nqu128 t1, nqu128 t2, nqu128 t3,
   h[4] = (uint64_t)t4 & M51;
 }
 
-static inline void fmul(fe h, const fe f, const fe g) {
+NQFEBIG void fmul(fe h, const fe f, const fe g) {
   const uint64_t f0 = f[0], f1 = f[1], f2 = f[2], f3 = f[3], f4 = f[4];
   const uint64_t g0 = g[0], g1 = g[1], g2 = g[2], g3 = g[3], g4 = g[4];
   const uint64_t u1 = 19 * g1, u2 = 19 * g2, u3 = 19 * g3, u4 = 19 * g4;
@@ -96,7 +104,7 @@ static inline void fmul(fe h, const fe f, const fe g) {
   fred(h, t0, t1, t2, t3, t4);
 }
 
-static inline void fsq(fe h, const fe f) {
+NQFEBIG void fsq(fe h, const fe f) {
   const uint64_t f0 = f[0], f1 = f[1], f2 = f[2], f3 = f[3], f4 = f[4];
   const uint64_t d0 = 2 * f0, d1 = 2 * f1, d2 = 38 * f2, d3 = 19 * f3,
                  d4 = 19 * f4;
@@ -184,7 +192,7 @@ static inline void fct(fe h, uint64_t *t) {
 
 /* every limb below 2^26 after a carry, so a product of two limbs,
  * doubled and times 19, stays below 2^58, and ten of them below 2^62 */
-static inline void fmul(fe h, const fe f, const fe g) {
+NQFEBIG void fmul(fe h, const fe f, const fe g) {
   uint64_t t[10];
   int i, j;
   for (i = 0; i < 10; i++) t[i] = 0;
@@ -204,7 +212,7 @@ static inline void fmul(fe h, const fe f, const fe g) {
   fct(h, t);
 }
 
-static inline void fsq(fe h, const fe f) { fmul(h, f, f); }
+NQFEBIG void fsq(fe h, const fe f) { fmul(h, f, f); }
 
 static inline void fadd(fe h, const fe f, const fe g) {
   uint64_t t[10];
@@ -344,7 +352,7 @@ static inline void fpw(fe h, const fe f, unsigned n) {
 }
 
 /* h = 1 / f = f^(p - 2), p - 2 = (2^250 - 1) 2^5 + 11 (0 for 0) */
-static inline void finv(fe h, const fe f) {
+NQFEBIG void finv(fe h, const fe f) {
   fe t, u;
   fpw(t, f, 250);
   fnsq(t, t, 5);
