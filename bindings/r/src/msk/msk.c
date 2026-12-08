@@ -404,11 +404,27 @@ static void bandc(uint64_t z[2], uint64_t x0, uint64_t x1, uint64_t y0,
   z[1] = t;
 }
 
+/* In the kernel build the adders keep their own frames: inlined into
+ * nqms2bx, each copy's 512-byte sum would add up (3.5 KiB with Apple
+ * clang for arm64e), and kernel stacks are small */
+#if defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
+#define BNOINL __attribute__((__noinline__))
+#else
+#define BNOINL
+#endif
+/* and clang does not unroll or vectorise the bit transposes there: for
+ * arm64e it kept hundreds of vector registers on the stack */
+#if defined(NQKERN) && defined(__clang__)
+#define BLOOP _Pragma("clang loop unroll(disable) vectorize(disable)")
+#else
+#define BLOOP
+#endif
+
 /* z = x + y mod 2^32, ripple carry: the carry is (x & y) ^ (c & (x ^ y)),
  * a XOR because generate and propagate are disjoint; z may alias. The
  * carry starts as a masked zero, and each carry share is formed next to
  * a value of the other share's side, never next to its sibling. */
-static void badd(bsw z, bsw x, bsw y, nqmrg *g) {
+BNOINL static void badd(bsw z, bsw x, bsw y, nqmrg *g) {
   bsw s;
   const uint64_t r0 = nqmr64(g);
   uint64_t c0, c1, t[2] = {r0, 0}, u[2] = {0, r0};
@@ -431,7 +447,7 @@ static void badd(bsw z, bsw x, bsw y, nqmrg *g) {
 
 /* z = x + k for a constant k, the same in every lane: the generate term
  * x & k is linear in the shares, so only the carry needs an AND */
-static void baddk(bsw z, bsw x, uint32_t k, nqmrg *g) {
+BNOINL static void baddk(bsw z, bsw x, uint32_t k, nqmrg *g) {
   bsw s;
   const uint64_t r0 = nqmr64(g);
   uint64_t c0, c1, t[2] = {r0, 0}, u[2] = {0, r0};
@@ -459,7 +475,7 @@ static void bxor(bsw z, bsw x, bsw y) {
   }
 }
 
-static void bandw(bsw z, bsw x, bsw y, nqmrg *g) {
+BNOINL static void bandw(bsw z, bsw x, bsw y, nqmrg *g) {
   int i;
   for (i = 0; i < 32; i++) {
     uint64_t t[2];
@@ -510,6 +526,7 @@ void nqms2bx(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
     for (i = 0; i < 16; i++) {
       const uint32_t v0 = nqld32b(b0 + 64 * (size_t)l + 4 * i);
       const uint32_t v1 = nqld32b(b1 + 64 * (size_t)l + 4 * i);
+      BLOOP
       for (b = 0; b < 32; b++) {
         m->w[i][0][b] |= (uint64_t)((v0 >> b) & 1u) << l;
         m->w[i][1][b] |= (uint64_t)((v1 >> b) & 1u) << l;
@@ -543,6 +560,7 @@ void nqms2bx(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
         v[0] = t1 + t2;
       }
       for (i = 0; i < 8; i++) {
+        BLOOP
         for (b = 0; b < 32; b++) {
           m->st[i][0][b] |= (uint64_t)((v[i] >> b) & 1u) << l;
         }
@@ -584,6 +602,7 @@ void nqms2bx(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
   for (l = 0; l < cnt; l++) {
     for (i = 0; i < 8; i++) {
       uint32_t v0 = 0, v1 = 0;
+      BLOOP
       for (k = 0; k < 32; k++) {
         v0 |= (uint32_t)((m->st[i][0][k] >> l) & 1u) << k;
         v1 |= (uint32_t)((m->st[i][1][k] >> l) & 1u) << k;

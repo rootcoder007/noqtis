@@ -111,8 +111,8 @@ void nqhqrse(const nqhqp *p, uint8_t *cw, const uint8_t *msg) {
 }
 
 /* s[i] = c(alpha^(i+1)), i < 2 dl */
-static void rssyn(const nqhqp *p, uint32_t *s, const uint8_t *c,
-                  const uint8_t *e) {
+static NQHQNI void rssyn(const nqhqp *p, uint32_t *s, const uint8_t *c,
+                         const uint8_t *e) {
   size_t i, j;
   for (i = 0; i < 2 * p->dl; i++) {
     uint32_t acc = c[0];

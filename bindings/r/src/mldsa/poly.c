@@ -173,17 +173,26 @@ void nqmdeta(const nqmdp *p, int32_t a[NQMDN], const uint8_t seed[64],
   nqwipe(&c, sizeof c);
 }
 
+static uint32_t bun1(const uint8_t *a, unsigned i, unsigned n);
+
 void nqmdmask(const nqmdp *p, int32_t a[NQMDN], const uint8_t seed[64],
               uint16_t nonce) {
-  uint8_t ext[2], buf[640];
+  /* half the coefficients at a time: 128 of zb bits fill 16 zb bytes, so
+   * the stream splits on a byte (a kernel stack frame stays under 1 KiB) */
+  uint8_t ext[2], buf[320];
   nqkctx c;
+  unsigned h, i;
   ext[0] = (uint8_t)nonce;
   ext[1] = (uint8_t)(nonce >> 8);
   nqshkini(&c, 256);
   nqkabs(&c, seed, 64);
   nqkabs(&c, ext, sizeof ext);
-  nqksqz(&c, buf, 32 * (size_t)p->zb);
-  nqmdzu(p, a, buf);
+  for (h = 0; h < 2; h++) {
+    nqksqz(&c, buf, 16 * (size_t)p->zb);
+    for (i = 0; i < NQMDN / 2; i++) {
+      a[NQMDN / 2 * h + i] = p->g1 - (int32_t)bun1(buf, i, p->zb);
+    }
+  }
   nqwipe(buf, sizeof buf);
   nqwipe(&c, sizeof c);
 }
