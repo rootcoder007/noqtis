@@ -377,17 +377,26 @@ static int ringent(gring *r, const char *path) {
   ssize_t k;
   int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
   if (fd < 0) {
-    /* ELOOP (EMLINK on FreeBSD) for a link; else gone meanwhile */
-    if (errno != ELOOP && errno != EMLINK) return NCOK;
-    /* a link: not read, and, as a key it might hold must still sign,
+    /* gone meanwhile: no key */
+    if (errno == ENOENT) return NCOK;
+    /* a link (ELOOP, EMLINK on FreeBSD), or a file this user cannot
+     * open: not read, and, as a key it might hold must still sign,
      * counted as a key that could not be read */
-    ncmsg(gme, "%s is a link: not read (put the key itself there)",
-          ncesc(path));
+    if (errno == ELOOP || errno == EMLINK)
+      ncmsg(gme, "%s is a link: not read (put the key itself there)",
+            ncesc(path));
+    else
+      ncmsg(gme, "cannot read the keyring %s: %s", ncesc(path),
+            strerror(errno));
     r->other++;
     return NCOK;
   }
   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+    /* a folder, FIFO or socket there: no key read, counted the same */
+    ncmsg(gme, "%s is not a file: not read (keep only keys there)",
+          ncesc(path));
     close(fd);
+    r->other++;
     return NCOK;
   }
   for (;;) {

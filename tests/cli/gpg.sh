@@ -468,6 +468,31 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
   fi
 fi
 
+# every key of a keyring folder must sign: a file there that cannot be
+# opened (not by root: the mode stops no one there) or that is not a
+# file counts as a key that could not be read, as a link does (both
+# were passed over, and a file signed by the other keys passed)
+mkdir -m 700 kd
+cp home/a.pub home/b.pub kd/
+ok 0 "a keyring folder, both keys signed" "$nq" gpgv --homedir kd \
+  Release.gpg Release
+cp other/c.pub kd/
+ok 1 "a keyring folder, a third key did not sign" "$nq" gpgv --homedir kd \
+  Release.gpg Release
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 kd/c.pub
+  ok 2 "a keyring folder, a key that cannot be opened" "$nq" gpgv \
+    --status-fd 1 --homedir kd Release.gpg Release
+  has out "^\[GNUPG:\] ERROR noqtis-gpg-keyring 1" "a key not read, said"
+  has err "kd/c.pub" "which key"
+  chmod 644 kd/c.pub
+fi
+rm kd/c.pub
+mkdir kd/sub
+ok 2 "a keyring folder, a folder in it" "$nq" gpgv --status-fd 1 \
+  --homedir kd Release.gpg Release
+has out "^\[GNUPG:\] ERROR noqtis-gpg-keyring 1" "a folder there, said"
+rmdir kd/sub
 # run as gpg and gpgv by name; rpm's command line
 ln -s "$nq" bin/gpg
 ln -s "$nq" bin/gpgv
