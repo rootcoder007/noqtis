@@ -234,7 +234,13 @@ static int bystr(const void *a, const void *b) {
   return strcmp(*(const char *const *)a, *(const char *const *)b);
 }
 
-int ncls(const char *dir, char ***names, size_t *n) {
+#ifndef _WIN32
+static int ncenterfd(const char *top, const char *path);
+static int ncdirat(int fd, const char *r, size_t rl, int mk);
+static int dirof(const char *path, size_t *bs);
+#endif
+
+int ncls(const char *top, const char *dir, char ***names, size_t *n) {
   char **v = NULL;
   size_t nv = 0, cap = 0;
   int rc = NCOK;
@@ -243,6 +249,7 @@ int ncls(const char *dir, char ***names, size_t *n) {
   wchar_t *w;
   WIN32_FIND_DATAW fd;
   HANDLE h;
+  (void)top;
   snprintf(pat, sizeof pat, "%s/*", dir);
   if ((w = wide(pat)) == NULL)
     return NCUSE;
@@ -263,10 +270,17 @@ int ncls(const char *dir, char ***names, size_t *n) {
     FindClose(h);
   }
 #else
-  DIR *d = opendir(dir);
+  /* under top, reached from it by descriptor (ncenter), so a folder
+   * swapped for a link since the walk is not listed through */
+  int fd = top != NULL ? ncenterfd(top, dir)
+                       : open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
   struct dirent *e;
-  if (d == NULL)
+  if (d == NULL) {
+    if (fd >= 0)
+      close(fd);
     return NCUSE;
+  }
   while (rc == NCOK && (e = readdir(d)) != NULL) {
     struct stat st;
     if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
@@ -290,6 +304,96 @@ int ncls(const char *dir, char ***names, size_t *n) {
   *names = v;
   *n = nv;
   return NCOK;
+}
+
+FILE *ncfopenu(const char *path, size_t tl, uint64_t id[2]) {
+#ifdef _WIN32
+  BY_HANDLE_FILE_INFORMATION bi;
+  wchar_t *p = wide(path);
+  HANDLE h;
+  FILE *f = NULL;
+  int fd;
+  /* a link or junction at the name is opened itself, and refused */
+  h = p != NULL ? CreateFileW(p, GENERIC_READ,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE |
+                                  FILE_SHARE_DELETE,
+                              NULL, OPEN_EXISTING,
+                              tl > 0 ? FILE_FLAG_OPEN_REPARSE_POINT : 0,
+                              NULL)
+                : INVALID_HANDLE_VALUE;
+  free(p);
+  ncerr = errno = EACCES;
+  if (h == INVALID_HANDLE_VALUE)
+    return NULL;
+  if (!GetFileInformationByHandle(h, &bi) ||
+      (bi.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY |
+                              FILE_ATTRIBUTE_REPARSE_POINT |
+                              FILE_ATTRIBUTE_DEVICE)) != 0) {
+    CloseHandle(h);
+    ncerr = errno = EINVAL;
+    return NULL;
+  }
+  id[0] = bi.dwVolumeSerialNumber;
+  id[1] = (uint64_t)bi.nFileIndexHigh << 32 | bi.nFileIndexLow;
+  fd = _open_osfhandle((intptr_t)h, _O_RDONLY | _O_BINARY);
+  if (fd < 0)
+    CloseHandle(h);
+  else if ((f = _fdopen(fd, "rb")) == NULL)
+    _close(fd);
+  ncerr = f == NULL ? EIO : 0;
+  return f;
+#else
+  char t[4200];
+  const char *b = strrchr(path, '/');
+  size_t bs = 0;
+  struct stat st;
+  int dfd, fd, fl;
+  FILE *f;
+  ncerr = 0;
+  if (tl > 0) {
+    /* the folder, from top down with no link followed below it */
+    if (b == NULL || (size_t)(b - path) < tl || tl >= sizeof t) {
+      ncerr = errno = EINVAL;
+      return NULL;
+    }
+    memcpy(t, path, tl);
+    t[tl] = '\0';
+    dfd = open(t, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dfd >= 0)
+      dfd = ncdirat(dfd, path + tl, (size_t)(b - path) - tl, 0);
+    bs = (size_t)(b - path) + 1;
+  } else {
+    dfd = dirof(path, &bs);
+  }
+  if (dfd < 0) {
+    ncerr = errno;
+    return NULL;
+  }
+  /* O_NONBLOCK: a FIFO put at the name never holds the open; with top
+   * the name itself is not followed either */
+  fd = openat(dfd, path + bs,
+              O_RDONLY | O_NONBLOCK | O_CLOEXEC | (tl > 0 ? O_NOFOLLOW : 0));
+  ncerr = errno;
+  close(dfd);
+  if (fd < 0) {
+    errno = ncerr;
+    return NULL;
+  }
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
+      (fl = fcntl(fd, F_GETFL)) < 0 ||
+      fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) != 0) {
+    close(fd);
+    ncerr = errno = EINVAL;
+    return NULL;
+  }
+  id[0] = (uint64_t)st.st_dev;
+  id[1] = (uint64_t)st.st_ino;
+  if ((f = fdopen(fd, "rb")) == NULL) {
+    ncerr = errno;
+    close(fd);
+  }
+  return f;
+#endif
 }
 
 int nclockw(const char *cmd, FILE *f, const char *path) {

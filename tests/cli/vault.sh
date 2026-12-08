@@ -436,6 +436,35 @@ else
   echo "vault: no tool with test hooks, or Windows: the stopped rekey skipped" >&2
 fi
 
+# a folder added while it changes (the test hooks): a folder swapped for
+# a link after the walk, or a file swapped for a link after it was
+# added, is refused, and nothing the link leads to reaches the vault
+if [ -n "$nqt" ] && [ -z "$win" ]; then
+  mkdir -p rs/S/sub rs/sec
+  echo kept12 >rs/S/sub/f1
+  echo secret >rs/sec/f1
+  nq0=$nq
+  nq=$nqt
+  for sw in rs/S/sub:../sec rs/S/sub/f1:../../sec/f1; do
+    p=${sw%%:*}
+    rm -f rs.nqv
+    ok 0 "$p: a vault" v create rs.nqv --pass-fd 3 $W
+    NQTESTSWAP=$p
+    NQTESTSWAPTO=${sw#*:}
+    export NQTESTSWAP NQTESTSWAPTO
+    ok 2 "$p: swapped for a link while added, refused" v add rs.nqv --pass-fd 3 --weak rs/S
+    unset NQTESTSWAP NQTESTSWAPTO
+    rm -f "$p" && mv "$p.was" "$p"
+    ok 0 "$p: the vault opens" v list rs.nqv --pass-fd 3 --weak
+    n=$((n + 1))
+    if grep -q f1 out; then
+      bad=$((bad + 1))
+      echo "FAIL $p: a file through the link is in the vault" >&2
+    fi
+  done
+  nq=$nq0
+fi
+
 # a PKCS #11 token key as the factor; the module the record names is a
 # copy here, writable by no one else, as the loader wants (as root, a
 # build tree another user owns is refused, rightly)

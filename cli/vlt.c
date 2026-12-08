@@ -36,6 +36,7 @@
  */
 #include "cli.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -54,6 +55,8 @@ typedef struct {
   int64_t mtime;
   uint8_t fid[32];
   char *src;  /* a file to add; NULL: from the vault as it is */
+  size_t tl;  /* src's first tl bytes: the folder added (ncfopenu) */
+  uint64_t id[2]; /* what src was when added */
   int keep;   /* 1: in the new vault */
 } vent;
 
@@ -755,15 +758,23 @@ static int vwrite(const char *cmd, const char *path, int force, vlt *v,
      * index: no body either, or every body after it would be misplaced */
     if (!v->e[i].keep) continue;
     {
-      FILE *in = ncfopen(v->e[i].src, "rb");
-      uint64_t sz = 0;
+      FILE *in;
+      uint64_t sz = 0, id[2] = {0, 0};
       int64_t mt = 0;
-      if (in == NULL) {
+#ifdef NQTEST
+      /* tests/cli/vault.sh: a file swapped for a link after it was added */
+      nctswap(v->e[i].src);
+#endif
+      in = ncfopenu(v->e[i].src, v->e[i].tl, id);
+      if (in == NULL && errno != EINVAL) {
         ncmsg(cmd, "cannot read %s%s", ncesc(v->e[i].src), ncwhy());
         goto done;
       }
-      if (ncfstat(in, &sz, &mt) != NCOK || sz != v->e[i].size) {
-        fclose(in);
+      /* the file added, not another put at its name since */
+      if (in == NULL || id[0] != v->e[i].id[0] || id[1] != v->e[i].id[1] ||
+          ncfstat(in, &sz, &mt) != NCOK || sz != v->e[i].size) {
+        if (in != NULL)
+          fclose(in);
         ncmsg(cmd, "%s changed while it was added: add it again",
               ncesc(v->e[i].src));
         goto done;
@@ -889,9 +900,9 @@ done:
 /* appends the file at src as name to v (replacing one of that name only
  * when force) */
 static int addone(const char *cmd, vlt *v, size_t *cap, const char *src,
-                  const char *name, int force) {
+                  size_t tl, const char *name, int force) {
   FILE *in;
-  uint64_t sz = 0;
+  uint64_t sz = 0, id[2];
   int64_t mt = 0;
   size_t i;
   vent *e;
@@ -910,8 +921,11 @@ static int addone(const char *cmd, vlt *v, size_t *cap, const char *src,
       v->e[i].keep = 0;
     }
   }
-  if ((in = ncfopen(src, "rb")) == NULL) {
-    ncmsg(cmd, "cannot read %s%s", ncesc(src), ncwhy());
+  if ((in = ncfopenu(src, tl, id)) == NULL) {
+    if (errno == EINVAL)
+      ncmsg(cmd, "%s is not a regular file", ncesc(src));
+    else
+      ncmsg(cmd, "cannot read %s%s", ncesc(src), ncwhy());
     return NCUSE;
   }
   if (ncfstat(in, &sz, &mt) != NCOK) {
@@ -938,6 +952,9 @@ static int addone(const char *cmd, vlt *v, size_t *cap, const char *src,
   }
   strcpy(e->name, name);
   strcpy(e->src, src);
+  e->tl = tl;
+  e->id[0] = id[0];
+  e->id[1] = id[1];
   e->size = sz;
   e->mtime = mt;
   e->keep = 1;
@@ -974,7 +991,11 @@ static int adddir(const char *cmd, vlt *v, size_t *cap, const char *dir,
   for (i = nd; ret == NCOK && i-- > 0;) {
     const char *rel = ds[i] + (strlen(ds[i]) > dl ? dl : strlen(ds[i]));
     while (*rel == '/') rel++;
-    if (ncls(ds[i], &fs, &nf) != NCOK) {
+#ifdef NQTEST
+    /* tests/cli/vault.sh: a folder swapped for a link after the walk */
+    nctswap(ds[i]);
+#endif
+    if (ncls(dir, ds[i], &fs, &nf) != NCOK) {
       ncmsg(cmd, "cannot list %s%s", ncesc(ds[i]), ncwhy());
       ret = NCUSE;
       break;
@@ -991,7 +1012,7 @@ static int adddir(const char *cmd, vlt *v, size_t *cap, const char *dir,
         ret = NCUSE;
         break;
       }
-      ret = addone(cmd, v, cap, src, nm, force);
+      ret = addone(cmd, v, cap, src, dl, nm, force);
     }
     for (j = 0; j < nf; j++) free(fs[j]);
     free(fs);
@@ -1247,11 +1268,11 @@ int ncvault(int argc, char **argv) {
     for (k = 1; k < np; k++) {
       const char *src = argv[k];
       if (as != NULL)
-        rc = addone("vault", &v, &cap, src, as, force);
+        rc = addone("vault", &v, &cap, src, 0, as, force);
       else if (ncisdir(src))
         rc = adddir("vault", &v, &cap, src, force);
       else
-        rc = addone("vault", &v, &cap, src, base(src), force);
+        rc = addone("vault", &v, &cap, src, 0, base(src), force);
       if (rc != NCOK) goto done;
     }
     if (dup(v.e, v.ne)) {

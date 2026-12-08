@@ -576,8 +576,17 @@ int ncluks(int argc, char **argv);
  * NCUSE when it is not a regular file or cannot be asked */
 int ncfstat(FILE *f, uint64_t *size, int64_t *mtime);
 /* the regular files directly in the folder dir (no links), sorted, as
- * new strings in a new array (free each and the array): NCOK or NCUSE */
-int ncls(const char *dir, char ***names, size_t *n);
+ * new strings in a new array (free each and the array): NCOK or NCUSE.
+ * With top (a folder ncwalk walked, dir one it listed), dir is reached
+ * from top by descriptor with no link followed, as ncenter does */
+int ncls(const char *top, const char *dir, char ***names, size_t *n);
+/* Opens the regular file path to read: with tl > 0 its first tl bytes
+ * name a folder (one ncwalk walked) and no link below it is followed,
+ * the file's own name included; with tl 0 path is opened as named. Never
+ * waits on a FIFO; anything but a regular file is refused. id gets what
+ * the file is (device and inode, on Windows volume and file index), so a
+ * later open can tell the same file from another put at its name. */
+FILE *ncfopenu(const char *path, size_t tl, uint64_t id[2]);
 /* Locks the open file f (path) for writing, waiting (and saying so) for
  * another process that holds it: NCOK, NCBAD when path was renamed over
  * meanwhile (open it again), NCUSE (ncerr says why). Closing f lets go. */
