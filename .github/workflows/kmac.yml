@@ -64,3 +64,14 @@ jobs:
           done
       - name: the glue in user space, with the known answers
         run: make -C kernel/macos tmac
+      - name: the kext and vmtest.sh, for a test machine
+        if: matrix.os == 'macos-15'
+        run: |
+          mkdir -p pk/nqmac
+          cp -R kernel/macos/b/nqmac.kext kernel/macos/vmtest.sh pk/nqmac/
+          tar -czf nqmac.tgz -C pk nqmac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.os == 'macos-15'
+        with:
+          name: nqmac
+          path: nqmac.tgz

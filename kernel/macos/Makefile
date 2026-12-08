@@ -4,7 +4,8 @@
 # nqmac.kext, noqtis's NQKERN library as a macOS kernel extension, for
 # arm64e and x86_64, from the Kernel.framework headers of the SDK.
 #   make         b/nqmac.kext, signed ad hoc
-#   make check   plist, signature, both slices, kmutil's symbol check
+#   make check   plist, signature, both slices (kext bundles exporting
+#                kmod_info), kmutil's symbol check
 #   make tmac    the same glue in user space (b/tmac): runs the known answers
 # The sources are the ones CMake builds with -DNQKERN=ON, read from its
 # compile_commands.json, so this file never lists them. GNU make (macOS's
@@ -57,8 +58,16 @@ $(B)/nqmac.kext: $(B)/nq.arm64e $(B)/nq.x86_64 Info.plist
 
 check: $(B)/nqmac.kext
 	plutil -lint $</Contents/Info.plist
+	test "$$(plutil -extract CFBundlePackageType raw $</Contents/Info.plist)" = KEXT
+	test "$$(plutil -extract CFBundleExecutable raw $</Contents/Info.plist)" = nqmac
+	test "$$(plutil -extract CFBundleIdentifier raw $</Contents/Info.plist)" = dev.noqtis.nqmac
 	lipo $</Contents/MacOS/nqmac -verify_arch arm64e x86_64
+	for a in arm64e x86_64; do \
+	  otool -hv -arch $$a $</Contents/MacOS/nqmac | grep -q ' KEXTBUNDLE ' && \
+	  nm -arch $$a -g $</Contents/MacOS/nqmac | grep -q ' _kmod_info$$' || exit 1; \
+	done
 	codesign --verify --strict -v $<
+	codesign -d --verbose=2 $< 2>&1 | grep -q 'Info.plist entries='
 	kmutil libraries -a $(KA) -p $< --undef-symbols
 	kmutil libraries -a $(KA) -p $< --xml
 	-kmutil print-diagnostics -a $(KA) -p $<

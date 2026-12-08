@@ -111,6 +111,52 @@ To load it:
 For development, Permissive Security on Apple silicon lets developers
 and users outside the Apple Developer Program test unsigned kexts [4].
 
+## Loading it in a virtual machine
+
+Without a kext signing grant from Apple, the ad hoc signed kext loads
+only where System Integrity Protection is off, which is no place for a
+Mac in daily use. `vmtest.sh` is for a macOS virtual machine on an Apple
+silicon Mac (or a spare Mac). It installs the kext in
+`/Library/Extensions`, loads it twice with `kmutil load` (each start runs
+`nqselftest`, every known answer of the kernel build, in the kernel),
+reads the `nqmac:` lines from the kernel's log, unloads it with `kmutil
+unload`, and prints `vmtest: PASS` or `vmtest: FAIL: ...`. Exit status:
+0 pass, 1 fail, 2 approval and a restart are still needed.
+
+Once, to set up the virtual machine, with tart [9] (UTM's macOS
+machines also start in recovery, and the steps inside are the same):
+
+1. `brew install cirruslabs/cli/tart`, then
+   `tart clone ghcr.io/cirruslabs/macos-sequoia-vanilla:latest nqvm`.
+2. `tart run --recovery nqvm`. In recovery: Options, then Utilities,
+   Startup Security Utility: choose Reduced Security and allow user
+   management of kernel extensions from identified developers [3][4].
+   Then Utilities, Terminal: `csrutil disable`, and confirm. Restart.
+3. In the machine, `csrutil status` must say disabled.
+
+Each test, on the host: download the `nqmac` artifact of `kmac.yml` (the
+kext built on macOS 15 for Apple silicon, with `vmtest.sh`) and unpack
+it into a folder, say `~/nq`; then
+
+    tart run nqvm --dir=nq:$HOME/nq
+
+and in the machine's Terminal:
+
+    tar -xzf "/Volumes/My Shared Files/nq/nqmac.tgz" -C /tmp
+    sudo sh /tmp/nqmac/vmtest.sh /tmp/nqmac/nqmac.kext
+
+The first run of a new build stops with status 2: macOS stages the kext
+and asks for approval. Allow it in System Settings, Privacy & Security,
+restart the machine, and run the same command again. On an Intel Mac or
+an Intel macOS machine the x86_64 slice is used, and the same script
+applies.
+
+Not verified: nobody has run `vmtest.sh` yet. Whether a macOS guest of
+Apple's Virtualization framework (what tart and UTM use) accepts Reduced
+Security and loads a third-party kext is not checked here; if it does
+not, the script stops before loading (System Integrity Protection still
+on) or with status 2 after every restart, and a spare Mac is the way.
+
 ## What CI checks, and what it does not
 
 `.github/workflows/kmac.yml`, on macOS 14 and 15 (Apple silicon) and
@@ -118,8 +164,11 @@ macOS 15 (Intel):
 
 - the kext builds for arm64e and x86_64 against the runner's SDK with
   `-Werror` and 1024-byte frames;
-- the Info.plist is valid, the bundle's ad hoc signature verifies, both
-  slices are there, and `kmutil libraries` resolves every symbol against
+- the Info.plist is valid and names the bundle a kext with its
+  executable and identifier, the bundle's ad hoc signature verifies and
+  seals the Info.plist, both slices are there, each a kext bundle
+  (`MH_KEXT_BUNDLE`) exporting `kmod_info`, and `kmutil libraries`
+  resolves every symbol against
   the runner's kernel collections for its own architecture
   (`kmutil print-diagnostics` is run for its report only: an ad hoc
   signature is expected to fail its signing checks);
@@ -129,11 +178,14 @@ macOS 15 (Intel):
   source is set, that `nqselftest` passes (ML-KEM, ML-DSA, SLH-DSA key
   generation, HQC, FrodoKEM, the X-Wing hybrid and with it X25519, the
   hashes, Argon2id), that the allocator was used, and that every block
-  was freed.
+  was freed;
+- the kext and `vmtest.sh` from macOS 15 (Apple silicon) are kept as the
+  `nqmac` artifact, for the virtual machine above.
 
 Not checked: hosted runners cannot load a kext (that needs Reduced
-Security, approval and a restart), so the kext never runs in a kernel in
-CI; neither do the real `IOMallocZero` and `read_random`, nor the total
+Security, approval and a restart, and they cannot turn off System
+Integrity Protection or run a virtual machine), so the kext never runs
+in a kernel in CI; neither do the real `IOMallocZero` and `read_random`, nor the total
 stack depth of a call inside the kernel. Developer ID signing and
 notarization need the account's certificate and are not part of CI.
 
@@ -165,5 +217,8 @@ its sections 4(a), 4(b) and 4(d) ([LICENSE-APACHE](../../LICENSE-APACHE)).
    `bsd/dev/random/randomdev.c` (`getentropy` and `/dev/random` read
    `read_random`), `bsd/sys/random.h`, `iokit/IOKit/IOLib.h`,
    `config/*.exports`. <https://github.com/apple-oss-distributions/xnu>
-8. kmutil(8), Xcode's manual page (the `libraries` and
-   `print-diagnostics` subcommands).
+8. kmutil(8), Xcode's manual page (the `libraries`,
+   `print-diagnostics`, `load`, `unload` and `showloaded`
+   subcommands).
+9. Cirrus Labs, tart: macOS virtual machines on Apple silicon, with
+   `--recovery` and `--dir`. <https://tart.run>
