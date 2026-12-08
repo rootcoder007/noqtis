@@ -11,6 +11,8 @@ How a report is triaged, fixed and published is set out in
 [docs/security-response.md](docs/security-response.md).
 A self-review against OWASP ASVS 5.0, with the gaps it found, is in
 [docs/review/asvs.md](docs/review/asvs.md).
+The CI guards against filesystem races, hostile paths and gpgv drift
+are listed in [docs/guards.md](docs/guards.md).
 
 A first scope for an independent review, and how its findings are
 reproduced and published, is in [docs/review/scope.md](docs/review/scope.md).
