@@ -282,7 +282,7 @@ static int dput(int argc, char **argv) {
     return NCUSE;
   }
   if (ncrdx(argv[2], 0, NQDMAX, &b, &n) != NQOK) {
-    ncmsg("data put", "%s: cannot be read (or is over 64 MiB)", argv[2]);
+    ncmsg("data put", "%s: cannot be read%s", argv[2], ncwhy());
     return NCUSE;
   }
   if ((rc = ncdload("data put", argv[0], 1, &r)) != NCOK) {
@@ -355,7 +355,7 @@ static int dfmt(int argc, char **argv) {
     return NCUSE;
   }
   if (ncrdx(p, 0, NQDMAX, &b, &n) != NQOK) {
-    ncmsg("data fmt", "%s: missing, unreadable or over 64 MiB", p);
+    ncmsg("data fmt", "%s: cannot be read%s", p, ncwhy());
     return NCUSE;
   }
   e = nqdparse((const char *)b, n, &r, why, sizeof why);
@@ -1339,7 +1339,7 @@ int nccommit(int argc, char **argv) {
     return NCUSE;
   }
   if (ncrdx(argv[1], 0, NCRDMAX, &m, &n) != NCOK) {
-    ncmsg("commit", "%s: cannot be read (or is over 1 GiB)", argv[1]);
+    ncmsg("commit", "%s: cannot be read%s", argv[1], ncwhy());
     return NCUSE;
   }
   if (nqrand(salt, sizeof salt) != NQOK ||
@@ -1469,12 +1469,12 @@ int ncreveal(int argc, char **argv) {
   /* the file stays hidden until it is revealed: its copies are wiped,
    * as the salt's are, on every path */
   if (ncrdx(argv[1], 1, NCRDMAX, &m, &n) != NCOK) {
-    ncmsg("reveal", "%s cannot be read", argv[1]);
+    ncmsg("reveal", "%s cannot be read%s", argv[1], ncwhy());
     nqdrfree(r);
     return NCUSE;
   }
   if (ncrdx(argv[2], 1, NCRDSMALL, &s, &sn) != NCOK) {
-    ncmsg("reveal", "%s (the salt) cannot be read", argv[2]);
+    ncmsg("reveal", "%s (the salt) cannot be read%s", argv[2], ncwhy());
     ncfree(m, n, 1);
     nqdrfree(r);
     return NCUSE;

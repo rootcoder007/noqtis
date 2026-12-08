@@ -68,7 +68,7 @@ static int cfgget(const char *cmd, const char *path, uint8_t **b,
     return NCUSE;
   }
   if ((rc = ncrdx(path, 0, NQDENVCMAX, b, n)) != NCOK) {
-    ncmsg(cmd, "%s: cannot be read, or is over 1 MiB%s", path, ncwhy());
+    ncmsg(cmd, "%s: cannot be read%s", path, ncwhy());
     return NCUSE;
   }
   if ((rc = nqdenvcfg((const char *)*b, *n, why, sizeof why)) != NQOK) {

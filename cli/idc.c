@@ -114,7 +114,7 @@ int ncidrd(const char *path, nqcardf *f, char *why, size_t cap) {
   int rc;
   why[0] = 0;
   if (ncrdx(path, 0, NQCARDMAX, &b, &n) != NCOK) {
-    snprintf(why, cap, "cannot read the card (or it is over 256 KiB)");
+    snprintf(why, cap, "cannot read the card%s", ncwhy());
     return NCUSE;
   }
   rc = nqcardvrfy((const char *)b, n, NULL, 0, f);

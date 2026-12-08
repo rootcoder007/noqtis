@@ -664,27 +664,32 @@ static void addpart(parts *x, const uint8_t *p, size_t n) {
 }
 
 /* the digest of a version 6 signature (section 5.2.4): the salt, the
- * pieces, the signature's own fields, the trailer */
-static int sigdig(nqhalg h, const uint8_t *salt, size_t sn, const parts *x,
-                  const uint8_t *hdr, size_t hn, uint8_t *dig) {
-  nqhctx c;
-  uint8_t tr[6];
+ * pieces (sigbeg; x NULL for none, the data hashed as it comes), the
+ * signature's own fields, the trailer (sigtail) */
+static int sigbeg(nqhctx *c, nqhalg h, const uint8_t *salt, size_t sn,
+                  const parts *x) {
   size_t i;
-  int rc = nqhini(&c, h);
+  int rc = nqhini(c, h);
   if (rc != NQOK) return rc;
-  nqhupd(&c, salt, sn);
-  for (i = 0; i < x->k; i++) {
-    if (x->n[i] > 0) nqhupd(&c, x->p[i], x->n[i]);
+  nqhupd(c, salt, sn);
+  for (i = 0; x != NULL && i < x->k; i++) {
+    if (x->n[i] > 0) nqhupd(c, x->p[i], x->n[i]);
   }
-  nqhupd(&c, hdr, hn);
+  return NQOK;
+}
+
+static int sigtail(nqhctx *c, nqhalg h, const uint8_t *hdr, size_t hn,
+                   uint8_t *dig) {
+  uint8_t tr[6];
+  nqhupd(c, hdr, hn);
   tr[0] = 6;
   tr[1] = 0xff;
   tr[2] = (uint8_t)(hn >> 24);
   tr[3] = (uint8_t)(hn >> 16);
   tr[4] = (uint8_t)(hn >> 8);
   tr[5] = (uint8_t)hn;
-  nqhupd(&c, tr, 6);
-  return nqhfin(&c, dig, nqhlen(h));
+  nqhupd(c, tr, 6);
+  return nqhfin(c, dig, nqhlen(h));
 }
 
 /* the piece a key contributes to a signature over it */
@@ -707,10 +712,11 @@ static void subpkt(nqdw *w, int type, const uint8_t *d, size_t n) {
 static int64_t when(int64_t at) { return at == 0 ? nqcnow() : at; }
 
 /* a Signature packet of the type by the key k with the secret material
- * sec, at the time at, over the pieces x, with the salt (32 bytes,
- * SHA2-512) and the extra hashed subpackets ex; appended to out */
-static int mksig(nqdw *out, int type, const pkey *k, const uint8_t *sec,
-                 int64_t at, const uint8_t *salt, const parts *x,
+ * sec, at the time at, over what the digest c has taken (sigbeg: the
+ * salt of 32 bytes, SHA2-512, and the data), with the extra hashed
+ * subpackets ex; appended to out */
+static int mkfin(nqdw *out, int type, const pkey *k, const uint8_t *sec,
+                 int64_t at, const uint8_t *salt, nqhctx *c,
                  const uint8_t *ex, size_t exn) {
   nqdw h, b;
   uint8_t dig[64], t4[4], fp[1 + FP], *sig = NULL;
@@ -740,7 +746,7 @@ static int mksig(nqdw *out, int type, const pkey *k, const uint8_t *sec,
   nqdwraw(&h, ex, exn);
   rc = h.err;
   if (rc != NQOK) goto done;
-  rc = sigdig(NQS512, salt, 32, x, h.p, h.n, dig);
+  rc = sigtail(c, NQS512, h.p, h.n, dig);
   if (rc != NQOK) goto done;
   sig = (uint8_t *)nqmal(sn);
   if (sig == NULL) {
@@ -769,6 +775,15 @@ done:
   nqdwfree(&b);
   if (sig != NULL) nqfree(sig, sn);
   return rc;
+}
+
+/* mkfin over the pieces x */
+static int mksig(nqdw *out, int type, const pkey *k, const uint8_t *sec,
+                 int64_t at, const uint8_t *salt, const parts *x,
+                 const uint8_t *ex, size_t exn) {
+  nqhctx c;
+  int rc = sigbeg(&c, NQS512, salt, 32, x);
+  return rc == NQOK ? mkfin(out, type, k, sec, at, salt, &c, ex, exn) : rc;
 }
 
 /* a Signature packet read */
@@ -875,19 +890,30 @@ static int sigread(const ppkt *k, psig *s) {
   return NQOK;
 }
 
-/* NQOK when the signature s over the pieces x verifies under the key */
-static int sigcheck(const psig *s, const pkey *k, const parts *x) {
+/* NQOK when the signature s verifies under the key, over what the
+ * digest c has taken (sigbeg: its salt and the data) */
+static int sigok(const psig *s, const pkey *k, nqhctx *c) {
   uint8_t dig[64];
   nqhalg h;
   int rc;
   if (hashof(s->halg, &h) == 0 || !issig(k->alg)) return NQENOSUP;
   if (s->pkalg != k->alg || s->crit || !s->hascreated) return NQEVRFY;
   if (s->hasissuer && memcmp(s->issuer, k->fp, FP) != 0) return NQEVRFY;
-  rc = sigdig(h, s->salt, s->saltn, x, s->hdr, s->hdrn, dig);
+  rc = sigtail(c, h, s->hdr, s->hdrn, dig);
   if (rc != NQOK) return rc;
   if (dig[0] != s->left[0] || dig[1] != s->left[1]) return NQEVRFY;
   rc = rawvrfy(k->alg, k->pub, dig, nqhlen(h), s->sig, s->sign);
   return rc == NQOK ? NQOK : rc == NQEMEM ? rc : NQEVRFY;
+}
+
+/* sigok over the pieces x */
+static int sigcheck(const psig *s, const pkey *k, const parts *x) {
+  nqhctx c;
+  nqhalg h;
+  int rc;
+  if (hashof(s->halg, &h) == 0) return NQENOSUP;
+  rc = sigbeg(&c, h, s->salt, s->saltn, x);
+  return rc == NQOK ? sigok(s, k, &c) : rc;
 }
 
 /* ---- certificates ---- */
@@ -1786,6 +1812,19 @@ static int signedmsg(nqdw *w, const pkey *k, const uint8_t *sec,
   return rc;
 }
 
+/* the secret key that signs: read, one that signs, its secret material
+ * opened into sec (128 bytes); c is freed on a failure */
+static int signer(const uint8_t *key, size_t kn, const uint8_t *pw,
+                  size_t pwn, pcert *c, uint8_t *sec) {
+  int rc = certread(key, kn, nqcreal(), c);
+  if (rc != NQOK) return rc;
+  /* not a secret key, or not one that signs */
+  rc = !c->prim.sec || (c->flags & 0x02) == 0 ? NQEARG
+                                               : keysec(&c->prim, pw, pwn, sec);
+  if (rc != NQOK) certfree(c);
+  return rc;
+}
+
 int nqpgpsign(const uint8_t *key, size_t kn, const uint8_t *pw, size_t pwlen,
               const uint8_t *msg, size_t n, int mode, int64_t at,
               uint8_t *out, size_t cap, size_t *outlen) {
@@ -1801,16 +1840,10 @@ int nqpgpsign(const uint8_t *key, size_t kn, const uint8_t *pw, size_t pwlen,
     return NQEARG;
   if (kn > PGPMAX || n > PGPMAX) return NQELIM;
   at = when(at);
-  rc = certread(key, kn, nqcreal(), &c);
+  rc = signer(key, kn, pw, pwlen, &c, sec);
   if (rc != NQOK) return rc;
   nqdwini(&w);
   nqdwini(&t);
-  if (!c.prim.sec || (c.flags & 0x02) == 0) {
-    rc = NQEARG; /* not a secret key, or not one that signs */
-    goto done;
-  }
-  rc = keysec(&c.prim, pw, pwlen, sec);
-  if (rc != NQOK) goto done;
   if (mode == NQPGPINLINE) {
     rc = signedmsg(&w, &c.prim, sec, msg, n, at);
   } else if (mode == NQPGPDETACHED) {
@@ -1873,6 +1906,16 @@ done:
   return rc;
 }
 
+/* NQOK when the signer's key held when the signature s was made: made
+ * by then, and not yet expired */
+static int held(const psig *s, const pcert *c) {
+  if (s->created < c->prim.created ||
+      (c->expires != 0 &&
+       (int64_t)s->created > (int64_t)c->prim.created + c->expires))
+    return NQEVRFY;
+  return NQOK;
+}
+
 /* checks the signature packet k over the data (the text canonical for a
  * text signature) under the certificate; *at gets its time */
 static int vrfy1(const ppkt *k, const pcert *c, const uint8_t *data,
@@ -1893,12 +1936,7 @@ static int vrfy1(const ppkt *k, const pcert *c, const uint8_t *data,
     addpart(&x, data, n);
   }
   if (rc == NQOK) rc = sigcheck(&s, &c->prim, &x);
-  /* the key held when the signature was made */
-  if (rc == NQOK &&
-      (s.created < c->prim.created ||
-       (c->expires != 0 &&
-        (int64_t)s.created > (int64_t)c->prim.created + c->expires)))
-    rc = NQEVRFY;
+  if (rc == NQOK) rc = held(&s, c);
   if (rc == NQOK && at != NULL) *at = s.created;
   nqdwfree(&t);
   return rc;
@@ -2097,6 +2135,124 @@ done:
   if (rc != NQOK && rc != NQEBUF && outlen != NULL) *outlen = 0;
   if (bin != NULL) nqfree(bin, bn > 0 ? bn : 1);
   nqdwfree(&t);
+  certfree(&c);
+  return rc;
+}
+
+/* ---- detached signatures of data hashed as it comes ---- */
+
+#define STMAG 0x6e717073u
+
+int nqpgpbeg(nqpgpst *st, const uint8_t *sig, size_t sn) {
+  ppkt k;
+  psig s;
+  nqhalg h;
+  size_t i = 0;
+  int rc;
+  if (st == NULL || (sig == NULL && sn != 0)) return NQEARG;
+  memset(st, 0, sizeof *st);
+  if (sn > PGPMAX) return NQELIM;
+  if (sig == NULL) {
+    rc = nqrand(st->salt, sizeof st->salt);
+    if (rc == NQOK)
+      rc = sigbeg(&st->h, NQS512, st->salt, sizeof st->salt, NULL);
+  } else {
+    /* one Signature packet, of binary data or of text */
+    rc = rdpkt(sig, sn, &i, &k);
+    if (rc != NQOK) return rc;
+    rc = k.type != TSIG || i != sn ? NQEDEC : sigread(&k, &s);
+    if (rc == NQOK && s.type != 0x00 && s.type != 0x01) rc = NQENOSUP;
+    if (rc == NQOK && hashof(s.halg, &h) == 0) rc = NQENOSUP;
+    if (rc == NQOK) rc = sigbeg(&st->h, h, s.salt, s.saltn, NULL);
+    if (rc == NQOK) st->text = s.type == 0x01;
+    pktfree(&k);
+    st->sig = sig;
+    st->sn = sn;
+  }
+  if (rc == NQOK) st->mag = STMAG;
+  return rc;
+}
+
+int nqpgpupd(nqpgpst *st, const uint8_t *d, size_t n) {
+  size_t i = 0, j;
+  if (st == NULL || (d == NULL && n != 0)) return NQEARG;
+  if (st->mag != STMAG) return NQESTATE;
+  if (!st->text) return nqhupd(&st->h, d, n);
+  /* the canonical text, as canontext makes it: an LF not after a CR
+   * becomes CR LF; a CR at the end waits for what follows, as one at
+   * the very end of the text is left out */
+  while (i < n) {
+    if (st->cr) {
+      st->cr = 0;
+      nqhupd(&st->h, (const uint8_t *)"\r\n", d[i] == '\n' ? 2 : 1);
+      if (d[i] == '\n') {
+        i++;
+        continue;
+      }
+    }
+    for (j = i; j < n && d[j] != '\r' && d[j] != '\n'; j++)
+      ;
+    if (j > i) nqhupd(&st->h, d + i, j - i);
+    if (j == n) break;
+    if (d[j] == '\n') nqhupd(&st->h, (const uint8_t *)"\r\n", 2);
+    else st->cr = 1;
+    i = j + 1;
+  }
+  return NQOK;
+}
+
+int nqpgpsend(nqpgpst *st, const uint8_t *key, size_t kn, const uint8_t *pw,
+              size_t pwlen, int64_t at, uint8_t *out, size_t cap,
+              size_t *outlen) {
+  pcert c;
+  nqdw w;
+  nqhctx h;
+  uint8_t sec[128];
+  int rc;
+  if (outlen != NULL) *outlen = 0;
+  if (st == NULL || key == NULL || outlen == NULL ||
+      (out == NULL && cap != 0) || (pw == NULL && pwlen != 0))
+    return NQEARG;
+  if (st->mag != STMAG || st->sig != NULL) return NQESTATE;
+  if (kn > PGPMAX) return NQELIM;
+  rc = signer(key, kn, pw, pwlen, &c, sec);
+  if (rc != NQOK) return rc;
+  /* a copy: the state may sign again, with another key */
+  h = st->h;
+  nqdwini(&w);
+  rc = mkfin(&w, 0x00, &c.prim, sec, when(at), st->salt, &h, NULL, 0);
+  if (rc == NQOK) rc = giveout(&w, out, cap, outlen);
+  nqwipe(sec, sizeof sec);
+  nqdwfree(&w);
+  certfree(&c);
+  return rc;
+}
+
+int nqpgpvend(const nqpgpst *st, const uint8_t *cert, size_t cn,
+              int64_t *at) {
+  pcert c;
+  ppkt k;
+  psig s;
+  nqhctx h;
+  size_t i = 0;
+  int rc;
+  if (at != NULL) *at = 0;
+  if (st == NULL || cert == NULL) return NQEARG;
+  if (st->mag != STMAG || st->sig == NULL) return NQESTATE;
+  if (cn > PGPMAX) return NQELIM;
+  rc = certread(cert, cn, 0, &c);
+  if (rc != NQOK) return rc;
+  rc = rdpkt(st->sig, st->sn, &i, &k);
+  if (rc == NQOK) {
+    rc = sigread(&k, &s);
+    if (rc == NQOK && (c.flags & 0x02) == 0) rc = NQEVRFY;
+    /* a copy: the state may be checked again, under another key */
+    h = st->h;
+    if (rc == NQOK) rc = sigok(&s, &c.prim, &h);
+    if (rc == NQOK) rc = held(&s, &c);
+    if (rc == NQOK && at != NULL) *at = s.created;
+    pktfree(&k);
+  }
   certfree(&c);
   return rc;
 }

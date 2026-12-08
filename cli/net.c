@@ -552,7 +552,7 @@ static int ctfile(uint8_t **b, size_t *n, char *err, size_t cap) {
   *n = 0;
   if (e == NULL || *e == '\0') return NCOK;
   if (ncrdx(e, 0, NCCTMAX, b, n) == NQOK) return NCOK;
-  say(err, cap, "cannot read NOQTIS_CT_LOGS %s", e);
+  say(err, cap, "cannot read NOQTIS_CT_LOGS %s%s", e, ncwhy());
   return NCUSE;
 }
 

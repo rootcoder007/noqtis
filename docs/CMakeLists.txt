@@ -41,7 +41,7 @@ set(NQMANAKA
   "nqkstmt:nqkexp"
   "nqkt:nqktini,nqktupd,nqktfin"
   "nqp11open:nqp11close,nqp11why,nqp11toks,nqp11login,nqp11keys,nqp11pub,nqp11sign,nqp11dec,nqp11gen,nqp11seal"
-  "nqpgpgen:nqpgpinfo,nqpgpsign,nqpgpvrfy,nqpgpenc,nqpgpdec,nqpgparm,nqpgpdearm"
+  "nqpgpgen:nqpgpinfo,nqpgpsign,nqpgpvrfy,nqpgpenc,nqpgpdec,nqpgparm,nqpgpdearm,nqpgpbeg,nqpgpupd,nqpgpsend,nqpgpvend"
   "nqrand:nqsetrng"
   "nqseal:nqsealwhy"
   "nqsivenc:nqsivdec,nqgsivenc,nqgsivdec,nqcha20"

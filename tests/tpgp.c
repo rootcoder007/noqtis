@@ -516,6 +516,90 @@ static void talg(int sa, int ea, const char *pw) {
   NQTCHK(n > 30);
 }
 
+/* a text signature's data fed one byte at a time: a CR at the end of a
+ * piece waits for the LF of the next */
+static int tbytes(const uint8_t *sig, size_t gn, const uint8_t *pub,
+                  size_t pn, const char *d) {
+  nqpgpst st;
+  size_t i;
+  NQTEQI(nqpgpbeg(&st, sig, gn), NQOK);
+  for (i = 0; d[i] != '\0'; i++)
+    NQTEQI(nqpgpupd(&st, (const uint8_t *)d + i, 1), NQOK);
+  return nqpgpvend(&st, pub, pn, NULL);
+}
+
+/* a detached signature of data hashed as it comes (nqpgpbeg): the same
+ * as one of the whole, in pieces of any size, under one key and
+ * another; a text signature, whose line ends are made CR LF; a state
+ * used out of order */
+static void tstream(int sa) {
+  static uint8_t sec[1 << 14], pub[1 << 14], sec2[1 << 14], pub2[1 << 14],
+      sig[1 << 14], sig2[1 << 14];
+  static const char tx[] = "line one\nline two\n";
+  nqpgpst st, s2;
+  size_t sn = 0, pn = 0, s2n = 0, p2n = 0, n = 0, gn = 0, g2 = 0, i, k;
+  int64_t t = 0;
+  int kind = 0;
+  NQTEQI(nqpgpgen(sa, 0, "S <s@example.org>", T0, NULL, 0, sec, sizeof sec,
+                  &sn, pub, sizeof pub, &pn),
+         NQOK);
+  NQTEQI(nqpgpgen(sa, 0, "T <t@example.org>", T0, NULL, 0, sec2,
+                  sizeof sec2, &s2n, pub2, sizeof pub2, &p2n),
+         NQOK);
+  for (i = 0; i < 3000; i++) big[i] = (uint8_t)(i * 7 + 3);
+  NQTEQI(nqpgpbeg(&st, NULL, 0), NQOK);
+  for (i = 0; i < 3000; i += k) {
+    k = 1 + i % 7;
+    if (k > 3000 - i) k = 3000 - i;
+    NQTEQI(nqpgpupd(&st, big + i, k), NQOK);
+  }
+  NQTEQI(nqpgpsend(&st, sec, sn, NULL, 0, T0 + 5, sig, sizeof sig, &gn),
+         NQOK);
+  NQTEQI(nqpgpvrfy(pub, pn, sig, gn, big, 3000, NULL, 0, &n, &t), NQOK);
+  NQTCHK(t == T0 + 5);
+  /* the same state signed again, by another key */
+  NQTEQI(nqpgpsend(&st, sec2, s2n, NULL, 0, T0 + 5, sig2, sizeof sig2, &g2),
+         NQOK);
+  NQTEQI(nqpgpvrfy(pub2, p2n, sig2, g2, big, 3000, NULL, 0, &n, &t), NQOK);
+  /* checked in two pieces: under its key, not another's; the data one
+   * byte short is not what was signed */
+  NQTEQI(nqpgpbeg(&s2, sig, gn), NQOK);
+  NQTEQI(nqpgpupd(&s2, big, 1000), NQOK);
+  NQTEQI(nqpgpupd(&s2, big + 1000, 2000), NQOK);
+  NQTEQI(nqpgpvend(&s2, pub2, p2n, &t), NQEVRFY);
+  NQTEQI(nqpgpvend(&s2, pub, pn, &t), NQOK);
+  NQTCHK(t == T0 + 5);
+  NQTEQI(nqpgpbeg(&s2, sig, gn), NQOK);
+  NQTEQI(nqpgpupd(&s2, big, 2999), NQOK);
+  NQTEQI(nqpgpvend(&s2, pub, pn, &t), NQEVRFY);
+  /* out of order */
+  NQTEQI(nqpgpsend(&s2, sec, sn, NULL, 0, T0, sig2, sizeof sig2, &g2),
+         NQESTATE);
+  NQTEQI(nqpgpvend(&st, pub, pn, &t), NQESTATE);
+  memset(&s2, 0, sizeof s2);
+  NQTEQI(nqpgpupd(&s2, big, 1), NQESTATE);
+  NQTCHK(nqpgpbeg(&s2, big, 10) != NQOK);
+  NQTEQI(nqpgpbeg(NULL, NULL, 0), NQEARG);
+  NQTEQI(nqpgpbeg(&s2, NULL, 5), NQEARG);
+  /* the text signature of a cleartext one: its lines with LF, with CR LF,
+   * a CR at the very end, but not a CR more */
+  NQTEQI(nqpgpsign(sec, sn, NULL, 0, (const uint8_t *)tx, sizeof tx - 1,
+                   NQPGPCLEAR, T0, big, sizeof big, &n),
+         NQOK);
+  for (i = 0; i + 29 <= n &&
+              memcmp(big + i, "-----BEGIN PGP SIGNATURE-----", 29) != 0;
+       i++)
+    ;
+  NQTEQI(nqpgpdearm((const char *)big + i, n - i, &kind, sig, sizeof sig,
+                    &gn),
+         NQOK);
+  NQTEQI(tbytes(sig, gn, pub, pn, "line one\nline two"), NQOK);
+  NQTEQI(tbytes(sig, gn, pub, pn, "line one\r\nline two"), NQOK);
+  NQTEQI(tbytes(sig, gn, pub, pn, "line one\r\nline two\r"), NQOK);
+  NQTEQI(tbytes(sig, gn, pub, pn, "line one\r\r\nline two"), NQEVRFY);
+  NQTEQI(tbytes(sig, gn, pub, pn, "line one\nline two\n"), NQEVRFY);
+}
+
 static void targs(void) {
   static uint8_t sec[1 << 14], pub[1 << 14];
   const uint8_t *certs[1];
@@ -639,6 +723,8 @@ int main(void) {
   talg(NQPGPMLDSA87, 0, "a passphrase for the key");
   talg(NQPGPSLH128F, 0, NULL);
   talg(NQPGPSLH128S, NQPGPMLKEM768, NULL);
+  tstream(NQPGPED25519);
+  tstream(NQPGPMLDSA65);
   targs();
   return nqtdone("tpgp");
 }

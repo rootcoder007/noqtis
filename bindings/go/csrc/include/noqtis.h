@@ -1448,6 +1448,34 @@ NQAPI int nqpgpstrip(const uint8_t *key, size_t kn, uint8_t *out,
                      size_t cap, size_t *outlen);
 NQAPI int nqpgpjoin(const uint8_t *sec, size_t sn, const uint8_t *cert,
                     size_t cn, uint8_t *out, size_t cap, size_t *outlen);
+/* A detached signature of data that need not fit in memory: hashed as
+ * it comes. nqpgpbeg starts one, with sig NULL to make a signature, or
+ * to check sig, a detached signature of one Signature packet (binary;
+ * it must stay as it is until the last nqpgpvend). nqpgpupd hashes the
+ * next n bytes of the data, as often as there are pieces. nqpgpsend
+ * signs what was hashed with the secret key (pw its passphrase), as
+ * nqpgpsign with NQPGPDETACHED does; nqpgpvend checks it under the
+ * certificate cert, as nqpgpvrfy does, and *at gets its time. Either
+ * may be called again, with another key, for the same data: each takes
+ * a copy of the state. A text signature's data is taken as nqpgpvrfy
+ * takes it, its line ends made CR LF. NQESTATE for a state nqpgpbeg did
+ * not start, or one started to check given to nqpgpsend (and the other
+ * way round); the other codes as for nqpgpsign and nqpgpvrfy. */
+typedef struct {
+  nqhctx h;           /* the digest so far */
+  const uint8_t *sig; /* the signature to check, NULL to make one */
+  size_t sn;
+  uint8_t salt[32];
+  int text, cr;       /* a text signature, a CR held back */
+  uint32_t mag;
+} nqpgpst;
+NQAPI int nqpgpbeg(nqpgpst *st, const uint8_t *sig, size_t sn);
+NQAPI int nqpgpupd(nqpgpst *st, const uint8_t *data, size_t n);
+NQAPI int nqpgpsend(nqpgpst *st, const uint8_t *key, size_t kn,
+                    const uint8_t *pw, size_t pwlen, int64_t at,
+                    uint8_t *out, size_t cap, size_t *outlen);
+NQAPI int nqpgpvend(const nqpgpst *st, const uint8_t *cert, size_t cn,
+                    int64_t *at);
 NQAPI int nqpgparm(int kind, const uint8_t *in, size_t n, char *out,
                    size_t cap, size_t *outlen);
 NQAPI int nqpgpdearm(const char *in, size_t n, int *kind, uint8_t *out,

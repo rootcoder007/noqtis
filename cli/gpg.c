@@ -22,6 +22,7 @@
 #include "cli.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -501,13 +502,39 @@ static void stuid(const char *u, char *o, size_t cap) {
 
 /* ---- signing ---- */
 
+/* the data at path (- for standard input) hashed as it comes into the n
+ * states, so that a file of any size is signed or checked in little
+ * memory: NCOK, or NCUSE with the reason said */
+static int gfeed(const char *path, nqpgpst *st, int n) {
+  static uint8_t b[1 << 16];
+  int std = strcmp(path, "-") == 0, i, ret = NCOK;
+  FILE *f = std ? stdin : ncfopen(path, "rb");
+  size_t got;
+  if (f == NULL) {
+    ncmsg(gme, "cannot read %s%s", ncesc(path), ncwhy());
+    return NCUSE;
+  }
+  if (std) ncbin();
+  while ((got = fread(b, 1, sizeof b, f)) > 0)
+    for (i = 0; i < n; i++) nqpgpupd(&st[i], b, got);
+  if (ferror(f)) {
+    ncmsg(gme, "cannot read %s: %s", std ? "stdin" : ncesc(path),
+          strerror(errno));
+    ret = NCUSE;
+  }
+  if (!std) fclose(f);
+  return ret;
+}
+
 /* the signatures of the nk keys over msg in one output: detached (the
- * signature packets one after the other), cleartext (the text and one
- * armor holding them all) or, of one key, a signed message */
+ * signature packets one after the other, over the data at path, read as
+ * it comes), cleartext (the text and one armor holding them all) or, of
+ * one key, a signed message */
 static int gsign(const gring *r, const int *ks, int nk, const uint8_t *pw,
-                 size_t pn, const uint8_t *msg, size_t n, int mode,
-                 int armor, uint8_t **out, size_t *outn) {
+                 size_t pn, const uint8_t *msg, size_t n, const char *path,
+                 int mode, int armor, uint8_t **out, size_t *outn) {
   uint8_t *all = NULL, *o = NULL;
+  nqpgpst *hs = NULL;
   /* one signature (SLH-DSA-SHAKE-256s, the largest, is under 30 KB) and
    * for a cleartext or signed message the text, every line of it at
    * most doubled by its dash escape */
@@ -518,13 +545,32 @@ static int gsign(const gring *r, const int *ks, int nk, const uint8_t *pw,
   int i, rc, ret = NCUSE, kind = 0;
   o = (uint8_t *)malloc(cap);
   if (o == NULL) return nclib(gme, "memory", NQEMEM);
+  if (mode == NQPGPDETACHED) {
+    /* one state for each key: each signature has its own salt */
+    hs = (nqpgpst *)calloc((size_t)nk, sizeof *hs);
+    if (hs == NULL) {
+      nclib(gme, "memory", NQEMEM);
+      goto done;
+    }
+    for (i = 0; i < nk; i++) {
+      rc = nqpgpbeg(&hs[i], NULL, 0);
+      if (rc != NQOK) {
+        nclib(gme, "signing", rc);
+        goto done;
+      }
+    }
+    if (gfeed(path, hs, nk) != NCOK) goto done;
+  }
   for (i = 0; i < nk; i++) {
     const gkey *k = &r->k[ks[i]];
     char fp[65];
     hex(k->f.fp, 32, fp);
     st("KEY_CONSIDERED %s 0", fp);
     st("BEGIN_SIGNING H10");
-    rc = nqpgpsign(k->b, k->n, pw, pn, msg, n, mode, ncnow(), o, cap, &on);
+    rc = mode == NQPGPDETACHED
+             ? nqpgpsend(&hs[i], k->b, k->n, pw, pn, ncnow(), o, cap, &on)
+             : nqpgpsign(k->b, k->n, pw, pn, msg, n, mode, ncnow(), o, cap,
+                         &on);
     if (rc != NQOK) {
       if (rc == NQEARG && k->f.locked && pw == NULL)
         ncmsg(gme, "the key %s is under a passphrase: give it with "
@@ -611,6 +657,7 @@ done:
   free(all);
   free(o);
   free(text);
+  free(hs);
   return ret;
 }
 
@@ -712,6 +759,8 @@ typedef struct {
   int res, key;
   gsig s;
   int64_t at;
+  size_t off, len; /* the packet in the signature file */
+  int brc;         /* what nqpgpbeg said of it */
 } gres;
 
 static int minsig; /* --signatures, 0: every key of the keyring */
@@ -754,14 +803,16 @@ static void errsig(const gres *g, int rc) {
   if (rc == 9) st("NO_PUBKEY %s", kid);
 }
 
-/* checks the signature packets in sig (binary) over data under the
- * keyring: the exit status, with the status lines and a line on
- * standard error for each signature. textsig: the data is the text of
- * a cleartext signature, whose signatures must be text ones. */
+/* checks the signature packets in sig (binary) over data (or, with path
+ * not NULL, the file at path, read as it comes) under the keyring: the
+ * exit status, with the status lines and a line on standard error for
+ * each signature. textsig: the data is the text of a cleartext
+ * signature, whose signatures must be text ones. */
 static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
-                 const uint8_t *data, size_t dn, int textsig) {
-  static const uint8_t none[1] = {0};
+                 const uint8_t *data, size_t dn, const char *path,
+                 int textsig) {
   gres g[GMAXS];
+  nqpgpst *hs;
   size_t at = 0, hl, bl;
   int ng = 0, i, j, tag, good = 0, bad = 0, keys = 0, need;
   for (i = 0; i < r->n; i++) r->k[i].used = 0;
@@ -780,32 +831,11 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
       x = &g[ng++];
       x->key = -1;
       x->at = 0;
-      if (sigparse(sig + at + hl, bl, &x->s) != NQOK || x->s.ver != 6) {
-        x->res = RNOSUP;
-      } else {
-        x->res = RNOKEY;
-        for (i = 0; i < r->n; i++) {
-          int rc;
-          if (x->s.hasfp == 6 && memcmp(x->s.fp, r->k[i].f.fp, 32) != 0)
-            continue;
-          if (textsig && x->s.type != 0x01) {
-            rc = NQEVRFY;
-          } else {
-            rc = nqpgpvrfy(r->k[i].b, r->k[i].n, sig + at, hl + bl,
-                           dn > 0 ? data : none, dn, NULL, 0, NULL, &x->at);
-          }
-          if (rc == NQOK) {
-            x->res = expired(&r->k[i]) ? REXP : RGOOD;
-            x->key = i;
-            break;
-          }
-          if (x->s.hasfp == 6) {
-            x->res = rc == NQEVRFY ? RBAD : RNOSUP;
-            x->key = i;
-            break;
-          }
-        }
-      }
+      x->off = at;
+      x->len = hl + bl;
+      x->res = sigparse(sig + at + hl, bl, &x->s) != NQOK || x->s.ver != 6
+                   ? RNOSUP
+                   : RNOKEY;
     } else if (tag != 10 && tag != 21) { /* marker, padding */
       ncmsg(gme, "the signature holds a packet of type %d, not a "
             "signature", tag);
@@ -819,6 +849,48 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     st("NODATA 1");
     return NCUSE;
   }
+  /* the data hashed once for every signature, then each checked under
+   * the keys */
+  hs = (nqpgpst *)calloc((size_t)ng, sizeof *hs);
+  if (hs == NULL) return nclib(gme, "memory", NQEMEM);
+  for (i = 0; i < ng; i++)
+    g[i].brc = g[i].res == RNOSUP ? NQOK
+                                  : nqpgpbeg(&hs[i], sig + g[i].off,
+                                             g[i].len);
+  if (path != NULL) {
+    if (gfeed(path, hs, ng) != NCOK) {
+      free(hs);
+      return NCUSE;
+    }
+  } else {
+    for (i = 0; i < ng; i++) nqpgpupd(&hs[i], data, dn);
+  }
+  for (j = 0; j < ng; j++) {
+    gres *x = &g[j];
+    if (x->res == RNOSUP) continue;
+    for (i = 0; i < r->n; i++) {
+      int rc;
+      if (x->s.hasfp == 6 && memcmp(x->s.fp, r->k[i].f.fp, 32) != 0)
+        continue;
+      if (textsig && x->s.type != 0x01)
+        rc = NQEVRFY;
+      else if (x->brc != NQOK)
+        rc = x->brc;
+      else
+        rc = nqpgpvend(&hs[j], r->k[i].b, r->k[i].n, &x->at);
+      if (rc == NQOK) {
+        x->res = expired(&r->k[i]) ? REXP : RGOOD;
+        x->key = i;
+        break;
+      }
+      if (x->s.hasfp == 6) {
+        x->res = rc == NQEVRFY ? RBAD : RNOSUP;
+        x->key = i;
+        break;
+      }
+    }
+  }
+  free(hs);
   for (i = 0; i < ng; i++) {
     if (g[i].res == RGOOD && !r->k[g[i].key].used) {
       /* one key once, however often it signed */
@@ -995,8 +1067,8 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
  * .sig, .asc or .gpg), or sig and the data */
 static int verify(gring *r, const char *sp, const char *dp, const char *out,
                   int force) {
-  uint8_t *s = NULL, *d = NULL, *bin = NULL;
-  size_t sn = 0, dn = 0, bn = 0, bcap = 0;
+  uint8_t *s = NULL, *bin = NULL;
+  size_t sn = 0, bn = 0, bcap = 0;
   char alt[4200];
   int ret = NCUSE;
   if (ncrdx(sp, 0, NCRDMAX, &s, &sn) != NQOK) {
@@ -1015,7 +1087,7 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
             "line starting with a dash, or a broken armor)", ncesc(sp));
       st("NODATA 3");
     } else {
-      ret = gvrfy(r, bin, bn, (const uint8_t *)t, tn, 1);
+      ret = gvrfy(r, bin, bn, (const uint8_t *)t, tn, NULL, 1);
       if (ret == NCOK && out != NULL) {
         if (strcmp(out, "-") == 0) {
           ncbin();
@@ -1108,23 +1180,19 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
       goto done;
     }
   }
-  if (ncrdx(dp, 0, NCRDMAX, &d, &dn) != NQOK) {
-    ncmsg(gme, "cannot read %s%s", ncesc(dp), ncwhy());
-    goto done;
-  }
+  /* the data is read as it comes: a file of any size */
   if (sn >= 5 && memcmp(s, "-----", 5) == 0) {
     if (dearmall((const char *)s, sn, "SIGNATURE", &bin, &bn, &bcap) < 1) {
       ncmsg(gme, "%s is not an armored OpenPGP signature", ncesc(sp));
       st("NODATA 1");
       goto done;
     }
-    ret = gvrfy(r, bin, bn, d, dn, 0);
+    ret = gvrfy(r, bin, bn, NULL, 0, dp, 0);
   } else {
-    ret = gvrfy(r, s, sn, d, dn, 0);
+    ret = gvrfy(r, s, sn, NULL, 0, dp, 0);
   }
 done:
   if (s != NULL) ncfree(s, sn, 0);
-  if (d != NULL) ncfree(d, dn, 0);
   free(bin);
   return ret;
 }
@@ -1349,7 +1417,7 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
 
 int ncgpgrun(int argc, char **argv, int isv) {
   const char *pos[NCMAXV];
-  int np = 0, i, ret = NCUSE, ki[NCMAXV], only = 0, rc;
+  int np = 0, i, ret = NCUSE, ki[NCMAXV], only = 0, rc, mode;
   gst s;
   gring *r = NULL;
   uint8_t *pw = NULL, *msg = NULL, *o = NULL;
@@ -1531,14 +1599,23 @@ int ncgpgrun(int argc, char **argv, int isv) {
       pcap = NQPWLEN;
     }
   }
-  if (ncrdx(np == 1 ? pos[0] : "-", 0, NCRDMAX, &msg, &mn) != NQOK) {
-    ncmsg(s.me, "cannot read %s%s", np == 1 ? ncesc(pos[0]) : "stdin",
-          ncwhy());
+  mode = s.clear ? NQPGPCLEAR : s.det ? NQPGPDETACHED : NQPGPINLINE;
+  /* a detached signature reads its data as it comes (gfeed); a
+   * cleartext signature and a signed message hold all of it */
+  if (mode != NQPGPDETACHED &&
+      (rc = ncrdx(np == 1 ? pos[0] : "-", 0, NCRDMAX, &msg, &mn)) != NQOK) {
+    if (rc == NQELIM)
+      ncmsg(s.me, "%s is larger than %lu GiB, the limit for %s; sign it "
+            "detached (-b)", np == 1 ? ncesc(pos[0]) : "stdin",
+            (unsigned long)(NCRDMAX >> 30),
+            mode == NQPGPCLEAR ? "cleartext signatures" : "signed messages");
+    else
+      ncmsg(s.me, "cannot read %s%s", np == 1 ? ncesc(pos[0]) : "stdin",
+            ncwhy());
     goto done;
   }
-  if (gsign(r, ki, s.nu, pw, pn, msg, mn,
-            s.clear ? NQPGPCLEAR : s.det ? NQPGPDETACHED : NQPGPINLINE, s.armor,
-            &o, &on) != NCOK)
+  if (gsign(r, ki, s.nu, pw, pn, msg, mn, np == 1 ? pos[0] : "-", mode,
+            s.armor, &o, &on) != NCOK)
     goto done;
   {
     char dflt[4200];

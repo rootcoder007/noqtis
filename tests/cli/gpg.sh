@@ -117,6 +117,35 @@ printf -- '- a line with a dash\ntrailing space\nend' > text.want
 ok 0 "the text as signed" sh -c \
   "test -r text.out && [ \"\$('$nq' hash < text.out)\" = \"\$('$nq' hash < text.want)\" ]"
 
+# a detached signature is made and checked as the data is read: of
+# standard input; with NOQTIS_TEST_BIG=1, of a sparse file of 1025 MiB,
+# over the 1 GiB a whole file may be (it was "cannot read", with no
+# reason), in little memory (it took twice the file)
+ok 0 "detach-sign standard input" sh -c \
+  "'$nq' gpg -u '$fa' -u '$fb' -b -o stdin.sig < Release"
+ok 0 "verify it, the data on standard input" sh -c \
+  "'$nq' gpgv --keyring ./ring.asc stdin.sig - < Release"
+ok 1 "verify it over other data" sh -c \
+  "'$nq' gpgv --keyring ./ring.asc stdin.sig - < text"
+if [ "${NOQTIS_TEST_BIG:-}" = 1 ] && truncate -s 1025M big 2>/dev/null; then
+  ok 0 "detach-sign 1025 MiB" "$nq" gpg -u "$fa" -u "$fb" -ab -o big.asc big
+  ok 0 "verify 1025 MiB" "$nq" gpgv --keyring ./ring.asc big.asc big
+  ok 2 "clearsign 1025 MiB" "$nq" gpg -u "$fa" --clearsign -o big.in big
+  has err "larger than 1 GiB, the limit for cleartext signatures; sign it" \
+    "the reason a cleartext signature is refused"
+  if [ -x /usr/bin/time ]; then
+    # the most memory either took, in KiB: under 200 MiB, sanitizers
+    # and all
+    ok 0 "detach-sign, its memory" /usr/bin/time -f %M -o rss.s "$nq" gpg \
+      -u "$fa" -u "$fb" -ab -o big.asc --yes big
+    ok 0 "verify, its memory" /usr/bin/time -f %M -o rss.v "$nq" gpgv \
+      --keyring ./ring.asc big.asc big
+    ok 0 "little memory" test "$(tail -n 1 rss.s)" -lt 204800 -a \
+      "$(tail -n 1 rss.v)" -lt 204800
+  fi
+  rm -f big
+fi
+
 # one of the two keys
 ok 0 "sign with a alone" "$nq" gpg -u "$fa" -ab -o one.asc Release
 ok 1 "one signature of two" "$nq" gpgv --status-fd 1 --keyring ./ring.asc \

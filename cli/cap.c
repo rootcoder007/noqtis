@@ -1197,7 +1197,7 @@ int ncchk(int argc, char **argv) {
   }
   for (k = 0; k < nk; k++) {
     if (ncrdx(kf[k], 0, NCRDSMALL, &stb[k], &stl[k]) != NCOK) {
-      ncmsg("check", "%s: cannot read the key statement", kf[k]);
+      ncmsg("check", "%s: cannot read the key statement%s", kf[k], ncwhy());
       while (k > 0) {
         k--;
         ncfree(stb[k], stl[k], 0);
@@ -1231,7 +1231,7 @@ int ncchk(int argc, char **argv) {
       return NCUSE;
     }
   } else if (pf != NULL && ncrdx(pf, 0, NCRDMAX, &pb, &pn) != NCOK) {
-    ncmsg("check", "%s: cannot read the proof", pf);
+    ncmsg("check", "%s: cannot read the proof%s", pf, ncwhy());
     return NCUSE;
   }
   pk.b = NULL;

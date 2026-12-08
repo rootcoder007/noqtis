@@ -104,7 +104,9 @@ the one secret key of the keyring is used.
 .Bl -tag -width "--detach-sign, -b"
 .It Fl -detach-sign , Fl b
 The signature alone, binary unless
-.Fl -armor .
+.Fl -armor ;
+made as the data is read, so a file of any size is signed in little
+memory, and so is it checked.
 Given
 .Fl u
 more than once, every key signs, and the signatures go into the one
@@ -123,6 +125,8 @@ No
 header is written (version 6 signatures carry their hash).
 .It Fl -sign , Fl s
 A signed message, of one key.
+A signed message and a cleartext signature hold the whole text: one
+over 1 GiB is refused with that reason, to be signed detached.
 With
 .Fl b
 it is

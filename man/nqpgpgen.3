@@ -1,6 +1,6 @@
 .\" SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
 .\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
-.Dd November 20, 2026
+.Dd December 8, 2026
 .Dt NQPGPGEN 3
 .Os
 .Sh NAME
@@ -13,7 +13,11 @@
 .Nm nqpgparm ,
 .Nm nqpgpdearm ,
 .Nm nqpgpstrip ,
-.Nm nqpgpjoin
+.Nm nqpgpjoin ,
+.Nm nqpgpbeg ,
+.Nm nqpgpupd ,
+.Nm nqpgpsend ,
+.Nm nqpgpvend
 .Nd OpenPGP keys, signatures and encrypted messages
 .Sh LIBRARY
 libnoqtis, \-lnoqtis
@@ -39,6 +43,14 @@ libnoqtis, \-lnoqtis
 .Fn nqpgpstrip "const uint8_t *key" "size_t kn" "uint8_t *out" "size_t cap" "size_t *outlen"
 .Ft int
 .Fn nqpgpjoin "const uint8_t *sec" "size_t sn" "const uint8_t *cert" "size_t cn" "uint8_t *out" "size_t cap" "size_t *outlen"
+.Ft int
+.Fn nqpgpbeg "nqpgpst *st" "const uint8_t *sig" "size_t sn"
+.Ft int
+.Fn nqpgpupd "nqpgpst *st" "const uint8_t *data" "size_t n"
+.Ft int
+.Fn nqpgpsend "nqpgpst *st" "const uint8_t *key" "size_t kn" "const uint8_t *pw" "size_t pwlen" "int64_t at" "uint8_t *out" "size_t cap" "size_t *outlen"
+.Ft int
+.Fn nqpgpvend "const nqpgpst *st" "const uint8_t *cert" "size_t cn" "int64_t *at"
 .Sh DESCRIPTION
 These functions write and read OpenPGP (RFC 9580) in its version 6
 forms.
@@ -221,6 +233,51 @@ reads the result as any secret key is read: its self-signatures must
 verify.
 The result is the key as it was before
 .Fn nqpgpstrip .
+.Ss Data hashed as it comes
+The functions above take the whole data at once, so none is over 1 GiB.
+A detached signature can be made and checked of data of any size, read
+in pieces into an
+.Vt nqpgpst .
+.Fn nqpgpbeg
+starts one: with
+.Fa sig
+.Dv NULL
+to make a signature, else to check
+.Fa sig ,
+a detached signature of one Signature packet in binary, which must stay
+as it is until the last
+.Fn nqpgpvend .
+.Fn nqpgpupd
+hashes the next
+.Fa n
+bytes of the data, as often as there are pieces.
+.Fn nqpgpsend
+signs what was hashed with the secret key
+.Fa key ,
+as
+.Fn nqpgpsign
+does with
+.Dv NQPGPDETACHED ;
+.Fn nqpgpvend
+checks the signature under the certificate
+.Fa cert ,
+as
+.Fn nqpgpvrfy
+does, and
+.Fa *at
+gets its time.
+Each takes a copy of the state, so the same data can be signed by, or
+checked under, several keys in turn.
+The data of a text signature is taken with its line ends made CR LF, as
+.Fn nqpgpvrfy
+takes it.
+.Bd -literal -offset indent
+nqpgpst st;
+nqpgpbeg(&st, NULL, 0);
+while ((n = fread(b, 1, sizeof b, f)) > 0)
+  nqpgpupd(&st, b, n);
+nqpgpsend(&st, key, kn, NULL, 0, 0, sig, sizeof sig, &sn);
+.Ed
 .Ss Key encapsulation
 The 32-byte session key of an encrypted message reaches each recipient
 in a version 6 PKESK packet.
@@ -282,13 +339,23 @@ for what is not OpenPGP;
 .Dv NQENOSUP
 for versions 3 and 4, RSA, CFB encryption, compressed data and other
 algorithms;
+.Dv NQESTATE
+for an
+.Vt nqpgpst
+that
+.Fn nqpgpbeg
+did not start, or one started to check given to
+.Fn nqpgpsend
+(and the other way round);
 .Dv NQEBUF
 when
 .Fa out
 is too small, with the size needed in
 .Fa *outlen ;
 .Dv NQELIM
-for an input over 1 GiB.
+for an input over 1 GiB (the data of
+.Fn nqpgpupd
+has no limit).
 .Sh SEE ALSO
 .Xr noqtis-pgp 1 ,
 .Xr noqtis 3 ,

@@ -70,13 +70,29 @@ void ncbin(void) {
 #endif
 }
 
-/* why the last file helper here failed (errno), for ncwhy */
+/* why the last file helper here failed (errno), for ncwhy; LIMIT: the
+ * file was larger than nclim, the most ncrdx was asked to read */
+#define LIMIT (-1)
 static int ncerr;
+static size_t nclim;
 
 const char *ncwhy(void) {
   static char b[256];
   if (ncerr == 0)
     return "";
+  if (ncerr == LIMIT) {
+    /* in the largest unit it is a whole number of */
+    static const char *const u[] = {"bytes", "KiB", "MiB", "GiB"};
+    size_t v = nclim;
+    int i = 0;
+    while (i < 3 && v >= 1024 && v % 1024 == 0) {
+      v /= 1024;
+      i++;
+    }
+    snprintf(b, sizeof b, ": larger than %zu %s, the most read here", v,
+             u[i]);
+    return b;
+  }
   snprintf(b, sizeof b, ": %s", strerror(ncerr));
   return b;
 }
@@ -458,6 +474,8 @@ int ncrdx(const char *path, int sec, size_t max, uint8_t **buf,
         ncfree(b, cap, sec);
         if (!std)
           fclose(f);
+        ncerr = LIMIT;
+        nclim = max;
         return NQELIM;
       }
       nb = (uint8_t *)malloc(nc);
@@ -481,6 +499,8 @@ int ncrdx(const char *path, int sec, size_t max, uint8_t **buf,
       ncfree(b, cap, sec);
       if (!std)
         fclose(f);
+      ncerr = LIMIT;
+      nclim = max;
       return NQELIM;
     }
   }

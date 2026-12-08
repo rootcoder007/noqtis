@@ -83,7 +83,7 @@ int nchget(int argc, char **argv) {
     o.max = (uint64_t)m;
   }
   if (cap != NULL && ncrdx(cap, 0, (size_t)16 << 20, &ca, &can) != NCOK) {
-    ncmsg("get", "cannot read %s", ncesc(cap));
+    ncmsg("get", "cannot read %s%s", ncesc(cap), ncwhy());
     return NCUSE;
   }
   if (nh > 0 && (h = hdrs(hv, nh)) == NULL) {
