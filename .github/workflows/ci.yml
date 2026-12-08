@@ -284,12 +284,13 @@ jobs:
       - run: CC=${{ matrix.cc }} cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build -j4
       # Debug builds sample the slow SLH-DSA sets, as the x86-64 Debug jobs
-      # NQSIMDWANT: tsimd fails unless the SHA-256 instructions are used
+      # NQSIMDWANT: tsimd fails unless the SHA-256 instructions and the
+      # NEON transforms and sponges are used
       - run: ctest --test-dir build -j4
         env:
           NQSLSUB: "8"
           NQFAST: "1"
-          NQSIMDWANT: a64s2
+          NQSIMDWANT: a64s2,neon
 
   valgrind:
     runs-on: ubuntu-24.04
