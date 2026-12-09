@@ -143,6 +143,14 @@ checks any of the three under the certificate
 is what a detached signature signs, and
 .Dv NULL
 otherwise.
+The armor headers of a cleartext signature must each be a
+.Li Hash:
+line as GnuPG takes it: a space, then names among
+.Li RIPEMD160 , SHA1 , SHA224 , SHA256 , SHA384
+and
+.Li SHA512 ,
+in capitals and with commas between; any other is
+.Dv NQEDEC .
 The data comes back in
 .Fa out ,
 and
@@ -218,6 +226,10 @@ with
 it gives the size alone.
 .Fn nqpgpdearm
 reads one armor back, and its kind.
+Its armor headers are passed over, but each must be a key, a colon and
+then a space or the end of the line, as GnuPG has them: any other line
+before the empty line that ends them is
+.Dv NQEDEC .
 .Ss The secret part alone
 A secret key holds its certificate too: the user ID and the
 self-signatures, which for an SLH-DSA key are most of its size (an

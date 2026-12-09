@@ -1652,8 +1652,51 @@ static size_t trimmed(const char *s, size_t i, size_t e) {
   return e;
 }
 
+/* an armor header line, in[i..e) (its line end cut), in the form GnuPG
+ * takes: a key, a colon, then a space or the end of the line ("Comment:x"
+ * or a line with no colon is refused as "invalid armor header") */
+static int armhdr(const char *s, size_t i, size_t e) {
+  const char *c = (const char *)memchr(s + i, ':', e - i);
+  size_t k;
+  if (e > i && s[e - 1] == '\r') e--;
+  if (c == NULL) return 0;
+  k = (size_t)(c - s) + 1;
+  return k >= e || s[k] == ' ';
+}
+
+/* a cleartext signature's armor header, in[i..t) (its trailing white
+ * space cut), as GnuPG takes it: "Hash:", a space, then the names
+ * RIPEMD160, SHA1, SHA224, SHA256, SHA384, SHA512 in capitals with commas
+ * between (white space around them, and a comma at the end, allowed).
+ * GnuPG also takes the start of a name ("SHA51"); refused here. The
+ * same rule as the tool's gpgv (cli/gpg.c hashhdr) */
+static int hashhdr(const char *p, size_t n) {
+  static const char *const nm[] = {"RIPEMD160", "SHA1",   "SHA224",
+                                   "SHA256",    "SHA384", "SHA512"};
+  size_t i = 6, j, k;
+  int any = 0;
+  if (n < 6 || memcmp(p, "Hash: ", 6) != 0) return 0;
+  for (;;) {
+    while (i < n && (p[i] == ' ' || p[i] == '\t')) i++;
+    if (i == n) return any;
+    for (j = i; j < n && p[j] != ' ' && p[j] != '\t' && p[j] != ','; j++)
+      ;
+    for (k = 0; k < sizeof nm / sizeof nm[0]; k++)
+      if (strlen(nm[k]) == j - i && memcmp(p + i, nm[k], j - i) == 0) break;
+    if (k == sizeof nm / sizeof nm[0]) return 0;
+    any = 1;
+    for (i = j; i < n && (p[i] == ' ' || p[i] == '\t'); i++)
+      ;
+    if (i < n) {
+      if (p[i] != ',') return 0;
+      i++;
+    }
+  }
+}
+
 /* one armor at in[*at]: its kind and its bytes; *at moves past its
- * tail line. Armor headers and a checksum line are passed over. */
+ * tail line. Armor headers (each in the form armhdr takes) and a
+ * checksum line are passed over. */
 static int dearm(const char *in, size_t n, size_t *at, int *kind,
                  uint8_t *out, size_t cap, size_t *outlen) {
   size_t i = *at, e, t, o = 0, k, q = 0, ll;
@@ -1687,6 +1730,7 @@ static int dearm(const char *in, size_t n, size_t *at, int *kind,
       i = e + 1;
       break;
     }
+    if (!armhdr(in, i, e)) return NQEDEC;
     i = e + 1;
   }
   /* the base64, to the tail line or the checksum line */
@@ -2049,9 +2093,16 @@ int nqpgpvrfy(const uint8_t *cert, size_t cn, const uint8_t *sig, size_t sn,
       e = eol(s, sn, i);
       i = e + 1;
       {
-        size_t b = e;
+        size_t b = e, te;
         while (b > 0 && s[b - 1] != '\n') b--;
-        if (trimmed(s, b, e) == b) break;
+        te = trimmed(s, b, e);
+        if (te == b) break;
+        /* each a Hash: header GnuPG takes; any other it refuses
+         * ("invalid clearsig header"), and so is it here */
+        if (!hashhdr(s + b, te - b)) {
+          rc = NQEDEC;
+          goto done;
+        }
       }
     }
     for (;;) {

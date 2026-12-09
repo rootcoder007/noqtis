@@ -1251,6 +1251,36 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
   return NCOK;
 }
 
+/* a Hash: armor header (n bytes, its trailing white space cut) as
+ * GnuPG takes it: "Hash:" and a space, then names of hash algorithms
+ * with commas between, white space around them and a comma at the end
+ * allowed, in capitals; 1 when it is one (GnuPG refuses any other with
+ * "invalid clearsig header"). GnuPG also takes the start of a name
+ * ("SHA51"); that is refused here */
+static int hashhdr(const char *p, size_t n) {
+  static const char *const nm[] = {"RIPEMD160", "SHA1",   "SHA224",
+                                   "SHA256",    "SHA384", "SHA512"};
+  size_t i = 6, j, k;
+  int any = 0;
+  if (n < 6 || memcmp(p, "Hash: ", 6) != 0) return 0;
+  for (;;) {
+    while (i < n && (p[i] == ' ' || p[i] == '\t')) i++;
+    if (i == n) return any;
+    for (j = i; j < n && p[j] != ' ' && p[j] != '\t' && p[j] != ','; j++)
+      ;
+    for (k = 0; k < sizeof nm / sizeof nm[0]; k++)
+      if (strlen(nm[k]) == j - i && memcmp(p + i, nm[k], j - i) == 0) break;
+    if (k == sizeof nm / sizeof nm[0]) return 0;
+    any = 1;
+    for (i = j; i < n && (p[i] == ' ' || p[i] == '\t'); i++)
+      ;
+    if (i < n) {
+      if (p[i] != ',') return 0;
+      i++;
+    }
+  }
+}
+
 /* a cleartext signature: its text (the lines with the dash escape and
  * the space at their ends taken off, joined by LF) into *txt and its
  * signatures (binary) into *sig; as apt reads it, nothing may come
@@ -1273,8 +1303,9 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
   if (e - i < sizeof hd - 1 || memcmp(in, hd, sizeof hd - 1) != 0)
     return NQEDEC;
   /* armor headers up to a line of white space alone (as gpg, apt and
-   * dpkg end them), each a Hash: line: any other header, which GnuPG
-   * refuses ("invalid clearsig header"), is refused */
+   * dpkg end them), each a Hash: line of hash names (hashhdr): any
+   * other header, which GnuPG refuses ("invalid clearsig header"), is
+   * refused */
   for (;;) {
     size_t b;
     i = e + 1;
@@ -1286,7 +1317,7 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
                      in[b - 1] == '\t'))
       b--;
     if (b == i) break;
-    if (b - i < 5 || memcmp(in + i, "Hash:", 5) != 0) return NQEDEC;
+    if (!hashhdr(in + i, b - i)) return NQEDEC;
   }
   for (;;) {
     size_t b, a;
@@ -1384,8 +1415,9 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     if (rc != NQOK) {
       ncmsg(gme, "%s is not a cleartext signature as apt and RFC 9580 "
             "section 7 have it (text before or after it, an armor header "
-            "other than Hash:, an unescaped line starting with a dash, "
-            "or a broken armor)", ncesc(sp));
+            "other than Hash:, a Hash: header that names no hash GnuPG "
+            "knows, an unescaped line starting with a dash, or a broken "
+            "armor)", ncesc(sp));
       st("NODATA 3");
     } else {
       ret = gvrfy(r, bin, bn, (const uint8_t *)t, tn, NULL, 1);

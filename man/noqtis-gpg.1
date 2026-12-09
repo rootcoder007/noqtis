@@ -207,7 +207,10 @@ escaped.
 Its armor headers end at the first line of white space alone, as for
 gpg, apt and dpkg, and each must be a
 .Li Hash:
-line: any other is refused (exit status 2), as GnuPG refuses it.
+line, a space and then names GnuPG knows
+.Pq Li RIPEMD160 , SHA1 , SHA224 , SHA256 , SHA384 , SHA512 ,
+in capitals and with commas between:
+any other is refused (exit status 2), as GnuPG refuses it.
 .Pp
 The verification passes when the signatures of at least
 .Ar n

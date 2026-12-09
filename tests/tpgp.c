@@ -144,6 +144,21 @@ static size_t hex(const char *s, uint8_t *o) {
 }
 
 /* the samples of the RFC */
+/* the cleartext sample with the armor header h put after its first
+ * line, verified: its status */
+static int hdrclear(const char *h) {
+  static char b[sizeof vclear + 64];
+  static const char hd[] = "-----BEGIN PGP SIGNED MESSAGE-----\n";
+  size_t hl = strlen(h), on = 0;
+  memcpy(b, hd, sizeof hd - 1);
+  memcpy(b + sizeof hd - 1, h, hl);
+  memcpy(b + sizeof hd - 1 + hl, vclear + sizeof hd - 1,
+         sizeof vclear - sizeof hd);
+  return nqpgpvrfy(cert, certn, (const uint8_t *)b,
+                   sizeof vclear - 1 + hl, NULL, 0, out, sizeof out, &on,
+                   NULL);
+}
+
 static void trfc(void) {
   static const char pw[] = "correct horse battery staple";
   nqpgpk k;
@@ -178,6 +193,16 @@ static void trfc(void) {
   NQTCHK(on == sizeof grocery - 1);
   NQTEQM(out, grocery, on);
   NQTCHK(at > 1600000000);
+  /* its armor headers: Hash: lines of names GnuPG takes, and nothing
+   * else, as GnuPG has them (any header was passed over) */
+  NQTEQI(hdrclear("Hash: SHA512\n"), NQOK);
+  NQTEQI(hdrclear("Hash: SHA256, SHA512\nHash: SHA384,\n"), NQOK);
+  NQTEQI(hdrclear("Comment: x\n"), NQEDEC);
+  NQTEQI(hdrclear("Hash: FOO\n"), NQEDEC);
+  NQTEQI(hdrclear("Hash:\n"), NQEDEC);
+  NQTEQI(hdrclear("Hash:SHA512\n"), NQEDEC);
+  NQTEQI(hdrclear("Hash: SHA512, BOGUS\n"), NQEDEC);
+  NQTEQI(hdrclear("Hash: sha512\n"), NQEDEC);
   NQTEQI(nqpgpvrfy(cert, certn, (const uint8_t *)vinline, sizeof vinline - 1,
                    NULL, 0, out, sizeof out, &on, &at),
          NQOK);
@@ -807,6 +832,20 @@ static void targs(void) {
                     77, &kind, out, sizeof out, &on),
          NQOK);
   NQTCHK(kind == NQPGPMSG && on == 3);
+  /* an armor header is a key, a colon and a space (or nothing): one
+   * without, which GnuPG refuses, is refused */
+  NQTEQI(nqpgpdearm("-----BEGIN PGP MESSAGE-----\nComment:x\n\nAAAA\n"
+                    "-----END PGP MESSAGE-----\n",
+                    70, &kind, out, sizeof out, &on),
+         NQEDEC);
+  NQTEQI(nqpgpdearm("-----BEGIN PGP MESSAGE-----\nno colon\n\nAAAA\n"
+                    "-----END PGP MESSAGE-----\n",
+                    69, &kind, out, sizeof out, &on),
+         NQEDEC);
+  NQTEQI(nqpgpdearm("-----BEGIN PGP MESSAGE-----\nComment:\r\n\nAAAA\n"
+                    "-----END PGP MESSAGE-----\n",
+                    70, &kind, out, sizeof out, &on),
+         NQOK);
   NQTEQI(nqpgpdearm(NULL, 0, &kind, out, sizeof out, &on), NQEARG);
 }
 

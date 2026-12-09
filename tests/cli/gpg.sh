@@ -662,6 +662,23 @@ has err "an armor header other than Hash:" "the header refused, said"
   > hash.in
 ok 0 "a cleartext signature, a second Hash header" "$nq" gpgv \
   --keyring ./ring.asc hash.in
+# a Hash: header is checked as GnuPG checks it: names it knows, in
+# capitals, after a space, with commas between (any value was taken)
+for h in 'Hash: FOO' 'Hash:' 'Hash:SHA512' 'Hash: SHA512, BOGUS' \
+  'Hash: sha512' 'Hash: ,SHA512' 'Hash: SHA256 SHA512' 'Hash: SHA51'; do
+  { head -n 1 InRelease; printf '%s\n' "$h"; tail -n +2 InRelease; } \
+    > hash.in
+  ok 2 "a cleartext signature, the header $h" "$nq" gpgv \
+    --keyring ./ring.asc hash.in
+done
+has err "names no hash GnuPG knows" "a bad Hash: header refused, said"
+for h in 'Hash: SHA256, SHA512' 'Hash: SHA384,SHA512,' \
+  'Hash:  RIPEMD160 , SHA1, SHA224'; do
+  { head -n 1 InRelease; printf '%s\n' "$h"; tail -n +2 InRelease; } \
+    > hash.in
+  ok 0 "a cleartext signature, the header $h" "$nq" gpgv \
+    --keyring ./ring.asc hash.in
+done
 awk 'x == 0 && $0 == "" { $0 = " \t"; x = 1 } { print }' InRelease > ws.in
 ok 0 "a cleartext signature, its headers ended by white space" "$nq" \
   gpgv --keyring ./ring.asc ws.in
@@ -702,6 +719,20 @@ printf 'abc  x.tar.gz\n' > SHA256SUMS
 ok 0 "SHA256SUMS signed by both" "$nq" gpg -u "$fa" -u "$fb" -ab SHA256SUMS
 ok 0 "SHA256SUMS.asc verifies" "$nq" gpgv --keyring ./ring.asc \
   SHA256SUMS.asc SHA256SUMS
+# armor headers of a signature are a key, a colon and a space, as
+# GnuPG has them; one without ("Comment:x", no colon) is refused
+for h in 'Comment: x' 'Version: 1' 'Comment:'; do
+  { head -n 1 SHA256SUMS.asc; printf '%s\n' "$h"; tail -n +2 SHA256SUMS.asc; } \
+    > hdr.asc
+  ok 0 "an armor header $h" "$nq" gpgv --keyring ./ring.asc hdr.asc \
+    SHA256SUMS
+done
+for h in 'Comment:x' 'no colon'; do
+  { head -n 1 SHA256SUMS.asc; printf '%s\n' "$h"; tail -n +2 SHA256SUMS.asc; } \
+    > hdr.asc
+  ok 2 "an armor header $h" "$nq" gpgv --keyring ./ring.asc hdr.asc \
+    SHA256SUMS
+done
 
 # apt sign: InRelease and Release.gpg of a suite folder
 mkdir -p dists/stable
