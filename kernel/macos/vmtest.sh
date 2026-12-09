@@ -6,12 +6,18 @@
 # macOS virtual machine (or a spare Mac) whose security was lowered in
 # recovery as README.md, "Loading it in a virtual machine", says; never
 # on a Mac you depend on. It installs KEXT (default b/nqmac.kext) in
-# /Library/Extensions, loads it twice with kmutil (its start routine runs
-# nqselftest, every known answer of the kernel build), reads the
-# result from the kernel's log, and unloads it each time.
-#   exit 0  PASS: both loads logged "self-test ok" and unloaded
+# /Library/Extensions, loads it once with kmutil (its start routine runs
+# nqselftest, every known answer of the kernel build), reads the result
+# from the kernel's log, and unloads it. From macOS 11 an unloaded kext
+# stays active until the next restart (Apple, "Installing a custom
+# kernel extension"), so one load per boot is what can be tested: run it
+# again after a restart to run the start routine again.
+#   exit 0  PASS: the load logged "self-test ok", and it unloaded at once
 #   exit 1  FAIL: a known answer failed, or a load or unload went wrong
 #   exit 2  not loaded yet: approve the kext, restart, run again
+#   exit 3  PASS, unload pending: "self-test ok", and the unload takes
+#           effect at the next restart (also: an nqmac still loaded from
+#           before; restart and run again)
 set -eu
 
 id=dev.noqtis.nqmac
@@ -44,6 +50,10 @@ klog() {
 
 if loaded; then
   kmutil unload -b "$id" || die "an nqmac already loaded does not unload"
+  if loaded; then
+    echo "vmtest: an nqmac is still loaded from before: its unload takes effect at the next restart; restart and run again" >&2
+    exit 3
+  fi
 fi
 # a changed kext needs approving and a restart again, so copy only then
 if ! diff -rq "$src" "$dst" >/dev/null 2>&1; then
@@ -54,28 +64,30 @@ if ! diff -rq "$src" "$dst" >/dev/null 2>&1; then
   echo "vmtest: installed $dst"
 fi
 
-for i in 1 2; do
-  t=$(date '+%Y-%m-%d %H:%M:%S')
-  ok=1
-  kmutil load -p "$dst" || ok=0
-  sleep 2
-  out=$(klog "$t")
-  [ -n "$out" ] && echo "$out"
-  case "$out" in *"self-test failed"*) die "load $i: a known answer failed" ;; esac
-  if [ "$ok" = 0 ] || ! loaded; then
-    [ -n "$out" ] && die "load $i: kmutil load failed after the start routine ran"
-    cat >&2 <<EOF
-vmtest: load $i: nqmac did not start. On the first run of a new build this
-is expected: macOS stages it and asks for approval. Open System Settings,
+t=$(date '+%Y-%m-%d %H:%M:%S')
+ok=1
+kmutil load -p "$dst" || ok=0
+sleep 2
+out=$(klog "$t")
+[ -n "$out" ] && echo "$out"
+case "$out" in *"self-test failed"*) die "a known answer failed" ;; esac
+if [ "$ok" = 0 ] || ! loaded; then
+  [ -n "$out" ] && die "kmutil load failed after the start routine ran"
+  cat >&2 <<EOF
+vmtest: nqmac did not start. On the first run of a new build this is
+expected: macOS stages it and asks for approval. Open System Settings,
 Privacy & Security, allow the software from "nqmac" (or the developer
 named there), restart the machine, and run this again. If it was already
 approved, the output of kmutil above says why it did not load.
 EOF
-    exit 2
-  fi
-  echo "$out" | grep -q 'self-test ok' || die "load $i: no self-test line in the log"
-  kmutil unload -b "$id" || die "unload $i: kmutil unload failed"
-  ! loaded || die "unload $i: still loaded"
-  echo "vmtest: load $i: self-test ok, unloaded"
-done
+  exit 2
+fi
+echo "$out" | grep -q 'self-test ok' || die "no self-test line in the log"
+kmutil unload -b "$id" || die "kmutil unload failed"
+if loaded; then
+  echo "vmtest: self-test ok; the unload takes effect at the next restart"
+  echo "vmtest: PASS (unload pending: restart before the next run)"
+  exit 3
+fi
+echo "vmtest: self-test ok, unloaded"
 echo "vmtest: PASS"

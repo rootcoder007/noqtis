@@ -1,0 +1,20 @@
+# The symbols nqmac.kext may import, each with the KPI bundle that
+# exports it and the line of xnu's export list (xnu-12377.121.6,
+# config/*.exports; all present since macOS 11, xnu-7195.50.7.100.1).
+# `make check` (kpicheck.sh) fails on an import missing here, or one the
+# running kernel's KPIs do not resolve (kmutil). Add a symbol only after
+# finding it in the export list of the KPI named, never in Private or
+# Unsupported. bzero and __bzero come from Apple clang's lowering of
+# zeroing stores (arm64e and x86_64), not from noqtis's code.
+_IOFree             com.apple.kpi.iokit    IOKit.exports:38
+_IOLog              com.apple.kpi.iokit    IOKit.exports:60
+_IOMallocZero       com.apple.kpi.iokit    IOKit.exports:70
+_read_random        com.apple.kpi.mach     Mach.exports:38
+___bzero            com.apple.kpi.libkern  Libkern.exports:666
+___stack_chk_fail   com.apple.kpi.libkern  Libkern.exports:672
+___stack_chk_guard  com.apple.kpi.libkern  Libkern.exports:673
+_bzero              com.apple.kpi.libkern  Libkern.exports:690
+_memcpy             com.apple.kpi.libkern  Libkern.exports:778
+_memmove            com.apple.kpi.libkern  Libkern.exports:780
+_memset             com.apple.kpi.libkern  Libkern.exports:781
+_strcmp             com.apple.kpi.libkern  Libkern.exports:827

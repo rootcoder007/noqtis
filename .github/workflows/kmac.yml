@@ -4,7 +4,8 @@
 # The macOS kernel extension (kernel/macos): built from the SDK's
 # Kernel.framework for arm64e and x86_64 with -Werror and 1024-byte frames,
 # then checked without loading it (plist, ad hoc signature, both slices,
-# kmutil's symbol resolution against the runner's kernel collections).
+# every imported symbol in kernel/macos/kpi.txt and resolved by kmutil in
+# the runner's kernel collections: kpicheck.sh).
 # Hosted runners cannot load a kext, so the glue runs in user space with
 # the allocator and random source swapped: the known answers of
 # nqselftest (ML-KEM, ML-DSA, X-Wing's X25519, and the rest of the

@@ -5,7 +5,8 @@
 # arm64e and x86_64, from the Kernel.framework headers of the SDK.
 #   make         b/nqmac.kext, signed ad hoc
 #   make check   plist, signature, both slices (kext bundles exporting
-#                kmod_info), kmutil's symbol check
+#                kmod_info), every import of each slice in kpi.txt and
+#                resolved by this Mac's kernel (kpicheck.sh)
 #   make tmac    the same glue in user space (b/tmac): runs the known answers
 # The sources are the ones CMake builds with -DNQKERN=ON, read from its
 # compile_commands.json, so this file never lists them. GNU make (macOS's
@@ -24,8 +25,11 @@ W := -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes \
      -Wcast-qual -Wvla -Wmissing-prototypes -Werror
 NQ := -std=c11 -DNQFREE -DNQKERN -DNQBUILD -DNQMVER='"$(VER)"' \
       -I$(TOP)/include -I$(TOP)/src -fvisibility=hidden $(W)
-# -mkernel: no builtins, no common, no red zone, no implicit floating
-# point. Kernel headers first, then the compiler's own (stddef.h, stdint.h).
+# -mkernel: no builtins and no red zone; common symbols stay on; no
+# implicit floating point on x86_64 only: arm64e keeps NEON and FP, which
+# the compiler may use for portable C, as xnu's own arm64 build does
+# (makedefs/MakeInc.def). Kernel headers first, then the compiler's own
+# (stddef.h, stdint.h).
 # libkern exports __stack_chk_fail and __stack_chk_guard, so the stack
 # protector stays on.
 KCF = $(NQ) -O2 -mkernel -ffreestanding -nostdinc -mmacosx-version-min=11.0 \
@@ -38,6 +42,9 @@ KCF = $(NQ) -O2 -mkernel -ffreestanding -nostdinc -mmacosx-version-min=11.0 \
 KLF = -nostdlib -Xlinker -kext -lkmod \
       $(shell $(KCC) -print-resource-dir)/lib/darwin/libclang_rt.cc_kext.a
 KA := $(if $(filter arm64,$(shell uname -m)),arm64e,x86_64)
+# the slices kmutil resolves here: an Apple silicon Mac has kernel
+# collections for both, an Intel one for x86_64 alone
+KMA := $(if $(filter arm64,$(shell uname -m)),arm64e x86_64,x86_64)
 
 all: $(B)/nqmac.kext
 
@@ -68,9 +75,9 @@ check: $(B)/nqmac.kext
 	done
 	codesign --verify --strict -v $<
 	codesign -d --verbose=2 $< 2>&1 | grep -q 'Info.plist entries='
-	kmutil libraries -a $(KA) -p $< --undef-symbols
-	kmutil libraries -a $(KA) -p $< --xml
-	-kmutil print-diagnostics -a $(KA) -p $<
+	sh kpicheck.sh $< $(KMA)
+	kmutil libraries -a $(KA) -p $$(cd $< && pwd -P) --xml
+	-kmutil print-diagnostics -a $(KA) -p $$(cd $< && pwd -P)
 
 $(B)/tmac: $(B)/src.txt nqmac.c
 	$(HCC) $(NQ) $(HFL) $$(cat $(B)/src.txt) nqmac.c -o $@

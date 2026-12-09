@@ -30,10 +30,15 @@ Most likely not. Apple's position, from its own pages:
 - Kexts on Apple silicon must be arm64e (pointer authentication) and run
   under Kernel Integrity Protection [2].
 
-A system extension or a DriverKit driver is a user-space process: noqtis
-links into it as into any program (the ordinary library, or `-DNQFREE=ON`,
-which needs only `memcpy`, `memmove`, `memset` and `strcmp`). That is the
-first choice. A kext makes sense only where the cryptography must happen
+A system extension is a user-space process: noqtis links into it as into
+any program, the ordinary library. A DriverKit driver (dext) is not an
+ordinary process: its runtime is a restricted C library, without
+`unistd.h` or thread-local storage, so the ordinary library does not
+build there. A dext takes the freestanding build, `-DNQFREE=ON` (which
+needs only `memcpy`, `memmove`, `memset` and `strcmp`; Apple clang may
+add `bzero`), with `nqsetal` given `IOMalloc` or `malloc` and their
+frees, and `nqsetrng` given `arc4random_buf`, which the DriverKit SDK
+has. Either is the first choice. A kext makes sense only where the cryptography must happen
 inside the kernel and no system extension point reaches it: a kernel
 subsystem of your own that already is a kext, or macOS releases before
 10.15.
@@ -44,7 +49,7 @@ On a Mac with Xcode (or the Command Line Tools with the macOS SDK), from
 this folder:
 
     make          # b/nqmac.kext, arm64e + x86_64, signed ad hoc
-    make check    # plist, signature, slices, kmutil libraries
+    make check    # plist, signature, slices, imports (kpicheck.sh)
     make tmac     # the same glue in user space, runs the known answers
 
 The Makefile compiles the sources CMake chooses for `-DNQKERN=ON` (it
@@ -52,18 +57,26 @@ configures CMake and reads its `compile_commands.json`), with `xcrun
 clang -mkernel -nostdinc`, the headers of the SDK's `Kernel.framework`,
 `-Werror`, `-Wframe-larger-than=1024` and the stack protector (libkern
 exports `__stack_chk_fail` and `__stack_chk_guard`), and links with
-`-nostdlib -Xlinker -kext -lkmod -lcc_kext`. `-fapple-kext` is for C++
+`-nostdlib -Xlinker -kext -lkmod` and clang's `libclang_rt.cc_kext.a`
+(the SDK no longer has `libcc_kext.a`). `-fapple-kext` is for C++
 and is not used. The kext links against three KPIs, `com.apple.kpi.libkern`
-(`memcpy`, `memmove`, `memset`, `strcmp`), `com.apple.kpi.mach`
+(`memcpy`, `memmove`, `memset`, `strcmp`, and `bzero` on arm64e or
+`__bzero` on x86_64, which Apple clang emits for zeroing stores),
+`com.apple.kpi.mach`
 (`read_random`) and `com.apple.kpi.iokit` (`IOMallocZero`, `IOFree`,
 `IOLog`), each at version 20.0 (macOS 11, the first to load arm64e kexts);
 `kmutil libraries -p b/nqmac.kext --xml` prints the versions the running
-system offers.
+system offers. `kpi.txt` lists every symbol the kext may import, with
+its KPI and the line of XNU's export list; `make check` fails on any
+other import.
 
 The glue, `nqmac.c`:
 
 - allocator (`nqsetal`): `IOMallocZero` and `IOFree`, wired kernel memory;
-  noqtis wipes every block before freeing it;
+  noqtis wipes every block before freeing it. Every block noqtis asks
+  for is pure data, with no pointers in it, so when the lowest macOS
+  moves to 12 the data heap, `IOMallocZeroData` and `IOFreeData`
+  (`com.apple.kpi.iokit` 21.0), is the one to use; macOS 11 lacks them;
 - random source (`nqsetrng`): `read_random`, the kernel generator that
   `/dev/random` and `getentropy` read from [7];
 - start: both hooks, then `nqselftest`; `KERN_FAILURE` on a mismatch,
@@ -71,7 +84,10 @@ The glue, `nqmac.c`:
 
 The freestanding build has no locks: set the hooks before any other code
 calls into noqtis, as the start routine does, and serialize calls from
-several threads yourself.
+several threads yourself, with a lock that may sleep (`IOLock`,
+`lck_mtx`): `IOMallocZero` and `IOFree` may block, so never call noqtis
+under a spin or simple lock, from an interrupt, or in a primary filter
+[7].
 
 ## Stack budget
 
@@ -90,10 +106,14 @@ what must fit in what the caller leaves of the 16 KiB.
 What CI builds is signed ad hoc and cannot be loaded on a normal system.
 To load it:
 
-1. Sign it with a Developer ID certificate for kernel extensions and
-   notarize it: new and updated kexts must be notarized since macOS
-   10.14.5, and the signing certificate must be a Developer ID one (not
-   ad hoc or a development certificate) [5].
+1. Sign it with a Developer ID certificate for kernel extensions, with a
+   secure timestamp (`codesign --timestamp -s "Developer ID
+   Application: ..." nqmac.kext`), and notarize it: new and updated kexts
+   must be notarized since macOS 10.14.5, and the signing certificate
+   must be a Developer ID one (not ad hoc or a development certificate)
+   [5]. The project's Developer ID cannot sign kexts yet: the kext
+   signing permission was requested from Apple on 2026-12-07 and is
+   pending, so no signed nqmac.kext exists.
 2. On a Mac with Apple silicon: start in Recovery, set the security
    policy to Reduced Security and allow the loading of third-party
    kexts [3][4].
@@ -117,11 +137,16 @@ Without a kext signing grant from Apple, the ad hoc signed kext loads
 only where System Integrity Protection is off, which is no place for a
 Mac in daily use. `vmtest.sh` is for a macOS virtual machine on an Apple
 silicon Mac (or a spare Mac). It installs the kext in
-`/Library/Extensions`, loads it twice with `kmutil load` (each start runs
+`/Library/Extensions`, loads it once with `kmutil load` (the start runs
 `nqselftest`, every known answer of the kernel build, in the kernel),
-reads the `nqmac:` lines from the kernel's log, unloads it with `kmutil
-unload`, and prints `vmtest: PASS` or `vmtest: FAIL: ...`. Exit status:
-0 pass, 1 fail, 2 approval and a restart are still needed.
+reads the `nqmac:` lines from the kernel's log, asks `kmutil unload` to
+unload it, and prints `vmtest: PASS` or `vmtest: FAIL: ...`. Exit status:
+0 pass, unloaded at once; 1 fail; 2 approval and a restart are still
+needed; 3 the self-test passed, and the unload takes effect at the next
+restart. Apple: from macOS 11 an unloaded kext "remains active and
+running until the user reboots the system" [3], so one load per boot
+is what can be tested; a second load (the start routine run again) is a
+run after the restart.
 
 Once, to set up the virtual machine, with tart [9] (UTM's macOS
 machines also start in recovery, and the steps inside are the same):
@@ -147,11 +172,13 @@ and in the machine's Terminal:
 
 The first run of a new build stops with status 2: macOS stages the kext
 and asks for approval. Allow it in System Settings, Privacy & Security,
-restart the machine, and run the same command again. On an Intel Mac or
+restart the machine, and run the same command again. A run that ends
+with status 3 passed; restart before the next run. On an Intel Mac or
 an Intel macOS machine the x86_64 slice is used, and the same script
 applies.
 
-Not verified: nobody has run `vmtest.sh` yet. Whether a macOS guest of
+Not verified: nobody has run `vmtest.sh` yet, and the kext has never
+been loaded in a macOS kernel. Whether a macOS guest of
 Apple's Virtualization framework (what tart and UTM use) accepts Reduced
 Security and loads a third-party kext is not checked here; if it does
 not, the script stops before loading (System Integrity Protection still
@@ -160,18 +187,21 @@ on) or with status 2 after every restart, and a spare Mac is the way.
 ## What CI checks, and what it does not
 
 `.github/workflows/kmac.yml`, on macOS 14 and 15 (Apple silicon) and
-macOS 15 (Intel):
+macOS 15 (Intel), with each runner's default Xcode, and on the newest
+macOS runner with the newest Xcode installed there:
 
 - the kext builds for arm64e and x86_64 against the runner's SDK with
   `-Werror` and 1024-byte frames;
 - the Info.plist is valid and names the bundle a kext with its
   executable and identifier, the bundle's ad hoc signature verifies and
   seals the Info.plist, both slices are there, each a kext bundle
-  (`MH_KEXT_BUNDLE`) exporting `kmod_info`, and `kmutil libraries`
-  resolves every symbol against
-  the runner's kernel collections for its own architecture
-  (`kmutil print-diagnostics` is run for its report only: an ad hoc
-  signature is expected to fail its signing checks);
+  (`MH_KEXT_BUNDLE`) exporting `kmod_info`, and every symbol each slice
+  imports (`nm -u`) is in `kpi.txt`, under a KPI the Info.plist names,
+  and `kmutil libraries --undef-symbols` resolves it in that KPI of the
+  runner's kernel (`kpicheck.sh`: kmutil alone prints nothing and exits
+  0 for a symbol no KPI exports) (`kmutil print-diagnostics` is run for
+  its report only: an ad hoc signature is expected to fail its signing
+  checks);
 - the same glue in user space (`make tmac`, ASan and UBSan): `calloc`,
   `free` and `getentropy` in place of `IOMallocZero`, `IOFree` and
   `read_random`; it checks that the library refuses random bytes before a
@@ -185,8 +215,12 @@ macOS 15 (Intel):
 Not checked: hosted runners cannot load a kext (that needs Reduced
 Security, approval and a restart, and they cannot turn off System
 Integrity Protection or run a virtual machine), so the kext never runs
-in a kernel in CI; neither do the real `IOMallocZero` and `read_random`, nor the total
-stack depth of a call inside the kernel. Developer ID signing and
+in a kernel in CI; neither do the real `IOMallocZero` and `read_random`.
+The deepest static call chain, measured with `clang -fstack-usage` from
+the start routine (SLH-DSA signing on arm64e, X448 under a composite
+signature's check on x86_64), is 6,848 bytes on arm64e and 6,432 on
+x86_64 (Xcode 26.6), of the 16 KiB stack; a kext calling noqtis from
+an already deep stack has about half of it. Developer ID signing and
 notarization need the account's certificate and are not part of CI.
 
 ## Licence
