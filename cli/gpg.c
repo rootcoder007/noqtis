@@ -117,6 +117,22 @@ static int pkthdr(const uint8_t *p, size_t n, size_t at, int *tag,
 /* whether the packets at p are a signed message (a one-pass signature,
  * literal or compressed data among them) rather than signatures alone,
  * which are a detached signature */
+/* the offset of the first line of t (n bytes) that begins "-----BEGIN
+ * PGP ", or n: GnuPG reads an armored block after any text, so its
+ * rules are held to that block wherever it starts (E01) */
+static size_t armat(const uint8_t *t, size_t n) {
+  static const char b[] = "-----BEGIN PGP ";
+  size_t i = 0;
+  for (;;) {
+    const uint8_t *nl;
+    if (n - i >= sizeof b - 1 && memcmp(t + i, b, sizeof b - 1) == 0)
+      return i;
+    nl = (const uint8_t *)memchr(t + i, '\n', n - i);
+    if (nl == NULL) return n;
+    i = (size_t)(nl - t) + 1;
+  }
+}
+
 static int ismsg(const uint8_t *p, size_t n) {
   size_t at = 0, hl, bl;
   int tag;
@@ -1178,8 +1194,12 @@ typedef struct {
   size_t hn;
 } gcount;
 static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
-                   size_t sn, const void *data, size_t dn,
+                   size_t sn, int sin, const void *data, size_t dn,
                    const char *dpath, gcount *c);
+#ifndef _WIN32
+static int canread(const char *p);
+static int clsneed(int ex, const gcount *c);
+#endif
 static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
                    gcount *c);
 #endif
@@ -1379,7 +1399,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     } else if (textsig) {
       ex = NCUSE;
     } else {
-      ex = gclsrun(r, gargc, gargv, cs, cn, data, dn, path, c);
+      ex = gclsrun(r, gargc, gargv, cs, cn, -1, data, dn, path, c);
     }
     if (ex == 0) {
       for (i = 0; i < ng; i++)
@@ -1674,13 +1694,28 @@ static int msgsig(const uint8_t *s, size_t sn, gsig *g) {
 static int verify(gring *r, const char *sp, const char *dp, const char *out,
                   int force) {
   uint8_t *s = NULL, *bin = NULL;
-  size_t sn = 0, bn = 0, bcap = 0;
+  const uint8_t *v;
+  size_t sn = 0, bn = 0, bcap = 0, a, vn;
   char alt[4200];
+  const char *gdp = "";
   int ret = NCUSE;
   if (ncrdx(sp, 0, NCRDMAX, &s, &sn) != NQOK) {
     ncmsg(gme, "cannot read %s%s", ncesc(sp), ncwhy());
     st("NODATA 1");
     return NCUSE;
+  }
+  /* text: the armored block wherever it starts, as GnuPG reads it; the
+   * rules are held to it and it alone is checked or handed over */
+  a = sn > 0 && (s[0] & 0x80) == 0 ? armat(s, sn) : 0;
+  if (a == sn) a = 0;
+  v = s + a;
+  vn = sn - a;
+  /* nothing may come before a cleartext signature (E02): refused with
+   * the cleartext reason, not taken for a detached signature */
+  if (a > 0 && vn >= 34 &&
+      memcmp(v, "-----BEGIN PGP SIGNED MESSAGE-----", 34) == 0) {
+    clrbad(sp);
+    goto done;
   }
   if (dp == NULL && sn >= 34 &&
       memcmp(s, "-----BEGIN PGP SIGNED MESSAGE-----", 34) == 0) {
@@ -1707,11 +1742,20 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     goto done;
   }
   if (dp == NULL &&
-      ((sn >= 27 && memcmp(s, "-----BEGIN PGP MESSAGE-----", 27) == 0) ||
+      ((vn >= 27 && memcmp(v, "-----BEGIN PGP MESSAGE-----", 27) == 0) ||
        ismsg(s, sn))) {
     /* a signed message, armored or binary: one signature, by any key of
-     * the keyring */
-    uint8_t *o = (uint8_t *)malloc(sn + 1);
+     * the keyring. Armored, its armor is held to the rules of every
+     * armored signature first (headers, checksum line), as the
+     * classical path does, before any key is tried (E07) */
+    uint8_t *o;
+    if (vn >= 27 && memcmp(v, "-----BEGIN PGP MESSAGE-----", 27) == 0 &&
+        dearmall((const char *)v, vn, "MESSAGE", &bin, &bn, &bcap, 1) < 1) {
+      ncmsg(gme, "%s is not an armored OpenPGP message", ncesc(sp));
+      st("NODATA 1");
+      goto done;
+    }
+    o = (uint8_t *)malloc(sn + 1);
     size_t on = 0;
     int i, rc = NQEDEC;
     int64_t at = 0;
@@ -1724,7 +1768,7 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
       goto done;
     }
     for (i = 0; i < r->n && rc != NQOK; i++)
-      rc = nqpgpvrfy(r->k[i].b, r->k[i].n, s, sn, NULL, 0, o, sn + 1, &on,
+      rc = nqpgpvrfy(r->k[i].b, r->k[i].n, v, vn, NULL, 0, o, sn + 1, &on,
                      &at);
     if (rc == NQOK) {
       i--;
@@ -1809,9 +1853,9 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
    * check it against: as gpgv, not a detached signature (its signature
    * block was once taken for one, over the file) */
   if (dp != NULL &&
-      ((sn >= 34 &&
-        memcmp(s, "-----BEGIN PGP SIGNED MESSAGE-----", 34) == 0) ||
-       (sn >= 27 && memcmp(s, "-----BEGIN PGP MESSAGE-----", 27) == 0) ||
+      ((vn >= 34 &&
+        memcmp(v, "-----BEGIN PGP SIGNED MESSAGE-----", 34) == 0) ||
+       (vn >= 27 && memcmp(v, "-----BEGIN PGP MESSAGE-----", 27) == 0) ||
        ismsg(s, sn))) {
     ncmsg(gme, "%s is not a detached signature: give it alone",
           ncesc(sp));
@@ -1836,9 +1880,10 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
       goto done;
     }
   }
+  gdp = dp;
   /* the data is read as it comes: a file of any size */
-  if (sn >= 5 && memcmp(s, "-----", 5) == 0) {
-    if (dearmall((const char *)s, sn, "SIGNATURE", &bin, &bn, &bcap, 1) < 1) {
+  if (vn >= 5 && memcmp(v, "-----", 5) == 0) {
+    if (dearmall((const char *)v, vn, "SIGNATURE", &bin, &bn, &bcap, 1) < 1) {
       ncmsg(gme, "%s is not an armored OpenPGP signature", ncesc(sp));
       st("NODATA 1");
       goto done;
@@ -1848,6 +1893,26 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     ret = gvrfy(r, s, sn, NULL, 0, dp, 0);
   }
 done:
+#ifndef _WIN32
+  /* classical signatures alone (GDELEG): the system's gpgv checks the
+   * very bytes read and judged here, never the file opened again,
+   * which could by then be another (E03); standard input works too */
+  if (ret == GDELEG) {
+    gcount *c = (gcount *)calloc(1, sizeof *c);
+    if (c == NULL) {
+      ret = nclib(gme, "memory", NQEMEM);
+    } else if (gdp[0] != '\0' && strcmp(gdp, "-") != 0 &&
+               canread(gdp) != 0) {
+      ncmsg(gme, "cannot read %s: %s", ncesc(gdp), strerror(errno));
+      ret = NCUSE;
+    } else {
+      ret = clsneed(gclsrun(r, gargc, gargv, v, vn, -1, NULL, 0, gdp, c), c);
+    }
+    free(c);
+  }
+#else
+  (void)gdp;
+#endif
   if (s != NULL) ncfree(s, sn, 0);
   free(bin);
   return ret;
@@ -2956,28 +3021,57 @@ static int tmpdir(char *dir, size_t cap) {
   return 0;
 }
 
-/* b (n bytes) into the new file dir/name, whose path goes to o */
+/* n bytes of b to the descriptor fd, the file o's */
+static int putall(int fd, const void *b, size_t n, const char *o) {
+  size_t w = 0;
+  while (w < n) {
+    ssize_t k = write(fd, (const uint8_t *)b + w, n - w);
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0) {
+      ncmsg("gpgv", "cannot write %s: %s", o, strerror(errno));
+      return -1;
+    }
+    w += (size_t)k;
+  }
+  return 0;
+}
+
+/* b (n bytes), then what the descriptor in reads to its end (in < 0:
+ * nothing more), into the new file dir/name, whose path goes to o: a
+ * signature of any size passes through a buffer of 64 KiB, not memory
+ * of its size */
 static int tmpput(const char *dir, const char *name, const void *b,
-                  size_t n, char *o, size_t cap) {
-  int fd;
-  ssize_t w = 0;
+                  size_t n, int in, char *o, size_t cap) {
+  int fd, ret = 0;
   if (join(o, cap, dir, name) != 0) return -1;
   fd = open(o, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
   if (fd < 0) {
     ncmsg("gpgv", "cannot write %s: %s", o, strerror(errno));
     return -1;
   }
-  while ((size_t)w < n) {
-    ssize_t k = write(fd, (const uint8_t *)b + w, n - (size_t)w);
-    if (k <= 0) {
-      ncmsg("gpgv", "cannot write %s: %s", o, strerror(errno));
-      close(fd);
-      return -1;
+  if (putall(fd, b, n, o) != 0) ret = -1;
+  if (ret == 0 && in >= 0) {
+    uint8_t buf[65536];
+    for (;;) {
+      ssize_t k = read(in, buf, sizeof buf);
+      if (k < 0 && errno == EINTR) continue;
+      if (k < 0) {
+        ncmsg("gpgv", "cannot read the signature: %s", strerror(errno));
+        ret = -1;
+        break;
+      }
+      if (k == 0) break;
+      if (putall(fd, buf, (size_t)k, o) != 0) {
+        ret = -1;
+        break;
+      }
     }
-    w += k;
   }
-  close(fd);
-  return 0;
+  if (close(fd) != 0 && ret == 0) {
+    ncmsg("gpgv", "cannot write %s: %s", o, strerror(errno));
+    ret = -1;
+  }
+  return ret;
 }
 
 /* the classical keys of r alone, in a keyring of their own (GnuPG's
@@ -2987,23 +3081,23 @@ static int tmpput(const char *dir, const char *name, const void *b,
  * classical signatures among others, over rep[0] (those signatures) and
  * rep[1] (the data); c gets its signers. Its exit status */
 static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
-                   size_t sn, const void *data, size_t dn,
+                   size_t sn, int sin, const void *data, size_t dn,
                    const char *dpath, gcount *c) {
   char dir[4200], kr[4300], sp[4300], dp[4300], *rep[2];
   int ret = NCUSE;
   memset(c, 0, sizeof *c);
   if (tmpdir(dir, sizeof dir) != 0) return NCUSE;
   kr[0] = sp[0] = dp[0] = '\0';
-  if (tmpput(dir, "keyring.gpg", r->cls, r->clsn, kr, sizeof kr) != 0)
+  if (tmpput(dir, "keyring.gpg", r->cls, r->clsn, -1, kr, sizeof kr) != 0)
     goto out;
   if (sig != NULL) {
-    if (tmpput(dir, "sig.gpg", sig, sn, sp, sizeof sp) != 0) goto out;
+    if (tmpput(dir, "sig.gpg", sig, sn, sin, sp, sizeof sp) != 0) goto out;
     rep[0] = sp;
     /* dpath "": a cleartext file, no data file beside it */
     rep[1] = dpath != NULL && dpath[0] == '\0' ? NULL
                                                : (char *)(uintptr_t)dpath;
     if (dpath == NULL) {
-      if (tmpput(dir, "data", data, dn, dp, sizeof dp) != 0) goto out;
+      if (tmpput(dir, "data", data, dn, -1, dp, sizeof dp) != 0) goto out;
       rep[1] = dp;
     }
     ret = sysrun(r, argc, argv, kr, rep, c);
@@ -3085,9 +3179,36 @@ static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
     memcpy(f + q, ck, 6);
     o = e + 6;
   }
-  ret = gclsrun(r, gargc, gargv, f, o, NULL, 0, "", c);
+  ret = gclsrun(r, gargc, gargv, f, o, -1, NULL, 0, "", c);
   free(f);
   return ret;
+}
+
+/* p there, readable and not a folder: a folder named as the data passes
+ * access(), and the system's gpgv then decides its status (GnuPG 1,
+ * gpgv-sq 2); refused here as a file error (2) under either (E09) */
+static int canread(const char *p) {
+  struct stat sb;
+  if (access(p, R_OK) != 0) return -1;
+  if (stat(p, &sb) == 0 && S_ISDIR(sb.st_mode)) {
+    errno = EISDIR;
+    return -1;
+  }
+  return 0;
+}
+
+/* the name of a detached signature's data, sp without .sig, .asc or
+ * .gpg, into alt (cap bytes); -1 when sp has no such ending */
+static int sigdata(const char *sp, char *alt, size_t cap) {
+  size_t l = strlen(sp);
+  if (l > 4 && l < cap &&
+      (strcmp(sp + l - 4, ".sig") == 0 || strcmp(sp + l - 4, ".asc") == 0 ||
+       strcmp(sp + l - 4, ".gpg") == 0)) {
+    memcpy(alt, sp, l - 4);
+    alt[l - 4] = '\0';
+    return 0;
+  }
+  return -1;
 }
 
 /* gpgv where the keyrings hold no key of noqtis, over the signature sp
@@ -3106,22 +3227,130 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
   static const char hd[] = "-----BEGIN PGP SIGNED MESSAGE-----";
   static const char sg[] = "-----BEGIN PGP SIGNATURE-----";
   static const char ms[] = "-----BEGIN PGP MESSAGE-----";
-  uint8_t *s = NULL, *bin = NULL;
-  size_t sn = 0, bn = 0, tn = 0, bcap = 0;
+  uint8_t *s = NULL, *bin = NULL, b0 = 0;
+  size_t sn = 0, bn = 0, tn = 0, bcap = 0, a, cap = 0;
   char *t = NULL, alt[4200];
   const char *dpath = dp != NULL ? dp : "";
-  gcount *c;
-  int ret = -1;
-  /* every input, a regular file too, is read once and judged from those
-   * bytes: looking at a file and then reading it again would judge one
+  gcount *c = NULL;
+  int ret = -1, std = strcmp(sp, "-") == 0, fd;
+  ssize_t k;
+  /* every input, a regular file too, is opened once and judged from the
+   * bytes read through that one descriptor, which are the bytes handed
+   * over: looking at a file and then reading it again would judge one
    * file and hand over another if it were swapped in between */
-  if (ncrdx(sp, 0, NCRDMAX, &s, &sn) != NQOK) {
-    ncmsg(gme, "cannot read %s%s", ncesc(sp), ncwhy());
+  fd = std ? 0 : open(sp, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    ncmsg(gme, "cannot read %s: %s", ncesc(sp), strerror(errno));
     st("NODATA 1");
     return NCUSE;
   }
-  if (sn >= sizeof hd - 1 && memcmp(s, hd, sizeof hd - 1) == 0) {
-    int rc = clearsplit((const char *)s, sn, &t, &tn, &bin, &bn);
+  do
+    k = read(fd, &b0, 1);
+  while (k < 0 && errno == EINTR);
+  if (k < 0) {
+    ncmsg(gme, "cannot read %s: %s", ncesc(sp), strerror(errno));
+    st("NODATA 1");
+    ret = NCUSE;
+    goto out;
+  }
+  if (k == 1 && (b0 & 0x80) != 0) {
+    /* binary: OpenPGP packets, with no armor or cleartext rules of
+     * noqtis to hold them to, copied to the system's gpgv as they are
+     * read: a signed message of any size, in 64 KiB of memory (E08) */
+    int tag = b0 & 0x40 ? b0 & 0x3f : (b0 >> 2) & 0x0f;
+    if (tag == 2) {
+      /* a detached signature: of dp, or of the file of its name
+       * without .sig, .asc or .gpg, as for an armored one (E04) */
+      if (dp == NULL) {
+        if (std || sigdata(sp, alt, sizeof alt) != 0) {
+          ncmsg(gme, "%s is a detached signature: give the file it signs",
+                ncesc(sp));
+          st("NODATA 2");
+          ret = NCUSE;
+          goto out;
+        }
+        dpath = alt;
+        if (!quiet)
+          ncmsg(gme, "the signed data is taken to be in %s", ncesc(alt));
+      }
+      if (strcmp(dpath, "-") != 0 && canread(dpath) != 0) {
+        ncmsg(gme, "cannot read %s: %s", ncesc(dpath), strerror(errno));
+        ret = NCUSE;
+        goto out;
+      }
+    } else if (dp != NULL) {
+      ncmsg(gme, "%s is not a detached signature: give it alone",
+            ncesc(sp));
+      st("NODATA 3");
+      ret = NCUSE;
+      goto out;
+    }
+    c = (gcount *)calloc(1, sizeof *c);
+    if (c == NULL) {
+      ret = nclib(gme, "memory", NQEMEM);
+      goto out;
+    }
+    ret = clsneed(gclsrun(r, argc, argv, &b0, 1, fd, NULL, 0, dpath, c), c);
+    goto out;
+  }
+  /* text: read whole (1 GiB at most), judged, and those bytes handed
+   * over */
+  cap = 65536;
+  s = (uint8_t *)malloc(cap);
+  if (s == NULL) {
+    ret = nclib(gme, "memory", NQEMEM);
+    goto out;
+  }
+  sn = (size_t)k;
+  if (k == 1) s[0] = b0;
+  for (;;) {
+    if (sn == cap) {
+      /* one byte past 1 GiB tells a file of exactly 1 GiB from a
+       * larger one */
+      size_t nc = cap * 2 > (size_t)NCRDMAX + 1 ? (size_t)NCRDMAX + 1
+                                                : cap * 2;
+      uint8_t *nb;
+      if (cap > (size_t)NCRDMAX) {
+        ncmsg(gme, "cannot read %s: armored text larger than 1 GiB, the "
+              "most read here", ncesc(sp));
+        st("NODATA 1");
+        ret = NCUSE;
+        goto out;
+      }
+      nb = (uint8_t *)realloc(s, nc);
+      if (nb == NULL) {
+        ret = nclib(gme, "memory", NQEMEM);
+        goto out;
+      }
+      s = nb;
+      cap = nc;
+    }
+    do
+      k = read(fd, s + sn, cap - sn);
+    while (k < 0 && errno == EINTR);
+    if (k < 0) {
+      ncmsg(gme, "cannot read %s: %s", ncesc(sp), strerror(errno));
+      st("NODATA 1");
+      ret = NCUSE;
+      goto out;
+    }
+    if (k == 0) break;
+    sn += (size_t)k;
+  }
+  if (sn > (size_t)NCRDMAX) {
+    ncmsg(gme, "cannot read %s: armored text larger than 1 GiB, the most "
+          "read here", ncesc(sp));
+    st("NODATA 1");
+    ret = NCUSE;
+    goto out;
+  }
+  /* the armored block, wherever it starts (GnuPG's gpgv reads it after
+   * any text): its rules held to it, and it alone handed over, so the
+   * text before it cannot make the answer follow the installed gpgv */
+  a = sn > 0 ? armat(s, sn) : 0;
+  if (a == sn) a = 0;
+  if (sn - a >= sizeof hd - 1 && memcmp(s + a, hd, sizeof hd - 1) == 0) {
+    int rc;
     if (dp != NULL) {
       ncmsg(gme, "%s is not a detached signature: give it alone",
             ncesc(sp));
@@ -3129,6 +3358,14 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
       ret = NCUSE;
       goto out;
     }
+    /* nothing may come before a cleartext signature: text there is
+     * text a reader takes for signed that is not (E02) */
+    if (a > 0) {
+      clrbad(sp);
+      ret = NCUSE;
+      goto out;
+    }
+    rc = clearsplit((const char *)s, sn, &t, &tn, &bin, &bn);
     if (rc != NQOK) {
       clrbad(sp);
       ret = NCUSE;
@@ -3138,42 +3375,37 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
       ret = NCUSE;
       goto out;
     }
-  } else if (sn >= sizeof sg - 1 && memcmp(s, sg, sizeof sg - 1) == 0) {
+  } else if (sn - a >= sizeof sg - 1 &&
+             memcmp(s + a, sg, sizeof sg - 1) == 0) {
     /* a detached signature: of dp, or of the file of its name without
      * .sig, .asc or .gpg, as gpgv takes it (the system's gpgv gets a
      * copy of it, whose name says nothing) */
-    size_t l = strlen(sp);
-    if (dearmall((const char *)s, sn, "SIGNATURE", &bin, &bn, &bcap, 1) <
-        1) {
+    if (dearmall((const char *)s + a, sn - a, "SIGNATURE", &bin, &bn, &bcap,
+                 1) < 1) {
       ncmsg(gme, "%s is not an armored OpenPGP signature", ncesc(sp));
       st("NODATA 1");
       ret = NCUSE;
       goto out;
     }
     if (dp == NULL) {
-      if (l > 4 && l < sizeof alt &&
-          (strcmp(sp + l - 4, ".sig") == 0 ||
-           strcmp(sp + l - 4, ".asc") == 0 ||
-           strcmp(sp + l - 4, ".gpg") == 0)) {
-        memcpy(alt, sp, l - 4);
-        alt[l - 4] = '\0';
-        dpath = alt;
-        if (!quiet)
-          ncmsg(gme, "the signed data is taken to be in %s", ncesc(alt));
-      } else {
+      if (std || sigdata(sp, alt, sizeof alt) != 0) {
         ncmsg(gme, "%s is a detached signature: give the file it signs",
               ncesc(sp));
         st("NODATA 2");
         ret = NCUSE;
         goto out;
       }
+      dpath = alt;
+      if (!quiet)
+        ncmsg(gme, "the signed data is taken to be in %s", ncesc(alt));
     }
-    if (strcmp(dpath, "-") != 0 && access(dpath, R_OK) != 0) {
+    if (strcmp(dpath, "-") != 0 && canread(dpath) != 0) {
       ncmsg(gme, "cannot read %s: %s", ncesc(dpath), strerror(errno));
       ret = NCUSE;
       goto out;
     }
-  } else if (sn >= sizeof ms - 1 && memcmp(s, ms, sizeof ms - 1) == 0) {
+  } else if (sn - a >= sizeof ms - 1 &&
+             memcmp(s + a, ms, sizeof ms - 1) == 0) {
     if (dp != NULL) {
       ncmsg(gme, "%s is not a detached signature: give it alone",
             ncesc(sp));
@@ -3181,7 +3413,8 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
       ret = NCUSE;
       goto out;
     }
-    if (dearmall((const char *)s, sn, "MESSAGE", &bin, &bn, &bcap, 1) < 1) {
+    if (dearmall((const char *)s + a, sn - a, "MESSAGE", &bin, &bn, &bcap,
+                 1) < 1) {
       ncmsg(gme, "%s is not an armored OpenPGP message", ncesc(sp));
       st("NODATA 1");
       ret = NCUSE;
@@ -3193,12 +3426,14 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
     ret = nclib(gme, "memory", NQEMEM);
     goto out;
   }
-  ret = clsneed(gclsrun(r, argc, argv, s, sn, NULL, 0, dpath, c), c);
-  free(c);
+  ret = clsneed(gclsrun(r, argc, argv, s + a, sn - a, -1, NULL, 0, dpath, c),
+                c);
 out:
+  if (!std) close(fd);
+  free(c);
   free(t);
   free(bin);
-  ncfree(s, sn, 0);
+  free(s);
   return ret;
 }
 
@@ -3207,7 +3442,7 @@ out:
  * the classical keys alone (gclsrun), its signers counted (clsneed) */
 static int gdeleg(const gring *r, int argc, char **argv) {
   gcount c;
-  int ex = gclsrun(r, argc, argv, NULL, 0, NULL, 0, NULL, &c);
+  int ex = gclsrun(r, argc, argv, NULL, 0, -1, NULL, 0, NULL, &c);
   return clsneed(ex, &c);
 }
 #endif
@@ -3484,7 +3719,11 @@ int ncgpgrun(int argc, char **argv, int isv) {
     const char *a = argv[i], *val = NULL;
     const gopt *g;
     char lb[64];
-    if (only || a[0] != '-' || a[1] == '\0') {
+    /* with --enable-special-filenames, -&n is the descriptor n, a file
+     * name as GnuPG takes it, before -- as well as after it (E05) */
+    if (only || a[0] != '-' || a[1] == '\0' ||
+        (special && a[1] == '&' && a[2] != '\0' &&
+         strspn(a + 2, "0123456789") == strlen(a + 2))) {
       if (np == NCMAXV) return bad(s.me, a);
 #ifndef _WIN32
       gposi[np] = i;
@@ -3618,7 +3857,7 @@ int ncgpgrun(int argc, char **argv, int isv) {
        * missing one is a file error (2) whichever gpgv is installed
        * (gpgv-sq exits 1) */
       for (rc = 0; rc < np; rc++)
-        if (strcmp(pos[rc], "-") != 0 && access(pos[rc], R_OK) != 0) {
+        if (strcmp(pos[rc], "-") != 0 && canread(pos[rc]) != 0) {
           ncmsg(s.me, "cannot read %s: %s", ncesc(pos[rc]), strerror(errno));
           if (rc == 0) st("NODATA 1");
           goto done;
@@ -3653,17 +3892,6 @@ int ncgpgrun(int argc, char **argv, int isv) {
 #endif
     /* the secret keys count as their certificates */
     ret = verify(r, pos[0], np == 2 ? pos[1] : NULL, s.out, s.yes);
-#ifndef _WIN32
-    if (ret == GDELEG) {
-      if (strcmp(pos[0], "-") == 0) {
-        ncmsg(s.me, "classical signatures on standard input: the system's "
-              "gpgv cannot read them again; give the file");
-        ret = NCUSE;
-      } else {
-        ret = gdeleg(r, argc, argv);
-      }
-    }
-#endif
     goto done;
   }
   /* signing */
