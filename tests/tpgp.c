@@ -203,6 +203,11 @@ static void trfc(void) {
   NQTEQI(hdrclear("Hash:SHA512\n"), NQEDEC);
   NQTEQI(hdrclear("Hash: SHA512, BOGUS\n"), NQEDEC);
   NQTEQI(hdrclear("Hash: sha512\n"), NQEDEC);
+  /* Hash: headers that do not name the signature's hash (SHA512 here):
+   * GnuPG's "signature digest conflict in message" (S15) */
+  NQTEQI(hdrclear("Hash: SHA256\n"), NQEDEC);
+  NQTEQI(hdrclear("Hash: SHA1\nHash: RIPEMD160\n"), NQEDEC);
+  NQTEQI(hdrclear("Hash: SHA256\nHash: SHA512\n"), NQOK);
   NQTEQI(nqpgpvrfy(cert, certn, (const uint8_t *)vinline, sizeof vinline - 1,
                    NULL, 0, out, sizeof out, &on, &at),
          NQOK);

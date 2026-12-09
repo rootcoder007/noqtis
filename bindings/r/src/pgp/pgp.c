@@ -1669,12 +1669,14 @@ static int armhdr(const char *s, size_t i, size_t e) {
  * RIPEMD160, SHA1, SHA224, SHA256, SHA384, SHA512 in capitals with commas
  * between (white space around them, and a comma at the end, allowed).
  * GnuPG also takes the start of a name ("SHA51"); refused here. The
- * same rule as the tool's gpgv (cli/gpg.c hashhdr) */
-static int hashhdr(const char *p, size_t n) {
+ * same rule as the tool's gpgv (cli/gpg.c hashhdr). Its value: a bit
+ * (1 << the RFC 9580 hash id) per name, 0 for a header GnuPG refuses. */
+static unsigned hashhdr(const char *p, size_t n) {
   static const char *const nm[] = {"RIPEMD160", "SHA1",   "SHA224",
                                    "SHA256",    "SHA384", "SHA512"};
+  static const unsigned char id[] = {3, 2, 11, 8, 9, 10};
   size_t i = 6, j, k;
-  int any = 0;
+  unsigned any = 0;
   if (n < 6 || memcmp(p, "Hash: ", 6) != 0) return 0;
   for (;;) {
     while (i < n && (p[i] == ' ' || p[i] == '\t')) i++;
@@ -1684,7 +1686,7 @@ static int hashhdr(const char *p, size_t n) {
     for (k = 0; k < sizeof nm / sizeof nm[0]; k++)
       if (strlen(nm[k]) == j - i && memcmp(p + i, nm[k], j - i) == 0) break;
     if (k == sizeof nm / sizeof nm[0]) return 0;
-    any = 1;
+    any |= 1u << id[k];
     for (i = j; i < n && (p[i] == ' ' || p[i] == '\t'); i++)
       ;
     if (i < n) {
@@ -2084,6 +2086,7 @@ int nqpgpvrfy(const uint8_t *cert, size_t cn, const uint8_t *sig, size_t sn,
      * dash-escaped text, the armored signature */
     const char *s = (const char *)sig;
     size_t a;
+    unsigned hs = 0; /* the hashes the Hash: headers name */
     i = eol(s, sn, 0) + 1;
     for (;;) {
       if (i >= sn) {
@@ -2099,9 +2102,13 @@ int nqpgpvrfy(const uint8_t *cert, size_t cn, const uint8_t *sig, size_t sn,
         if (te == b) break;
         /* each a Hash: header GnuPG takes; any other it refuses
          * ("invalid clearsig header"), and so is it here */
-        if (!hashhdr(s + b, te - b)) {
-          rc = NQEDEC;
-          goto done;
+        {
+          unsigned h = hashhdr(s + b, te - b);
+          if (h == 0) {
+            rc = NQEDEC;
+            goto done;
+          }
+          hs |= h;
         }
       }
     }
@@ -2151,6 +2158,12 @@ int nqpgpvrfy(const uint8_t *cert, size_t cn, const uint8_t *sig, size_t sn,
         memset(&sg, 0, sizeof sg);
         rc = k.type == TSIG ? sigread(&k, &sg) : NQEDEC;
         if (rc == NQOK && sg.type != 0x01) rc = NQEDEC;
+        /* Hash: headers must name the signature's hash, as GnuPG
+         * requires ("signature digest conflict in message"); with none,
+         * as RFC 9580 writes a v6 one, any */
+        if (rc == NQOK && hs != 0 &&
+            (sg.halg < 0 || sg.halg > 15 || !(hs & (1u << sg.halg))))
+          rc = NQEDEC;
         memset(&x, 0, sizeof x);
         addpart(&x, cn2.p, cn2.n);
         if (rc == NQOK && (c.flags & 0x02) == 0) rc = NQEVRFY;
