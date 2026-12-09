@@ -109,12 +109,19 @@
 - Fixed: with the apt hook, every `apt update` warned "Signature by key ... uses weak algorithm (mldsa87)" for each post-quantum key: apt's `--assert-pubkey-algo` list names no post-quantum algorithm, noqtis answered `ASSERT_PUBKEY_ALGO ... 1 mldsa87`, and apt held the name against its own `Next` list. No such line is written now for a post-quantum key under a list that names none; a list that names one gets it. `tests/interop/pqrepo.sh` now counts a "weak algorithm" warning, in any case, as a failure.
 - `noqtis hash -a` and `--ph` take the library's names of the hashes, which the bindings list (`SHA-512`, `SHA3-256`, `SHA-512/224`), as well as `sha512` and the rest.
 
+- Fixed: `noqtis gpgv` opens a signature once and hands the system's gpgv the bytes it read and judged, also when the keyrings hold keys of noqtis beside classical ones; there it used to read the file again by name, so a file swapped between the two reads was checked without being judged, and classical signatures on standard input were refused. A binary signed message is copied to the system's gpgv as it is read, in 64 KiB of memory, at any size: since the single read it had been held whole, and refused over 1 GiB.
+- Fixed: the armor rules hold wherever an armored block starts. Text before it, even a blank line, used to skip them, so a wrong checksum line passed or failed with the installed gpgv. Text before a cleartext signature is refused (exit status 2) with the cleartext reason, whatever the keys; with keys of noqtis it was called a detached signature. A signed message checked with keys of noqtis is held to the armor rules too: a wrong checksum line or a header other than `Key: value` is exit status 2.
+- Fixed: a binary detached signature given alone, named `x.sig`, `x.asc` or `x.gpg`, is checked against `x` on the classical path as on the others; a folder named as the data is a file error (2) whichever gpgv is installed; with `--enable-special-filenames`, `-&n` is a file name before `--` as after it.
+
 ## Packaging
 
 - Debian: the data layer's library, `libnqd.so.0`, is in its own package, `libnqd0`, one package per SONAME as Debian policy 8.1 asks; it Breaks and Replaces `libnoqtis0` before 0.3.0-1, which held it, and `libnoqtis-dev` depends on it. The Maintainer field and the newest changelog entry name a person.
 - Debian: `packaging/debian` is copied to `debian/` in the unpacked release tarball, the layout of an archive upload. `packaging/pkgtest.sh debian`, which the CI package job runs, now builds the source package from the release tarball as the orig tarball as well as the binaries, checks that `libnoqtis0` does not hold `libnqd`, and installs `libnqd0`.
 - Debian: `debian/watch` (uscan finds the tags `v<version>`), `debian/tests/control` (autopkgtest: `noqtis selftest`, and programs built against the installed `noqtis.h` and `nqd.h`) and `debian/upstream/metadata` (DEP-12).
 - Fedora: the spec build-requires `make`, takes the release tarball rather than GitHub's tag archive, no longer owns `/usr/share/zsh` and `/usr/share/fish` (only their completion folders), and its newest changelog entry names a person.
+- Debian: each stanza of `debian/tests/control` is a `Test-Command:` alone: with `Tests:` beside it, autopkgtest refused the whole package and ran none of the three tests.
+- Debian: the source is repacked without `tests/vectors/tls/rfc8448.txt`, the text of RFC 8448, which is under BCP 78 and outside the DFSG (`Files-Excluded:` in `debian/copyright`, version `0.3.0+dfsg-1`, uscan's `repacksuffix`); `ttls` skips the RFC 8448 traces when the file is not there. `debian/copyright` spells the licence exception `Apache-2.0 with LLVM exception`, as DEP-5 does.
+- The other names of a man3 page are installed as symbolic links to it (copies on Windows), not as 183 copies of it (rpmlint's files-duplicated-waste).
 
 # noqtis 0.2.2
 

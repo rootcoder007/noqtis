@@ -65,6 +65,8 @@ jobs:
             exit 1
           fi
           echo "$(find man -type f | wc -l) pages, no warnings"
+      - name: every README translation is from today's README (docs/readme/stale.sh)
+        run: sh docs/readme/stale.sh
 
   examples:
     # where users read the examples: Linux and macOS here, Windows below
