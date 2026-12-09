@@ -13,7 +13,11 @@
  * without one (or without libfido2); the combination it goes through
  * is the one the other kinds test. */
 #ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L /* setenv */
+#define _POSIX_C_SOURCE 200809L /* setenv, symlink */
+/* NetBSD declares symlink only for X/Open 500 or _NETBSD_SOURCE */
+#if defined(__NetBSD__)
+#define _NETBSD_SOURCE 1
+#endif
 #endif
 #include <stdint.h>
 #include <stdio.h>
