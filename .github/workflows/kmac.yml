@@ -30,7 +30,7 @@ jobs:
     if: >
       github.event_name != 'push' && github.event_name != 'pull_request' ||
       !github.event.repository.private
-    name: kext ${{ matrix.os }}
+    name: kext ${{ matrix.os }}${{ matrix.xcode == 'newest' && ' (newest Xcode)' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -39,10 +39,23 @@ jobs:
         # kmutil checks the runner's own architecture: arm64e on the
         # Apple silicon runners, x86_64 on the Intel one
         os: [macos-14, macos-15, macos-15-intel]
+        xcode: [default]
+        # and the newest Xcode on the newest runner: a compiler update
+        # changes stack frames (Xcode 16.4 put nqslfp over 1 KiB), so it
+        # is built with the newest one too, before the default moves
+        include:
+          - os: macos-latest
+            xcode: newest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: the newest Xcode on the runner
+        if: matrix.xcode == 'newest'
+        run: |
+          x=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "$x"
+          sudo xcode-select -s "$x/Contents/Developer"
       - name: the SDK's kernel headers and kext libraries
         run: |
           sdk=$(xcrun --sdk macosx --show-sdk-path)
