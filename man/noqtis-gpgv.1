@@ -1,0 +1,108 @@
+.\" SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+.\" Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+.Dd December 9, 2026
+.Dt NOQTIS-GPGV 1
+.Os
+.Sh NAME
+.Nm noqtis-gpgv
+.Nd gpgv's command line for apt, with post-quantum OpenPGP keys
+.Sh SYNOPSIS
+.Nm noqtis gpgv
+.Op Fl -keyring Ar file ...
+.Op Fl -signatures Ar n
+.Op Fl -status-fd Ar n
+.Op Fl -assert-pubkey-algo Ar list
+.Ar sig
+.Op Ar file
+.Sh DESCRIPTION
+.Nm noqtis gpgv
+checks signatures as
+.Xr gpgv 1
+does, for the programs that call it (apt, and repository and release
+scripts): the same command line, exit status and
+.Li [GNUPG:]
+status lines, over the version 6 OpenPGP keys of
+.Xr noqtis-pgp 1
+(ML-DSA-87 with Ed448, ML-DSA-65 with Ed25519, SLH-DSA-SHAKE and
+Ed25519).
+It is
+.Ql noqtis gpg --verify
+alone; the program is
+.Nm noqtis gpgv
+also when run through a link named
+.Pa gpgv ,
+.Pa gpgv2 ,
+.Pa noqtis-gpgv
+or
+.Pa apt-gpgv .
+.Pp
+.Ar sig
+is a cleartext signature (an apt
+.Pa InRelease ) ,
+a signed message, or a detached signature of
+.Ar file
+(an apt
+.Pa Release.gpg
+of
+.Pa Release ) .
+The keys are those of
+.Fl -keyring ,
+each file read whole (armored or binary), or else of the keyring
+folder
+.Pq Ev NOQTIS_PGP_HOME , Pa ~/.noqtis/pgp .
+With
+.Fl -signatures Ar n ,
+n different keys of the keyring must have signed.
+A keyring that holds post-quantum keys takes only their signatures: a
+file signed by classical keys alone fails there.
+.Pp
+When the keyring holds no key that noqtis reads (a source signed by a
+distribution's RSA or Ed25519 keys),
+.Nm noqtis gpgv
+runs the system's gpgv
+.Pf ( Pa /usr/bin/gpgv-sq
+or
+.Pa /usr/bin/gpgv )
+with the same arguments and gives its answer, so one verifier serves
+every apt source.
+.Ql noqtis apt hook install
+.Pq Xr noqtis-apt 1
+makes apt use it.
+.Pp
+Every option, the status lines, the rules for classical and
+post-quantum keys together and the hand-over to the system's gpgv are
+described in
+.Xr noqtis-gpg 1 ,
+which covers both commands.
+An option that is not listed there is refused with exit status 2.
+.Sh ENVIRONMENT
+.Bl -tag -width NOQTIS_GPG_SIGNATURES
+.It Ev NOQTIS_PGP_HOME
+The keyring folder.
+.It Ev NOQTIS_GPG_SIGNATURES
+The default of
+.Fl -signatures ;
+ignored when apt runs the program through the hook's
+.Pa apt-gpgv
+link.
+.El
+.Sh EXIT STATUS
+0 when the signature verifies as asked; 1 when a signature does not
+verify, its key has expired, too few keys signed, or only classical
+keys signed over a keyring with post-quantum keys; 2 on a usage or file
+error, when no signature is found, when a signature cannot be checked,
+and when the keyring holds no key.
+.Sh EXAMPLES
+A release's checksum file, signed by two keys, checked with both
+certificates:
+.Bd -literal -offset indent
+$ cat mldsa.pub slh.pub > repo.asc
+$ noqtis gpgv --keyring ./repo.asc --signatures 2 \e
+    SHA256SUMS.asc SHA256SUMS
+.Ed
+.Sh SEE ALSO
+.Xr gpgv 1 ,
+.Xr noqtis 1 ,
+.Xr noqtis-apt 1 ,
+.Xr noqtis-gpg 1 ,
+.Xr noqtis-pgp 1
