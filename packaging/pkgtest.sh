@@ -49,7 +49,8 @@ alpine)
     if [ -f "$k" ]; then cp "$k" /etc/apk/keys/; fi
   done
   mkdir -p "$w/b"
-  cp packaging/alpine/APKBUILD "$w/b/"
+  # the recipe's whole folder: APKBUILD names files beside it (install=)
+  cp packaging/alpine/* "$w/b/"
   # abuild takes a source already in SRCDEST instead of downloading it
   cp "$tar" "$w/b/noqtis-$v.tar.gz"
   (cd "$w/b" && export SRCDEST="$w/b" &&
