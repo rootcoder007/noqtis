@@ -18,12 +18,29 @@ static const struct {
 };
 
 #define NCNH (sizeof hs / sizeof hs[0])
+
+/* ASCII lower case, whatever the locale */
+static int ncfold(int c) { return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c; }
 #define NCDX 64 /* longest digest */
+
+/* a and b equal with case, '-', '/' and '_' ignored: the library's own
+ * names ("SHA-512", "SHA3-256", "SHA-512/224"), which the bindings
+ * list, are taken as well as these ("sha512", "sha512-224") */
+static int hsame(const char *a, const char *b) {
+  for (;;) {
+    while (*a == '-' || *a == '/' || *a == '_') a++;
+    while (*b == '-' || *b == '/' || *b == '_') b++;
+    if (*a == '\0' || *b == '\0') return *a == *b;
+    if (ncfold((unsigned char)*a) != ncfold((unsigned char)*b)) return 0;
+    a++;
+    b++;
+  }
+}
 
 int nchalg(const char *name, nqhalg *h) {
   size_t i;
   for (i = 0; i < NCNH; i++) {
-    if (strcmp(hs[i].n, name) == 0) {
+    if (hsame(hs[i].n, name)) {
       *h = hs[i].h;
       return NQOK;
     }

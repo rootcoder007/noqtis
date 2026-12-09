@@ -493,6 +493,7 @@ static void tdet(void) {
   want(0, "verify --ph sha512 -p q.d1.pub -s q.s1 q.m", NULL);
   want(1, "verify -p q.d1.pub -s q.s1 q.m", NULL);
   want(1, "verify --ph sha256 -p q.d1.pub -s q.s1 q.m", NULL);
+  want(0, "verify --ph SHA-512 -p q.d1.pub -s q.s1 q.m", NULL);
   want(2, "sign --ph nosuch -k q.d1 -o q.s1 --force q.m", NULL);
   /* SLH-DSA seed: SK.seed || SK.prf || PK.seed, 3n = 48 bytes */
   remove("q.d3");
@@ -626,6 +627,15 @@ static void thash(void) {
   ok(has("q.out", "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee6"
          "4b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94f"
          "a54ca49f  q.h1\n"), "sha512(abc)");
+  /* the library's names, which the bindings list, are taken too */
+  want(0, "hash -a SHA-512 q.h1", NULL);
+  ok(has("q.out", "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee6"),
+     "sha512(abc) as SHA-512");
+  want(0, "hash -a SHA3-256 q.h1", NULL);
+  ok(has("q.out", "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe245"),
+     "sha3-256(abc) as SHA3-256");
+  want(0, "hash -a SHA-512/256 q.h1", NULL);
+  want(2, "hash -a SHA-513 q.h1", NULL);
   want(0, "hash -a sha224 q.h1", NULL);
   ok(has("q.out", "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
          "  q.h1\n"), "sha224(abc)");

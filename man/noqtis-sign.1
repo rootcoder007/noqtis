@@ -93,7 +93,14 @@ and the digest is signed together with the hash's identifier.
 .Ar hash
 is one of
 .Cm sha224 sha256 sha384 sha512 sha512-224 sha512-256
-.Cm sha3-224 sha3-256 sha3-384 sha3-512 shake128 shake256 .
+.Cm sha3-224 sha3-256 sha3-384 sha3-512 shake128 shake256 ,
+or the library's names of them
+.Pq Cm SHA-512 , SHA3-256 , SHA-512/224 ,
+in any case, with or without
+.Ql - ,
+.Ql /
+and
+.Ql _ .
 A pre-hash signature verifies only with the same
 .Fl -ph .
 .It Fl -pass-fd Ar n

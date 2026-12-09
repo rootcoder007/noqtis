@@ -103,6 +103,7 @@
 - Fixed: `noqtis gpgv` with `--assert-pubkey-algo` ran Sequoia's `gpgv-sq` when it was installed, which does not know the option, and dropped the list with a warning, though GnuPG's `gpgv` beside it enforces it: an Ed25519 signature passed `--assert-pubkey-algo=rsa4096`. The first system gpgv that lists the option is run now; the list is dropped only when none does.
 - Fixed: an armored `--keyring` file of classical keys was refused through GnuPG's `gpgv` and accepted through `gpgv-sq`. Its classical keys are not read now, whichever is installed, and a line says so (`noqtis dearmor` makes it binary).
 - Fixed: with the apt hook, every `apt update` warned "Signature by key ... uses weak algorithm (mldsa87)" for each post-quantum key: apt's `--assert-pubkey-algo` list names no post-quantum algorithm, noqtis answered `ASSERT_PUBKEY_ALGO ... 1 mldsa87`, and apt held the name against its own `Next` list. No such line is written now for a post-quantum key under a list that names none; a list that names one gets it. `tests/interop/pqrepo.sh` now counts a "weak algorithm" warning, in any case, as a failure.
+- `noqtis hash -a` and `--ph` take the library's names of the hashes, which the bindings list (`SHA-512`, `SHA3-256`, `SHA-512/224`), as well as `sha512` and the rest.
 
 # noqtis 0.2.2
 
