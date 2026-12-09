@@ -84,6 +84,12 @@ only then too: under a
 the
 .Cm env
 object is empty and a note says why.
+Built for WebAssembly (WASI, as the npm package is), where the
+machine is given as the files under
+.Fa root
+and the variables are those its caller set, they are read under a
+.Fa root
+too.
 On other systems the host part holds what
 .Xr uname 3 ,
 on macOS kern.osproductversion, and on Windows RtlGetVersion give, and

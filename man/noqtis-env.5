@@ -164,7 +164,8 @@ Only a regular file of at most 1 GiB is read.
 .It Cm env
 an object: each variable the config lists and its value, or null when
 it is not set; empty under a root folder, whose snapshot is of another
-machine, with a note.
+machine, with a note (except in the WebAssembly build, the npm package,
+whose caller gives both the machine's files and its variables).
 .It Cm units
 an array of objects sorted as
 .Ql systemctl list-units --all --plain
