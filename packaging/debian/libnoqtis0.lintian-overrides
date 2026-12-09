@@ -1,0 +1,4 @@
+# The environment snapshot (nqdenv, noqtis env) lists the installed
+# packages from /var/lib/dpkg/status, read-only, as it reads pacman's
+# database: dpkg-query need not exist on the host or under --root.
+uses-dpkg-database-directly [usr/lib/*/libnqd.so.*]

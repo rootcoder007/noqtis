@@ -42,8 +42,9 @@ arch)
   ;;
 alpine)
   apk add --no-cache alpine-sdk cmake samurai pkgconf
-  abuild-keygen -a -n
-  cp "$HOME"/.abuild/*.rsa.pub /etc/apk/keys/
+  # -i installs the public key in /etc/apk/keys itself: abuild 3.18 keeps
+  # the pair in ~/.config/abuild, older ones in ~/.abuild
+  abuild-keygen -a -i -n
   mkdir -p "$w/b"
   cp packaging/alpine/APKBUILD "$w/b/"
   # abuild takes a source already in SRCDEST instead of downloading it

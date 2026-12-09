@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# `noqtis apt hook install` makes a link to the program and an apt.conf
+# file naming it, at run time, owned by no package. With the program
+# gone they are taken away too, each only while it is still the hook's
+# own: a link to /usr/bin/noqtis, a file of noqtis's comment lines and
+# its GPGVCommand line. The same in the rpm (%postun) and apk
+# (post-deinstall) packages.
+set -e
+case "$1" in
+remove | purge)
+  c=/etc/apt/apt.conf.d/50noqtis-gpgv
+  l=/usr/lib/noqtis/apt-gpgv
+  if [ -L "$l" ] && [ "$(readlink "$l")" = /usr/bin/noqtis ]; then
+    rm -f "$l"
+    rmdir /usr/lib/noqtis 2>/dev/null || :
+  fi
+  if [ -f "$c" ] && [ ! -L "$c" ] &&
+    grep -qx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";' "$c" &&
+    ! grep -v '^// ' "$c" |
+    grep -qvx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";'; then
+    rm -f "$c"
+  fi
+  ;;
+esac
+#DEBHELPER#
+exit 0

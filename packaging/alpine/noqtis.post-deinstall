@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# After removal: the link and the apt.conf file `noqtis apt hook install`
+# made go too, each only while still the hook's own (as
+# packaging/debian/noqtis.postrm)
+c=/etc/apt/apt.conf.d/50noqtis-gpgv
+l=/usr/lib/noqtis/apt-gpgv
+if [ -L "$l" ] && [ "$(readlink "$l")" = /usr/bin/noqtis ]; then
+  rm -f "$l"
+  rmdir /usr/lib/noqtis 2>/dev/null || :
+fi
+if [ -f "$c" ] && [ ! -L "$c" ] &&
+  grep -qx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";' "$c" &&
+  ! grep -v '^// ' "$c" |
+  grep -qvx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";'; then
+  rm -f "$c"
+fi
+exit 0

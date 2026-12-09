@@ -44,6 +44,26 @@ export NQSLSUB=8 NQFAST=1
 %endif
 %ctest
 
+%postun
+# noqtis apt hook install (an apt on this system) makes a link to the
+# program and an apt.conf file naming it, owned by no package: on erase
+# ($1 0) each goes, while still the hook's own (packaging/debian/noqtis.postrm)
+if [ "$1" -eq 0 ]; then
+  c=/etc/apt/apt.conf.d/50noqtis-gpgv
+  l=/usr/lib/noqtis/apt-gpgv
+  if [ -L "$l" ] && [ "$(readlink "$l")" = %{_bindir}/noqtis ]; then
+    rm -f "$l"
+    rmdir /usr/lib/noqtis 2>/dev/null || :
+  fi
+  if [ -f "$c" ] && [ ! -L "$c" ] &&
+    grep -qx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";' "$c" &&
+    ! grep -v '^// ' "$c" |
+    grep -qvx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";'; then
+    rm -f "$c"
+  fi
+fi
+exit 0
+
 %files
 %license LICENSE-APACHE LICENSE-MIT
 %doc README.md

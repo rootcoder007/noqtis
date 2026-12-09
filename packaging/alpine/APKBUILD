@@ -12,6 +12,7 @@ subpackages="$pkgname-dev $pkgname-doc
 	$pkgname-bash-completion
 	$pkgname-zsh-completion
 	$pkgname-fish-completion"
+install="$pkgname.post-deinstall"
 source="$pkgname-$pkgver.tar.gz::https://github.com/rootcoder007/noqtis/archive/refs/tags/v$pkgver.tar.gz"
 
 build() {
