@@ -218,7 +218,7 @@ Integrity Protection or run a virtual machine), so the kext never runs
 in a kernel in CI; neither do the real `IOMallocZero` and `read_random`.
 The deepest static call chain, measured with `clang -fstack-usage` from
 the start routine (SLH-DSA signing on arm64e, X448 under a composite
-signature's check on x86_64), is 6,848 bytes on arm64e and 6,432 on
+signature's check on x86_64), is 6,672 bytes on arm64e and 7,104 on
 x86_64 (Xcode 26.6), of the 16 KiB stack; a kext calling noqtis from
 an already deep stack has about half of it. Developer ID signing and
 notarization need the account's certificate and are not part of CI.
