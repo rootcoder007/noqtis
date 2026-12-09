@@ -1,12 +1,17 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: noqtis
+Files-Excluded: tests/vectors/tls/rfc8448.txt
+Comment: tests/vectors/tls/rfc8448.txt is the text of RFC 8448, under
+ BCP 78 and the IETF Trust's Legal Provisions, which the DFSG does not
+ meet: it is left out of the source (+dfsg), and tests/ttls.c, the one
+ test that reads it, is skipped without it.
 Source: https://github.com/rootcoder007/noqtis
 Comment: The files and licences below are those REUSE.toml records for
  every file of the source.
 
 Files: *
 Copyright: 2026 Vansh Singh Ruhela (rootcoder007)
-License: MIT or Apache-2.0 with LLVM-exception
+License: MIT or Apache-2.0 with LLVM exception
 
 Files: tests/vectors/acvp/*
  tests/vectors/cavp/*
@@ -77,7 +82,7 @@ License: Apache-2.0
  On Debian systems the full text of the Apache License, Version 2.0 is in
  /usr/share/common-licenses/Apache-2.0.
 
-License: Apache-2.0 with LLVM-exception
+License: Apache-2.0 with LLVM exception
  On Debian systems the full text of the Apache License, Version 2.0 is in
  /usr/share/common-licenses/Apache-2.0. The exception follows.
  .

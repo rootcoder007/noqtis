@@ -74,21 +74,27 @@ debian)
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     build-essential debhelper cmake pkgconf
-  # the layout of an archive upload: the release tarball as the orig
-  # tarball, packaging/debian copied to debian/ in the unpacked tree, and
-  # the source package built as well as the binaries
-  cp "$tar" "$w/noqtis_$v.orig.tar.gz"
-  tar -C "$w" -xzf "$tar"
-  cp -R packaging/debian "$w/noqtis-$v/debian"
-  (cd "$w/noqtis-$v" && dpkg-buildpackage -us -uc)
+  # the layout of an archive upload: the release tarball repacked as
+  # uscan does it (debian/copyright's Files-Excluded: the RFC 8448 text,
+  # under BCP 78) as the +dfsg orig tarball, packaging/debian copied to
+  # debian/ in the unpacked tree, and the source package built as well as
+  # the binaries
+  dv="$v+dfsg"
+  mkdir "$w/x"
+  tar -C "$w/x" -xzf "$tar"
+  rm -f "$w/x/noqtis-$v/tests/vectors/tls/rfc8448.txt"
+  mv "$w/x/noqtis-$v" "$w/noqtis-$dv"
+  tar -C "$w" -czf "$w/noqtis_$dv.orig.tar.gz" "noqtis-$dv"
+  cp -R packaging/debian "$w/noqtis-$dv/debian"
+  (cd "$w/noqtis-$dv" && dpkg-buildpackage -us -uc)
   # one package per SONAME (Debian policy 8.1)
-  if dpkg-deb -c "$w"/libnoqtis0_"$v"-*.deb | grep -q libnqd; then
+  if dpkg-deb -c "$w"/libnoqtis0_"$dv"-*.deb | grep -q libnqd; then
     echo "pkgtest: libnoqtis0 holds libnqd" >&2
     exit 1
   fi
   DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    "$w"/libnoqtis0_"$v"-*.deb "$w"/libnqd0_"$v"-*.deb \
-    "$w"/libnoqtis-dev_"$v"-*.deb
+    "$w"/libnoqtis0_"$dv"-*.deb "$w"/libnqd0_"$dv"-*.deb \
+    "$w"/libnoqtis-dev_"$dv"-*.deb
   dpkg -L libnoqtis0 libnqd0 libnoqtis-dev
   consumer /usr
   ;;

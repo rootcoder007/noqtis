@@ -440,6 +440,9 @@ if(NQTESTS)
     endif()
     add_test(NAME ${name} COMMAND ${name}
              WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}/tests)
+    # 77: the test's vectors are not in this source (ttls in Debian's
+    # +dfsg repack), a skip and not a failure
+    set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77)
   endforeach()
   # the conformance test: records converted from NIST's ACVP vector sets
   # by tools/acvp2txt.py, answered through the public API, with the

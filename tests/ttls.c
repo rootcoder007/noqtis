@@ -499,8 +499,12 @@ static void tip(void) {
 
 int main(void) {
   int rc = nqreadf("vectors/tls/rfc8448.txt", 1u << 20, &rfc, &rfcn);
-  NQTEQI(rc, NQOK);
-  if (rc != NQOK) return nqtdone("ttls");
+  if (rc != NQOK) {
+    /* a source repacked without it (Debian's +dfsg: RFC 8448 is under
+     * BCP 78): the traces are skipped, not failed */
+    printf("ttls: vectors/tls/rfc8448.txt not in this source: skipped\n");
+    return 77;
+  }
   NQTCHK(load3());
   trace3(0);
   /* the same, read a few bytes at a time */

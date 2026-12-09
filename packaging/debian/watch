@@ -2,8 +2,9 @@
 # renamed noqtis-<version>.tar.gz. Tags bindings/go/v<version> are left out.
 # The tags are SSH-signed, which uscan cannot check, and the release's
 # SHA256SUMS.asc is signed with post-quantum OpenPGP keys only, which gpgv
-# cannot read: no pgpmode.
+# cannot read: no pgpmode. The tarball is repacked without the files
+# debian/copyright's Files-Excluded names (+dfsg).
 version=4
-opts=filenamemangle=s/.+\/v(\d[\d.]*)\.tar\.gz/noqtis-$1.tar.gz/ \
+opts=filenamemangle=s/.+\/v(\d[\d.]*)\.tar\.gz/noqtis-$1.tar.gz/,repacksuffix=+dfsg,dversionmangle=s/\+dfsg\d*$// \
   https://github.com/rootcoder007/noqtis/tags \
   .*/archive/refs/tags/v(\d[\d.]*)\.tar\.gz
