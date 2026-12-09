@@ -260,9 +260,10 @@ static int asroot(uid_t *ru) {
  * is missing (0755). With root, / and every folder on the way must be
  * root's (or ru's) and writable by no group or others, else -1 with
  * errno EPERM. The descriptor, or -1 (errno); bn gets the last
- * component (bc bytes of room). */
+ * component (bc bytes of room), and rp, when not NULL, the path through
+ * the folder resolved, the one looked at (rc bytes of room). */
 static int hookdir(const char *path, int mk, int root, uid_t ru, char *bn,
-                   size_t bc) {
+                   size_t bc, char *rp, size_t rc) {
   char d[4200], r[PATH_MAX + 4200], *s;
   const char *b = strrchr(path, '/'), *nm = b != NULL ? b + 1 : path;
   size_t n = b != NULL ? (size_t)(b - path) : 0;
@@ -289,6 +290,12 @@ static int hookdir(const char *path, int mk, int root, uid_t ru, char *bn,
     }
     if (strcmp(r, "/") != 0) strcat(r, "/");
     strcat(r, p + 1);
+  }
+  if (rp != NULL &&
+      snprintf(rp, rc, "%s%s%s", r, strcmp(r, "/") != 0 ? "/" : "", bn) >=
+          (int)rc) {
+    errno = ENAMETOOLONG;
+    return -1;
   }
   fd = open("/", HKOPEN);
   s = r;
@@ -330,18 +337,24 @@ static int hookno(const char *link, const char *conf) {
   return NCUSE;
 }
 
+/* a path apt.conf can hold between quotes: nothing that would end or
+ * escape them */
+static int quotable(const char *p) {
+  for (; *p != '\0'; p++)
+    if (*p == '"' || *p == '\\' || (unsigned char)*p < 0x20 || *p == 0x7f)
+      return 0;
+  return 1;
+}
+
 static int hook(int on, const char *link, const char *conf) {
-  char self[4200], line[4400], bn[1024], tn[32];
+  char self[4200], line[PATH_MAX + 5600], bn[1024], tn[32];
+  char rl[PATH_MAX + 5300], rcf[PATH_MAX + 5300];
   struct stat st;
-  const char *c;
   uid_t ru;
   int root = asroot(&ru), d;
   /* the link goes into apt.conf between quotes: an absolute path with
    * nothing that would end or escape them */
-  for (c = link; *c != '\0'; c++)
-    if (*c == '"' || *c == '\\' || (unsigned char)*c < 0x20 || *c == 0x7f)
-      break;
-  if (link[0] != '/' || *c != '\0') {
+  if (link[0] != '/' || !quotable(link)) {
     ncmsg("apt", "--link %s: an absolute path without quotes, backslashes "
           "or control characters", ncesc(link));
     return NCUSE;
@@ -355,7 +368,8 @@ static int hook(int on, const char *link, const char *conf) {
   }
   if (!on) {
     int rc = NCOK;
-    if ((d = hookdir(link, 0, root, ru, bn, sizeof bn)) < 0 && errno == EPERM)
+    if ((d = hookdir(link, 0, root, ru, bn, sizeof bn, NULL, 0)) < 0 &&
+        errno == EPERM)
       return hookno(link, conf);
     if (d < 0 && errno != ENOENT) {
       ncmsg("apt", "cannot remove %s: %s", ncesc(link), strerror(errno));
@@ -370,7 +384,8 @@ static int hook(int on, const char *link, const char *conf) {
     }
     if (d >= 0)
       close(d);
-    if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn)) < 0 && errno == EPERM)
+    if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn, NULL, 0)) < 0 &&
+        errno == EPERM)
       return hookno(link, conf);
     if ((d < 0 && errno != ENOENT) ||
         (d >= 0 && unlinkat(d, bn, 0) != 0 && errno != ENOENT)) {
@@ -403,7 +418,8 @@ static int hook(int on, const char *link, const char *conf) {
   }
   /* the conf's folder root's alone too, looked at before anything is
    * made */
-  if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn)) < 0) {
+  if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn, rcf, sizeof rcf)) <
+      0) {
     if (errno == EPERM) return hookno(link, conf);
     ncmsg("apt", "cannot write %s: %s", ncesc(conf), strerror(errno));
     return NCUSE;
@@ -413,11 +429,25 @@ static int hook(int on, const char *link, const char *conf) {
    * folder held open: as root that folder and every one above it must
    * be root's alone, or another user could put another program there,
    * or a link in place of a folder, for apt to run as root */
-  if ((d = hookdir(link, 1, root, ru, bn, sizeof bn)) < 0) {
+  if ((d = hookdir(link, 1, root, ru, bn, sizeof bn, rl, sizeof rl)) < 0) {
     if (errno == EPERM) return hookno(link, conf);
     ncmsg("apt", "cannot make the folder of %s: %s", ncesc(link),
           strerror(errno));
     return NCUSE;
+  }
+  /* as root, apt.conf names the link, and the conf is written, by the
+   * path looked at, its links resolved: a link on the path as given,
+   * which may sit in a folder another user writes, could be pointed
+   * elsewhere later, and apt would run what it then leads to as root */
+  if (root) {
+    if (!quotable(rl)) {
+      ncmsg("apt", "--link %s: its folder resolves to a path with quotes, "
+            "backslashes or control characters", ncesc(link));
+      close(d);
+      return NCUSE;
+    }
+    link = rl;
+    conf = rcf;
   }
   if (fstatat(d, bn, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
       !S_ISLNK(st.st_mode)) {

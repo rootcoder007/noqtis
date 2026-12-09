@@ -110,6 +110,10 @@ They are opened one at a time from
 without following a link, and the link is made under a temporary name
 in the folder held and renamed over its name, so the name never points
 elsewhere half way.
+Run as root, the configuration file names the link by the path looked
+at, its links resolved, and is itself written there: a link on the path
+as given, which another user might point elsewhere later, is never
+followed by apt.
 .Fl -link
 must be an absolute path without quotes, backslashes or control
 characters, as it goes between quotes into the configuration file, and

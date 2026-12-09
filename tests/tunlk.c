@@ -22,6 +22,7 @@
 #include <time.h>
 #ifndef _WIN32
 #include <sys/stat.h>
+#include <unistd.h> /* symlink */
 #endif
 
 #include "noqtis.h"
@@ -448,7 +449,26 @@ static void p11(void) {
     NQTCHK(!g.has);
     NQTEQI(chmod(cp, 0600), 0);
     NQTEQI(nqukp11at("1234", 4, &g), NQOK);
-    remove(cp);
+    /* named through a link: the file it leads to is checked, and that
+     * file, not the link (which may be pointed elsewhere between the
+     * check and the load), is loaded; a link to a file others may
+     * write, or to nothing, is refused */
+    {
+      char ln[1100];
+      snprintf(ln, sizeof ln, "%s.lnk.so", tok);
+      remove(ln);
+      NQTEQI(symlink(cp, ln), 0);
+      NQTEQI(nqukfac(rec, n, 0, &g), NQOK);
+      remod(&g, ln);
+      NQTEQI(nqukp11at("1234", 4, &g), NQOK);
+      NQTEQI(chmod(cp, 0666), 0);
+      NQTEQI(nqukfac(rec, n, 0, &g), NQOK);
+      remod(&g, ln);
+      NQTEQI(nqukp11at("1234", 4, &g), NQELIM);
+      remove(cp);
+      NQTEQI(nqukp11at("1234", 4, &g), NQELIM);
+      remove(ln);
+    }
   }
 #endif
   /* the key gone from the token (another token file): refused */

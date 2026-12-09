@@ -545,8 +545,11 @@ static int p11slot(const char *mod, unsigned long slot, const char *pin,
  * An absolute path; on POSIX the file, after links, and every folder
  * above it owned by root or this user and writable by no one else
  * (a folder that is, sticky as /tmp, still is fine); as root, by root
- * alone and not writable by its group either. */
-static int modok(const char *mod) {
+ * alone and not writable by its group either. The path to load into use
+ * (cap bytes): on POSIX the one checked, its links resolved, so a link
+ * on the path as named, which another user may point elsewhere between
+ * the check and the load, is not followed again. */
+static int modok(const char *mod, char *use, size_t cap) {
 #ifdef MODCHK
   char rp[PATH_MAX];
   struct stat st;
@@ -555,6 +558,8 @@ static int modok(const char *mod) {
   char *s;
   if (mod[0] != '/' || strlen(mod) >= sizeof rp || realpath(mod, rp) == NULL)
     return 0;
+  if (strlen(rp) >= cap) return 0;
+  memcpy(use, rp, strlen(rp) + 1);
   if (stat(rp, &st) != 0 || !S_ISREG(st.st_mode) ||
       (st.st_uid != 0 && st.st_uid != me) || (st.st_mode & w) != 0)
     return 0;
@@ -568,6 +573,8 @@ static int modok(const char *mod) {
   return 1;
 #else
   /* Windows: a drive or a share, never a name the loader searches for */
+  if (strlen(mod) >= cap) return 0;
+  memcpy(use, mod, strlen(mod) + 1);
   return (((mod[0] >= 'A' && mod[0] <= 'Z') ||
            (mod[0] >= 'a' && mod[0] <= 'z')) &&
           mod[1] == ':' && (mod[2] == '\\' || mod[2] == '/')) ||
@@ -576,7 +583,7 @@ static int modok(const char *mod) {
 }
 
 int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
-  char mod[256];
+  char mod[256], use[4096];
   nqp11 *p = NULL;
   nqp11t t[16];
   size_t nt = 0, i, j;
@@ -589,8 +596,8 @@ int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
   memcpy(mod, q.mod, q.modlen);
   mod[q.modlen] = '\0';
   if (strlen(mod) != q.modlen) return NQEDEC;
-  if (!modok(mod)) return NQELIM;
-  rc = nqp11open(mod, &p);
+  if (!modok(mod, use, sizeof use)) return NQELIM;
+  rc = nqp11open(use, &p);
   if (rc != NQOK) return rc;
   rc = nqp11toks(p, t, 16, &nt);
   if (rc == NQEBUF) {
@@ -611,7 +618,7 @@ int nqukp11at(const char *pin, size_t pinlen, nqukf *f) {
       s[j] = (uint8_t)t[i].serial[j];
     }
     if (!any && memcmp(s, q.serial, 16) != 0) continue;
-    rc = p11slot(mod, t[i].slot, pin, pinlen, &q, f);
+    rc = p11slot(use, t[i].slot, pin, pinlen, &q, f);
     if (rc == NQOK) return NQOK;
     if (rc == NQEVRFY || last == NQEARG) last = rc;
   }

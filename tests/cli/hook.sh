@@ -77,6 +77,7 @@ ok 2 "remove from a folder others write" "$nqt" apt hook remove \
 p=$(pwd)
 okp=1
 while :; do
+  # shellcheck disable=SC2046 # the fields of ls, split on purpose
   set -- $(ls -ldn "$p")
   case $1 in ?????w* | ????????w*) okp= ;; esac
   [ "$3" = 0 ] || [ "$3" = "$NQTESTROOT" ] || okp=
@@ -96,6 +97,23 @@ if [ -n "$okp" ]; then
   }
   ok 0 "and removed" "$nqt" apt hook remove --link "$g/lib/apt-gpgv" \
     --conf "$g/hook.conf"
+  # a path given through a link in a folder others write: the link
+  # could be pointed elsewhere later, so apt.conf gets the path looked
+  # at, its links resolved, and the conf is written there (apt.conf
+  # named the path as given)
+  gr=$(cd "$g" && pwd -P)
+  mkdir -p "$g/real" "$g/gw" && chmod 755 "$g/real" && chmod 777 "$g/gw"
+  ln -s ../real "$g/gw/l"
+  ok 0 "a link and a conf given through a link others can change" "$nqt" \
+    apt hook install --link "$g/gw/l/apt-gpgv" --conf "$g/gw/l/hook.conf"
+  n=$((n + 1))
+  grep -q "^APT::Key::GPGVCommand \"$gr/real/apt-gpgv\";\$" \
+    "$g/real/hook.conf" 2>/dev/null || {
+    bad=$((bad + 1))
+    echo "FAIL apt.conf names the path resolved" >&2
+    sed 's/^/  conf: /' "$g/real/hook.conf" >&2
+  }
+  no "$g/gw/apt-gpgv" "nothing in the folder others write"
 else
   echo "hook: $(pwd) is not root's alone all the way up: the install" \
     "itself skipped" >&2
