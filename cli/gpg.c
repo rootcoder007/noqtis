@@ -1014,15 +1014,21 @@ static void errsig(const gres *g, int rc) {
  * self-signatures do not verify, it is revoked, it could not be opened)
  * still counts, so the number of keys asked for never falls without a
  * word: without --signatures nothing is accepted, whatever the form of
- * the signature. 1 when refused, said */
-static int unread(const gring *r) {
-  if (minsig != 0 || r->other == 0) return 0;
+ * the signature. With all, also under --signatures: before classical
+ * signatures go to the system's gpgv, as such a key may be a
+ * post-quantum one, which a classical signature alone must not pass.
+ * 1 when refused, said */
+static int unread(const gring *r, int all) {
+  if ((minsig != 0 && !all) || r->other == 0) return 0;
   st("ERROR noqtis-gpg-keyring %d", r->other);
   ncmsg(gme,
         "%d key%s of the keyring could not be read (damaged or "
-        "revoked); every key must sign, so nothing is accepted: remove "
-        "%s or give --signatures",
-        r->other, r->other == 1 ? "" : "s", r->other == 1 ? "it" : "them");
+        "revoked); %s, so nothing is accepted: remove %s%s",
+        r->other, r->other == 1 ? "" : "s",
+        all ? "it may be post-quantum, which a classical signature alone "
+              "does not pass"
+            : "every key must sign",
+        r->other == 1 ? "it" : "them", all ? "" : " or give --signatures");
   return 1;
 }
 
@@ -1086,7 +1092,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
               "signature alone is not accepted");
         return NCBAD;
       }
-      if (unread(r)) return NCUSE;
+      if (unread(r, 1)) return NCUSE;
       return GDELEG;
     }
   }
@@ -1158,7 +1164,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
    * a word; with --signatures the caller says how many. A classical
    * key (version 4) is no part of it: apt puts every keyring it trusts
    * into one, and their sources are the system gpgv's (gdeleg) */
-  if (unread(r)) return NCUSE;
+  if (unread(r, 0)) return NCUSE;
   need = minsig > 0 ? minsig : keys;
   for (i = 0; i < ng; i++) {
     const gres *x = &g[i];
@@ -1408,7 +1414,7 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
       nclib(gme, "memory", NQEMEM);
       goto done;
     }
-    if (unread(r)) {
+    if (unread(r, 0)) {
       free(o);
       goto done;
     }
@@ -2092,9 +2098,34 @@ int ncgpgrun(int argc, char **argv, int isv) {
     }
 #ifndef _WIN32
     if (isv && r->n == 0) {
-      ringfree(r);
-      free(r);
-      return delegate(argc, argv);
+      /* no key of noqtis read. One that could not be read may be
+       * post-quantum: refused before any classical check (unread) */
+      if (unread(r, 1)) goto done;
+      /* --keyring files named by path (apt's): the system's gpgv with
+       * the same arguments, so the same keyrings. A name without a
+       * slash was read from the keyring folder, which the system's
+       * gpgv would look for in its own home */
+      for (i = 0; i < s.nk && strchr(s.kr[i], '/') != NULL; i++)
+        ;
+      if (s.nk > 0 && i == s.nk) {
+        ringfree(r);
+        free(r);
+        return delegate(argc, argv);
+      }
+      /* the keyring folder, or a keyring in it, which the system's
+       * gpgv does not know: it gets the classical keys read as its
+       * keyring (gdeleg), never its own default or home one (GnuPG's
+       * trustedkeys.kbx); none there, no key */
+      if (r->ncls == 0) {
+        if (s.nk > 0)
+          ncmsg(s.me, "the keyrings hold no key");
+        else
+          ncmsg(s.me, "the keyring %s holds no key",
+                home() != NULL ? ncesc(home()) : "folder");
+        goto done;
+      }
+      ret = gdeleg(r, argc, argv);
+      goto done;
     }
 #endif
     /* the secret keys count as their certificates */

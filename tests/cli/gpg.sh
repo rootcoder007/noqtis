@@ -535,6 +535,64 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
     has out "^\[GNUPG:\] VALIDSIG " "checked by the system's gpgv"
     ok 1 "an Ed25519 key of noqtis beside, a classical source changed" \
       "$nq" gpgv --keyring ./edmix.gpg r3.sig Changed
+    # the keyring folder (no --keyring): the system's gpgv gets the
+    # folder's classical keys as its keyring, never GnuPG's default one
+    # (trustedkeys.kbx), which decided when the folder held no key of
+    # noqtis; and a key of noqtis there that cannot be read may be the
+    # post-quantum one, so a classical source is refused, --signatures
+    # or not (it went to the system's gpgv and passed)
+    GNUPGHOME="$w/gh" gpg --no-default-keyring \
+      --keyring "$w/gh/trustedkeys.kbx" --import r3.gpg 2>/dev/null
+    mkdir -m 700 kc kc0
+    cp r3.gpg kc/
+    ok 2 "an empty keyring folder, a key in GnuPG's default keyring" env \
+      GNUPGHOME="$w/gh" "$nq" gpgv --homedir kc0 r3.sig Release
+    has err "holds no key" "no key, said"
+    ok 2 "an empty NOQTIS_PGP_HOME, a key in GnuPG's default keyring" env \
+      GNUPGHOME="$w/gh" NOQTIS_PGP_HOME="$w/kc0" "$nq" gpgv r3.sig Release
+    ok 2 "no keyring folder, a key in GnuPG's default keyring" env \
+      GNUPGHOME="$w/gh" NOQTIS_PGP_HOME="$w/none" "$nq" gpgv r3.sig Release
+    ok 0 "a keyring folder of a classical key, a classical source" env \
+      GNUPGHOME="$w/gh" "$nq" gpgv --homedir kc r3.sig Release
+    # a --keyring name without a slash is read from the keyring folder:
+    # the system's gpgv gets what was read there, not the file of that
+    # name in its own home (here R3's, while the folder's is another key)
+    if GNUPGHOME="$w/gh" gpg --batch --pinentry-mode loopback \
+      --passphrase '' --quick-gen-key "R4 <r4@example.org>" ed25519 sign \
+      never >/dev/null 2>&1; then
+      mkdir -m 700 kn
+      GNUPGHOME="$w/gh" gpg --export R4 > kn/ring.gpg
+      cp r3.gpg gh/ring.gpg
+      ok 2 "a --keyring name, the folder's key did not sign" env \
+        GNUPGHOME="$w/gh" NOQTIS_PGP_HOME="$w/kn" "$nq" gpgv \
+        --keyring ring.gpg r3.sig Release
+      cp r3.gpg kn/ring.gpg
+      ok 0 "a --keyring name, the folder's key signed" env \
+        GNUPGHOME="$w/gh" NOQTIS_PGP_HOME="$w/kn" "$nq" gpgv \
+        --keyring ring.gpg r3.sig Release
+    fi
+    cp home/a.pub kc/
+    ok 1 "a keyring folder, a post-quantum key, a classical source" env \
+      GNUPGHOME="$w/gh" "$nq" gpgv --homedir kc r3.sig Release
+    if [ "$(id -u)" != 0 ]; then
+      chmod 000 kc/a.pub
+      ok 2 "the post-quantum key unreadable, a classical source" env \
+        GNUPGHOME="$w/gh" "$nq" gpgv --status-fd 1 --homedir kc r3.sig \
+        Release
+      has out "^\[GNUPG:\] ERROR noqtis-gpg-keyring 1" "a key not read, said"
+      has err "may be post-quantum" "the reason"
+      ok 2 "the post-quantum key unreadable, --signatures 1" env \
+        GNUPGHOME="$w/gh" "$nq" gpgv --signatures 1 --homedir kc r3.sig \
+        Release
+      chmod 644 kc/a.pub
+    fi
+    printf '\231\0\1x' > kc/a.pub
+    ok 2 "the post-quantum key damaged, NOQTIS_GPG_SIGNATURES=1" env \
+      GNUPGHOME="$w/gh" NOQTIS_GPG_SIGNATURES=1 "$nq" gpgv --homedir kc \
+      r3.sig Release
+    { printf '\231\0\1x'; cat r3.gpg; } > dmix.gpg
+    ok 2 "a merged keyring, a damaged key, a classical source" "$nq" gpgv \
+      --signatures 1 --keyring ./dmix.gpg r3.sig Release
     ok 0 "no keyring left behind" sh -c \
       "! ls '${TMPDIR:-/tmp}' | grep -q '^noqtis-gpgv\\.'"
   fi
@@ -579,6 +637,13 @@ has out "^\[GNUPG:\] ERROR noqtis-gpg-keyring 1" "the signed message, said"
 hasnt out "GOODSIG" "no GOODSIG for the signed message"
 ok 0 "a damaged key, a signed message, --signatures 1" "$nq" gpgv \
   --signatures 1 --homedir kd2 signed.gpg
+# a keyring folder with no key, or none at all, never passes (the
+# system's gpgv was run without a keyring, and its default one decided)
+mkdir -m 700 k0
+ok 2 "an empty keyring folder" "$nq" gpgv --homedir k0 Release.gpg Release
+has err "holds no key" "no key, said"
+ok 2 "no keyring folder" env NOQTIS_PGP_HOME="$w/none" "$nq" gpgv \
+  Release.gpg Release
 
 # cleartext armor headers: Hash: alone, as GnuPG takes them, up to a
 # line of white space alone (a tab there ended them for apt and dpkg,

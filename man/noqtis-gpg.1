@@ -297,7 +297,27 @@ runs
 (Sequoia's, which apt 3 prefers) or else
 .Pa /usr/bin/gpgv
 with the same arguments, less
-.Fl -signatures .
+.Fl -signatures ,
+when the keys come from
+.Fl -keyring
+files named by a path, as apt gives them.
+From the keyring folder, or a
+.Fl -keyring
+name without a slash (read in that folder), which the system's gpgv
+does not know, it is given the classical keys read alone as its
+keyring, as below, and
+never falls back to its own default keyring (GnuPG's
+.Pa trustedkeys.kbx ) ;
+a folder that holds no key, or is missing, refuses every file (exit
+status 2,
+.Dq the keyring ... holds no key ) .
+A key of noqtis's kind in the keyring that could not be read (damaged,
+revoked, unreadable) may be the post-quantum one: no file goes to the
+system's gpgv then (exit status 2, the line
+.Li ERROR noqtis-gpg-keyring Ar n ) ,
+whatever
+.Fl -signatures
+says.
 apt puts every keyring it trusts for a source into one: a classical key
 there (version 4, or an algorithm noqtis does not take) is no part of
 the keys that must sign.
@@ -318,7 +338,8 @@ whatever
 .Fl -signatures
 says, as one classical key could make such a signature; and a key of
 noqtis's kind there that could not be read refuses it with exit status
-2, as above.
+2, as above, with or without
+.Fl -signatures .
 Every key of noqtis in the keyring must still sign: a keyring of
 .Pa /etc/apt/trusted.gpg.d
 that holds the keys of several post-quantum repositories asks each of
