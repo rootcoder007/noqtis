@@ -13,7 +13,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
-#if defined(_MSC_VER) && defined(_M_X64)
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 #include <intrin.h>
 #endif
 
@@ -37,12 +37,13 @@ static double now(void) {
 #endif
 }
 
-/* the time-stamp counter on x86-64 (ticks at the nominal clock, as
+/* the time-stamp counter on x86, 64- and 32-bit (ticks at the nominal clock, as
  * SUPERCOP and liboqs count "cycles"); 0 elsewhere: no column */
 static uint64_t tsc(void) {
-#if defined(_MSC_VER) && defined(_M_X64)
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
   return __rdtsc();
-#elif (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
+#elif (defined(__GNUC__) || defined(__clang__)) && \
+    (defined(__x86_64__) || defined(__i386__))
   return __builtin_ia32_rdtsc();
 #else
   return 0;
