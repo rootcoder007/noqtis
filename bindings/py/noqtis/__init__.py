@@ -14,6 +14,7 @@ True
 import datetime
 import json
 import os
+import threading
 import time
 from collections.abc import Iterable, Iterator, Mapping
 from types import TracebackType
@@ -279,12 +280,23 @@ def _dirs(x: Union[PathLike, Iterable[PathLike], None],
     return out
 
 
+_FMAX = 1 << 30  # the CLI's limit on a file read whole (NCRDMAX): 1 GiB
+
+
 def _blob(x: Union[Bytes, PathLike], what: str) -> bytes:
-    """Bytes as given, or the contents of the file a path names."""
+    """Bytes as given, or the contents of the file a path names: at most
+    1 GiB, as the CLI reads; a larger regular file is refused before a
+    byte is read, a device or pipe once it gives more (LimitError)."""
     if isinstance(x, (bytes, bytearray, memoryview)):
         return buf(x, what)
     with open(x, "rb") as f:
-        return f.read()
+        st = os.fstat(f.fileno())
+        if st.st_size > _FMAX:
+            raise LimitError(-9, f"{what}: {x!r} is over 1 GiB")
+        b = f.read(_FMAX + 1)
+    if len(b) > _FMAX:
+        raise LimitError(-9, f"{what}: {x!r} gives over 1 GiB")
+    return b
 
 
 def _inputs(inputs: Iterable[Any]) -> tuple[tuple[bytes, bytes], ...]:
@@ -704,11 +716,13 @@ class Hasher:
     """A digest of data given in pieces, as ``hash`` gives it for the
     whole: ``update`` (or ``write``) any number of times, then
     ``digest``; for SHAKE ``digest(n)`` may be called again to squeeze
-    more output."""
+    more output.
+    Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_c", "_n", "_shake")
+    __slots__ = ("_lk", "_c", "_n", "_shake")
 
     def __init__(self, alg: str) -> None:
+        self._lk = threading.Lock()
         i = hid(alg)
         self._shake = isshake(i)
         self._n = _c.hlen(i)
@@ -716,7 +730,8 @@ class Hasher:
 
     def update(self, data: Bytes) -> None:
         """Add ``data`` to the digest."""
-        _c.hupd(self._c, buf(data, "data"))
+        with self._lk:
+            _c.hupd(self._c, buf(data, "data"))
 
     def write(self, data: Bytes) -> int:
         """``update``, as a file object's ``write``: returns ``len(data)``."""
@@ -727,7 +742,8 @@ class Hasher:
         """The digest; for SHAKE, ``n`` more bytes of output."""
         if n is not None and not self._shake:
             raise ArgError(-1, "n is for SHAKE")
-        return _c.hfin(self._c, self._n if n is None else int(n))
+        with self._lk:
+            return _c.hfin(self._c, self._n if n is None else int(n))
 
 
 class KT:
@@ -735,6 +751,7 @@ class KT:
     ``kt256`` give it for the whole: ``update`` (or ``write``) any number
     of times, then ``digest`` once, with the customization string and
     the output length.
+    Safe to share between threads: a lock serializes the calls.
 
     >>> from noqtis import KT, kt128
     >>> h = KT(128)
@@ -744,9 +761,10 @@ class KT:
     True
     """
 
-    __slots__ = ("_c", "_n")
+    __slots__ = ("_lk", "_c", "_n")
 
     def __init__(self, bits: int = 128) -> None:
+        self._lk = threading.Lock()
         if bits not in (128, 256):
             raise ArgError(-1, "bits: 128 or 256")
         self._n = bits // 4
@@ -754,7 +772,8 @@ class KT:
 
     def update(self, data: Bytes) -> None:
         """Add ``data``."""
-        _c.ktupd(self._c, buf(data, "data"))
+        with self._lk:
+            _c.ktupd(self._c, buf(data, "data"))
 
     def write(self, data: Bytes) -> int:
         """``update``, as a file object's ``write``: returns ``len(data)``."""
@@ -765,8 +784,9 @@ class KT:
         """``n`` bytes of output (32 for KT128, 64 for KT256 by default)
         under the customization string ``custom``. It ends the hash: a
         second call raises StateError."""
-        return _c.ktfin(self._c, buf(custom, "custom"),
-                        self._n if n is None else int(n))
+        with self._lk:
+            return _c.ktfin(self._c, buf(custom, "custom"),
+                            self._n if n is None else int(n))
 
 
 _STAGE = {"hash": 1, "sign": 2, "kdf": 3, "data": 4}

@@ -9,6 +9,7 @@ X25519 / X448 + FrodoKEM hybrids.
 >>> kem.decap("ML-KEM-768", sk, ct) == ss
 True
 """
+import threading
 from typing import Any, Optional
 
 from . import _noqtis as _c
@@ -68,12 +69,14 @@ class Boxer:
     """A stream sealed to an ML-KEM public key (noqtis-kstream-1), the
     format of ``noqtis box``: write ``header`` first, then ``update`` for
     each full chunk of ``chunk`` bytes and ``final`` for the last (0 to
-    ``chunk`` bytes; a stream that ends on a full chunk ends with it)."""
+    ``chunk`` bytes; a stream that ends on a full chunk ends with it).
+    Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_c", "chunk", "header")
+    __slots__ = ("_lk", "_c", "chunk", "header")
 
     def __init__(self, alg: AlgLike, pk: Bytes, ctx: Bytes = b"",
                  chunk: int = CHUNK) -> None:
+        self._lk = threading.Lock()
         a = find(alg, "kem")
         self.chunk = int(chunk) or CHUNK
         self._c, self.header = _c.kfeini(a.id, buf(pk, "pk"), buf(ctx, "ctx"),
@@ -81,34 +84,40 @@ class Boxer:
 
     def update(self, data: Bytes) -> bytes:
         """Seal one full chunk of ``chunk`` bytes; returns it sealed."""
-        return _c.kfupd(self._c, buf(data, "data"), False, False, self.chunk)
+        with self._lk:
+            return _c.kfupd(self._c, buf(data, "data"), False, False, self.chunk)
 
     def final(self, data: Bytes = b"") -> bytes:
         """Seal the last chunk (0 to ``chunk`` bytes); returns it sealed."""
-        return _c.kfupd(self._c, buf(data, "data"), True, False, self.chunk)
+        with self._lk:
+            return _c.kfupd(self._c, buf(data, "data"), True, False, self.chunk)
 
 
 class Unboxer:
     """Opens what ``Boxer`` wrote: give it the header, then each sealed
     chunk (``chunk`` + 16 bytes) to ``update`` and the last to ``final``.
     A chunk's plaintext comes back only when its tag verifies
-    (VerifyError otherwise: a changed, moved, dropped or cut chunk)."""
+    (VerifyError otherwise: a changed, moved, dropped or cut chunk).
+    Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_c", "chunk")
+    __slots__ = ("_lk", "_c", "chunk")
 
     def __init__(self, alg: AlgLike, sk: Bytes, header: Bytes,
                  ctx: Bytes = b"") -> None:
+        self._lk = threading.Lock()
         a = find(alg, "kem")
         self._c, self.chunk = _c.kfdini(a.id, buf(sk, "sk"), buf(ctx, "ctx"),
                                         buf(header, "header"))
 
     def update(self, data: Bytes) -> bytes:
         """Open one sealed chunk; returns its plaintext."""
-        return _c.kfupd(self._c, buf(data, "data"), False, True, self.chunk)
+        with self._lk:
+            return _c.kfupd(self._c, buf(data, "data"), False, True, self.chunk)
 
     def final(self, data: Bytes) -> bytes:
         """Open the last sealed chunk; returns its plaintext."""
-        return _c.kfupd(self._c, buf(data, "data"), True, True, self.chunk)
+        with self._lk:
+            return _c.kfupd(self._c, buf(data, "data"), True, True, self.chunk)
 
 
 def _fill(f: Any, n: int) -> bytes:

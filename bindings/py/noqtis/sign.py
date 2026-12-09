@@ -9,6 +9,7 @@ and the hybrids ML-DSA-44/65/87+Ed25519, which need both parts to verify.
 >>> sign.verify("ML-DSA-65", pk, b"data", sig)
 True
 """
+import threading
 from typing import Optional
 
 from . import _noqtis as _c
@@ -144,12 +145,14 @@ class Signer:
     the secret key is the caller's object, used again at ``finish``.
     ML-DSA (pure and pre-hash), and HashSLH-DSA, Ed25519ph and the
     hybrids with ``prehash="SHA-512"``; the others raise
-    UnsupportedError. One use: after ``finish`` it raises StateError."""
+    UnsupportedError. One use: after ``finish`` it raises StateError.
+    Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_a", "_c", "_k")
+    __slots__ = ("_lk", "_a", "_c", "_k")
 
     def __init__(self, alg: AlgLike, sk: Bytes, ctx: Bytes = b"",
                  prehash: Optional[str] = None) -> None:
+        self._lk = threading.Lock()
         self._a = find(alg, "sign")
         self._k = buf(sk, "sk")
         self._c = _c.sini(self._a.id, self._k, buf(ctx, "ctx"), _ph(prehash),
@@ -157,7 +160,8 @@ class Signer:
 
     def update(self, data: Bytes) -> None:
         """Add ``data`` to the message."""
-        _c.supd(self._c, buf(data, "data"))
+        with self._lk:
+            _c.supd(self._c, buf(data, "data"))
 
     def write(self, data: Bytes) -> int:
         """``update``, as a file object's ``write``: returns ``len(data)``."""
@@ -170,24 +174,28 @@ class Signer:
         if deterministic and rnd is not None:
             raise ArgError(-1, "deterministic and rnd exclude each other")
         r = bytes(rndlen(self._a)) if deterministic else opt(rnd, "rnd")
-        return _c.sfin(self._c, self._a.id, self._k, r)
+        with self._lk:
+            return _c.sfin(self._c, self._a.id, self._k, r)
 
 
 class Verifier:
     """``verify`` over a message given in pieces: ``update``/``write``,
-    then ``finish(sig)``, True when it verifies. As ``Signer``."""
+    then ``finish(sig)``, True when it verifies. As ``Signer``.
+    Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_c", "_k")
+    __slots__ = ("_lk", "_c", "_k")
 
     def __init__(self, alg: AlgLike, pk: Bytes, ctx: Bytes = b"",
                  prehash: Optional[str] = None) -> None:
+        self._lk = threading.Lock()
         a = find(alg, "sign")
         self._k = buf(pk, "pk")
         self._c = _c.sini(a.id, self._k, buf(ctx, "ctx"), _ph(prehash), True)
 
     def update(self, data: Bytes) -> None:
         """Add ``data`` to the message."""
-        _c.supd(self._c, buf(data, "data"))
+        with self._lk:
+            _c.supd(self._c, buf(data, "data"))
 
     def write(self, data: Bytes) -> int:
         """``update``, as a file object's ``write``: returns ``len(data)``."""
@@ -196,4 +204,5 @@ class Verifier:
 
     def finish(self, sig: Bytes) -> bool:
         """True when ``sig`` verifies over the whole message."""
-        return _c.vfin(self._c, self._k, buf(sig, "sig")) == 0
+        with self._lk:
+            return _c.vfin(self._c, self._k, buf(sig, "sig")) == 0
