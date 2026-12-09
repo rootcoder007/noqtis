@@ -1073,6 +1073,9 @@ static char **gargv; /* the command line, for the system's gpgv */
  * puts where its text is: gclr[gtxa..gtxb) */
 static const char *gclr;
 static size_t gclrn, gtxa, gtxb;
+/* the hashes a cleartext's Hash: lines name, by OpenPGP id (bit
+ * 1u << id); 0: no such line (clearsplit, hashhdr) */
+static unsigned ghmask;
 #ifndef _WIN32
 /* what the system's gpgv said on its status descriptor: the signers
  * whose good signature it reported (a GOODSIG with the VALIDSIG of the
@@ -1131,6 +1134,28 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     ncmsg(gme, "no signature found");
     st("NODATA 1");
     return NCUSE;
+  }
+  /* a cleartext signature whose Hash: lines name hashes: each signature
+   * must be over one of them, else, as GnuPG has it ("signature digest
+   * conflict in message"), nothing is taken. No Hash: line, as RFC 9580
+   * and noqtis write for version 6 signatures, sets no rule */
+  if (textsig && ghmask != 0) {
+    for (i = 0; i < ng; i++) {
+      const uint8_t *b = sig + g[i].off;
+      size_t h0 = 0;
+      int hv;
+      if (pkthdr(sig, sn, g[i].off, &tag, &h0, &bl) != NQOK || bl < 4)
+        continue;
+      b += h0;
+      /* the hash algorithm: byte 3 of a version 4 or 6 signature,
+       * byte 16 of a version 3 one */
+      hv = b[0] == 3 ? (bl > 16 ? b[16] : -1) : b[3];
+      if (hv < 0 || hv > 31 || !(ghmask & (1u << hv))) {
+        ncmsg(gme, "a signature over a hash its Hash: header does not "
+              "name (signature digest conflict, as GnuPG says)");
+        return NCUSE;
+      }
+    }
   }
 #ifndef _WIN32
   /* as gpgv, signatures none of which is of version 6 are the system
@@ -1379,6 +1404,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
 static int hashhdr(const char *p, size_t n) {
   static const char *const nm[] = {"RIPEMD160", "SHA1",   "SHA224",
                                    "SHA256",    "SHA384", "SHA512"};
+  static const int id[] = {3, 2, 11, 8, 9, 10};
   size_t i = 6, j, k;
   int any = 0;
   if (n < 6 || memcmp(p, "Hash: ", 6) != 0) return 0;
@@ -1391,6 +1417,7 @@ static int hashhdr(const char *p, size_t n) {
       if (strlen(nm[k]) == j - i && memcmp(p + i, nm[k], j - i) == 0) break;
     if (k == sizeof nm / sizeof nm[0]) return 0;
     any = 1;
+    ghmask |= 1u << id[k];
     for (i = j; i < n && (p[i] == ' ' || p[i] == '\t'); i++)
       ;
     if (i < n) {
@@ -1425,6 +1452,7 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
    * dpkg end them), each a Hash: line of hash names (hashhdr): any
    * other header, which GnuPG refuses ("invalid clearsig header"), is
    * refused */
+  ghmask = 0;
   for (;;) {
     size_t b;
     i = e + 1;

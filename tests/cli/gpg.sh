@@ -870,12 +870,22 @@ for h in 'Hash: FOO' 'Hash:' 'Hash:SHA512' 'Hash: SHA512, BOGUS' \
 done
 has err "names no hash GnuPG knows" "a bad Hash: header refused, said"
 for h in 'Hash: SHA256, SHA512' 'Hash: SHA384,SHA512,' \
-  'Hash:  RIPEMD160 , SHA1, SHA224'; do
+  'Hash:  RIPEMD160 , SHA512, SHA224'; do
   { head -n 1 InRelease; printf '%s\n' "$h"; tail -n +2 InRelease; } \
     > hash.in
   ok 0 "a cleartext signature, the header $h" "$nq" gpgv \
     --keyring ./ring.asc hash.in
 done
+# the signatures (over SHA-512) must be over a hash the header names,
+# as GnuPG has it ("signature digest conflict in message", exit 2)
+for h in 'Hash: SHA256' 'Hash: RIPEMD160 , SHA1, SHA224'; do
+  { head -n 1 InRelease; printf '%s\n' "$h"; tail -n +2 InRelease; } \
+    > hash.in
+  ok 2 "a cleartext signature over SHA-512, the header $h" "$nq" gpgv \
+    --keyring ./ring.asc hash.in
+  ok 2 "the same through gpg --verify" "$nq" gpg --verify hash.in
+done
+has err "signature digest conflict" "the conflict, said"
 awk 'x == 0 && $0 == "" { $0 = " \t"; x = 1 } { print }' InRelease > ws.in
 ok 0 "a cleartext signature, its headers ended by white space" "$nq" \
   gpgv --keyring ./ring.asc ws.in
