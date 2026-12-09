@@ -161,6 +161,13 @@ if(NOT WIN32)
     "ASAN_OPTIONS=exitcode=86;UBSAN_OPTIONS=exitcode=86:print_stacktrace=1"
     TIMEOUT 300)
 endif()
+# the packages' removal scripts and the files of apt hook install
+# (tests/cli/rmscr.sh, POSIX sh): the conf goes only with the link
+if(NOT WIN32)
+  add_test(NAME trmscr COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/rmscr.sh
+           ${PROJECT_SOURCE_DIR})
+  set_tests_properties(trmscr PROPERTIES TIMEOUT 60)
+endif()
 # apt hook install as root refused where another user could write
 # (tests/cli/hook.sh, POSIX sh), through the tool with its test hooks;
 # skipped (exit 77) without /usr/bin/gpgv

@@ -15,7 +15,9 @@ remove | purge)
     rm -f "$l"
     rmdir /usr/lib/noqtis 2>/dev/null || :
   fi
-  if [ -f "$c" ] && [ ! -L "$c" ] &&
+  # the conf only once no link is left: one that stays leads to another
+  # noqtis (/usr/local/bin's), whose hook the conf still serves
+  if [ ! -e "$l" ] && [ ! -L "$l" ] && [ -f "$c" ] && [ ! -L "$c" ] &&
     grep -qx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";' "$c" &&
     ! grep -v '^// ' "$c" |
     grep -qvx 'APT::Key::GPGVCommand "/usr/lib/noqtis/apt-gpgv";'; then

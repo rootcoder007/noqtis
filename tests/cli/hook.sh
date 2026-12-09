@@ -97,6 +97,28 @@ if [ -n "$okp" ]; then
   }
   ok 0 "and removed" "$nqt" apt hook remove --link "$g/lib/apt-gpgv" \
     --conf "$g/hook.conf"
+  # a link that leads to another program that is there (a noqtis in
+  # /usr/local/bin) is that program's hook: it and its conf stay; one
+  # that leads nowhere goes, with its conf
+  ok 0 "installed again" "$nqt" apt hook install --link \
+    "$g/lib/apt-gpgv" --conf "$g/hook.conf"
+  : > "$g/other"
+  chmod 755 "$g/other"
+  ln -sf "$g/other" "$g/lib/apt-gpgv"
+  ok 2 "remove, the link leads to another program" "$nqt" apt hook remove \
+    --link "$g/lib/apt-gpgv" --conf "$g/hook.conf"
+  n=$((n + 1))
+  [ -L "$g/lib/apt-gpgv" ] && [ -f "$g/hook.conf" ] || {
+    bad=$((bad + 1))
+    echo "FAIL another program's link and its conf are left" >&2
+  }
+  ln -sf "$g/gone" "$g/lib/apt-gpgv"
+  ok 0 "remove, the link leads nowhere" "$nqt" apt hook remove \
+    --link "$g/lib/apt-gpgv" --conf "$g/hook.conf"
+  no "$g/lib/apt-gpgv" "a link that led nowhere"
+  no "$g/hook.conf" "its conf"
+  ok 0 "remove, no link left" "$nqt" apt hook remove \
+    --link "$g/lib/apt-gpgv" --conf "$g/hook.conf"
   # a path given through a link in a folder others write: the link
   # could be pointed elsewhere later, so apt.conf gets the path looked
   # at, its links resolved, and the conf is written there (apt.conf

@@ -368,22 +368,40 @@ static int hook(int on, const char *link, const char *conf) {
   }
   if (!on) {
     int rc = NCOK;
+    struct stat ts, ss;
     if ((d = hookdir(link, 0, root, ru, bn, sizeof bn, NULL, 0)) < 0 &&
         errno == EPERM)
       return hookno(link, conf);
+    /* the conf goes only with a link that is this program's, or none:
+     * a link to another program that is there (a noqtis in
+     * /usr/local/bin) is that program's hook, which its conf serves, and
+     * both are left alone, as the package's removal scripts leave them */
     if (d < 0 && errno != ENOENT) {
       ncmsg("apt", "cannot remove %s: %s", ncesc(link), strerror(errno));
-      rc = NCUSE;
-    } else if (d >= 0 && fstatat(d, bn, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
-        !S_ISLNK(st.st_mode)) {
-      ncmsg("apt", "%s is not a link: left alone", ncesc(link));
-      rc = NCUSE;
-    } else if (d >= 0 && unlinkat(d, bn, 0) != 0 && errno != ENOENT) {
-      ncmsg("apt", "cannot remove %s: %s", ncesc(link), strerror(errno));
-      rc = NCUSE;
+      return NCUSE;
+    }
+    if (d >= 0 && fstatat(d, bn, &st, AT_SYMLINK_NOFOLLOW) == 0) {
+      if (!S_ISLNK(st.st_mode)) {
+        ncmsg("apt", "%s is not a link: left alone, and so is %s",
+              ncesc(link), ncesc(conf));
+        rc = NCUSE;
+      } else if (fstatat(d, bn, &ts, 0) == 0 &&
+                 (!ncexe(self, sizeof self) || stat(self, &ss) != 0 ||
+                  ts.st_dev != ss.st_dev || ts.st_ino != ss.st_ino)) {
+        ssize_t k = readlinkat(d, bn, self, sizeof self - 1);
+        self[k > 0 ? k : 0] = '\0';
+        ncmsg("apt", "%s leads to %s, another program, whose hook it is: "
+              "left alone, and so is %s (remove it with that program)",
+              ncesc(link), ncesc(self), ncesc(conf));
+        rc = NCUSE;
+      } else if (unlinkat(d, bn, 0) != 0 && errno != ENOENT) {
+        ncmsg("apt", "cannot remove %s: %s", ncesc(link), strerror(errno));
+        rc = NCUSE;
+      }
     }
     if (d >= 0)
       close(d);
+    if (rc != NCOK) return rc;
     if ((d = hookdir(conf, 0, root, ru, bn, sizeof bn, NULL, 0)) < 0 &&
         errno == EPERM)
       return hookno(link, conf);

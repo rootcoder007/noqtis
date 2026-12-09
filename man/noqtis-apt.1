@@ -133,6 +133,18 @@ there is not an error.
 .It Cm hook remove
 Removes the configuration file and the link; apt checks as it did
 before.
+A link that leads to another program that is there (a noqtis in
+.Pa /usr/local/bin
+whose own
+.Cm hook install
+made it) is that program's hook: the link and the configuration file
+are both left alone, with exit status 2; remove it with that program.
+A link that leads nowhere is removed with the file.
+The packages' removal scripts (deb, rpm, apk) do the same: the link goes
+when it leads to the package's
+.Pa /usr/bin/noqtis ,
+and the configuration file only when no link is left and it holds the
+hook's lines alone.
 .El
 .Ss What apt does with it
 apt 2.6 (Debian 12) and 2.8 (Ubuntu 24.04) check a signature through
