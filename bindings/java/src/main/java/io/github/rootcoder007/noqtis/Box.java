@@ -16,7 +16,8 @@ import java.lang.invoke.MethodHandle;
  * Streams sealed to an ML-KEM public key (noqtis-kstream-1), the format
  * of {@code noqtis box}, in memory of one chunk: {@link #box} and
  * {@link #unbox} between streams, or {@link Sealer} and {@link Opener}
- * chunk by chunk.
+ * chunk by chunk. A Sealer or Opener is safe to share between threads:
+ * its methods are synchronized.
  *
  * <pre>{@code
  * Box.box("ML-KEM-768", pk, in, out, null, 0);
@@ -34,7 +35,7 @@ public final class Box {
     final MemorySegment c = m.allocate(16 * 8, 8);
     int chunk;
 
-    byte[] step(MethodHandle f, byte[] in, int len, long cap, boolean last) {
+    synchronized byte[] step(MethodHandle f, byte[] in, int len, long cap, boolean last) {
       if (!m.scope().isAlive()) {
         throw new NoqtisException(-10);
       }
@@ -66,7 +67,7 @@ public final class Box {
 
     /** Wipes and frees the context. */
     @Override
-    public void close() {
+    public synchronized void close() {
       if (m.scope().isAlive()) {
         Native.wipe(c, c.byteSize());
         m.close();

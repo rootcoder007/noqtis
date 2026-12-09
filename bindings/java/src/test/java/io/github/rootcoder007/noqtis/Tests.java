@@ -784,6 +784,7 @@ public final class Tests {
     ts.put("web", WebT::web);
     ts.put("hooks", HooksT::hooks);
     ts.put("envSnapshot", EnvT::run);
+    ts.put("threads", Threads::run);
     int bad = 0;
     for (var e : ts.entrySet()) {
       long t0 = System.nanoTime();

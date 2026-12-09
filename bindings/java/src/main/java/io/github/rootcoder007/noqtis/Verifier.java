@@ -9,7 +9,8 @@ import java.lang.foreign.MemorySegment;
 
 /**
  * {@link Sign#verify} over a message given in pieces: {@link #update} any
- * number of times, then {@link #verify}, as {@link Signer}.
+ * number of times, then {@link #verify}, as {@link Signer}. Safe to share
+ * between threads, as {@link Signer}.
  */
 public final class Verifier implements AutoCloseable {
   private final Signer s;
@@ -63,6 +64,12 @@ public final class Verifier implements AutoCloseable {
    * @return true when it verifies
    */
   public boolean verify(byte[] sig) {
+    synchronized (s) {
+      return vfin(sig);
+    }
+  }
+
+  private boolean vfin(byte[] sig) {
     if (!s.m.scope().isAlive()) {
       throw new NoqtisException(-10);
     }

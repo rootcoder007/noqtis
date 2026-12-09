@@ -10,8 +10,8 @@ import java.lang.invoke.MethodHandle;
  * KangarooTwelve of data given in pieces, as {@link Noqtis#kt128} and
  * {@link Noqtis#kt256} give it for the whole: {@link #update} any number
  * of times, then {@link #digest} once, with the customization string and
- * the output length. {@link #close} wipes and frees it; not for use from
- * two threads at once.
+ * the output length. {@link #close} wipes and frees it. Safe to share
+ * between threads: its methods are synchronized.
  *
  * <pre>{@code
  * try (Kt h = new Kt(128)) {
@@ -52,7 +52,7 @@ public final class Kt implements AutoCloseable {
    * @param off where it starts in data
    * @param len its length
    */
-  public void update(byte[] data, int off, int len) {
+  public synchronized void update(byte[] data, int off, int len) {
     try (Arena a = Arena.ofConfined()) {
       MemorySegment s = Native.out(a, len).copyFrom(MemorySegment.ofArray(data).asSlice(off, len));
       Native.rc((int) UPD.invoke(c, s, (long) len));
@@ -77,7 +77,7 @@ public final class Kt implements AutoCloseable {
    * @param len the bytes wanted, 1 or more
    * @return them
    */
-  public byte[] digest(byte[] custom, int len) {
+  public synchronized byte[] digest(byte[] custom, int len) {
     try (Arena a = Arena.ofConfined()) {
       MemorySegment o = Native.out(a, len);
       Native.rc(
@@ -90,7 +90,7 @@ public final class Kt implements AutoCloseable {
 
   /** Wipes and frees the context. */
   @Override
-  public void close() {
+  public synchronized void close() {
     if (m.scope().isAlive()) {
       Native.wipe(c, c.byteSize());
       m.close();

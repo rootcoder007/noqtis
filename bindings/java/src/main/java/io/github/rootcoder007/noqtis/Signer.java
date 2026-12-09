@@ -15,7 +15,8 @@ import java.lang.foreign.MemorySegment;
  * caller's array, not a copy. ML-DSA (pure and pre-hash), and HashSLH-DSA,
  * Ed25519ph and the hybrids with prehash "SHA-512"; the others are
  * {@link NoqtisException.Code#UNSUPPORTED}. One use: then
- * {@link NoqtisException.Code#STATE}.
+ * {@link NoqtisException.Code#STATE}. Safe to share between threads:
+ * its methods are synchronized.
  *
  * <pre>{@code
  * try (Signer s = new Signer("ML-DSA-65", sk, Sign.Opts.none())) {
@@ -67,7 +68,7 @@ public final class Signer implements AutoCloseable {
    * @param off where it starts
    * @param len its length
    */
-  public void update(byte[] data, int off, int len) {
+  public synchronized void update(byte[] data, int off, int len) {
     if (!m.scope().isAlive()) {
       throw new NoqtisException(-10);
     }
@@ -111,7 +112,7 @@ public final class Signer implements AutoCloseable {
    * @param o its randomness, as for {@link Sign#sign} (rnd or deterministic)
    * @return the signature
    */
-  public byte[] sign(Sign.Opts o) {
+  public synchronized byte[] sign(Sign.Opts o) {
     if (!m.scope().isAlive()) {
       throw new NoqtisException(-10);
     }
@@ -139,7 +140,7 @@ public final class Signer implements AutoCloseable {
 
   /** Wipes and frees the context. */
   @Override
-  public void close() {
+  public synchronized void close() {
     if (m.scope().isAlive()) {
       Native.wipe(c, c.byteSize());
       m.close();
