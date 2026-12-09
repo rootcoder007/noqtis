@@ -1079,13 +1079,21 @@ static unsigned ghmask;
 #ifndef _WIN32
 /* what the system's gpgv said on its status descriptor: the signers
  * whose good signature it reported (a GOODSIG with the VALIDSIG of the
- * same key after it; EXPKEYSIG, REVKEYSIG, EXPSIG, BADSIG and ERRSIG do
- * not count), each primary key once (cntline) */
+ * same key after it, its key judged by noqtis: clsjudge; EXPKEYSIG,
+ * REVKEYSIG, EXPSIG, BADSIG and ERRSIG do not count), each primary key
+ * once (sysline) */
 typedef struct {
   char fp[GMAXS][65];
   int n;
   int valid; /* any VALIDSIG: the verifier reports them */
   char good[41]; /* the key ID of the last GOODSIG, "" when none */
+  const gring *r; /* the keyring, whose classical keys noqtis judges */
+  int ap;         /* the system's gpgv was given --assert-pubkey-algo */
+  int bad, weak;  /* signatures noqtis refused itself: exit status 1, 2 */
+  int noap;       /* the system's next ASSERT_PUBKEY_ALGO line dropped */
+  char hold[4096]; /* a GOODSIG line, and those after it, until its
+                    * VALIDSIG says whether it stands (sysline) */
+  size_t hn;
 } gcount;
 static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
                    size_t sn, const void *data, size_t dn,
@@ -1094,13 +1102,51 @@ static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
                    gcount *c);
 #endif
 
+/* the Hash: headers of a cleartext signature (ghmask, from clearsplit)
+ * held against its signatures sig (sn bytes, binary), as GnuPG holds
+ * them ("signature digest conflict in message"): each must be over a
+ * hash they name. With no Hash: line, signatures all of version 3, 4 or
+ * 5 are over MD5 (RFC 4880 section 7.1), so conflict, as GnuPG says;
+ * a version 6 one needs none (RFC 9580, and noqtis writes none), and
+ * beside one the classical signatures are checked under a Hash: line of
+ * their own hashes (gclrrun). 1 when they hold, else 0, said. Before any
+ * hand-over to the system's gpgv too, so the answer is noqtis's
+ * whichever gpgv is installed */
+static int hashok(const uint8_t *sig, size_t sn) {
+  size_t at = 0, hl, bl;
+  int tag, v6 = 0;
+  while (at < sn && pkthdr(sig, sn, at, &tag, &hl, &bl) == NQOK) {
+    if (tag == 2 && bl > 0 && sig[at + hl] == 6) v6 = 1;
+    at += hl + bl;
+  }
+  if (ghmask == 0 && v6) return 1;
+  for (at = 0; at < sn && pkthdr(sig, sn, at, &tag, &hl, &bl) == NQOK;) {
+    const uint8_t *b = sig + at + hl;
+    int hv;
+    at += hl + bl;
+    if (tag != 2 || bl < 4) continue;
+    /* the hash algorithm: byte 3 of a version 4, 5 or 6 signature, byte
+     * 16 of a version 3 one */
+    hv = b[0] == 3 ? (bl > 16 ? b[16] : -1) : b[3];
+    if (hv < 0 || hv > 31 || !(ghmask & (1u << hv))) {
+      ncmsg(gme, "a signature over a hash its Hash: header does not "
+            "name%s (signature digest conflict, as GnuPG says)",
+            ghmask == 0 ? " (there is none: a classical signature needs "
+                          "one)"
+                        : "");
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
                  const uint8_t *data, size_t dn, const char *path,
                  int textsig) {
   gres g[GMAXS];
   nqpgpst *hs;
   size_t at = 0, hl, bl;
-  int ng = 0, i, j, tag, good = 0, bad = 0, keys = 0, need, cg = 0, cnv = 0;
+  int ng = 0, i, j, tag, good = 0, bad = 0, keys = 0, need, cg = 0;
   for (i = 0; i < r->n; i++) r->k[i].used = 0;
   while (at < sn) {
     if (pkthdr(sig, sn, at, &tag, &hl, &bl) != NQOK) {
@@ -1135,28 +1181,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     st("NODATA 1");
     return NCUSE;
   }
-  /* a cleartext signature whose Hash: lines name hashes: each signature
-   * must be over one of them, else, as GnuPG has it ("signature digest
-   * conflict in message"), nothing is taken. No Hash: line, as RFC 9580
-   * and noqtis write for version 6 signatures, sets no rule */
-  if (textsig && ghmask != 0) {
-    for (i = 0; i < ng; i++) {
-      const uint8_t *b = sig + g[i].off;
-      size_t h0 = 0;
-      int hv;
-      if (pkthdr(sig, sn, g[i].off, &tag, &h0, &bl) != NQOK || bl < 4)
-        continue;
-      b += h0;
-      /* the hash algorithm: byte 3 of a version 4 or 6 signature,
-       * byte 16 of a version 3 one */
-      hv = b[0] == 3 ? (bl > 16 ? b[16] : -1) : b[3];
-      if (hv < 0 || hv > 31 || !(ghmask & (1u << hv))) {
-        ncmsg(gme, "a signature over a hash its Hash: header does not "
-              "name (signature digest conflict, as GnuPG says)");
-        return NCUSE;
-      }
-    }
-  }
+  if (textsig && !hashok(sig, sn)) return NCUSE;
 #ifndef _WIN32
   /* as gpgv, signatures none of which is of version 6 are the system
    * gpgv's, over the classical keys of the keyring (gdeleg), but only
@@ -1275,8 +1300,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
       for (i = 0; i < ng; i++)
         if (g[i].res == RNOSUP && (g[i].s.ver == 4 || g[i].s.ver == 3))
           g[i].res = RCLS;
-      cnv = !c->valid;
-      cg = c->valid ? c->n : 1;
+      cg = c->n;
     } else if (ex == NCBAD) {
       bad++;
     }
@@ -1385,11 +1409,8 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
    * pass, whatever was asked */
   if (good < need || good == 0) {
     st("ERROR noqtis-gpg-signatures %d/%d", good, need);
-    ncmsg(gme, "%d of the %d keys %s signed: refused%s", good, need,
-          minsig > 0 ? "asked for" : "of the keyring",
-          cnv ? " (the system's gpgv reports no VALIDSIG, so its signers "
-                "count as one)"
-              : "");
+    ncmsg(gme, "%d of the %d keys %s signed: refused", good, need,
+          minsig > 0 ? "asked for" : "of the keyring");
     return good == 0 && keys == 0 ? NCUSE : NCBAD;
   }
   return NCOK;
@@ -1519,6 +1540,16 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
   return NQOK;
 }
 
+/* a cleartext signature clearsplit refuses, said */
+static void clrbad(const char *sp) {
+  ncmsg(gme, "%s is not a cleartext signature as apt and RFC 9580 "
+        "section 7 have it (text before or after it, an armor header "
+        "other than Hash:, a Hash: header that names no hash GnuPG "
+        "knows, an unescaped line starting with a dash, or a broken "
+        "armor)", ncesc(sp));
+  st("NODATA 3");
+}
+
 /* the first Signature packet of the signed message s (armored or
  * binary), as sigparse reads it */
 static int msgsig(const uint8_t *s, size_t sn, gsig *g) {
@@ -1563,12 +1594,7 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
     size_t tn = 0;
     int rc = clearsplit((const char *)s, sn, &t, &tn, &bin, &bn);
     if (rc != NQOK) {
-      ncmsg(gme, "%s is not a cleartext signature as apt and RFC 9580 "
-            "section 7 have it (text before or after it, an armor header "
-            "other than Hash:, a Hash: header that names no hash GnuPG "
-            "knows, an unescaped line starting with a dash, or a broken "
-            "armor)", ncesc(sp));
-      st("NODATA 3");
+      clrbad(sp);
     } else {
       gclr = (const char *)s;
       gclrn = sn;
@@ -1824,14 +1850,15 @@ static int sysap(const char *sys) {
  * rep[1] instead */
 static int gposi[NCMAXV], gnp; /* the argv places of the files named */
 
-static void sysargs(int argc, char **argv, const char *sys, char *kr,
-                    char *sf, char **rep, char **v) {
+static int sysargs(int argc, char **argv, const char *sys, char *kr,
+                   char *sf, char **rep, char **v) {
   static char ko[] = "--keyring", so[] = "--status-fd";
   int k, j = 1, ap = apalgs == NULL || sysap(sys), i;
   v[0] = (char *)(uintptr_t)sys;
-  if (!ap)
+  if (!ap && !quiet)
     ncmsg("gpgv", "%s does not know --assert-pubkey-algo: it is not "
-          "passed on (as apt would not pass it)", sys);
+          "passed on, and noqtis holds the list against the signers "
+          "itself", sys);
   if (kr != NULL) {
     v[j++] = ko;
     v[j++] = kr;
@@ -1865,46 +1892,7 @@ static void sysargs(int argc, char **argv, const char *sys, char *kr,
     if (rep[1] != NULL) v[j++] = rep[1];
   }
   v[j] = NULL;
-}
-
-static void cntline(gcount *c, char *l) {
-  char *f[12], *p = l;
-  int n = 0, i;
-  if (strncmp(p, "[GNUPG:] ", 9) != 0) return;
-  p += 9;
-  while (n < 12 && *p != '\0') {
-    f[n++] = p;
-    while (*p != '\0' && *p != ' ') p++;
-    if (*p == ' ') *p++ = '\0';
-  }
-  if (n == 0) return;
-  if (strcmp(f[0], "GOODSIG") == 0 && n >= 2) {
-    snprintf(c->good, sizeof c->good, "%s", f[1]);
-    return;
-  }
-  if (strcmp(f[0], "VALIDSIG") != 0) {
-    /* another signature, or this one not good: no GOODSIG pending */
-    if (strcmp(f[0], "NEWSIG") == 0 || strcmp(f[0], "BADSIG") == 0 ||
-        strcmp(f[0], "EXPSIG") == 0 || strcmp(f[0], "EXPKEYSIG") == 0 ||
-        strcmp(f[0], "REVKEYSIG") == 0 || strcmp(f[0], "ERRSIG") == 0)
-      c->good[0] = '\0';
-    return;
-  }
-  c->valid = 1;
-  if (n >= 2 && c->good[0] != '\0') {
-    size_t fl = strlen(f[1]), gl = strlen(c->good);
-    const char *pf = n >= 11 ? f[10] : f[1];
-    if (gl <= fl && strlen(pf) < 65 &&
-        same(f[1] + fl - gl, c->good)) {
-      for (i = 0; i < c->n && !same(c->fp[i], pf); i++)
-        ;
-      if (i == c->n && c->n < GMAXS) {
-        snprintf(c->fp[c->n], sizeof c->fp[0], "%s", pf);
-        c->n++;
-      }
-    }
-  }
-  c->good[0] = '\0';
+  return apalgs != NULL && ap;
 }
 
 /* n bytes of status lines of the system's gpgv to the caller's
@@ -1919,17 +1907,659 @@ static void fwd(const char *b, size_t n) {
   }
 }
 
+/* ---- classical keys judged by noqtis itself: a signature the system's
+ * gpgv calls good stands only when noqtis, reading the key from the
+ * keyring it read, finds it neither expired nor revoked by the system
+ * clock, its hash and size taken and --assert-pubkey-algo met, so the
+ * answer is the same whichever gpgv is installed (gpgv-sq judges a key
+ * at the time the signature states, GnuPG's at the time of the check,
+ * and old gpgvs know no --assert-pubkey-algo) ---- */
+
+static uint32_t be32(const uint8_t *p) {
+  return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 |
+         p[3];
+}
+
+/* SHA-1, for the fingerprints of version 4 keys alone (RFC 4880
+ * section 12.2): the library's API has none. ponytail: a byte at a
+ * time, enough for the keys of a keyring */
+typedef struct {
+  uint32_t h[5];
+  uint8_t b[64];
+  size_t bn;
+  uint64_t len;
+} s1ctx;
+
+static uint32_t rol(uint32_t x, int k) {
+  return x << k | x >> (32 - k);
+}
+
+static void s1blk(uint32_t h[5], const uint8_t *p) {
+  uint32_t w[80], a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], t;
+  int i;
+  for (i = 0; i < 16; i++) w[i] = be32(p + 4 * i);
+  for (; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+  for (i = 0; i < 80; i++) {
+    uint32_t f, k;
+    if (i < 20) {
+      f = (b & c) | (~b & d);
+      k = 0x5A827999u;
+    } else if (i < 40) {
+      f = b ^ c ^ d;
+      k = 0x6ED9EBA1u;
+    } else if (i < 60) {
+      f = (b & c) | (b & d) | (c & d);
+      k = 0x8F1BBCDCu;
+    } else {
+      f = b ^ c ^ d;
+      k = 0xCA62C1D6u;
+    }
+    t = rol(a, 5) + f + e + k + w[i];
+    e = d;
+    d = c;
+    c = rol(b, 30);
+    b = a;
+    a = t;
+  }
+  h[0] += a;
+  h[1] += b;
+  h[2] += c;
+  h[3] += d;
+  h[4] += e;
+}
+
+static void s1upd(s1ctx *c, const uint8_t *p, size_t n) {
+  size_t i;
+  for (i = 0; i < n; i++) {
+    c->b[c->bn++] = p[i];
+    c->len++;
+    if (c->bn == 64) {
+      s1blk(c->h, c->b);
+      c->bn = 0;
+    }
+  }
+}
+
+static void s1fin(s1ctx *c, uint8_t o[20]) {
+  uint64_t bits = c->len * 8;
+  uint8_t z = 0x80, l[8];
+  int k;
+  s1upd(c, &z, 1);
+  z = 0;
+  while (c->bn != 56) s1upd(c, &z, 1);
+  for (k = 0; k < 8; k++) l[k] = (uint8_t)(bits >> (56 - 8 * k));
+  s1upd(c, l, 8);
+  for (k = 0; k < 20; k++)
+    o[k] = (uint8_t)(c->h[k / 4] >> (24 - 8 * (k % 4)));
+}
+
+/* a key packet (primary or subkey) as read here */
+typedef struct {
+  uint8_t fp[32];
+  size_t fl;      /* 20 (version 4) or 32 (5, 6) */
+  int64_t cr;     /* created */
+  unsigned bits;  /* RSA, DSA, ElGamal: the size */
+  char nm[24];    /* GnuPG's name of it, as --assert-pubkey-algo has it */
+} kpk;
+
+/* GnuPG's name of the elliptic curve of the OID o (l bytes), or NULL */
+static const char *curve(const uint8_t *o, size_t l) {
+  static const struct {
+    const char *nm;
+    size_t l;
+    const char *oid;
+  } c[] = {{"ed25519", 9, "\x2b\x06\x01\x04\x01\xda\x47\x0f\x01"},
+           {"cv25519", 10, "\x2b\x06\x01\x04\x01\x97\x55\x01\x05\x01"},
+           {"nistp256", 8, "\x2a\x86\x48\xce\x3d\x03\x01\x07"},
+           {"nistp384", 5, "\x2b\x81\x04\x00\x22"},
+           {"nistp521", 5, "\x2b\x81\x04\x00\x23"},
+           {"brainpoolP256r1", 9, "\x2b\x24\x03\x03\x02\x08\x01\x01\x07"},
+           {"brainpoolP384r1", 9, "\x2b\x24\x03\x03\x02\x08\x01\x01\x0b"},
+           {"brainpoolP512r1", 9, "\x2b\x24\x03\x03\x02\x08\x01\x01\x0d"},
+           {"secp256k1", 5, "\x2b\x81\x04\x00\x0a"},
+           {"ed448", 3, "\x2b\x65\x71"},
+           {"cv448", 3, "\x2b\x65\x6f"}};
+  size_t i;
+  for (i = 0; i < sizeof c / sizeof c[0]; i++)
+    if (c[i].l == l && memcmp(c[i].oid, o, l) == 0) return c[i].nm;
+  return NULL;
+}
+
+/* skips the MPI at p[*at] (RFC 4880 section 3.2): its size in bits */
+static unsigned mpi(const uint8_t *p, size_t n, size_t *at) {
+  unsigned bits;
+  if (*at + 2 > n) {
+    *at = n + 1;
+    return 0;
+  }
+  bits = (unsigned)p[*at] << 8 | p[*at + 1];
+  *at += 2 + (bits + 7) / 8;
+  return bits;
+}
+
+/* the key packet body p (n bytes, public or secret) of version 4, 5 or
+ * 6: its fingerprint over the public part, creation time, algorithm's
+ * name and size; 0, or -1 when it is not one read here */
+static int keypk(const uint8_t *p, size_t n, kpk *k) {
+  size_t at, ml = 0;
+  int v, alg;
+  const char *nm = NULL;
+  memset(k, 0, sizeof *k);
+  if (n < 6) return -1;
+  v = p[0];
+  k->cr = be32(p + 1);
+  alg = p[5];
+  if (v == 4) {
+    at = 6;
+  } else if (v == 5 || v == 6) {
+    if (n < 10 || (ml = be32(p + 6)) > n - 10) return -1;
+    at = 10;
+  } else {
+    return -1;
+  }
+  switch (alg) {
+  case 1: case 2: case 3: /* RSA: n, e */
+    k->bits = mpi(p, n, &at);
+    (void)mpi(p, n, &at);
+    snprintf(k->nm, sizeof k->nm, "rsa%u", k->bits);
+    break;
+  case 17: /* DSA: p, q, g, y */
+    k->bits = mpi(p, n, &at);
+    (void)mpi(p, n, &at);
+    (void)mpi(p, n, &at);
+    (void)mpi(p, n, &at);
+    snprintf(k->nm, sizeof k->nm, "dsa%u", k->bits);
+    break;
+  case 16: case 20: /* ElGamal: p, g, y */
+    k->bits = mpi(p, n, &at);
+    (void)mpi(p, n, &at);
+    (void)mpi(p, n, &at);
+    snprintf(k->nm, sizeof k->nm, "elg%u", k->bits);
+    break;
+  case 18: case 19: case 22: /* ECDH, ECDSA, EdDSA: the curve, a point */
+    if (at >= n || p[at] == 0 || p[at] == 255 || p[at] > n - at - 1)
+      return -1;
+    nm = curve(p + at + 1, p[at]);
+    at += 1 + (size_t)p[at];
+    (void)mpi(p, n, &at);
+    if (alg == 18) {
+      if (at >= n) return -1;
+      at += 1 + (size_t)p[at]; /* the KDF parameters */
+    }
+    break;
+  case 25: nm = "cv25519"; at += 32; break;
+  case 26: nm = "cv448"; at += 56; break;
+  case 27: nm = "ed25519"; at += 32; break;
+  case 28: nm = "ed448"; at += 57; break;
+  default:
+    if (v == 4) return -1; /* its public part cannot be told */
+    break;
+  }
+  if (k->nm[0] == '\0')
+    snprintf(k->nm, sizeof k->nm, "%s", nm != NULL ? nm : "unknown");
+  if (v != 4) at = 10 + ml;
+  if (at > n) return -1;
+  if (v == 4) {
+    s1ctx c;
+    uint8_t h[3];
+    if (at > 0xFFFF) return -1;
+    memset(&c, 0, sizeof c);
+    c.h[0] = 0x67452301u;
+    c.h[1] = 0xEFCDAB89u;
+    c.h[2] = 0x98BADCFEu;
+    c.h[3] = 0x10325476u;
+    c.h[4] = 0xC3D2E1F0u;
+    h[0] = 0x99;
+    h[1] = (uint8_t)(at >> 8);
+    h[2] = (uint8_t)at;
+    s1upd(&c, h, 3);
+    s1upd(&c, p, at);
+    s1fin(&c, k->fp);
+    k->fl = 20;
+  } else {
+    uint8_t *b = (uint8_t *)malloc(at + 5);
+    if (b == NULL) return -1;
+    b[0] = v == 5 ? 0x9A : 0x9B;
+    b[1] = (uint8_t)(at >> 24);
+    b[2] = (uint8_t)(at >> 16);
+    b[3] = (uint8_t)(at >> 8);
+    b[4] = (uint8_t)at;
+    memcpy(b + 5, p, at);
+    v = nqhash(NQS256, b, at + 5, k->fp, 32);
+    free(b);
+    if (v != NQOK) return -1;
+    k->fl = 32;
+  }
+  return 0;
+}
+
+/* a signature over a key (self-signature, binding, revocation) */
+typedef struct {
+  int type, h;      /* signature type, hash */
+  int64_t cr, kexp; /* created; the key's expiry after its creation */
+  int mine;         /* issued by the primary key k */
+} ksig;
+
+static void ksubs(const uint8_t *a, size_t n, int hashed, const kpk *k,
+                  ksig *s) {
+  size_t i = 0, l;
+  /* the key ID: the fingerprint's last 8 bytes (version 4), first 8 */
+  const uint8_t *kid = k->fp + (k->fl == 20 ? 12 : 0);
+  while (i < n) {
+    uint8_t o = a[i];
+    if (o < 192) {
+      l = o;
+      i += 1;
+    } else if (o < 255) {
+      if (n - i < 2) return;
+      l = ((size_t)(o - 192) << 8) + a[i + 1] + 192;
+      i += 2;
+    } else {
+      if (n - i < 5) return;
+      l = be32(a + i + 1);
+      i += 5;
+    }
+    if (l == 0 || l > n - i) return;
+    {
+      int t = a[i] & 0x7f;
+      const uint8_t *d = a + i + 1;
+      size_t dl = l - 1;
+      if (hashed && t == 2 && dl >= 4) s->cr = be32(d);
+      if (hashed && t == 9 && dl >= 4) s->kexp = be32(d);
+      if ((t == 16 && dl == 8 && memcmp(d, kid, 8) == 0) ||
+          (t == 33 && dl == k->fl + 1 && memcmp(d + 1, k->fp, k->fl) == 0))
+        s->mine = 1;
+    }
+    i += l;
+  }
+}
+
+/* the signature packet body p (n bytes) of version 4, 5 or 6, over a
+ * key whose primary is k; 0, or -1 */
+static int ksig1(const uint8_t *p, size_t n, const kpk *k, ksig *s) {
+  size_t at = 4, w, hn, un;
+  memset(s, 0, sizeof *s);
+  if (n < 6 || (p[0] != 4 && p[0] != 5 && p[0] != 6)) return -1;
+  s->type = p[1];
+  s->h = p[3];
+  w = p[0] == 6 ? 4 : 2;
+  if (at + w > n) return -1;
+  hn = w == 4 ? be32(p + at) : ((size_t)p[at] << 8 | p[at + 1]);
+  at += w;
+  if (hn > n - at) return -1;
+  ksubs(p + at, hn, 1, k, s);
+  at += hn;
+  if (at + w > n) return -1;
+  un = w == 4 ? be32(p + at) : ((size_t)p[at] << 8 | p[at + 1]);
+  at += w;
+  if (un > n - at) return -1;
+  ksubs(p + at, un, 0, k, s);
+  return 0;
+}
+
+/* a self-signature over a hash Sequoia's policy no longer takes for one
+ * (gpgv-sq then refuses the key, GnuPG's gpgv takes it): MD5 and
+ * RIPEMD-160 always, SHA-1 when made from 2023-02-01 */
+static int wkself(const ksig *s) {
+  return s->h == 1 || s->h == 3 || (s->h == 2 && s->cr >= 1675209600);
+}
+
+/* what noqtis knows of the key the system's gpgv names */
+typedef struct {
+  char nm[24]; /* the signing key's algorithm, as GnuPG names it */
+  int weak;    /* RSA, DSA or ElGamal of fewer than 2048 bits, or bound
+                * by a weak hash (wkself) */
+  int rev, exp;
+} ckey;
+
+/* the key of the primary fingerprint pf whose (sub)key of fingerprint
+ * sf signed, among the classical keys of r: revoked (a revocation by
+ * the primary key), or expired by the system clock (the newest
+ * self-signature's key expiry, of the primary key and of a signing
+ * subkey). The self-signatures are not checked (noqtis checks no
+ * classical signature): the keyring is the caller's trusted one, and
+ * what is read here can only refuse more than the system's gpgv. 0, or
+ * -1 when the key is not there */
+static int clsfind(const gring *r, const char *pf, const char *sf,
+                   ckey *o) {
+  const uint8_t *b = r->cls;
+  size_t n = r->clsn, at = 0, hl, bl;
+  int tag, in = 0, cur = 0, found = 0, issub = 0, prev = 0, srev = 0;
+  int64_t pexp = 0, pbest = -1, sexp = 0, sbest = -1;
+  int pwh = 0, swh = 0;
+  int64_t now = (int64_t)time(NULL);
+  kpk pk, mp, sk, k; /* a primary key read, the one asked for, ... */
+  char hx[65];
+  memset(o, 0, sizeof *o);
+  memset(&k, 0, sizeof k);
+  memset(&mp, 0, sizeof mp);
+  while (at < n && pkthdr(b, n, at, &tag, &hl, &bl) == NQOK) {
+    const uint8_t *p = b + at + hl;
+    at += hl + bl;
+    if (tag == 6 || tag == 5) {
+      /* every copy of the key is read (apt joins keyrings, and a
+       * revocation may be in another copy than the key it came with) */
+      kpk np;
+      in = 0;
+      if (keypk(p, bl, &np) != 0) continue;
+      pk = np;
+      hex(pk.fp, pk.fl, hx);
+      in = same(hx, pf);
+      if (in) mp = pk;
+      cur = 0;
+      if (in && !found && same(hx, sf)) {
+        found = 1;
+        k = pk;
+      }
+    } else if (in && (tag == 14 || tag == 7)) {
+      cur = 2;
+      if (keypk(p, bl, &sk) == 0) {
+        hex(sk.fp, sk.fl, hx);
+        if (same(hx, sf)) {
+          cur = 1;
+          if (!found) {
+            found = 1;
+            issub = 1;
+            k = sk;
+          }
+        }
+      }
+    } else if (in && tag == 2) {
+      ksig s;
+      if (ksig1(p, bl, &mp, &s) != 0 || !s.mine) continue;
+      if (cur == 0 && s.type == 0x20) {
+        prev = 1;
+      } else if (cur == 0 && ((s.type >= 0x10 && s.type <= 0x13) ||
+                              s.type == 0x1F) &&
+                 s.cr >= pbest) {
+        pbest = s.cr;
+        pexp = s.kexp;
+        pwh = wkself(&s);
+      } else if (cur == 1 && s.type == 0x28) {
+        srev = 1;
+      } else if (cur == 1 && s.type == 0x18 && s.cr >= sbest) {
+        sbest = s.cr;
+        sexp = s.kexp;
+        swh = wkself(&s);
+      }
+    }
+  }
+  if (!found) return -1;
+  snprintf(o->nm, sizeof o->nm, "%s", k.nm);
+  o->weak = (k.bits != 0 && k.bits < 2048) || pwh || (issub && swh);
+  o->rev = prev || (issub && srev);
+  o->exp = (pexp > 0 && now >= mp.cr + pexp) ||
+           (issub && sexp > 0 && now >= k.cr + sexp);
+  return 0;
+}
+
+/* GnuPG's parse_one_algo_string (g10/keyid.c): the name at s, after
+ * white space, commas and a condition (*c: >= 2, > 1, <= -2, < -1, =
+ * 0), its letters (*pl), number (*num) and length (*len); NULL when
+ * there is none */
+static const char *apone(const char *s, size_t *pl, unsigned *num,
+                         size_t *len, int *c) {
+  const char *r;
+  *c = 0;
+  while (*s == ' ' || *s == '\t' || *s == ',') s++;
+  if (s[0] == '>' && s[1] == '=') {
+    *c = 2;
+    s += 2;
+  } else if (s[0] == '>') {
+    *c = 1;
+    s++;
+  } else if (s[0] == '<' && s[1] == '=') {
+    *c = -2;
+    s += 2;
+  } else if (s[0] == '<') {
+    *c = -1;
+    s++;
+  } else if (s[0] == '=') {
+    s++;
+  }
+  if (!isalpha((unsigned char)*s)) return NULL;
+  r = s;
+  for (*pl = 0; isalpha((unsigned char)*s); s++) ++*pl;
+  while (*s == '-' || *s == '+') s++;
+  *num = (unsigned)atoi(s);
+  while (*s != '\0' && *s != ' ' && *s != '\t' && *s != ',') s++;
+  *len = (size_t)(s - r);
+  return r;
+}
+
+static int ncase(const char *a, const char *b, size_t n) {
+  size_t i;
+  for (i = 0; i < n; i++)
+    if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i]))
+      return 0;
+  return 1;
+}
+
+/* whether --assert-pubkey-algo takes the classical key named a (rsa3072,
+ * ed25519), as GnuPG's compare_pubkey_string decides it: an item of the
+ * same letters whose number is in the item's relation, or without one
+ * the same name */
+static int apcls(const char *a) {
+  const char *b = apalgs;
+  while (*b != '\0') {
+    size_t apl, al, bpl, bl;
+    unsigned an, bn;
+    int ac, bc, ok = 0;
+    const char *as = apone(a, &apl, &an, &al, &ac);
+    const char *bs = apone(b, &bpl, &bn, &bl, &bc);
+    if (as == NULL || bs == NULL) return 0;
+    /* (ed)50448 is stronger than (ed)25519, as GnuPG has it */
+    if (same(as, "ed448") || same(as, "cv448")) an += 50000;
+    if (same(bs, "ed448") || same(bs, "cv448")) bn += 50000;
+    if (apl == bpl && ncase(as, bs, apl)) {
+      switch (bc) {
+      case 2: ok = an >= bn; break;
+      case 1: ok = an > bn; break;
+      case -1: ok = an < bn; break;
+      case -2: ok = an <= bn; break;
+      default: ok = al == bl && ncase(as, bs, al); break;
+      }
+    }
+    if (ok) return 1;
+    b = bs + bl;
+  }
+  return 0;
+}
+
+enum { JOK, JDENY, JEXP, JREV, JSEXP, JWH, JWK, JUNK };
+
+/* noqtis's verdict on a signature the system's gpgv reports good, from
+ * the nf fields f of its VALIDSIG (fingerprint, date, time, expiry,
+ * version, 0, algorithm, hash, class, primary fingerprint); an gets the
+ * key's algorithm name */
+static int clsjudge(const gcount *c, char **f, int nf, char *an,
+                    size_t acap) {
+  ckey k;
+  long long se;
+  int h;
+  an[0] = '\0';
+  if (nf < 11) return JUNK;
+  h = atoi(f[8]);
+  /* MD5, SHA-1, RIPEMD-160: refused, as Sequoia's policy refuses them */
+  if (h >= 1 && h <= 3) return JWH;
+  if (clsfind(c->r, f[10], f[1], &k) != 0) return JUNK;
+  snprintf(an, acap, "%s", k.nm);
+  if (k.weak) return JWK;
+  if (k.rev) return JREV;
+  if (k.exp) return JEXP;
+  se = strtoll(f[4], NULL, 10);
+  if (se > 0 && (long long)time(NULL) >= se) return JSEXP;
+  if (apalgs != NULL && !apcls(k.nm)) return JDENY;
+  return JOK;
+}
+
+/* the lines held (hold) passed on */
+static void flush(gcount *c) {
+  fwd(c->hold, c->hn);
+  c->hn = 0;
+}
+
+static void hold(gcount *c, const char *l, size_t n) {
+  if (c->hn + n > sizeof c->hold) flush(c);
+  if (n > sizeof c->hold) {
+    fwd(l, n);
+    return;
+  }
+  memcpy(c->hold + c->hn, l, n);
+  c->hn += n;
+}
+
+/* one status line of the system's gpgv (n bytes with its line end): a
+ * GOODSIG is held until its VALIDSIG, then passed on as it is or, for a
+ * signature noqtis does not take (clsjudge), as EXPKEYSIG, REVKEYSIG or
+ * EXPSIG (exit status 1) or as an ERRSIG in place of both (2); the good
+ * ones counted, each primary key once */
+static void sysline(gcount *c, const char *l, size_t n) {
+  char b[2048], *f[12], *p = b + 9, an[24], kid[17];
+  const char *f1;
+  size_t ln = n;
+  int nf = 0, i, v;
+  if (n >= sizeof b || n < 10 || strncmp(l, "[GNUPG:] ", 9) != 0) {
+    if (c->hn > 0)
+      hold(c, l, n);
+    else
+      fwd(l, n);
+    return;
+  }
+  memcpy(b, l, n);
+  b[n] = '\0';
+  while (n > 0 && (b[n - 1] == '\n' || b[n - 1] == '\r')) b[--n] = '\0';
+  while (nf < 12 && *p != '\0') {
+    f[nf++] = p;
+    while (*p != '\0' && *p != ' ') p++;
+    if (*p == ' ') *p++ = '\0';
+  }
+  if (nf == 0) {
+    fwd(l, ln);
+    return;
+  }
+  if (strcmp(f[0], "GOODSIG") == 0 && nf >= 2) {
+    flush(c);
+    hold(c, l, ln);
+    snprintf(c->good, sizeof c->good, "%s", f[1]);
+    return;
+  }
+  if (strcmp(f[0], "ASSERT_PUBKEY_ALGO") == 0 && c->noap) {
+    c->noap = 0;
+    return;
+  }
+  if (strcmp(f[0], "VALIDSIG") != 0) {
+    /* another signature, or this one not good: no GOODSIG pending */
+    if (strcmp(f[0], "NEWSIG") == 0 || strcmp(f[0], "BADSIG") == 0 ||
+        strcmp(f[0], "EXPSIG") == 0 || strcmp(f[0], "EXPKEYSIG") == 0 ||
+        strcmp(f[0], "REVKEYSIG") == 0 || strcmp(f[0], "ERRSIG") == 0) {
+      flush(c);
+      c->good[0] = '\0';
+      fwd(l, ln);
+    } else if (c->hn > 0) {
+      hold(c, l, ln);
+    } else {
+      fwd(l, ln);
+    }
+    return;
+  }
+  c->valid = 1;
+  c->noap = 0;
+  f1 = nf >= 2 ? f[1] : "-";
+  snprintf(kid, sizeof kid, "%s",
+           strlen(f1) >= 16 ? f1 + strlen(f1) - 16 : f1);
+  v = clsjudge(c, f, nf, an, sizeof an);
+  if (v == JWH || v == JWK || v == JUNK) {
+    /* not taken at all: an ERRSIG in place of the GOODSIG and VALIDSIG,
+     * with the code gpgv-sq gives it */
+    size_t g = 0;
+    if (c->hn > 0 && strncmp(c->hold, "[GNUPG:] GOODSIG ", 17) == 0)
+      while (g < c->hn && c->hold[g++] != '\n')
+        ;
+    fwd(c->hold + g, c->hn - g);
+    c->hn = 0;
+    if (nf >= 11)
+      st("ERRSIG %s %s %s %s %s %d %s", kid, f[7], f[8], f[9], f[3],
+         v == JWH ? 5 : v == JWK ? 6 : 9, f[1]);
+    if (v == JUNK) st("NO_PUBKEY %s", kid);
+    ncmsg(gme, v == JWH ? "the signature by %s is over a hash noqtis does "
+                          "not take (MD5, SHA-1, RIPEMD-160): it does not "
+                          "count"
+               : v == JWK ? "the key %s is under 2048 bits: its signature "
+                            "does not count"
+                          : "the system's gpgv reports a signature by %s, "
+                            "a key noqtis does not find in the keyring: it "
+                            "does not count",
+          f1);
+    c->weak++;
+    c->noap = 1;
+    c->good[0] = '\0';
+    return;
+  }
+  if (v == JEXP || v == JREV || v == JSEXP) {
+    /* as GnuPG's gpgv says it: the GOODSIG's word changed, VALIDSIG
+     * after it */
+    if (c->hn > 0 && strncmp(c->hold, "[GNUPG:] GOODSIG ", 17) == 0) {
+      const char *w = v == JEXP ? "EXPKEYSIG" : v == JREV ? "REVKEYSIG"
+                                                          : "EXPSIG";
+      fwd("[GNUPG:] ", 9);
+      fwd(w, strlen(w));
+      fwd(c->hold + 16, c->hn - 16);
+      c->hn = 0;
+    }
+    flush(c);
+    fwd(l, ln);
+    ncmsg(gme, "the %s %s%s: its signature does not count, whatever the "
+          "system's gpgv says",
+          v == JSEXP ? "signature by" : "key", f[1],
+          v == JEXP ? " has expired (by the system clock)"
+          : v == JREV ? " is revoked"
+                      : " has expired (by the system clock)");
+    c->bad++;
+    c->good[0] = '\0';
+    return;
+  }
+  flush(c);
+  fwd(l, ln);
+  /* the list, held against the key by noqtis, also where the system's
+   * gpgv was not given it (it does not know it) */
+  if (apalgs != NULL && !c->ap)
+    st("ASSERT_PUBKEY_ALGO %s %d %s", f[1], v == JOK, an);
+  if (v == JDENY) {
+    ncmsg(gme, "denied signer %s with algo %s (--assert-pubkey-algo)",
+          f[1], an);
+    c->bad++;
+    c->good[0] = '\0';
+    return;
+  }
+  if (c->good[0] != '\0') {
+    size_t fl = strlen(f[1]), gl = strlen(c->good);
+    const char *pf = f[10];
+    if (gl <= fl && strlen(pf) < 65 && same(f[1] + fl - gl, c->good)) {
+      for (i = 0; i < c->n && !same(c->fp[i], pf); i++)
+        ;
+      if (i == c->n && c->n < GMAXS) {
+        snprintf(c->fp[c->n], sizeof c->fp[0], "%s", pf);
+        c->n++;
+      }
+    }
+  }
+  c->good[0] = '\0';
+}
+
 /* runs the system's gpgv (sysargs: kr, rep) with its status lines into
- * a pipe: each passed on to the caller's --status-fd as it is, and
- * counted (cntline). Its exit status, or NCUSE when it could not run */
-static int sysrun(int argc, char **argv, char *kr, char **rep,
-                  gcount *c) {
+ * a pipe: each judged and counted, and passed on to the caller's
+ * --status-fd (sysline). Its exit status as noqtis takes it, or NCUSE
+ * when it could not run */
+static int sysrun(const gring *r, int argc, char **argv, char *kr,
+                  char **rep, gcount *c) {
   const char *sys = sysgpgv();
   char sf[24], **v, b[2048];
   size_t bl = 0;
   int pf[2], ret = NCUSE, stv;
   pid_t pid;
   memset(c, 0, sizeof *c);
+  c->r = r;
   if (sys == NULL) return NCUSE;
   v = (char **)calloc((size_t)argc + 8, sizeof *v);
   if (v == NULL) return nclib("gpgv", "memory", NQEMEM);
@@ -1943,7 +2573,7 @@ static int sysrun(int argc, char **argv, char *kr, char **rep,
   (void)fcntl(pf[0], F_SETFD, FD_CLOEXEC);
   (void)fcntl(pf[1], F_SETFD, FD_CLOEXEC);
   snprintf(sf, sizeof sf, "%d", pf[1]);
-  sysargs(argc, argv, sys, kr, sf, rep, v);
+  c->ap = sysargs(argc, argv, sys, kr, sf, rep, v);
   fflush(NULL);
   pid = fork();
   if (pid == 0) {
@@ -1959,7 +2589,7 @@ static int sysrun(int argc, char **argv, char *kr, char **rep,
     free(v);
     return NCUSE;
   }
-  /* line by line: each passed on as it came, then counted */
+  /* line by line: each judged, counted and passed on (sysline) */
   for (;;) {
     size_t i, st0 = 0;
     ssize_t k = read(pf[0], b + bl, sizeof b - 1 - bl);
@@ -1967,13 +2597,12 @@ static int sysrun(int argc, char **argv, char *kr, char **rep,
     if (k > 0) bl += (size_t)k;
     for (i = 0; i < bl; i++)
       if (b[i] == '\n') {
-        fwd(b + st0, i + 1 - st0);
-        b[i] = '\0';
-        cntline(c, b + st0);
+        sysline(c, b + st0, i + 1 - st0);
         st0 = i + 1;
       }
     if (k <= 0 || (st0 == 0 && bl == sizeof b - 1)) {
       /* the end, or a line too long to be one counted: passed on */
+      flush(c);
       fwd(b + st0, bl - st0);
       bl = 0;
       if (k <= 0) break;
@@ -1986,24 +2615,31 @@ static int sysrun(int argc, char **argv, char *kr, char **rep,
   while (waitpid(pid, &stv, 0) < 0 && errno == EINTR)
     ;
   ret = WIFEXITED(stv) ? WEXITSTATUS(stv) : NCUSE;
+  flush(c);
+  /* a signature noqtis did not take fails the file whatever the
+   * system's gpgv said: one it does not take at all as the system's
+   * gpgv fails such a one (2), one of a key past its life with 1 */
+  if (c->weak > 0) {
+    ret = NCUSE;
+  } else if (c->bad > 0 && ret == 0) {
+    ret = NCBAD;
+  } else if (ret == 0 && !c->valid) {
+    /* a pass with no VALIDSIG names no key noqtis could judge */
+    st("ERROR noqtis-gpg-signatures 0/1");
+    ncmsg(gme, "%s passed the file but reports no VALIDSIG, so noqtis "
+          "cannot judge its signers' keys: refused", sys);
+    ret = NCBAD;
+  }
   free(v);
   return ret;
 }
 
 /* the system's gpgv passed (ex 0) the classical signatures, of c->n
- * signers: enough for --signatures (or 1)? Where it reports no VALIDSIG
- * (so its signers cannot be counted) only 1 is taken. Its exit status
- * otherwise, said */
+ * signers noqtis took (sysline): enough for --signatures (or 1)? Its
+ * exit status otherwise, said */
 static int clsneed(int ex, const gcount *c) {
   int need = minsig > 0 ? minsig : 1;
   if (ex != 0) return ex;
-  if (!c->valid && need <= 1) return NCOK;
-  if (!c->valid) {
-    st("ERROR noqtis-gpg-signatures 0/%d", need);
-    ncmsg(gme, "the system's gpgv reports no VALIDSIG, so its signers "
-          "cannot be counted; %d keys are asked for: refused", need);
-    return NCBAD;
-  }
   if (c->n < need) {
     st("ERROR noqtis-gpg-signatures %d/%d", c->n, need);
     ncmsg(gme, "%d of the %d keys asked for signed (checked by the "
@@ -2015,9 +2651,9 @@ static int clsneed(int ex, const gcount *c) {
 
 /* the system's gpgv over the keyrings the arguments name (apt's), its
  * signers counted */
-static int delegate(int argc, char **argv) {
+static int delegate(const gring *r, int argc, char **argv) {
   gcount c;
-  int ex = sysrun(argc, argv, NULL, NULL, &c);
+  int ex = sysrun(r, argc, argv, NULL, NULL, &c);
   return clsneed(ex, &c);
 }
 
@@ -2084,9 +2720,9 @@ static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
       if (tmpput(dir, "data", data, dn, dp, sizeof dp) != 0) goto out;
       rep[1] = dp;
     }
-    ret = sysrun(argc, argv, kr, rep, c);
+    ret = sysrun(r, argc, argv, kr, rep, c);
   } else {
-    ret = sysrun(argc, argv, kr, NULL, c);
+    ret = sysrun(r, argc, argv, kr, NULL, c);
   }
 out:
   if (kr[0] != '\0') (void)unlink(kr);
@@ -2192,6 +2828,64 @@ static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
   }
   ret = gclsrun(r, gargc, gargv, f, o, NULL, 0, "", c);
   free(f);
+  return ret;
+}
+
+/* gpgv with sig alone where the keyrings hold no key of noqtis: a
+ * cleartext signature is held to noqtis's rules first (clearsplit,
+ * hashok: the armor headers, the Hash: line of each signature's hash),
+ * as when noqtis checks it, and the system's gpgv then checks the very
+ * bytes read here, never the file read again; so is standard input,
+ * which cannot be read twice. -1 for another regular file, which the
+ * system's gpgv reads itself */
+static int gvalone(const gring *r, const char *sp, int argc, char **argv) {
+  static const char hd[] = "-----BEGIN PGP SIGNED MESSAGE-----";
+  uint8_t *s = NULL, *bin = NULL;
+  size_t sn = 0, bn = 0, tn = 0;
+  char *t = NULL;
+  gcount *c;
+  int ret = -1;
+  struct stat sb;
+  /* a regular file is looked at first; anything else (a pipe, a
+   * descriptor) is read whole, as it cannot be read twice */
+  if (strcmp(sp, "-") != 0) {
+    if (stat(sp, &sb) != 0) return -1;
+    if (S_ISREG(sb.st_mode)) {
+      char pk[sizeof hd - 1];
+      FILE *f = fopen(sp, "rb");
+      size_t k = f != NULL ? fread(pk, 1, sizeof pk, f) : 0;
+      if (f != NULL) fclose(f);
+      if (k < sizeof pk || memcmp(pk, hd, sizeof pk) != 0) return -1;
+    }
+  }
+  if (ncrdx(sp, 0, NCRDMAX, &s, &sn) != NQOK) {
+    ncmsg(gme, "cannot read %s%s", ncesc(sp), ncwhy());
+    st("NODATA 1");
+    return NCUSE;
+  }
+  if (sn >= sizeof hd - 1 && memcmp(s, hd, sizeof hd - 1) == 0) {
+    int rc = clearsplit((const char *)s, sn, &t, &tn, &bin, &bn);
+    if (rc != NQOK) {
+      clrbad(sp);
+      ret = NCUSE;
+      goto out;
+    }
+    if (!hashok(bin, bn)) {
+      ret = NCUSE;
+      goto out;
+    }
+  }
+  c = (gcount *)calloc(1, sizeof *c);
+  if (c == NULL) {
+    ret = nclib(gme, "memory", NQEMEM);
+    goto out;
+  }
+  ret = clsneed(gclsrun(r, argc, argv, s, sn, NULL, 0, "", c), c);
+  free(c);
+out:
+  free(t);
+  free(bin);
+  ncfree(s, sn, 0);
   return ret;
 }
 
@@ -2606,10 +3300,14 @@ int ncgpgrun(int argc, char **argv, int isv) {
               "read, as GnuPG's gpgv reads no armored keyring: give it "
               "binary (noqtis dearmor)", r->carm, r->carm == 1 ? "" : "s",
               r->carm == 1 ? "is" : "are");
+      if (np == 1 && (r->ncls > 0 || (s.nk > 0 && i == s.nk))) {
+        ret = gvalone(r, pos[0], argc, argv);
+        if (ret >= 0) goto done;
+        ret = NCUSE;
+      }
       if (s.nk > 0 && i == s.nk && r->carm == 0) {
-        ringfree(r);
-        free(r);
-        return delegate(argc, argv);
+        ret = delegate(r, argc, argv);
+        goto done;
       }
       /* the keyring folder, or a keyring in it, which the system's
        * gpgv does not know: it gets the classical keys read as its

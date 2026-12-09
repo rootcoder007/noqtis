@@ -217,6 +217,19 @@ line, a space and then names GnuPG knows
 .Pq Li RIPEMD160 , SHA1 , SHA224 , SHA256 , SHA384 , SHA512 ,
 in capitals and with commas between:
 any other is refused (exit status 2), as GnuPG refuses it.
+Each signature must be over a hash the
+.Li Hash:
+lines name
+.Pq Dq signature digest conflict ,
+and a file whose signatures are all classical (version 3 or 4) needs
+such a line, as RFC 4880 takes MD5 where there is none; a version 6
+signature needs none, and noqtis writes none.
+These rules hold for every cleartext signature, also one whose keys go
+to the system's gpgv
+.Pq Sx gpgv and the system's gpgv :
+it is checked against them before, and that gpgv is then given the
+very bytes read (as is standard input), so the answer does not depend
+on which gpgv is installed.
 .Pp
 The verification passes when the signatures of at least
 .Ar n
@@ -362,11 +375,42 @@ do not count), and fewer than
 (1 without the option) refuse the file with exit status 1 and
 .Li ERROR noqtis-gpg-signatures Ar good Ns / Ns Ar needed ,
 even when the system's gpgv passed it.
-A gpgv that reports no
+A pass with no
 .Li VALIDSIG
-is taken for one signer at most: with
-.Ar n
-over 1 the file is refused, said so.
+names no key noqtis could judge, and is refused (exit status 1).
+.Pp
+Every signature the system's gpgv calls good is judged by noqtis too,
+from the keyring noqtis read and the
+.Li VALIDSIG
+line, so the answer is the same with GnuPG's gpgv, Sequoia's gpgv-sq
+or an older gpgv, which judge some of it differently (gpgv-sq judges a
+key at the time the signature states, so a key past its expiry, its
+signature dated inside its life, passed there):
+a key past the expiry of its newest self-signature (the primary key's,
+or that of the signing subkey's binding), by the system clock, gets
+.Li EXPKEYSIG
+in place of the
+.Li GOODSIG ,
+a key revoked by its primary key
+.Li REVKEYSIG ,
+and a signature past its own expiration
+.Li EXPSIG ;
+none of them counts, and the file fails with exit status 1.
+A signature over MD5, SHA-1 or RIPEMD-160, by an RSA, DSA or ElGamal
+key under 2048 bits, or by a key whose self-signature is over MD5 or
+RIPEMD-160, or over SHA-1 and made from 2023-02-01 (Sequoia's policy,
+which GnuPG's gpgv does not have), gets an
+.Li ERRSIG
+in place of its
+.Li GOODSIG
+and
+.Li VALIDSIG
+(code 5 for the hash, 6 for the key, as gpgv-sq writes them), and the
+file fails with exit status 2; so does one by a key noqtis does not find
+in the keyring it read (code 9 and
+.Li NO_PUBKEY ) .
+The self-signatures are read as they are, not checked: the keyring is
+the caller's trusted one, and what is read there can only refuse more.
 Classical signatures beside version 6 ones, in one file, go to the
 system's gpgv in the same way (the classical signatures alone, over the
 classical keys alone, with the data or the cleartext's text in a file
@@ -447,16 +491,28 @@ and
 .Li slhdsa256s .
 A post-quantum key is taken when the list names it, or names none of
 these (apt's list knows only the classical algorithms of gpg).
-The list goes on to the system's gpgv
+For classical signers
 .Pq Sx gpgv and the system's gpgv
-as it is: of
+noqtis holds the list against the key itself, as GnuPG's
+.Ql compare_pubkey_string
+does
+.Pf ( Li rsa3072
+taken by
+.Li >=rsa2048 ,
+.Li ed25519
+by
+.Li ed25519 ) ,
+whichever gpgv checks the signature: of
 .Pa /usr/bin/gpgv-sq
 and
 .Pa /usr/bin/gpgv ,
-the first that lists it in its
+the first that lists the option in its
 .Fl -dump-options
-(gpgv-sq 0.13 does not, GnuPG's gpgv 2.4 does) is run, and only when
-none of them does is the list dropped, with a line that says so.
+(gpgv-sq 0.13 does not, GnuPG's gpgv 2.4 does) is run and given it;
+one that does not know it (with none such installed) is run without
+it, and noqtis writes the
+.Li ASSERT_PUBKEY_ALGO
+lines itself.
 .It Fl -logger-fd Ar n , Fl -log-file Ar file
 What goes to standard error goes there.
 .It Fl -enable-special-filenames

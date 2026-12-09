@@ -489,23 +489,35 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
     >/dev/null 2>&1; then
     GNUPGHOME="$w/gh" gpg --export R1 > r1.gpg
     GNUPGHOME="$w/gh" gpg --batch -u R1 -b -o r1.sig Release 2>/dev/null
-    # gpgv-sq refuses RSA-1024 by its own policy; GnuPG's gpgv takes it
-    if [ -x /usr/bin/gpgv-sq ]; then r1=2; else r1=0; fi
-    ok "$r1" "an RSA-1024 signature, no list" "$nq" gpgv \
+    # a key under 2048 bits is refused by noqtis itself, as gpgv-sq's
+    # policy refuses it, whichever gpgv is installed (GnuPG's takes it)
+    ok 2 "an RSA-1024 signature, no list" "$nq" gpgv --status-fd 1 \
       --keyring ./r1.gpg r1.sig Release
-    if /usr/bin/gpgv --dump-options 2>/dev/null |
-      grep -q '^--assert-pubkey-algo$'; then
-      ok 1 "an RSA-1024 signature under apt's list" "$nq" gpgv \
-        --status-fd 1 --assert-pubkey-algo="$apl" --keyring ./r1.gpg \
-        r1.sig Release
-      has out "ASSERT_PUBKEY_ALGO .* 0 rsa1024" "the system's gpgv refused it"
-    else
-      # a gpgv that does not know the option (GnuPG before 2.4, as on
-      # EL9) is not given it, as apt would not give it
-      ok 0 "an RSA-1024 signature, a gpgv that knows no list" "$nq" gpgv \
-        --status-fd 1 --assert-pubkey-algo="$apl" --keyring ./r1.gpg \
-        r1.sig Release
-      has err "does not know --assert-pubkey-algo" "the list not passed on"
+    has out "^\[GNUPG:\] ERRSIG .* 6 " "an ERRSIG in its place"
+    hasnt out "^\[GNUPG:\] GOODSIG" "no GOODSIG"
+    ok 2 "an RSA-1024 signature under apt's list" "$nq" gpgv \
+      --status-fd 1 --assert-pubkey-algo="$apl" --keyring ./r1.gpg \
+      r1.sig Release
+    # a SHA-1 signature by a key of 3072 bits: refused alike
+    if GNUPGHOME="$w/gh" gpg --batch --pinentry-mode loopback \
+      --passphrase '' --quick-gen-key "R2 <r2@example.org>" rsa3072 sign \
+      never >/dev/null 2>&1; then
+      GNUPGHOME="$w/gh" gpg --export R2 > r2.gpg
+      GNUPGHOME="$w/gh" gpg --batch -u R2 --digest-algo SHA1 -b \
+        -o r2s1.sig Release 2>/dev/null
+      GNUPGHOME="$w/gh" gpg --batch -u R2 -b -o r2.sig Release 2>/dev/null
+      ok 2 "a SHA-1 signature" "$nq" gpgv --keyring ./r2.gpg r2s1.sig \
+        Release
+      ok 0 "the same key, SHA-256" "$nq" gpgv --keyring ./r2.gpg r2.sig \
+        Release
+      # the list held against the key by noqtis, whether the system's
+      # gpgv knows it or not
+      ok 1 "an RSA-3072 signature, --assert-pubkey-algo=>=rsa4096" "$nq" \
+        gpgv --status-fd 1 --assert-pubkey-algo='>=rsa4096' \
+        --keyring ./r2.gpg r2.sig Release
+      has out "ASSERT_PUBKEY_ALGO [0-9A-F]* 0 rsa3072" "denied, said"
+      ok 0 "an RSA-3072 signature under apt's list" "$nq" gpgv \
+        --assert-pubkey-algo="$apl" --keyring ./r2.gpg r2.sig Release
     fi
   fi
   # apt puts every keyring it trusts into one: classical keys beside
@@ -631,13 +643,12 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
       gq --export K1 K2 K3 KE KR > cls.gpg
       cat c1.sig ce.sig > c1e.sig
       cat c1.sig cr.sig > c1r.sig
-      # an expired key's signature: GnuPG's gpgv says EXPKEYSIG; Sequoia's
-      # gpgv-sq judges the key at the time of the signature, when it was
-      # valid, and says GOODSIG, so it counts there
-      ce=1
-      [ -x /usr/bin/gpgv-sq ] && ce=0
+      # an expired key's signature, dated inside its life: noqtis judges
+      # the key by the system clock from the keyring, so it counts under
+      # no gpgv (gpgv-sq judged it at the time of the signature and said
+      # GOODSIG)
       for t in "1 c1 0" "2 c1 1" "1 c2 0" "2 c2 0" "3 c2 1" "3 c3 0" \
-        "2 cdup 1" "1 ce $ce" "2 c1e $ce" "1 cr 1" "2 c1r 1"; do
+        "2 cdup 1" "1 ce 1" "2 c1e 1" "1 cr 1" "2 c1r 1"; do
         # shellcheck disable=SC2086 # three fields, split on purpose
         set -- $t
         ok "$3" "classical, --signatures $1, $2" "$nq" gpgv --signatures "$1" \
@@ -657,6 +668,23 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
         "$nq" gpgv --signatures 2 --homedir kcl c1.sig Release
       ok 0 "classical, a keyring folder, --signatures 2, two signers" \
         "$nq" gpgv --signatures 2 --homedir kcl c2.sig Release
+      # a classical cleartext is held to noqtis's header rules before
+      # any system gpgv sees it (gpgv-sq took all of these)
+      gq -u K1 --digest-algo SHA512 --clearsign -o cc.asc Release
+      sed 's/^Hash: SHA512$/Hash: SHA256/' cc.asc > cc256.asc
+      sed '/^Hash: /d' cc.asc > ccnone.asc
+      sed 's/^Hash: SHA512$/Hash: SHA512\nOrigin: evil/' cc.asc > ccorig.asc
+      sed 's/^Hash: SHA512$/Hash: sha512/' cc.asc > cclow.asc
+      ok 0 "classical cleartext" "$nq" gpgv --keyring ./cls.gpg cc.asc
+      ok 0 "classical cleartext, standard input" sh -c \
+        "'$nq' gpgv --keyring ./cls.gpg - < cc.asc"
+      for f in cc256 ccnone ccorig cclow; do
+        ok 2 "classical cleartext $f" "$nq" gpgv --keyring ./cls.gpg "$f.asc"
+        ok 2 "classical cleartext $f, a keyring folder" "$nq" gpgv \
+          --homedir kcl "$f.asc"
+        ok 2 "classical cleartext $f, standard input" sh -c \
+          "'$nq' gpgv --keyring ./cls.gpg - < $f.asc"
+      done
       mkdir hk
       ln -s "$nq" hk/apt-gpgv
       ok 1 "the apt hook, classical, --signatures 2, one signer" \
@@ -708,6 +736,12 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
         ok 0 "mixed cleartext $f, --signatures 2" "$nq" gpgv --signatures 2 \
           --keyring ./mixk.gpg "$f.in"
       done
+      # with a Hash: line, it must name the hash of every signature, the
+      # classical one's too
+      sed '1a\
+Hash: SHA256' tx1.in > tx1h.in
+      ok 2 "mixed cleartext, a Hash: line not naming every hash" \
+        "$nq" gpgv --signatures 2 --keyring ./mixk.gpg tx1h.in
       # the post-quantum key of apt's merged keyring damaged (a byte in
       # its middle changed), or given as a second --keyring file: a
       # classical signature is refused before any system gpgv (gpgv-sq
@@ -726,21 +760,22 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
       ok 2 "an armored keyring of a classical key" "$nq" gpgv \
         --keyring ./k1.asc c1.sig Release
       has err "armored keyring" "said"
-      # --assert-pubkey-algo goes to a system gpgv that enforces it when
-      # one is installed (gpgv-sq does not know it, GnuPG's gpgv does)
-      if /usr/bin/gpgv --dump-options 2>/dev/null |
-        grep -q '^--assert-pubkey-algo$'; then
-        ok 1 "a classical Ed25519 signature, --assert-pubkey-algo=rsa4096" \
-          "$nq" gpgv --assert-pubkey-algo=rsa4096 --keyring ./cls.gpg \
-          c1.sig Release
-      fi
+      # --assert-pubkey-algo is held against the classical signers by
+      # noqtis, whichever gpgv is installed (gpgv-sq does not know it)
+      ok 1 "a classical Ed25519 signature, --assert-pubkey-algo=rsa4096" \
+        "$nq" gpgv --assert-pubkey-algo=rsa4096 --keyring ./cls.gpg \
+        c1.sig Release
+      ok 0 "a classical Ed25519 signature, --assert-pubkey-algo=ed25519" \
+        "$nq" gpgv --assert-pubkey-algo=ed25519 --keyring ./cls.gpg \
+        c1.sig Release
       cat a.bin b.bin cls.gpg > mixk2.gpg
       ok 1 "mixed, a key of noqtis did not sign" "$nq" gpgv \
         --keyring ./mixk2.gpg mix2.sig Release
       # an older gpgv (GnuPG 2.3 of EL9), and one that reports no
-      # VALIDSIG: a stand-in mounted over /usr/bin/gpgv in a user
-      # namespace, which writes the status lines it is told to
-      if [ ! -e /usr/bin/gpgv-sq ] && unshare -rm true 2>/dev/null; then
+      # VALIDSIG: a stand-in mounted over /usr/bin/gpgv (and gpgv-sq) in
+      # a user namespace, which writes the status lines it is told to;
+      # noqtis judges each VALIDSIG's key from the keyring itself
+      if unshare -rm true 2>/dev/null; then
         cat > fakegpgv <<'EOF'
 #!/bin/sh
 [ "$1" = --dump-options ] && { printf -- '--keyring\n--status-fd\n'; exit 0; }
@@ -759,35 +794,52 @@ EOF
           export FAKESTATUS
           shift
           # shellcheck disable=SC2016 # expanded by the inner shell
-          unshare -rm sh -c 'mount --bind "$1" /usr/bin/gpgv && shift &&
+          unshare -rm sh -c 'mount --bind "$1" /usr/bin/gpgv &&
+            { [ ! -e /usr/bin/gpgv-sq ] ||
+              mount --bind "$1" /usr/bin/gpgv-sq; } && shift &&
             exec "$@"' sh "$w/fakegpgv" "$@"
         }
-        v1='VALIDSIG AAAA1111111111111111 2026-01-01 1 0 4 0 22 10 00'
-        v2='VALIDSIG BBBB2222222222222222 2026-01-01 1 0 4 0 22 10 00'
-        v3='VALIDSIG CCCC3333333333333333 2026-01-01 1 0 4 0 22 10 00'
-        g1="NEWSIG\nGOODSIG 1111111111111111 A\n$v1 PPPP0000000000000001\n"
-        g2="NEWSIG\nGOODSIG 2222222222222222 B\n$v2 PPPP0000000000000002\n"
-        g3="NEWSIG\nGOODSIG 3333333333333333 C\n$v3 PPPP0000000000000001\n"
+        kf() {
+          GNUPGHOME="$w/gh" gpg --with-colons --list-keys "$1" 2>/dev/null |
+            awk -F: '/^fpr/ { print $10; exit }'
+        }
+        f1=$(kf K1)
+        f2=$(kf K2)
+        fe=$(kf KE)
+        k1=$(printf %s "$f1" | cut -c25-40)
+        k2=$(printf %s "$f2" | cut -c25-40)
+        ke=$(printf %s "$fe" | cut -c25-40)
+        v1="VALIDSIG $f1 2026-01-01 1 0 4 0 22 10 00 $f1"
+        v2="VALIDSIG $f2 2026-01-01 1 0 4 0 22 10 00 $f2"
+        g1="NEWSIG\nGOODSIG $k1 A\n$v1\n"
+        g2="NEWSIG\nGOODSIG $k2 B\n$v2\n"
         ok 0 "an old gpgv, two signers, --signatures 2" fake "$g1$g2" "$nq" \
           gpgv --signatures 2 --keyring ./cls.gpg c2.sig Release
-        ok 1 "an old gpgv, two subkeys of one key, --signatures 2" fake \
-          "$g1$g3" "$nq" gpgv --signatures 2 --keyring ./cls.gpg c2.sig \
+        ok 1 "an old gpgv, one key twice, --signatures 2" fake \
+          "$g1$g1" "$nq" gpgv --signatures 2 --keyring ./cls.gpg c2.sig \
           Release
         ok 1 "an old gpgv, a GOODSIG of another key than the VALIDSIG" \
-          fake "GOODSIG 9999999999999999 X\n$v1 PPPP0000000000000001\n" \
+          fake "GOODSIG 9999999999999999 X\n$v1\n" \
           "$nq" gpgv --keyring ./cls.gpg c1.sig Release
-        ok 1 "an old gpgv, EXPKEYSIG" fake \
-          "EXPKEYSIG 1111111111111111 A\n$v1 PPPP0000000000000001\n" \
+        ok 1 "an old gpgv, EXPKEYSIG" fake "EXPKEYSIG $k1 A\n$v1\n" \
           "$nq" gpgv --keyring ./cls.gpg c1.sig Release
-        ok 0 "a gpgv without VALIDSIG, one signer asked for" fake \
-          'GOODSIG 1111111111111111 A\n' "$nq" gpgv --keyring ./cls.gpg \
-          c1.sig Release
-        ok 1 "a gpgv without VALIDSIG, two signers asked for" fake \
-          'GOODSIG 1111111111111111 A\nGOODSIG 2222222222222222 B\n' "$nq" \
-          gpgv --signatures 2 --keyring ./cls.gpg c2.sig Release
+        ok 1 "a gpgv that calls an expired key's signature good" fake \
+          "NEWSIG\nGOODSIG $ke E\nVALIDSIG $fe 2020-01-01 1 0 4 0 22 10 00 $fe\n" \
+          "$nq" gpgv --status-fd 1 --keyring ./cls.gpg ce.sig Release
+        has out "^\[GNUPG:\] EXPKEYSIG $ke E" "said EXPKEYSIG"
+        hasnt out "^\[GNUPG:\] GOODSIG" "its GOODSIG not passed on"
+        ok 2 "a gpgv that names a key not in the keyring" fake \
+          "NEWSIG\nGOODSIG 1111111111111111 A\nVALIDSIG AAAA1111111111111111 2026-01-01 1 0 4 0 22 10 00 AAAA1111111111111111\n" \
+          "$nq" gpgv --keyring ./cls.gpg c1.sig Release
+        has err "does not find in the keyring" "said"
+        ok 1 "a gpgv without VALIDSIG" fake "GOODSIG $k1 A\n" "$nq" gpgv \
+          --keyring ./cls.gpg c1.sig Release
         has err "reports no VALIDSIG" "the reason"
+        ok 1 "a gpgv without VALIDSIG, two signers asked for" fake \
+          "GOODSIG $k1 A\nGOODSIG $k2 B\n" "$nq" \
+          gpgv --signatures 2 --keyring ./cls.gpg c2.sig Release
       else
-        echo "skip an old gpgv: no user namespace here, or gpgv-sq is first"
+        echo "skip an old gpgv: no user namespace here"
       fi
     fi
     ok 0 "no keyring left behind" sh -c \

@@ -122,6 +122,10 @@ jobs:
           persist-credentials: false
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQGUARDS=ON
       - run: cmake --build build -j4 --target nqcli
+      - name: noqtis gpgv's rules under every system gpgv (gpgv-sq beside GnuPG's, GnuPG's alone, gpgv-sq alone, a gpgv without --assert-pubkey-algo)
+        # before the step below makes /usr/bin/gpgv gpgv-sq: vmat.sh swaps
+        # the two itself, and puts them back
+        run: NQVMIN=1 sh tests/compat/vmat.sh build/bin/noqtis
       - name: compat, classical keyrings through gpgv-sq, GnuPG's gpgv the reference
         run: |
           chown -R nobody build
