@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+#
+# The TLS client against public HTTPS servers (tests/tls/net.sh, test
+# tlnet, NQNET=1): the handshake, the tool's GET and the library's
+# HTTPS client on the hosts the docs and the data fetchers name. Every
+# other job skips it (no network in tests); here it must run: skipping
+# fails (tests/skips.txt), and a failure is tried again, three tries in
+# all, as public servers come and go. On every push to main and daily.
+name: tlnet
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tlnet-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  tlnet:
+    name: TLS client against public servers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build, with the TLS client on
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQTLS=ON
+          cmake --build build -j4 --target nqcli tlcli tlget hget
+      - name: tlnet, three tries
+        env:
+          NQNET: "1"
+        run: |
+          for i in 1 2 3; do
+            if ctest --test-dir build -R '^tlnet$' --output-on-failure -V |
+              tee tlnet.txt && grep -q 'net.sh: [0-9]* cases, 0 failed' tlnet.txt; then
+              exit 0
+            fi
+            echo "try $i of 3 failed"
+            [ "$i" = 3 ] || sleep 60
+          done
+          exit 1
