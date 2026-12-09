@@ -439,9 +439,11 @@ and a signature dated more than 30 minutes after the system clock
 .Li VALIDSIG ) ;
 none of them counts, and the file fails with exit status 1.
 A signature over MD5, SHA-1 or RIPEMD-160, by an RSA, DSA or ElGamal
-key under 2048 bits, or by a key whose self-signature is over MD5 or
-RIPEMD-160, or over SHA-1 and made from 2023-02-01 (Sequoia's policy,
-which GnuPG's gpgv does not have), gets an
+key under 2048 bits (the signing key, or the primary key that binds a
+signing subkey), or by a key whose self-signature is over MD5 or
+RIPEMD-160, over SHA-1 and made from 2023-02-01 (Sequoia's policy,
+which GnuPG's gpgv does not have), or dated more than 30 minutes after
+the system clock (GnuPG's gpgv takes it as the newest), gets an
 .Li ERRSIG
 in place of its
 .Li GOODSIG
@@ -453,6 +455,33 @@ in the keyring it read (code 9 and
 .Li NO_PUBKEY ) .
 The self-signatures are read as they are, not checked: the keyring is
 the caller's trusted one, and what is read there can only refuse more.
+.Pp
+noqtis never takes what these rules refuse, whichever gpgv checks the
+signature; but where Sequoia's gpgv-sq is the system's gpgv it refuses
+some keys that these rules, and GnuPG's gpgv 2.4, take, and noqtis cannot
+make it take them.
+Signatures by such keys fail there with exit status 2 (gpgv-sq's
+.Dq Bad public key
+or
+.Li ERRSIG ) ,
+and pass where GnuPG's gpgv checks them:
+.Bl -bullet -compact
+.It
+a key bound by SHA-1 self-signatures made before 2023-02-01 (gpgv-sq
+0.13 refuses them whatever their date);
+.It
+keys on the brainpoolP256r1, brainpoolP384r1, brainpoolP512r1 and
+secp256k1 curves (Debian's gpgv-sq, built on Nettle, cannot check them);
+.It
+keys of version 5 (LibrePGP's, GnuPG 2.4's Ed448), which Sequoia does
+not read;
+.It
+any other point of Sequoia's policy that noqtis does not hold itself.
+.El
+gpgv-sq is the one run when it is installed, except under
+.Fl -assert-pubkey-algo ,
+which apt passes and which gpgv-sq does not know: GnuPG's gpgv, when it
+is installed beside it, is run then.
 Classical signatures beside version 6 ones, in one file, go to the
 system's gpgv in the same way (the classical signatures alone, over the
 classical keys alone, with the data or the cleartext's text in a file

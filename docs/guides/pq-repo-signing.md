@@ -115,8 +115,14 @@ No apt release reads these signatures as shipped (the table below).
 runs `noqtis gpgv` for every source, before it reads anything a
 `Release` file lists. A source whose `Signed-By` keyring holds no key
 of noqtis (the archive of your distribution, signed with RSA or
-Ed25519) is handed, with the same arguments, to the system's
-`/usr/bin/gpgv`, so it is checked exactly as before.
+Ed25519) is handed to the system's gpgv (`/usr/bin/gpgv-sq` or
+`/usr/bin/gpgv`), and noqtis holds what that gpgv reports to its own
+rules (expiry and revocation by the clock, weak hashes and keys, the
+armor), so it is checked as before or more strictly, with the same
+answer whichever gpgv is installed. Where Sequoia's `gpgv-sq` is the
+system's gpgv it also refuses a few keys that GnuPG's gpgv takes (SHA-1
+self-signatures from before 2023, the brainpool and secp256k1 curves,
+version 5 keys); `noqtis-gpg(1)` lists them.
 
 apt runs the program as root, so noqtis must be installed where only
 root writes (the hook refuses one in a home folder, the default of

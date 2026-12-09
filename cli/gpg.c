@@ -52,8 +52,8 @@
 #define GMAXK 64               /* keys in a keyring */
 #define GMAXS 32               /* signatures in one file */
 /* how far ahead of the system clock a signature may be dated: Sequoia's
- * clock-skew tolerance (30 minutes). Beyond it a signature is from the
- * future, and is not taken */
+ * clock-skew tolerance (30 minutes). Beyond it a signature, or a key's
+ * self-signature, is from the future, and is not taken */
 #define GSKEW 1800
 
 static const char *gme = "gpg"; /* the name messages go under */
@@ -2306,9 +2306,11 @@ static int wkself(const ksig *s) {
 
 /* what noqtis knows of the key the system's gpgv names */
 typedef struct {
-  char nm[24]; /* the signing key's algorithm, as GnuPG names it */
-  int weak;    /* RSA, DSA or ElGamal of fewer than 2048 bits, or bound
-                * by a weak hash (wkself) */
+  char nm[24];      /* the signing key's algorithm, as GnuPG names it */
+  const char *weak; /* why the key is not taken at all, or NULL: RSA,
+                     * DSA or ElGamal of fewer than 2048 bits (the signing
+                     * key or its primary), bound by a weak hash (wkself)
+                     * or by a self-signature dated in the future */
   int rev, exp;
 } ckey;
 
@@ -2326,7 +2328,7 @@ static int clsfind(const gring *r, const char *pf, const char *sf,
   size_t n = r->clsn, at = 0, hl, bl;
   int tag, in = 0, cur = 0, found = 0, issub = 0, prev = 0, srev = 0;
   int64_t pexp = 0, pbest = -1, sexp = 0, sbest = -1;
-  int pwh = 0, swh = 0;
+  int pwh = 0, swh = 0, fut = 0;
   int64_t now = (int64_t)time(NULL);
   kpk pk, mp, sk, k; /* a primary key read, the one asked for, ... */
   char hx[65];
@@ -2367,6 +2369,15 @@ static int clsfind(const gring *r, const char *pf, const char *sf,
     } else if (in && tag == 2) {
       ksig s;
       if (ksig1(p, bl, &mp, &s) != 0 || !s.mine) continue;
+      /* a self-signature from the future (beyond the skew) is no
+       * self-signature yet: gpgv-sq refuses the key ("Bad public key"),
+       * GnuPG's gpgv took it as the newest; refused here too, with the
+       * same status, whichever gpgv is installed */
+      if ((cur == 0 || cur == 1) && s.type != 0x20 && s.type != 0x28 &&
+          s.cr > now + GSKEW) {
+        fut = 1;
+        continue;
+      }
       if (cur == 0 && s.type == 0x20) {
         prev = 1;
       } else if (cur == 0 && ((s.type >= 0x10 && s.type <= 0x13) ||
@@ -2386,7 +2397,16 @@ static int clsfind(const gring *r, const char *pf, const char *sf,
   }
   if (!found) return -1;
   snprintf(o->nm, sizeof o->nm, "%s", k.nm);
-  o->weak = (k.bits != 0 && k.bits < 2048) || pwh || (issub && swh);
+  /* the primary key's size too: it binds the signing subkey, so a weak
+   * one lets its breaker bind a subkey of their own (gpgv-sq refuses
+   * such a key, GnuPG's gpgv took it) */
+  o->weak = k.bits != 0 && k.bits < 2048 ? "under 2048 bits"
+            : issub && mp.bits != 0 && mp.bits < 2048
+                ? "of a primary key under 2048 bits"
+            : pwh || (issub && swh) ? "bound by a self-signature over a "
+                                      "weak hash"
+            : fut ? "bound by a self-signature dated in the future"
+                  : NULL;
   o->rev = prev || (issub && srev);
   o->exp = (pexp > 0 && now >= mp.cr + pexp) ||
            (issub && sexp > 0 && now >= k.cr + sexp);
@@ -2601,6 +2621,7 @@ static int apcls(const char *a) {
 }
 
 enum { JOK, JDENY, JEXP, JREV, JSEXP, JWH, JWK, JUNK, JFUT };
+static const char *gwhy; /* why clsjudge's JWK: ckey.weak */
 
 /* noqtis's verdict on a signature the system's gpgv reports good, from
  * the nf fields f of its VALIDSIG (fingerprint, date, time, expiry,
@@ -2618,7 +2639,8 @@ static int clsjudge(const gcount *c, char **f, int nf, char *an,
   if (h >= 1 && h <= 3) return JWH;
   if (clsfind(c->r, f[10], f[1], &k) != 0) return JUNK;
   snprintf(an, acap, "%s", k.nm);
-  if (k.weak) return JWK;
+  gwhy = k.weak;
+  if (k.weak != NULL) return JWK;
   /* dated beyond the clock and its skew: BAD, as gpgv-sq says it (GnuPG's
    * gpgv passed it) */
   if (strtoll(f[3], NULL, 10) > (long long)time(NULL) + GSKEW) return JFUT;
@@ -2721,15 +2743,17 @@ static void sysline(gcount *c, const char *l, size_t n) {
       st("ERRSIG %s %s %s %s %s %d %s", kid, f[7], f[8], f[9], f[3],
          v == JWH ? 5 : v == JWK ? 6 : 9, f[1]);
     if (v == JUNK) st("NO_PUBKEY %s", kid);
-    ncmsg(gme, v == JWH ? "the signature by %s is over a hash noqtis does "
-                          "not take (MD5, SHA-1, RIPEMD-160): it does not "
-                          "count"
-               : v == JWK ? "the key %s is under 2048 bits: its signature "
+    if (v == JWK)
+      ncmsg(gme, "the key %s is not taken (%s): its signature does not "
+            "count", f1, gwhy != NULL ? gwhy : "weak");
+    else
+      ncmsg(gme, v == JWH ? "the signature by %s is over a hash noqtis "
+                            "does not take (MD5, SHA-1, RIPEMD-160): it "
                             "does not count"
                           : "the system's gpgv reports a signature by %s, "
-                            "a key noqtis does not find in the keyring: it "
-                            "does not count",
-          f1);
+                            "a key noqtis does not find in the keyring: "
+                            "it does not count",
+            f1);
     c->weak++;
     c->noap = 1;
     c->good[0] = '\0';

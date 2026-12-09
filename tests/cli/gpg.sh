@@ -805,6 +805,31 @@ Comment:x' c1.asc > c1hdr.asc
         ok 0 "a renewed key, both copies in a keyring folder" "$nq" gpgv \
           --homedir knh kn.sig Release
       fi
+      # a weak primary key binds the strong subkey that signs, and a
+      # self-signature dated in the future is none yet: both refused by
+      # noqtis itself (2), as gpgv-sq refuses them (GnuPG's gpgv took
+      # them)
+      pf() {
+        GNUPGHOME="$w/gh" gpg --with-colons --list-keys "$1" 2>/dev/null |
+          awk -F: '/^fpr/ { print $10; exit }'
+      }
+      if gq --quick-gen-key "WP <wp@example.org>" rsa1024 cert never &&
+        gq --quick-add-key "$(pf WP)" rsa3072 sign never; then
+        gq --export WP > wp.gpg
+        gq -u WP -b -o wp.sig Release
+        ok 2 "an RSA-3072 subkey under an RSA-1024 primary key" "$nq" gpgv \
+          --status-fd 1 --keyring ./wp.gpg wp.sig Release
+        has out "^\[GNUPG:\] ERRSIG .* 6 " "an ERRSIG in its place"
+      fi
+      if gq --faked-system-time 20200101T000000 \
+        --quick-gen-key "KF <kf@example.org>" ed25519 sign 1d &&
+        gq --faked-system-time 20350101T000000 --quick-set-expire \
+          "$(pf KF)" 0; then
+        gq --export KF > kf.gpg
+        gq --faked-system-time 20200101T000100 -u KF -b -o kf.sig Release
+        ok 2 "an expired key with a self-signature dated 2035" "$nq" gpgv \
+          --keyring ./kf.gpg kf.sig Release
+      fi
       # post-quantum and classical signatures in one file: the classical
       # ones checked by the system's gpgv, their signers counted with
       # those of noqtis

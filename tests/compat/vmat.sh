@@ -12,7 +12,11 @@
 # standard input), armored keyrings, post-quantum keys first, an
 # unreadable key and a version 5 key beside the others, the armor of
 # detached signatures (headers, checksum), signatures dated in the
-# future, missing files and copies of one key in two keyrings. It swaps /usr/bin/gpgv and /usr/bin/gpgv-sq, so it
+# future, missing files, copies of one key in two keyrings, a weak
+# primary key under a strong signing subkey and a self-signature dated
+# in the future. Keys gpgv-sq refuses and noqtis's rules take (SHA-1
+# self-signatures from before 2023, brainpool, secp256k1, version 5) are
+# not here: their answer follows the installed gpgv (noqtis-gpg(1)). It swaps /usr/bin/gpgv and /usr/bin/gpgv-sq, so it
 # runs as root in a throwaway Debian 13 container: given NQVMIN=1 it
 # runs where it is (CI's compat-sequoia job), else it starts one with
 # docker (debian:trixie with gnupg, gpgv and sequoia-chameleon-gnupg).
@@ -132,6 +136,16 @@ Comment:x' ka.asc > kahdr.asc
 sed 's/^=....$/=AAAA/' c.asc > ccrc.asc
 g -u k@x --faked-system-time 20300101T000000 -b -o fut.sig t
 { cat k.sig; printf x; } > ktr.sig
+# an RSA-1024 primary key signing through an RSA-3072 subkey; an expired
+# key with a self-signature dated 2035
+g --quick-gen-key 'WP <wp@x>' rsa1024 cert never
+g --quick-add-key "$(gpg --with-colons -k wp@x | awk -F: '/^fpr/ { print $10; exit }')" rsa3072 sign never
+g --export wp@x > wp.gpg
+g -u "$(fpr wp@x)!" -b -o wp.sig t
+g --faked-system-time $old --quick-gen-key 'FS <fs@x>' ed25519 sign 1d
+g --faked-system-time 20350101T000000 --quick-set-expire "$(fpr fs@x)" 0
+g --export fs@x > fs.gpg
+g -u fs@x --faked-system-time 20200101T000100 -b -o fs.sig t
 
 # want, what, then the arguments of noqtis gpgv; a case ending in "<f"
 # reads standard input from f
@@ -169,6 +183,8 @@ cat > cases <<'EOF'
 2 a byte after a binary signature|--keyring ./cls.gpg ktr.sig t
 2 missing signature file|--keyring ./cls.gpg nosuch.sig t
 2 missing data file|--keyring ./cls.gpg k.sig nosuch
+2 rsa1024 primary key, rsa3072 signing subkey|--keyring ./wp.gpg wp.sig t
+2 expired key with a self-signature dated 2035|--keyring ./fs.gpg fs.sig t
 2 classical key in an armored keyring|--keyring ./k.asc k.sig t
 1 --assert-pubkey-algo >=rsa2048, ed25519 signer|--assert-pubkey-algo >=rsa2048 --keyring ./cls.gpg k.sig t
 0 --assert-pubkey-algo >=rsa2048, rsa3072 signer|--assert-pubkey-algo >=rsa2048 --keyring ./cls.gpg r.sig t

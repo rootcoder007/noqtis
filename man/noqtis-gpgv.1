@@ -90,9 +90,15 @@ link.
 The same whichever system gpgv checks the classical signatures
 (GnuPG's gpgv, Sequoia's gpgv-sq, or one too old to know
 .Fl -assert-pubkey-algo ) :
-noqtis judges every signature that one calls good, and applies the
-cleartext rules before handing a file over
+noqtis judges every signature that one calls good, applies the armor
+and cleartext rules before handing a file over, and checks that the
+files named are there
 .Pq Xr noqtis-gpg 1 .
+The one exception: a key that gpgv-sq refuses and noqtis's rules take
+(SHA-1 self-signatures made before 2023, the brainpool and secp256k1
+curves, version 5 keys; the list is in
+.Xr noqtis-gpg 1 )
+fails with exit status 2 where gpgv-sq is the system's gpgv.
 0 when the signature verifies as asked; 1 when a signature does not
 verify, its key (or signing subkey) has expired or is revoked by the
 system clock, the signature has expired or is dated more than 30
@@ -103,7 +109,9 @@ signed over a keyring with post-quantum keys; 2 on a usage or file
 error (a signature or data file missing, bytes after a signature), when
 no signature is found, when a signature cannot be checked
 (no key for it, a version or an algorithm not taken here, a hash of
-MD5, SHA-1 or RIPEMD-160, an RSA, DSA or ElGamal key under 2048 bits),
+MD5, SHA-1 or RIPEMD-160, an RSA, DSA or ElGamal key under 2048 bits or
+under such a primary key, a key bound by a weak hash or by a
+self-signature dated in the future),
 when the armor of a signature breaks its rules (an armor header not of
 a key, a colon and a space, a cleartext header other than
 .Li Hash: ,
