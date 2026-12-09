@@ -35,6 +35,7 @@ command -v podman >/dev/null 2>&1 || {
 w=$(mktemp -d "${TMPDIR:-/tmp}/nqrepo.XXXXXX") || exit 2
 port=$((18000 + $$ % 1000))
 srv=
+# shellcheck disable=SC2329 # run by the trap below
 cleanup() {
   [ -n "$srv" ] && kill "$srv" 2>/dev/null
   rm -rf "$w"
@@ -165,16 +166,12 @@ for c in good detached one badone tampered tamprel wrongkey classic; do
     > /etc/apt/sources.list.d/nq.list
   rm -rf /var/lib/apt/lists/*
   if apt-get update -q > /tmp/log 2>&1 && ls /var/lib/apt/lists/*Release >/dev/null 2>&1 &&
-     ! grep -q '^[WE]: .*\(GPG\|sign\|not signed\|NO_PUBKEY\)' /tmp/log; then r=accepted; else r=refused; fi
+     ! grep -qi '^[WE]: .*\(GPG\|sign\|NO_PUBKEY\|weak algorithm\)' /tmp/log; then r=accepted; else r=refused; fi
   why=$(grep -m1 -E '^(E|W): ' /tmp/log | cut -c1-150)
   echo "ROW apt=$v gpgv=$gv sqv=$sv $mech $c $r | $why"
 done
 EOF
 
-row() {
-  # row <client> <mechanism> <case> <expected> <got> <why>
-  printf '%-16s %-7s %-9s %-9s %-9s %s\n' "$1" "$2" "$3" "$4" "$5" "$6"
-}
 fail=0
 for img in ubuntu:24.04 debian:12 debian:13 debian:sid; do
   # Debian 13 and sid ship sqv alone; the hook hands other sources to

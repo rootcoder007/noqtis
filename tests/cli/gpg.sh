@@ -461,6 +461,14 @@ has out "^--assert-pubkey-algo\$" "listed"
 ok 0 "gpgv --assert-pubkey-algo, apt's list" "$nq" gpgv --status-fd 1 \
   --ignore-time-conflict --assert-pubkey-algo="$apl" --keyring ./ring.asc \
   Release.gpg Release
+# taken, with no ASSERT_PUBKEY_ALGO line: apt's list names no
+# post-quantum algorithm, and apt held a named one against its Next
+# list and warned "uses weak algorithm (mldsa87)" on every update
+hasnt out "ASSERT_PUBKEY_ALGO" "no line for a list that knows no such key"
+has out "^\[GNUPG:\] GOODSIG " "and the file passes"
+ok 0 "a list that names this post-quantum algorithm" "$nq" gpgv \
+  --status-fd 1 --assert-pubkey-algo=mldsa87,slhdsa128f \
+  --keyring ./ring.asc Release.gpg Release
 has out "^\[GNUPG:\] ASSERT_PUBKEY_ALGO $fa 1 mldsa87\$" "mldsa87 taken"
 has out "^\[GNUPG:\] ASSERT_PUBKEY_ALGO $fb 1 slhdsa128f\$" "slhdsa taken"
 ok 1 "a list that names other post-quantum algorithms" "$nq" gpgv \

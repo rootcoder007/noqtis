@@ -983,6 +983,22 @@ static int apok(int a) {
   return a != NQPGPED25519 && !pq;
 }
 
+/* whether the ASSERT_PUBKEY_ALGO line of a key of algorithm a is
+ * written: not for a post-quantum key when the list names no
+ * post-quantum algorithm, as apt's does not. apt then holds the name
+ * against its own APT::Key::Assert-Pubkey-Algo::Next list, which knows
+ * none either, and warns "uses weak algorithm (mldsa87)" on every
+ * update; a list that names one gets the line, and its answer */
+static int apsay(int a) {
+  const char *p = apalgs;
+  if (p == NULL) return 0;
+  if (a == NQPGPED25519) return 1;
+  for (; *p != '\0'; p++)
+    if (strncmp(p, "mldsa", 5) == 0 || strncmp(p, "slhdsa", 6) == 0)
+      return 1;
+  return 0;
+}
+
 /* a key past the expiry its self-signature states: its signatures no
  * longer count (EXPKEYSIG, which apt refuses). By the system clock, as
  * gpgv judges it: SOURCE_DATE_EPOCH sets only times written, and one
@@ -1320,7 +1336,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
       st("GOODSIG %s %s", kid, uid);
       st("VALIDSIG %s %.10s %lld 0 6 0 %d %d %02x %s", fp, ts,
          (long long)x->at, x->s.pk, x->s.h, x->s.type, fp);
-      if (apalgs != NULL)
+      if (apsay(r->k[x->key].f.alg))
         st("ASSERT_PUBKEY_ALGO %s %d %s", fp, x->res != RDENY,
            apname(r->k[x->key].f.alg));
       if (x->res != RDENY) st("TRUST_FULLY 0 pgp");
@@ -1601,7 +1617,7 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
           st("GOODSIG %s %s", kid, uid);
           st("VALIDSIG %s %s %lld 0 6 0 %d %d %02x %s", fp, ts, (long long)at,
              r->k[i].f.alg, g.h, g.type, fp);
-          if (apalgs != NULL)
+          if (apsay(r->k[i].f.alg))
             st("ASSERT_PUBKEY_ALGO %s %d %s", fp, ok,
                apname(r->k[i].f.alg));
           if (!ok) {

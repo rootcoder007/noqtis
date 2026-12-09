@@ -427,7 +427,14 @@ lists it: a signature by a key whose algorithm the list does not take
 fails, after
 .Li ASSERT_PUBKEY_ALGO Ar fingerprint Li 0 Ar name ;
 a good one gets
-.Li ASSERT_PUBKEY_ALGO Ar fingerprint Li 1 Ar name .
+.Li ASSERT_PUBKEY_ALGO Ar fingerprint Li 1 Ar name ,
+except a post-quantum key under a list that names no post-quantum
+algorithm, which gets no such line: apt holds every name it is given
+against its own
+.Li APT::Key::Assert-Pubkey-Algo::Next
+list, which knows none either, and would warn
+.Dq uses weak algorithm
+on every update.
 The list names algorithms by commas, some after
 .Li >= ;
 the keys of noqtis are named
