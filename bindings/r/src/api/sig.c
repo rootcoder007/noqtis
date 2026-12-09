@@ -681,11 +681,18 @@ int nqsignd(nqsalg alg, const uint8_t *sk, size_t sklen,
               outlen);
 }
 
+/* a byte to point at for a signature given as NULL with length 0: an
+ * empty signature is a verdict (it does not verify), not NQEARG, as the
+ * empty message is; no verifier reads it, every length check fails */
+static const uint8_t nqnosig[1] = {0};
+
 int nqvrfy(nqsalg alg, const uint8_t *pk, size_t pklen, const uint8_t *msg,
            size_t msglen, const uint8_t *ctx, size_t ctxlen, int ph,
            const uint8_t *sig, size_t siglen) {
   nqssz sz;
-  int rc = args(alg, pk, msg, msglen, ctx, ctxlen, sig, &sz);
+  int rc;
+  if (sig == NULL && siglen == 0) sig = nqnosig;
+  rc = args(alg, pk, msg, msglen, ctx, ctxlen, sig, &sz);
   if (rc != NQOK) {
     return rc;
   }
@@ -792,6 +799,7 @@ int nqvrfymu(nqsalg alg, const uint8_t *pk, size_t pklen, const uint8_t *mu,
              size_t mulen, const uint8_t *sig, size_t siglen) {
   int rc = mdonly(alg);
   if (rc != NQOK) return rc;
+  if (sig == NULL && siglen == 0) sig = nqnosig;
   if (pk == NULL || mu == NULL || sig == NULL || mulen != NQMU) {
     return NQEARG;
   }

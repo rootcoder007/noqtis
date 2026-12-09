@@ -213,6 +213,9 @@ static void terr(void) {
          NQEDEC);
   NQTEQI(nqvrfymu(NQMLDSA44, pk, sizeof pk, mu, 0, sig, sizeof sig),
          NQEARG);
+  /* an empty signature is a verdict (S19) */
+  NQTEQI(nqvrfymu(NQMLDSA44, pk, sizeof pk, mu, NQMU, NULL, 0), NQEDEC);
+  NQTEQI(nqvrfymu(NQMLDSA44, pk, sizeof pk, mu, NQMU, NULL, 1), NQEARG);
   NQTEQI(nqvrfymu(NQMDED65, pk, sizeof pk, mu, NQMU, sig, sizeof sig),
          NQENOSUP);
   NQTEQI(nqvrfymu(NQMLDSA44, pk, sizeof pk, mu, NQMU, sig, sizeof sig),

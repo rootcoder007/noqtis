@@ -320,7 +320,7 @@ int nqvfin(nqsctx *c, const uint8_t *pk, size_t pklen, const uint8_t *sig,
     return rc;
   }
   (void)nqssize(w->s.alg, &z);
-  if (sig == NULL || !samekey(&w->s, pk, pklen)) {
+  if ((sig == NULL && siglen > 0) || !samekey(&w->s, pk, pklen)) {
     rc = NQEARG;
   } else if (siglen != z.sig) {
     rc = NQEDEC;

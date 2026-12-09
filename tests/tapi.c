@@ -162,6 +162,10 @@ static void serr(nqsalg a, size_t i) {
   NQTEQI(nqvrfy(a, pk, p, m, 3, NULL, 1, 0, sig, g), NQEARG);
   NQTEQI(nqvrfy(a, pk, p, m, 3, ctx, 256, 0, sig, g), NQEARG);
   NQTEQI(nqvrfy(a, pk, p, m, 3, NULL, 0, 0, NULL, g), NQEARG);
+  /* an empty signature, NULL or not, is a verdict, not NQEARG (S19) */
+  NQTEQI(nqvrfy(a, pk, p, m, 3, NULL, 0, 0, NULL, 0), NQEDEC);
+  NQTEQI(nqvrfy(a, pk, p, m, 3, NULL, 0, 0, sig, 0), NQEDEC);
+  NQTEQI(nqvrfy(a, pk, p, m, 3, NULL, 0, 0, sig, 1), NQEDEC);
   NQTEQI(nqvrfy(a, pk, p, m, 3, NULL, 0, 99, sig, g), NQEARG);
   NQTEQI(nqvrfy(a, pk, p - 1, m, 3, NULL, 0, 0, sig, g), NQEDEC);
   NQTEQI(nqvrfy(a, pk, p + 1, m, 3, NULL, 0, 0, sig, g), NQEDEC);

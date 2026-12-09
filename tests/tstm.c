@@ -208,6 +208,11 @@ static void trefuse(void) {
   NQTEQI(nqsfin(&c, sk, z.sk, NULL, 0, s1, z.sig, &ol), NQOK);
   NQTEQI(nqsupd(&c, msg, 1), NQESTATE);
   NQTEQI(nqsfin(&c, sk, z.sk, NULL, 0, s1, z.sig, &ol), NQESTATE);
+  /* an empty signature is a verdict, a NULL one with a length NQEARG (S19) */
+  NQTEQI(nqvini(&c, NQMLDSA44, pk, z.pk, NULL, 0, 0), NQOK);
+  NQTEQI(nqvfin(&c, pk, z.pk, NULL, 0), NQEDEC);
+  NQTEQI(nqvini(&c, NQMLDSA44, pk, z.pk, NULL, 0, 0), NQOK);
+  NQTEQI(nqvfin(&c, pk, z.pk, NULL, z.sig), NQEARG);
   /* a changed context */
   NQTEQI(nqvini(&c, NQMLDSA44, pk, z.pk, NULL, 0, 0), NQOK);
   ((uint8_t *)&c)[0] ^= 1;

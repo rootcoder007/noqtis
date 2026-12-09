@@ -424,6 +424,9 @@ NQAPI int nqsignd(nqsalg alg, const uint8_t *sk, size_t sklen,
                   const uint8_t *ctx, size_t ctxlen, int ph,
                   const uint8_t *rnd, size_t rndlen,
                   uint8_t *sig, size_t siglen, size_t *outlen);
+/* nqvrfy, nqvrfymu and nqvfin: a signature of the wrong length, an
+ * empty one among them (sig may then be NULL), is NQEDEC, a verdict like
+ * NQEVRFY, not NQEARG. */
 NQAPI int nqvrfy(nqsalg alg, const uint8_t *pk, size_t pklen,
                  const uint8_t *msg, size_t msglen,
                  const uint8_t *ctx, size_t ctxlen, int ph,
