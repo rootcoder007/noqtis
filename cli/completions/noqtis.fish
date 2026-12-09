@@ -158,6 +158,7 @@ complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -s o -l output -r -
 complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l keyring -r -F -d 'a keyring file'
 complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l homedir -r -a "(__fish_complete_directories)" -d 'the keyring folder'
 complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l signatures -x -d 'keys that must have signed'
+complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l assert-pubkey-algo -x -d 'key algorithms a signature may come from'
 complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l status-fd -x -d 'descriptor for status lines'
 complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l passphrase-fd -x -d 'read the passphrase from descriptor'
 complete -c noqtis -n "__fish_seen_subcommand_from gpg gpgv" -l passphrase-file -r -F -d 'read the passphrase from a file'

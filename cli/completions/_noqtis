@@ -185,6 +185,7 @@ _noqtis_cmd() {
         '*--keyring=[a keyring file]:file:_files' \
         '--homedir=[the keyring folder]:dir:_files -/' \
         '--signatures=[keys that must have signed]:n:' \
+        '--assert-pubkey-algo=[key algorithms a signature may come from]:list:' \
         '--status-fd=[descriptor for status lines]:fd:' \
         '--passphrase-fd=[read the passphrase from descriptor]:fd:' \
         '--passphrase-file=[read the passphrase from a file]:file:_files' \
