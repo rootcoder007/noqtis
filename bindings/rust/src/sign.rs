@@ -320,6 +320,8 @@ fn sctx() -> Box<ffi::Sctx> {
 /// held; the secret key is borrowed, not copied. ML-DSA (pure and
 /// pre-hash), and HashSLH-DSA, Ed25519ph and the hybrids with prehash
 /// "SHA-512"; the others are [`Code::Unsupported`](crate::Code).
+/// Changed only through `&mut`, so the compiler keeps threads from
+/// sharing one unlocked: wrap it in a `Mutex` to share it.
 pub struct Signer<'a> {
     a: &'static crate::Alg,
     sk: &'a [u8],
@@ -380,6 +382,8 @@ impl<'a> Signer<'a> {
 
 /// [`verify`] over a message given in pieces: as [`Signer`], then
 /// [`finish`](Verifier::finish) with the signature.
+/// Changed only through `&mut`, so the compiler keeps threads from
+/// sharing one unlocked: wrap it in a `Mutex` to share it.
 pub struct Verifier<'a> {
     pk: &'a [u8],
     c: Box<ffi::Sctx>,

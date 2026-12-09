@@ -177,6 +177,8 @@ fn step(c: &mut ffi::Kfctx, f: Kfn, data: &[u8], cap: usize) -> Result<Vec<u8>> 
 /// [`update`](Boxer::update) for each full chunk and
 /// [`finish`](Boxer::finish) for the last (0 to `chunk` bytes; a stream
 /// that ends on a full chunk ends with it).
+/// Changed only through `&mut`, so the compiler keeps threads from
+/// sharing one unlocked: wrap it in a `Mutex` to share it.
 pub struct Boxer {
     c: Box<ffi::Kfctx>,
     hdr: Vec<u8>,
@@ -242,6 +244,8 @@ impl Boxer {
 /// [`finish`](Unboxer::finish). A chunk's plaintext comes back only when
 /// its tag verifies ([`Code::Verify`](crate::Code) otherwise: a changed,
 /// moved, dropped or cut chunk).
+/// Changed only through `&mut`, so the compiler keeps threads from
+/// sharing one unlocked: wrap it in a `Mutex` to share it.
 pub struct Unboxer {
     c: Box<ffi::Kfctx>,
     chunk: usize,

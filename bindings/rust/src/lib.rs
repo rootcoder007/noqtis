@@ -462,6 +462,9 @@ pub fn kt256(data: &[u8], custom: &[u8], n: usize) -> Result<Vec<u8>> {
 /// assert_eq!(h.finish(b"", 32)?, noqtis::kt128(b"abc", b"", 32)?);
 /// # Ok::<(), noqtis::Error>(())
 /// ```
+///
+/// Changed only through `&mut`, so the compiler keeps threads from
+/// sharing one unlocked: wrap it in a `Mutex` to share it.
 pub struct Kt {
     c: Box<ffi::Ktctx>,
 }
@@ -729,6 +732,8 @@ pub fn pbkdf2(alg: &str, pw: &[u8], salt: &[u8], iters: u32, n: usize) -> Result
 /// [`update`](Hasher::update) (or `io::Write`) any number of times, then
 /// [`finish`](Hasher::finish); for SHAKE, `finish` may be called again
 /// to squeeze more output.
+/// Changed only through `&mut`, so the compiler keeps threads from
+/// sharing one unlocked: wrap it in a `Mutex` to share it.
 pub struct Hasher {
     c: Box<ffi::Hctx>,
     n: usize,
