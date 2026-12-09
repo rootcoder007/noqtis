@@ -74,13 +74,22 @@ debian)
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     build-essential debhelper cmake pkgconf
+  # the layout of an archive upload: the release tarball as the orig
+  # tarball, packaging/debian copied to debian/ in the unpacked tree, and
+  # the source package built as well as the binaries
   cp "$tar" "$w/noqtis_$v.orig.tar.gz"
   tar -C "$w" -xzf "$tar"
   cp -R packaging/debian "$w/noqtis-$v/debian"
-  (cd "$w/noqtis-$v" && dpkg-buildpackage -us -uc -b)
+  (cd "$w/noqtis-$v" && dpkg-buildpackage -us -uc)
+  # one package per SONAME (Debian policy 8.1)
+  if dpkg-deb -c "$w"/libnoqtis0_"$v"-*.deb | grep -q libnqd; then
+    echo "pkgtest: libnoqtis0 holds libnqd" >&2
+    exit 1
+  fi
   DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    "$w"/libnoqtis0_"$v"-*.deb "$w"/libnoqtis-dev_"$v"-*.deb
-  dpkg -L libnoqtis0 libnoqtis-dev
+    "$w"/libnoqtis0_"$v"-*.deb "$w"/libnqd0_"$v"-*.deb \
+    "$w"/libnoqtis-dev_"$v"-*.deb
+  dpkg -L libnoqtis0 libnqd0 libnoqtis-dev
   consumer /usr
   ;;
 gentoo)

@@ -109,6 +109,13 @@
 - Fixed: with the apt hook, every `apt update` warned "Signature by key ... uses weak algorithm (mldsa87)" for each post-quantum key: apt's `--assert-pubkey-algo` list names no post-quantum algorithm, noqtis answered `ASSERT_PUBKEY_ALGO ... 1 mldsa87`, and apt held the name against its own `Next` list. No such line is written now for a post-quantum key under a list that names none; a list that names one gets it. `tests/interop/pqrepo.sh` now counts a "weak algorithm" warning, in any case, as a failure.
 - `noqtis hash -a` and `--ph` take the library's names of the hashes, which the bindings list (`SHA-512`, `SHA3-256`, `SHA-512/224`), as well as `sha512` and the rest.
 
+## Packaging
+
+- Debian: the data layer's library, `libnqd.so.0`, is in its own package, `libnqd0`, one package per SONAME as Debian policy 8.1 asks; it Breaks and Replaces `libnoqtis0` before 0.3.0-1, which held it, and `libnoqtis-dev` depends on it. The Maintainer field and the newest changelog entry name a person.
+- Debian: `packaging/debian` is copied to `debian/` in the unpacked release tarball, the layout of an archive upload. `packaging/pkgtest.sh debian`, which the CI package job runs, now builds the source package from the release tarball as the orig tarball as well as the binaries, checks that `libnoqtis0` does not hold `libnqd`, and installs `libnqd0`.
+- Debian: `debian/watch` (uscan finds the tags `v<version>`), `debian/tests/control` (autopkgtest: `noqtis selftest`, and programs built against the installed `noqtis.h` and `nqd.h`) and `debian/upstream/metadata` (DEP-12).
+- Fedora: the spec build-requires `make`, takes the release tarball rather than GitHub's tag archive, no longer owns `/usr/share/zsh` and `/usr/share/fish` (only their completion folders), and its newest changelog entry names a person.
+
 # noqtis 0.2.2
 
 - The Go module is published with the rest. Its version is the tag `bindings/go/vX.Y.Z`, which the Go proxy keeps for good once it is asked for; that tag used to go up with the release tag, before the release was reviewed and published. It is now made when the release is published, on the release tag commit, and a release whose Go tag sits on another commit is refused.

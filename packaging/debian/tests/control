@@ -1,0 +1,18 @@
+# autopkgtest: the known-answer self-test of the installed command, and a
+# program built against the installed headers and libraries of both
+# libnoqtis0 and libnqd0.
+
+Tests: selftest
+Depends: noqtis
+Restrictions: allow-stderr
+Test-Command: noqtis selftest
+
+Tests: build-and-link
+Depends: libnoqtis-dev, build-essential, pkgconf
+Restrictions: allow-stderr
+Test-Command: cd "$AUTOPKGTEST_TMP" && printf '%s\n' '#include <noqtis.h>' 'int main(void) { return nqver() ? 0 : 1; }' > t.c && cc t.c $(pkg-config --cflags --libs noqtis) -o t && ./t
+
+Tests: build-and-link-nqd
+Depends: libnoqtis-dev, build-essential, pkgconf
+Restrictions: allow-stderr
+Test-Command: cd "$AUTOPKGTEST_TMP" && printf '%s\n' '#include <nqd.h>' 'int main(void) { nqdrec *r = 0; if (nqdnew(&r) != 0 || !r) return 1; nqdrfree(r); return 0; }' > t.c && cc t.c $(pkg-config --cflags noqtis) -lnqd $(pkg-config --libs noqtis) -o t && ./t

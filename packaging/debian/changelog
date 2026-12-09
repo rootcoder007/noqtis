@@ -5,8 +5,12 @@ noqtis (0.3.0-1) unstable; urgency=medium
   * noqtis version --check asks whether a newer release exists.
   * New: KangarooTwelve (noqtis hash -a kt128, kt256), AES-SIV,
     AES-GCM-SIV and the ChaCha20 stream in the library.
+  * The data layer's library, libnqd.so.0, is in its own package, libnqd0
+    (Breaks/Replaces libnoqtis0 << 0.3.0-1~, which held it before).
+  * debian/watch, autopkgtest (debian/tests/control) and
+    debian/upstream/metadata.
 
- -- rootcoder007 <278967282+rootcoder007@users.noreply.github.com>  Fri, 20 Nov 2026 04:00:00 -0500
+ -- Vansh Singh Ruhela <vsruhela@proton.me>  Fri, 20 Nov 2026 04:00:00 -0500
 
 noqtis (0.2.2-1) unstable; urgency=medium
 

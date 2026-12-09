@@ -1,0 +1,9 @@
+# uscan(1): new upstream releases are the tags v<version>; the tarball is
+# renamed noqtis-<version>.tar.gz. Tags bindings/go/v<version> are left out.
+# The tags are SSH-signed, which uscan cannot check, and the release's
+# SHA256SUMS.asc is signed with post-quantum OpenPGP keys only, which gpgv
+# cannot read: no pgpmode.
+version=4
+opts=filenamemangle=s/.+\/v(\d[\d.]*)\.tar\.gz/noqtis-$1.tar.gz/ \
+  https://github.com/rootcoder007/noqtis/tags \
+  .*/archive/refs/tags/v(\d[\d.]*)\.tar\.gz

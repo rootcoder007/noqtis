@@ -1,7 +1,7 @@
 Source: noqtis
 Section: libs
 Priority: optional
-Maintainer: rootcoder007 <278967282+rootcoder007@users.noreply.github.com>
+Maintainer: Vansh Singh Ruhela <vsruhela@proton.me>
 Build-Depends: debhelper-compat (= 13), cmake
 Standards-Version: 4.7.0
 Homepage: https://github.com/rootcoder007/noqtis
@@ -17,11 +17,27 @@ Description: post-quantum signing, KEMs and sealed input records
  Ed25519), with an RFC 3161 timestamp when asked, so anyone can check
  later that nothing changed. This package has the shared library.
 
+Package: libnqd0
+Section: libs
+Architecture: any
+Multi-Arch: same
+Depends: libnoqtis0 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Breaks: libnoqtis0 (<< 0.3.0-1~)
+Replaces: libnoqtis0 (<< 0.3.0-1~)
+Description: noqtis data layer (shared library)
+ The data layer of noqtis: a record of where each file of a result came
+ from, what shape it has and how it was summarised, so that the seal covers
+ it and the files can be checked against it later.
+ .
+ This package has the shared library. The header and the pkg-config file
+ are in libnoqtis-dev.
+
 Package: libnoqtis-dev
 Section: libdevel
 Architecture: any
 Multi-Arch: same
-Depends: libnoqtis0 (= ${binary:Version}), ${misc:Depends}
+Depends: libnoqtis0 (= ${binary:Version}), libnqd0 (= ${binary:Version}),
+         ${misc:Depends}
 Description: post-quantum signing, KEMs and sealed input records (development)
  noqtis records the exact files a result came from and signs that record
  with a post-quantum signature (ML-DSA, SLH-DSA, or a hybrid with

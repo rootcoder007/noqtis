@@ -6,10 +6,13 @@ Release:        1%{?dist}
 Summary:        Post-quantum signing, KEMs and sealed input records in C11
 License:        MIT OR Apache-2.0 WITH LLVM-exception
 URL:            https://github.com/rootcoder007/noqtis
-Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
+# the release asset, not GitHub's tag archive, whose bytes GitHub may
+# regenerate
+Source0:        %{url}/releases/download/v%{version}/%{name}-%{version}.tar.gz
 
 BuildRequires:  gcc
 BuildRequires:  cmake
+BuildRequires:  make
 
 %description
 noqtis records the exact files a result came from and signs that record
@@ -75,10 +78,8 @@ exit 0
 %{_mandir}/man1/*
 %{_mandir}/man7/*
 %{_datadir}/bash-completion/completions/noqtis
-%dir %{_datadir}/zsh
 %dir %{_datadir}/zsh/site-functions
 %{_datadir}/zsh/site-functions/_noqtis
-%dir %{_datadir}/fish
 %dir %{_datadir}/fish/vendor_completions.d
 %{_datadir}/fish/vendor_completions.d/noqtis.fish
 
@@ -93,7 +94,7 @@ exit 0
 %{_mandir}/man5/*
 
 %changelog
-* Fri Nov 20 2026 rootcoder007 <278967282+rootcoder007@users.noreply.github.com> - 0.3.0-1
+* Fri Nov 20 2026 Vansh Singh Ruhela <vsruhela@proton.me> - 0.3.0-1
 - The package pages carry the project's badges; built and tested on FreeBSD, OpenBSD and NetBSD
 - noqtis version --check asks whether a newer release exists
 - New: KangarooTwelve, AES-SIV, AES-GCM-SIV and the ChaCha20 stream
