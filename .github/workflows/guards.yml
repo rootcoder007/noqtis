@@ -97,6 +97,40 @@ jobs:
           ctest --test-dir build -L compat -V | tee compat.txt
           grep -q 'compat: [0-9]* checks, 0 failed' compat.txt
 
+  compat-sequoia:
+    name: compat debian (gpgv-sq)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Sequoia's chameleon gpgv (sequoia-chameleon-gnupg), which noqtis gpgv
+    # prefers to GnuPG's when both are installed (cli/gpg.c, the system
+    # gpgv: /usr/bin/gpgv-sq first). Two runs: gpgv-sq beside GnuPG's gpgv
+    # (the classical keyrings go to gpgv-sq, GnuPG's gpgv is the
+    # reference), then gpgv-sq as the reference too (/usr/bin/gpgv is
+    # gpgv-sq), as on a host that has only Sequoia.
+    container: debian:trixie
+    steps:
+      - name: build tools, gnupg, gpgv, sqv and sequoia-chameleon-gnupg
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            gcc libc6-dev cmake make git ca-certificates gnupg gpgv sqv sequoia-chameleon-gnupg
+          gpgv-sq --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNQGUARDS=ON
+      - run: cmake --build build -j4 --target nqcli
+      - name: compat, classical keyrings through gpgv-sq, GnuPG's gpgv the reference
+        run: |
+          chown -R nobody build
+          su nobody -s /bin/sh -c 'HOME=/tmp ctest --test-dir build -L compat -V' | tee compat.txt
+          grep -q 'compat: [0-9]* checks, 0 failed' compat.txt
+      - name: compat, gpgv-sq the reference as well
+        run: |
+          cp /usr/bin/gpgv-sq /usr/bin/gpgv
+          su nobody -s /bin/sh -c 'HOME=/tmp ctest --test-dir build -L compat -V' | tee compat2.txt
+          grep -q 'compat: [0-9]* checks, 0 failed' compat2.txt
+
   compat-fedora:
     name: compat fedora (sqv)
     runs-on: ubuntu-24.04

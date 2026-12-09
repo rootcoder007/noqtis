@@ -211,7 +211,11 @@ v "no file" $A
 v "a missing file" $A missing.sig d
 # options gpgv takes that apt's Acquire::gpgv::Options may add
 v "--weak-digest sha1" $A --weak-digest sha1 ed.sig d
-v "--assert-pubkey-algo" $A --assert-pubkey-algo=ed25519 ed.sig d
+# apt passes --assert-pubkey-algo only to a gpgv whose --dump-options
+# lists it: against a reference that does not (gpgv-sq), not compared
+if /usr/bin/gpgv --dump-options 2>/dev/null | grep -q '^--assert-pubkey-algo$'; then
+  v "--assert-pubkey-algo" $A --assert-pubkey-algo=ed25519 ed.sig d
+fi
 v "--enable-special-filenames" $A --enable-special-filenames ed.sig d
 v "--quiet" $A -q ed.sig d
 v "an armored keyring" --ignore-time-conflict --keyring "$w/ring.asc" \

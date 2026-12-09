@@ -481,8 +481,10 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
     >/dev/null 2>&1; then
     GNUPGHOME="$w/gh" gpg --export R1 > r1.gpg
     GNUPGHOME="$w/gh" gpg --batch -u R1 -b -o r1.sig Release 2>/dev/null
-    ok 0 "an RSA-1024 signature, no list" "$nq" gpgv --keyring ./r1.gpg \
-      r1.sig Release
+    # gpgv-sq refuses RSA-1024 by its own policy; GnuPG's gpgv takes it
+    if [ -x /usr/bin/gpgv-sq ]; then r1=2; else r1=0; fi
+    ok "$r1" "an RSA-1024 signature, no list" "$nq" gpgv \
+      --keyring ./r1.gpg r1.sig Release
     if /usr/bin/gpgv --dump-options 2>/dev/null |
       grep -q '^--assert-pubkey-algo$'; then
       ok 1 "an RSA-1024 signature under apt's list" "$nq" gpgv \
@@ -621,8 +623,13 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
       gq --export K1 K2 K3 KE KR > cls.gpg
       cat c1.sig ce.sig > c1e.sig
       cat c1.sig cr.sig > c1r.sig
+      # an expired key's signature: GnuPG's gpgv says EXPKEYSIG; Sequoia's
+      # gpgv-sq judges the key at the time of the signature, when it was
+      # valid, and says GOODSIG, so it counts there
+      ce=1
+      [ -x /usr/bin/gpgv-sq ] && ce=0
       for t in "1 c1 0" "2 c1 1" "1 c2 0" "2 c2 0" "3 c2 1" "3 c3 0" \
-        "2 cdup 1" "1 ce 1" "2 c1e 1" "1 cr 1" "2 c1r 1"; do
+        "2 cdup 1" "1 ce $ce" "2 c1e $ce" "1 cr 1" "2 c1r 1"; do
         # shellcheck disable=SC2086 # three fields, split on purpose
         set -- $t
         ok "$3" "classical, --signatures $1, $2" "$nq" gpgv --signatures "$1" \
@@ -693,6 +700,32 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
         ok 0 "mixed cleartext $f, --signatures 2" "$nq" gpgv --signatures 2 \
           --keyring ./mixk.gpg "$f.in"
       done
+      # the post-quantum key of apt's merged keyring damaged (a byte in
+      # its middle changed), or given as a second --keyring file: a
+      # classical signature is refused before any system gpgv (gpgv-sq
+      # skipped the bad key and passed it)
+      sz=$(wc -c < a.bin)
+      cp a.bin ad.bin
+      printf '\377' | dd of=ad.bin bs=1 seek=$((sz / 2)) conv=notrunc 2>/dev/null
+      cat cls.gpg ad.bin > mixd.gpg
+      ok 2 "a merged keyring, its post-quantum key damaged" "$nq" gpgv \
+        --ignore-time-conflict --keyring ./mixd.gpg --status-fd 1 c1.sig Release
+      ok 2 "two keyrings, the post-quantum one damaged" "$nq" gpgv \
+        --keyring ./cls.gpg --keyring ./ad.bin c1.sig Release
+      # an armored keyring of classical keys is read by no system gpgv,
+      # whichever is installed (GnuPG's gpgv reads none, gpgv-sq read it)
+      gq --export -a K1 > k1.asc
+      ok 2 "an armored keyring of a classical key" "$nq" gpgv \
+        --keyring ./k1.asc c1.sig Release
+      has err "armored keyring" "said"
+      # --assert-pubkey-algo goes to a system gpgv that enforces it when
+      # one is installed (gpgv-sq does not know it, GnuPG's gpgv does)
+      if /usr/bin/gpgv --dump-options 2>/dev/null |
+        grep -q '^--assert-pubkey-algo$'; then
+        ok 1 "a classical Ed25519 signature, --assert-pubkey-algo=rsa4096" \
+          "$nq" gpgv --assert-pubkey-algo=rsa4096 --keyring ./cls.gpg \
+          c1.sig Release
+      fi
       cat a.bin b.bin cls.gpg > mixk2.gpg
       ok 1 "mixed, a key of noqtis did not sign" "$nq" gpgv \
         --keyring ./mixk2.gpg mix2.sig Release

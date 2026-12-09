@@ -88,6 +88,12 @@ With
 .Fl -keyring
 only the files given are read; a name without a slash is one in the
 keyring folder, as gpg has it.
+Classical keys (version 4) in an armored
+.Fl -keyring
+file are not read, and a line says so: GnuPG's gpgv reads no armored
+keyring and Sequoia's gpgv-sq does, so what passes would depend on
+which is installed; give such keys binary
+.Pq Ql noqtis dearmor .
 A secret part alone
 .Pq Nm noqtis pgp export Fl -secret-only
 is joined to its certificate among the keys read
@@ -436,7 +442,14 @@ A post-quantum key is taken when the list names it, or names none of
 these (apt's list knows only the classical algorithms of gpg).
 The list goes on to the system's gpgv
 .Pq Sx gpgv and the system's gpgv
-as it is.
+as it is: of
+.Pa /usr/bin/gpgv-sq
+and
+.Pa /usr/bin/gpgv ,
+the first that lists it in its
+.Fl -dump-options
+(gpgv-sq 0.13 does not, GnuPG's gpgv 2.4 does) is run, and only when
+none of them does is the list dropped, with a line that says so.
 .It Fl -logger-fd Ar n , Fl -log-file Ar file
 What goes to standard error goes there.
 .It Fl -enable-special-filenames

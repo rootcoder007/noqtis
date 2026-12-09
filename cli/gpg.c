@@ -201,6 +201,10 @@ typedef struct {
   uint8_t *so[GMAXK];
   size_t son[GMAXK];
   int nso;
+  /* reading a --keyring file whose keys are armored (armf), and how many
+   * classical keys such files held (carm): GnuPG's gpgv reads no armored
+   * keyring, gpgv-sq does, so they are read by neither (S03) */
+  int armf, carm;
 } gring;
 
 static void ringfree(gring *r) {
@@ -229,7 +233,13 @@ static int ringbin(gring *r, const uint8_t *b, size_t n, const char *src) {
       if (have) {
         nqpgpk f;
         int rc = nqpgpinfo(b + st, at - st, &f);
-        if (rc == NQENOSUP) {
+        if (rc == NQENOSUP && r->armf > 0) {
+          /* a classical key in an armored --keyring file: not kept
+           * for the system's gpgv, as GnuPG's reads no armored
+           * keyring (gpgv-sq would, so it would depend on which is
+           * installed) */
+          r->carm++;
+        } else if (rc == NQENOSUP) {
           /* a classical key (gpg's version 4): not one of noqtis's,
            * and no part of what must sign; kept for the system's
            * gpgv */
@@ -343,7 +353,10 @@ static int ringmem(gring *r, uint8_t *b, size_t bn, const char *path,
     ncmsg(gme, "%s: an armored key there does not decode", ncesc(path));
     rc = NCUSE;
   } else if (c1 + c2 > 0) {
+    /* armf -1: a --keyring file (ringfile); 1 while its armor is read */
+    r->armf = r->armf < 0;
     rc = ringbin(r, o, on, path);
+    r->armf = r->armf ? -1 : 0;
   } else {
     rc = bn == 0 ? NCOK : ringbin(r, b, bn, path);
   }
@@ -359,11 +372,15 @@ static int ringmem(gring *r, uint8_t *b, size_t bn, const char *path,
 static int ringfile(gring *r, const char *path) {
   uint8_t *b = NULL;
   size_t bn = 0;
+  int rc;
   if (ncrdx(path, 1, NCRDMAX, &b, &bn) != NQOK) {
     ncmsg(gme, "cannot read the keyring %s%s", ncesc(path), ncwhy());
     return NCUSE;
   }
-  return ringmem(r, b, bn, path, -1);
+  r->armf = -1;
+  rc = ringmem(r, b, bn, path, -1);
+  r->armf = 0;
+  return rc;
 }
 
 #ifndef _WIN32
@@ -1673,6 +1690,8 @@ done:
 /* the system's gpgv: Sequoia's gpgv-sq first, as apt 3 prefers
  * Sequoia, then GnuPG's; NULL when there is none, or when it is a link
  * back to this program (it must not run itself again) */
+static int sysap(const char *sys);
+
 static const char *sysgpgv(void) {
   static const char *const sys[] = {"/usr/bin/gpgv-sq", "/usr/bin/gpgv"};
   int i;
@@ -1680,8 +1699,19 @@ static const char *sysgpgv(void) {
     ncmsg("gpgv", "the system's gpgv is noqtis itself");
     return NULL;
   }
-  for (i = 0; i < 2; i++)
-    if (access(sys[i], X_OK) == 0) return sys[i];
+  {
+    /* --assert-pubkey-algo given: the first that enforces it (gpgv-sq
+     * does not know it, GnuPG's gpgv since 2.4 does), so the caller's
+     * policy is never dropped while a verifier that keeps it is there;
+     * only when none does is it dropped, with a warning (sysargs) */
+    const char *first = NULL;
+    for (i = 0; i < 2; i++) {
+      if (access(sys[i], X_OK) != 0) continue;
+      if (first == NULL) first = sys[i];
+      if (apalgs == NULL || sysap(sys[i])) return sys[i];
+    }
+    if (first != NULL) return first;
+  }
   ncmsg("gpgv", "the signatures are not of noqtis, and there is no gpgv "
         "of the system to check them (install the gpgv package)");
   return NULL;
@@ -2527,7 +2557,12 @@ int ncgpgrun(int argc, char **argv, int isv) {
        * gpgv would look for in its own home */
       for (i = 0; i < s.nk && strchr(s.kr[i], '/') != NULL; i++)
         ;
-      if (s.nk > 0 && i == s.nk) {
+      if (r->carm > 0)
+        ncmsg(s.me, "%d classical key%s in an armored keyring %s not "
+              "read, as GnuPG's gpgv reads no armored keyring: give it "
+              "binary (noqtis dearmor)", r->carm, r->carm == 1 ? "" : "s",
+              r->carm == 1 ? "is" : "are");
+      if (s.nk > 0 && i == s.nk && r->carm == 0) {
         ringfree(r);
         free(r);
         return delegate(argc, argv);
