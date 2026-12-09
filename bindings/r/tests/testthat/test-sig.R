@@ -185,3 +185,9 @@ test_that("a pre-hash the algorithm does not have is an error", {
     "nqvrfy: algorithm or option not supported"
   )
 })
+
+test_that("an empty or short signature is FALSE, not an error", {
+  k <- nqkeygen("ML-DSA-44")
+  expect_false(nqverify(k$pk, "m", raw(0), "ML-DSA-44"))
+  expect_false(nqverify(k$pk, "m", as.raw(1), "ML-DSA-44"))
+})

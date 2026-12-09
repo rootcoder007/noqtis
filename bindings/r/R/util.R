@@ -71,7 +71,10 @@
   if (!.is1(alg)) {
     stop("'alg' must be one hash name", call. = FALSE)
   }
-  i <- match(tolower(alg), .hashes)
+  # as the library and the other bindings: case, '-', '/' and '_' ignored,
+  # so "SHA-512", "sha512", "sha3_256" and "SHA-512/224" all name one
+  k <- function(x) gsub("[-/_]", "", tolower(x))
+  i <- match(k(alg), k(.hashes))
   if (is.na(i)) {
     stop(sprintf(
       "unknown hash '%s'; one of: %s", alg,

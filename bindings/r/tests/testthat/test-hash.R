@@ -115,3 +115,16 @@ test_that("hash arguments are checked", {
     paste(sprintf("%02x", as.integer(nqhmac("k", "x"))), collapse = "")
   )
 })
+
+test_that("hash names are taken in the library's spellings too", {
+  m <- charToRaw("abc")
+  for (n in c("SHA-512", "Sha_512", "sha512", "SHA-512/224", "sha3_256")) {
+    expect_identical(
+      nqhash(m, n), nqhash(m, gsub("[-/_]", "", tolower(n))),
+      label = n
+    )
+  }
+  k <- nqkeygen("ML-DSA-44")
+  s <- nqsign(k$sk, "m", "ML-DSA-44", ph = "SHA-512")
+  expect_true(nqverify(k$pk, "m", s, "ML-DSA-44", ph = "sha512"))
+})

@@ -388,7 +388,15 @@ nqexpire <- function(sk, pk, alg, at, reason = NULL) {
     return(x)
   }
   if (.is1(x) && file.exists(x)) {
-    return(readBin(x, "raw", file.size(x)))
+    # at most 1 GiB, the CLI's limit; a device or pipe has size 0 here
+    # and gives no bytes
+    n <- file.size(x)
+    if (is.na(n) || n > 2^30) {
+      stop(sprintf("'%s': %s is over 1 GiB or cannot be read", what, x),
+        call. = FALSE
+      )
+    }
+    return(readBin(x, "raw", n))
   }
   stop(sprintf("'%s' must be raw vectors or file paths", what),
     call. = FALSE

@@ -141,3 +141,14 @@ test_that("RFC 3161 timestamps verify under their anchor only", {
   # without anchors a seal that carries a timestamp fails its check
   expect_false(attr(nqcheck(d, k$pk), "ok"))
 })
+
+test_that("a proof path over 1 GiB is refused before it is read", {
+  f <- tempfile()
+  on.exit(unlink(f))
+  con <- file(f, "wb")
+  seek(con, 2^30, rw = "write") # sparse: no disk used
+  writeBin(as.raw(0), con)
+  close(con)
+  skip_if(file.size(f) <= 2^30, "no sparse files here")
+  expect_error(nqcheck(proof = f), "over 1 GiB")
+})
