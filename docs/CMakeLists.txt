@@ -67,8 +67,17 @@ foreach(e ${NQMANAKA})
   list(GET e 0 page)
   list(GET e 1 names)
   string(REPLACE "," ";" names "${names}")
+  # each other name is a relative symbolic link to the real page, as
+  # Debian and Fedora package man aliases (183 full copies were rpmlint's
+  # files-duplicated-waste); Windows, with no reliable links, gets copies
   foreach(n ${names})
-    install(FILES ${NQMANDIR}/${page}.3 DESTINATION
-            ${CMAKE_INSTALL_MANDIR}/man3 RENAME ${n}.3)
+    if(WIN32)
+      install(FILES ${NQMANDIR}/${page}.3 DESTINATION
+              ${CMAKE_INSTALL_MANDIR}/man3 RENAME ${n}.3)
+    else()
+      install(CODE "file(CREATE_LINK ${page}.3
+        \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_MANDIR}/man3/${n}.3\"
+        SYMBOLIC)")
+    endif()
   endforeach()
 endforeach()
