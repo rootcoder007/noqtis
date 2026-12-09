@@ -28,6 +28,10 @@ export function readCapsule(dir) {
       if (st.isDirectory()) {
         todo.push(r);
       } else if (st.isFile()) {
+        // at most 1 GiB a file, the CLI's limit (NCRDMAX)
+        if (st.size > 2 ** 30) {
+          throw new NoqtisError(codes.ELIM, `${r} is over 1 GiB`);
+        }
         files.set(r, readFileSync(join(abs, name)));
       } else {
         throw new NoqtisError(codes.EARG, `${r} is not a regular file`);

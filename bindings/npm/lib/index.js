@@ -198,8 +198,12 @@ function kalg(alg) {
   return a;
 }
 
+// a hash name as the library and the other bindings take it: case, '-',
+// '/' and '_' ignored ("SHA-512", "sha512", "sha3_256", "SHA-512/224")
+const hkey = (s) => s.toLowerCase().replace(/[-/_]/g, '');
+
 function halg(alg) {
-  const i = typeof alg === 'string' ? HASHES.indexOf(alg.toLowerCase()) : -1;
+  const i = typeof alg === 'string' ? HASHES.map(hkey).indexOf(hkey(alg)) : -1;
   if (i < 0) throw new NoqtisError(CODES.ENOSUP, `hash ${alg}`);
   return i + 1;
 }
