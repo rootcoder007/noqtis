@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+# osv-scanner (and OpenSSF Scorecard, which reads this file).
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0173"
+reason = """proc-macro-error2 is unmaintained (no fixed version). It is in \
+Cargo.lock only through core-models 0.0.7 -> hax-lib 0.3.7 -> \
+hax-lib-macros 0.3.7, which the libcrux crates name under cfg(hax), the \
+hax verification build: never compiled into this benchmark. The newest \
+libcrux (0.0.13) and core-models (0.0.7) still name it."""
