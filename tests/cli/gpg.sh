@@ -593,6 +593,142 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
     { printf '\231\0\1x'; cat r3.gpg; } > dmix.gpg
     ok 2 "a merged keyring, a damaged key, a classical source" "$nq" gpgv \
       --signatures 1 --keyring ./dmix.gpg r3.sig Release
+    # --signatures n holds for classical signatures too: the signers the
+    # system's gpgv reports (GOODSIG with its VALIDSIG) are counted, each
+    # key once; expired and revoked signers do not count (n=2 passed on
+    # one classical signer)
+    gq() {
+      GNUPGHOME="$w/gh" gpg -q --batch --pinentry-mode loopback \
+        --passphrase '' "$@" 2>/dev/null
+    }
+    if gq --quick-gen-key "K1 <k1@example.org>" ed25519 sign never &&
+      gq --quick-gen-key "K2 <k2@example.org>" ed25519 sign never &&
+      gq --quick-gen-key "K3 <k3@example.org>" ed25519 sign never &&
+      gq --faked-system-time 20200101T000000 \
+        --quick-gen-key "KE <ke@example.org>" ed25519 sign 2d &&
+      gq --quick-gen-key "KR <kr@example.org>" ed25519 sign never; then
+      gq -u K1 -b -o c1.sig Release
+      gq -u K1 -u K2 -b -o c2.sig Release
+      gq -u K1 -u K2 -u K3 -b -o c3.sig Release
+      gq -u K1 -b -o c1b.sig Release
+      cat c1.sig c1b.sig > cdup.sig
+      gq --faked-system-time 20200101T120000 -u KE -b -o ce.sig Release
+      gq -u KR -b -o cr.sig Release
+      kfp=$(GNUPGHOME="$w/gh" gpg --with-colons --list-keys KR 2>/dev/null |
+        awk -F: '/^fpr/ { print $10; exit }')
+      sed 's/^:-----/-----/' "$w/gh/openpgp-revocs.d/$kfp.rev" |
+        gq --import 2>/dev/null
+      gq --export K1 K2 K3 KE KR > cls.gpg
+      cat c1.sig ce.sig > c1e.sig
+      cat c1.sig cr.sig > c1r.sig
+      for t in "1 c1 0" "2 c1 1" "1 c2 0" "2 c2 0" "3 c2 1" "3 c3 0" \
+        "2 cdup 1" "1 ce 1" "2 c1e 1" "1 cr 1" "2 c1r 1"; do
+        # shellcheck disable=SC2086 # three fields, split on purpose
+        set -- $t
+        ok "$3" "classical, --signatures $1, $2" "$nq" gpgv --signatures "$1" \
+          --keyring ./cls.gpg "$2.sig" Release
+      done
+      ok 1 "classical, NOQTIS_GPG_SIGNATURES=2, one signer" env \
+        NOQTIS_GPG_SIGNATURES=2 "$nq" gpgv --status-fd 1 --keyring ./cls.gpg \
+        c1.sig Release
+      has out "^\[GNUPG:\] ERROR noqtis-gpg-signatures 1/2" "too few, said"
+      has out "^\[GNUPG:\] VALIDSIG " "the system's status lines passed on"
+      ok 0 "classical, the status lines passed on" "$nq" gpgv --status-fd 1 \
+        --keyring ./cls.gpg c2.sig Release
+      has out "^\[GNUPG:\] GOODSIG " "GOODSIG passed on"
+      mkdir -m 700 kcl
+      cp cls.gpg kcl/
+      ok 1 "classical, a keyring folder, --signatures 2, one signer" \
+        "$nq" gpgv --signatures 2 --homedir kcl c1.sig Release
+      ok 0 "classical, a keyring folder, --signatures 2, two signers" \
+        "$nq" gpgv --signatures 2 --homedir kcl c2.sig Release
+      mkdir hk
+      ln -s "$nq" hk/apt-gpgv
+      ok 1 "the apt hook, classical, --signatures 2, one signer" \
+        "$w/hk/apt-gpgv" --signatures 2 --keyring ./cls.gpg c1.sig Release
+      # post-quantum and classical signatures in one file: the classical
+      # ones checked by the system's gpgv, their signers counted with
+      # those of noqtis
+      "$nq" gpg -u "$fa" -b -o pqa.sig Release
+      cat pqa.sig c1.sig > mix.sig
+      cat pqa.sig c2.sig > mix2.sig
+      cat a.bin cls.gpg > mixk.gpg
+      ok 0 "mixed, every key of noqtis signed" "$nq" gpgv \
+        --keyring ./mixk.gpg mix.sig Release
+      ok 0 "mixed, --signatures 2" "$nq" gpgv --signatures 2 \
+        --keyring ./mixk.gpg mix.sig Release
+      ok 1 "mixed, --signatures 3, two signers" "$nq" gpgv --signatures 3 \
+        --keyring ./mixk.gpg mix.sig Release
+      ok 0 "mixed, --signatures 3, three signers" "$nq" gpgv \
+        --signatures 3 --keyring ./mixk.gpg mix2.sig Release
+      ok 1 "mixed, the data changed" "$nq" gpgv --signatures 2 \
+        --keyring ./mixk.gpg mix.sig Changed
+      # a cleartext signature by both: its text goes to the system's gpgv
+      # in a file of its own
+      "$nq" gpg -u "$fa" --clearsign -o mix.in Release
+      gq -u K1 --clearsign -o k1.in Release
+      { cat mix.in; sed -n '/^-----BEGIN PGP SIGNATURE-----$/,$p' k1.in; } \
+        > mixc.in
+      ok 0 "mixed cleartext, --signatures 2" "$nq" gpgv --signatures 2 \
+        --keyring ./mixk.gpg mixc.in
+      ok 1 "mixed cleartext, --signatures 3" "$nq" gpgv --signatures 3 \
+        --keyring ./mixk.gpg mixc.in
+      cat a.bin b.bin cls.gpg > mixk2.gpg
+      ok 1 "mixed, a key of noqtis did not sign" "$nq" gpgv \
+        --keyring ./mixk2.gpg mix2.sig Release
+      # an older gpgv (GnuPG 2.3 of EL9), and one that reports no
+      # VALIDSIG: a stand-in mounted over /usr/bin/gpgv in a user
+      # namespace, which writes the status lines it is told to
+      if [ ! -e /usr/bin/gpgv-sq ] && unshare -rm true 2>/dev/null; then
+        cat > fakegpgv <<'EOF'
+#!/bin/sh
+[ "$1" = --dump-options ] && { printf -- '--keyring\n--status-fd\n'; exit 0; }
+fd=
+while [ $# -gt 0 ]; do
+  [ "$1" = --status-fd ] && fd=$2
+  shift
+done
+[ -n "$fd" ] || exit 2
+printf '%b' "$FAKESTATUS" | sed 's/^/[GNUPG:] /' >&"$fd"
+exit 0
+EOF
+        chmod 755 fakegpgv
+        fake() {
+          FAKESTATUS=$1
+          export FAKESTATUS
+          shift
+          # shellcheck disable=SC2016 # expanded by the inner shell
+          unshare -rm sh -c 'mount --bind "$1" /usr/bin/gpgv && shift &&
+            exec "$@"' sh "$w/fakegpgv" "$@"
+        }
+        v1='VALIDSIG AAAA1111111111111111 2026-01-01 1 0 4 0 22 10 00'
+        v2='VALIDSIG BBBB2222222222222222 2026-01-01 1 0 4 0 22 10 00'
+        v3='VALIDSIG CCCC3333333333333333 2026-01-01 1 0 4 0 22 10 00'
+        g1="NEWSIG\nGOODSIG 1111111111111111 A\n$v1 PPPP0000000000000001\n"
+        g2="NEWSIG\nGOODSIG 2222222222222222 B\n$v2 PPPP0000000000000002\n"
+        g3="NEWSIG\nGOODSIG 3333333333333333 C\n$v3 PPPP0000000000000001\n"
+        ok 0 "an old gpgv, two signers, --signatures 2" fake "$g1$g2" "$nq" \
+          gpgv --signatures 2 --keyring ./cls.gpg c2.sig Release
+        ok 1 "an old gpgv, two subkeys of one key, --signatures 2" fake \
+          "$g1$g3" "$nq" gpgv --signatures 2 --keyring ./cls.gpg c2.sig \
+          Release
+        ok 1 "an old gpgv, a GOODSIG of another key than the VALIDSIG" \
+          fake "GOODSIG 9999999999999999 X\n$v1 PPPP0000000000000001\n" \
+          "$nq" gpgv --keyring ./cls.gpg c1.sig Release
+        ok 1 "an old gpgv, EXPKEYSIG" fake \
+          "EXPKEYSIG 1111111111111111 A\n$v1 PPPP0000000000000001\n" \
+          "$nq" gpgv --keyring ./cls.gpg c1.sig Release
+        ok 0 "a gpgv without VALIDSIG, one signer asked for" fake \
+          'GOODSIG 1111111111111111 A\n' "$nq" gpgv --keyring ./cls.gpg \
+          c1.sig Release
+        ok 1 "a gpgv without VALIDSIG, two signers asked for" fake \
+          'GOODSIG 1111111111111111 A\nGOODSIG 2222222222222222 B\n' "$nq" \
+          gpgv --signatures 2 --keyring ./cls.gpg c2.sig Release
+        has err "reports no VALIDSIG" "the reason"
+      else
+        echo "skip an old gpgv: no user namespace here, or gpgv-sq is first"
+      fi
+    fi
     ok 0 "no keyring left behind" sh -c \
       "! ls '${TMPDIR:-/tmp}' | grep -q '^noqtis-gpgv\\.'"
   fi

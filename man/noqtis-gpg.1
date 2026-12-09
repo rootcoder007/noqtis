@@ -300,7 +300,11 @@ runs
 (Sequoia's, which apt 3 prefers) or else
 .Pa /usr/bin/gpgv
 with the same arguments, less
-.Fl -signatures ,
+.Fl -signatures
+and with its status lines into a pipe of noqtis (passed on to the
+caller's
+.Fl -status-fd
+as they come),
 when the keys come from
 .Fl -keyring
 files named by a path, as apt gives them.
@@ -331,6 +335,41 @@ of the classical keys alone (GnuPG's gpgv cannot read one with a
 version 6 key in it), written in a new folder under
 .Ev TMPDIR
 that only this user reads, and removed after.
+.Pp
+.Fl -signatures Ar n
+(or
+.Ev NOQTIS_GPG_SIGNATURES )
+holds there too: the signers the system's gpgv reports are counted, each
+key once, from a
+.Li GOODSIG
+with the
+.Li VALIDSIG
+of the same key after it (by its primary key fingerprint;
+.Li EXPSIG ,
+.Li EXPKEYSIG ,
+.Li REVKEYSIG ,
+.Li BADSIG
+and
+.Li ERRSIG
+do not count), and fewer than
+.Ar n
+(1 without the option) refuse the file with exit status 1 and
+.Li ERROR noqtis-gpg-signatures Ar good Ns / Ns Ar needed ,
+even when the system's gpgv passed it.
+A gpgv that reports no
+.Li VALIDSIG
+is taken for one signer at most: with
+.Ar n
+over 1 the file is refused, said so.
+Classical signatures beside version 6 ones, in one file, go to the
+system's gpgv in the same way (the classical signatures alone, over the
+classical keys alone, with the data or the cleartext's text in a file
+of that folder; not over standard input), and its signers count with
+those of noqtis toward
+.Fl -signatures ;
+without it every key of noqtis must still sign, and the classical
+signatures must pass the system's gpgv as well.
+.Pp
 When the keyring holds a post-quantum key of noqtis, its threshold
 applies: a file signed by classical keys alone is refused (exit status
 1, the line

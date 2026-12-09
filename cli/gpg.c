@@ -910,7 +910,7 @@ static int sigparse(const uint8_t *b, size_t n, gsig *s) {
 
 /* the result of one signature; RDENY: good, by a key whose algorithm
  * --assert-pubkey-algo does not take */
-enum { RGOOD, RBAD, RNOKEY, RNOSUP, REXP, RDENY, RSEXP };
+enum { RGOOD, RBAD, RNOKEY, RNOSUP, REXP, RDENY, RSEXP, RCLS };
 typedef struct {
   int res, key;
   gsig s;
@@ -1032,13 +1032,31 @@ static int unread(const gring *r, int all) {
   return 1;
 }
 
+#ifndef _WIN32
+static int gargc;
+static char **gargv; /* the command line, for the system's gpgv */
+/* what the system's gpgv said on its status descriptor: the signers
+ * whose good signature it reported (a GOODSIG with the VALIDSIG of the
+ * same key after it; EXPKEYSIG, REVKEYSIG, EXPSIG, BADSIG and ERRSIG do
+ * not count), each primary key once (cntline) */
+typedef struct {
+  char fp[GMAXS][65];
+  int n;
+  int valid; /* any VALIDSIG: the verifier reports them */
+  char good[41]; /* the key ID of the last GOODSIG, "" when none */
+} gcount;
+static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
+                   size_t sn, const void *data, size_t dn,
+                   const char *dpath, gcount *c);
+#endif
+
 static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
                  const uint8_t *data, size_t dn, const char *path,
                  int textsig) {
   gres g[GMAXS];
   nqpgpst *hs;
   size_t at = 0, hl, bl;
-  int ng = 0, i, j, tag, good = 0, bad = 0, keys = 0, need;
+  int ng = 0, i, j, tag, good = 0, bad = 0, keys = 0, need, cg = 0, cnv = 0;
   for (i = 0; i < r->n; i++) r->k[i].used = 0;
   while (at < sn) {
     if (pkthdr(sig, sn, at, &tag, &hl, &bl) != NQOK) {
@@ -1147,6 +1165,50 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     }
   }
   free(hs);
+#ifndef _WIN32
+  /* classical signatures beside version 6 ones (gpgv): the system's
+   * gpgv checks them over the classical keys of the keyring (gclsrun),
+   * and its signers count with those of noqtis toward --signatures; a
+   * bad one fails the file, as a bad one of noqtis does */
+  for (i = 0; i < ng && !(g[i].res == RNOSUP &&
+                          (g[i].s.ver == 4 || g[i].s.ver == 3));
+       i++)
+    ;
+  if (gpgvmode && i < ng && r->clsn > 0) {
+    uint8_t *cs = (uint8_t *)malloc(sn);
+    size_t cn = 0;
+    gcount *c = (gcount *)calloc(1, sizeof *c);
+    int ex;
+    if (cs == NULL || c == NULL) {
+      free(cs);
+      free(c);
+      return nclib(gme, "memory", NQEMEM);
+    }
+    for (i = 0; i < ng; i++)
+      if (g[i].res == RNOSUP && (g[i].s.ver == 4 || g[i].s.ver == 3)) {
+        memcpy(cs + cn, sig + g[i].off, g[i].len);
+        cn += g[i].len;
+      }
+    if (path != NULL && strcmp(path, "-") == 0) {
+      ncmsg(gme, "classical signatures over standard input: the system's "
+            "gpgv cannot read it again; give the file");
+      ex = NCUSE;
+    } else {
+      ex = gclsrun(r, gargc, gargv, cs, cn, data, dn, path, c);
+    }
+    if (ex == 0) {
+      for (i = 0; i < ng; i++)
+        if (g[i].res == RNOSUP && (g[i].s.ver == 4 || g[i].s.ver == 3))
+          g[i].res = RCLS;
+      cnv = !c->valid;
+      cg = c->valid ? c->n : 1;
+    } else if (ex == NCBAD) {
+      bad++;
+    }
+    free(cs);
+    free(c);
+  }
+#endif
   for (i = 0; i < ng; i++) {
     if (g[i].res == RGOOD && !r->k[g[i].key].used) {
       /* one key once, however often it signed */
@@ -1166,10 +1228,14 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
    * into one, and their sources are the system gpgv's (gdeleg) */
   if (unread(r, 0)) return NCUSE;
   need = minsig > 0 ? minsig : keys;
+  /* the classical signers count toward --signatures; without it every
+   * key of noqtis must sign, and the classical ones are extra */
+  if (minsig > 0) good += cg;
   for (i = 0; i < ng; i++) {
     const gres *x = &g[i];
     char fp[65], kid[17], uid[800], ts[32];
     struct tm tm;
+    if (x->res == RCLS) continue; /* said by the system's gpgv */
     if (x->res == RNOKEY || x->res == RNOSUP) {
       errsig(x, x->res == RNOKEY ? 9 : 4);
       if (!quiet) {
@@ -1244,8 +1310,11 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
    * pass, whatever was asked */
   if (good < need || good == 0) {
     st("ERROR noqtis-gpg-signatures %d/%d", good, need);
-    ncmsg(gme, "%d of the %d keys %s signed: refused", good, need,
-          minsig > 0 ? "asked for" : "of the keyring");
+    ncmsg(gme, "%d of the %d keys %s signed: refused%s", good, need,
+          minsig > 0 ? "asked for" : "of the keyring",
+          cnv ? " (the system's gpgv reports no VALIDSIG, so its signers "
+                "count as one)"
+              : "");
     return good == 0 && keys == 0 ? NCUSE : NCBAD;
   }
   return NCOK;
@@ -1649,14 +1718,19 @@ static int sysap(const char *sys) {
   return has;
 }
 
-/* the arguments for the system's gpgv into v (argc + 3 places): argv
+/* the arguments for the system's gpgv into v (argc + 8 places): argv
  * less --signatures, noqtis's own, with kr not NULL less every
  * --keyring, which kr then is, and less --assert-pubkey-algo when the
- * system's gpgv does not know it (sysap) */
+ * system's gpgv does not know it (sysap). The caller's --status-fd is
+ * replaced by sf, a pipe noqtis reads (and passes on); with rep not
+ * NULL the files named (the signature and the data) are rep[0] and
+ * rep[1] instead */
+static int gposi[NCMAXV], gnp; /* the argv places of the files named */
+
 static void sysargs(int argc, char **argv, const char *sys, char *kr,
-                    char **v) {
-  static char ko[] = "--keyring";
-  int k, j = 1, ap = apalgs == NULL || sysap(sys);
+                    char *sf, char **rep, char **v) {
+  static char ko[] = "--keyring", so[] = "--status-fd";
+  int k, j = 1, ap = apalgs == NULL || sysap(sys), i;
   v[0] = (char *)(uintptr_t)sys;
   if (!ap)
     ncmsg("gpgv", "%s does not know --assert-pubkey-algo: it is not "
@@ -1665,89 +1739,271 @@ static void sysargs(int argc, char **argv, const char *sys, char *kr,
     v[j++] = ko;
     v[j++] = kr;
   }
+  v[j++] = so;
+  v[j++] = sf;
   for (k = 1; k < argc; k++) {
-    if ((strcmp(argv[k], "--signatures") == 0 ||
-         (kr != NULL && strcmp(argv[k], "--keyring") == 0) ||
-         (!ap && strcmp(argv[k], "--assert-pubkey-algo") == 0)) &&
+    const char *a = argv[k];
+    for (i = 0; i < gnp && gposi[i] != k; i++)
+      ;
+    if (i < gnp) {
+      if (rep == NULL) v[j++] = argv[k];
+      continue;
+    }
+    if ((strcmp(a, "--signatures") == 0 || strcmp(a, "--status-fd") == 0 ||
+         (kr != NULL && strcmp(a, "--keyring") == 0) ||
+         (!ap && strcmp(a, "--assert-pubkey-algo") == 0)) &&
         k + 1 < argc) {
       k++;
       continue;
     }
-    if (strncmp(argv[k], "--signatures=", 13) == 0 ||
-        (kr != NULL && strncmp(argv[k], "--keyring=", 10) == 0) ||
-        (!ap && strncmp(argv[k], "--assert-pubkey-algo=", 21) == 0))
+    if (strncmp(a, "--signatures=", 13) == 0 ||
+        strncmp(a, "--status-fd=", 12) == 0 ||
+        (kr != NULL && strncmp(a, "--keyring=", 10) == 0) ||
+        (!ap && strncmp(a, "--assert-pubkey-algo=", 21) == 0))
       continue;
     v[j++] = argv[k];
+  }
+  if (rep != NULL) {
+    v[j++] = rep[0];
+    if (rep[1] != NULL) v[j++] = rep[1];
   }
   v[j] = NULL;
 }
 
-/* a keyring with no key of noqtis: the system's gpgv in this program's
- * place, with the same arguments */
-static int delegate(int argc, char **argv) {
-  const char *sys = sysgpgv();
-  char **v;
-  if (sys == NULL) return NCUSE;
-  v = (char **)calloc((size_t)argc + 3, sizeof *v);
-  if (v == NULL) return nclib("gpgv", "memory", NQEMEM);
-  sysargs(argc, argv, sys, NULL, v);
-  fflush(NULL);
-  if (setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0) execv(sys, v);
-  ncmsg("gpgv", "cannot run %s: %s", sys, strerror(errno));
-  free(v);
-  return NCUSE;
+static void cntline(gcount *c, char *l) {
+  char *f[12], *p = l;
+  int n = 0, i;
+  if (strncmp(p, "[GNUPG:] ", 9) != 0) return;
+  p += 9;
+  while (n < 12 && *p != '\0') {
+    f[n++] = p;
+    while (*p != '\0' && *p != ' ') p++;
+    if (*p == ' ') *p++ = '\0';
+  }
+  if (n == 0) return;
+  if (strcmp(f[0], "GOODSIG") == 0 && n >= 2) {
+    snprintf(c->good, sizeof c->good, "%s", f[1]);
+    return;
+  }
+  if (strcmp(f[0], "VALIDSIG") != 0) {
+    /* another signature, or this one not good: no GOODSIG pending */
+    if (strcmp(f[0], "NEWSIG") == 0 || strcmp(f[0], "BADSIG") == 0 ||
+        strcmp(f[0], "EXPSIG") == 0 || strcmp(f[0], "EXPKEYSIG") == 0 ||
+        strcmp(f[0], "REVKEYSIG") == 0 || strcmp(f[0], "ERRSIG") == 0)
+      c->good[0] = '\0';
+    return;
+  }
+  c->valid = 1;
+  if (n >= 2 && c->good[0] != '\0') {
+    size_t fl = strlen(f[1]), gl = strlen(c->good);
+    const char *pf = n >= 11 ? f[10] : f[1];
+    if (gl <= fl && strlen(pf) < 65 &&
+        same(f[1] + fl - gl, c->good)) {
+      for (i = 0; i < c->n && !same(c->fp[i], pf); i++)
+        ;
+      if (i == c->n && c->n < GMAXS) {
+        snprintf(c->fp[c->n], sizeof c->fp[0], "%s", pf);
+        c->n++;
+      }
+    }
+  }
+  c->good[0] = '\0';
 }
 
-/* signatures that are all classical, over a keyring that holds keys of
- * noqtis too (apt puts every keyring it trusts into one): the system's
- * gpgv checks them, given the classical keys alone in a keyring of its
- * own (GnuPG's gpgv gives up on a keyring with a version 6 key in it),
- * in a new folder only this user reads, removed after; its exit
- * status */
-static int gdeleg(const gring *r, int argc, char **argv) {
-  const char *sys = sysgpgv(), *t = getenv("TMPDIR");
-  char dir[4200], kr[4300], **v = NULL;
-  int fd, ret = NCUSE, stv;
+/* n bytes of status lines of the system's gpgv to the caller's
+ * --status-fd, as they are */
+static void fwd(const char *b, size_t n) {
+  size_t w = 0;
+  while (sfd >= 0 && w < n) {
+    ssize_t x = write(sfd, b + w, n - w);
+    if (x < 0 && errno == EINTR) continue;
+    if (x <= 0) break;
+    w += (size_t)x;
+  }
+}
+
+/* runs the system's gpgv (sysargs: kr, rep) with its status lines into
+ * a pipe: each passed on to the caller's --status-fd as it is, and
+ * counted (cntline). Its exit status, or NCUSE when it could not run */
+static int sysrun(int argc, char **argv, char *kr, char **rep,
+                  gcount *c) {
+  const char *sys = sysgpgv();
+  char sf[24], **v, b[2048];
+  size_t bl = 0;
+  int pf[2], ret = NCUSE, stv;
   pid_t pid;
+  memset(c, 0, sizeof *c);
   if (sys == NULL) return NCUSE;
-  if (t == NULL || *t != '/') t = "/tmp";
-  if (join(dir, sizeof dir, t, "noqtis-gpgv.XXXXXX") != 0 ||
-      mkdtemp(dir) == NULL) {
-    ncmsg("gpgv", "cannot make a folder for the classical keys: %s",
-          strerror(errno));
+  v = (char **)calloc((size_t)argc + 8, sizeof *v);
+  if (v == NULL) return nclib("gpgv", "memory", NQEMEM);
+  /* close-on-exec, so that no other program run meanwhile (sysap)
+   * holds the pipe open; the write end is opened to gpgv alone */
+  if (pipe(pf) != 0) {
+    ncmsg("gpgv", "cannot make a pipe: %s", strerror(errno));
+    free(v);
     return NCUSE;
   }
-  (void)join(kr, sizeof kr, dir, "keyring.gpg");
-  fd = open(kr, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-  if (fd < 0 || write(fd, r->cls, r->clsn) != (ssize_t)r->clsn) {
-    ncmsg("gpgv", "cannot write %s: %s", kr, strerror(errno));
-    goto out;
-  }
-  v = (char **)calloc((size_t)argc + 3, sizeof *v);
-  if (v == NULL) {
-    nclib("gpgv", "memory", NQEMEM);
-    goto out;
-  }
-  sysargs(argc, argv, sys, kr, v);
+  (void)fcntl(pf[0], F_SETFD, FD_CLOEXEC);
+  (void)fcntl(pf[1], F_SETFD, FD_CLOEXEC);
+  snprintf(sf, sizeof sf, "%d", pf[1]);
+  sysargs(argc, argv, sys, kr, sf, rep, v);
   fflush(NULL);
   pid = fork();
   if (pid == 0) {
-    if (setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0) execv(sys, v);
+    if (fcntl(pf[1], F_SETFD, 0) == 0 &&
+        setenv("NOQTIS_GPGV_SYSTEM", "1", 1) == 0)
+      execv(sys, v);
     _exit(NCUSE);
   }
+  (void)close(pf[1]);
   if (pid < 0) {
     ncmsg("gpgv", "cannot run %s: %s", sys, strerror(errno));
-  } else {
-    while (waitpid(pid, &stv, 0) < 0 && errno == EINTR)
-      ;
-    ret = WIFEXITED(stv) ? WEXITSTATUS(stv) : NCUSE;
+    (void)close(pf[0]);
+    free(v);
+    return NCUSE;
   }
-out:
-  if (fd >= 0) close(fd);
-  (void)unlink(kr);
-  (void)rmdir(dir);
+  /* line by line: each passed on as it came, then counted */
+  for (;;) {
+    size_t i, st0 = 0;
+    ssize_t k = read(pf[0], b + bl, sizeof b - 1 - bl);
+    if (k < 0 && errno == EINTR) continue;
+    if (k > 0) bl += (size_t)k;
+    for (i = 0; i < bl; i++)
+      if (b[i] == '\n') {
+        fwd(b + st0, i + 1 - st0);
+        b[i] = '\0';
+        cntline(c, b + st0);
+        st0 = i + 1;
+      }
+    if (k <= 0 || (st0 == 0 && bl == sizeof b - 1)) {
+      /* the end, or a line too long to be one counted: passed on */
+      fwd(b + st0, bl - st0);
+      bl = 0;
+      if (k <= 0) break;
+      continue;
+    }
+    memmove(b, b + st0, bl - st0);
+    bl -= st0;
+  }
+  (void)close(pf[0]);
+  while (waitpid(pid, &stv, 0) < 0 && errno == EINTR)
+    ;
+  ret = WIFEXITED(stv) ? WEXITSTATUS(stv) : NCUSE;
   free(v);
   return ret;
+}
+
+/* the system's gpgv passed (ex 0) the classical signatures, of c->n
+ * signers: enough for --signatures (or 1)? Where it reports no VALIDSIG
+ * (so its signers cannot be counted) only 1 is taken. Its exit status
+ * otherwise, said */
+static int clsneed(int ex, const gcount *c) {
+  int need = minsig > 0 ? minsig : 1;
+  if (ex != 0) return ex;
+  if (!c->valid && need <= 1) return NCOK;
+  if (!c->valid) {
+    st("ERROR noqtis-gpg-signatures 0/%d", need);
+    ncmsg(gme, "the system's gpgv reports no VALIDSIG, so its signers "
+          "cannot be counted; %d keys are asked for: refused", need);
+    return NCBAD;
+  }
+  if (c->n < need) {
+    st("ERROR noqtis-gpg-signatures %d/%d", c->n, need);
+    ncmsg(gme, "%d of the %d keys asked for signed (checked by the "
+          "system's gpgv): refused", c->n, need);
+    return NCBAD;
+  }
+  return NCOK;
+}
+
+/* the system's gpgv over the keyrings the arguments name (apt's), its
+ * signers counted */
+static int delegate(int argc, char **argv) {
+  gcount c;
+  int ex = sysrun(argc, argv, NULL, NULL, &c);
+  return clsneed(ex, &c);
+}
+
+/* a folder only this user reads, under TMPDIR, for the system's gpgv:
+ * dir gets its name; 0, or -1 said */
+static int tmpdir(char *dir, size_t cap) {
+  const char *t = getenv("TMPDIR");
+  if (t == NULL || *t != '/') t = "/tmp";
+  if (join(dir, cap, t, "noqtis-gpgv.XXXXXX") != 0 || mkdtemp(dir) == NULL) {
+    ncmsg("gpgv", "cannot make a folder for the classical keys: %s",
+          strerror(errno));
+    return -1;
+  }
+  return 0;
+}
+
+/* b (n bytes) into the new file dir/name, whose path goes to o */
+static int tmpput(const char *dir, const char *name, const void *b,
+                  size_t n, char *o, size_t cap) {
+  int fd;
+  ssize_t w = 0;
+  if (join(o, cap, dir, name) != 0) return -1;
+  fd = open(o, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+  if (fd < 0) {
+    ncmsg("gpgv", "cannot write %s: %s", o, strerror(errno));
+    return -1;
+  }
+  while ((size_t)w < n) {
+    ssize_t k = write(fd, (const uint8_t *)b + w, n - (size_t)w);
+    if (k <= 0) {
+      ncmsg("gpgv", "cannot write %s: %s", o, strerror(errno));
+      close(fd);
+      return -1;
+    }
+    w += k;
+  }
+  close(fd);
+  return 0;
+}
+
+/* the classical keys of r alone, in a keyring of their own (GnuPG's
+ * gpgv gives up on a keyring with a version 6 key in it), in a new
+ * folder only this user reads, removed after, checked by the system's
+ * gpgv over the files the arguments name (rep NULL) or, for the
+ * classical signatures among others, over rep[0] (those signatures) and
+ * rep[1] (the data); c gets its signers. Its exit status */
+static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
+                   size_t sn, const void *data, size_t dn,
+                   const char *dpath, gcount *c) {
+  char dir[4200], kr[4300], sp[4300], dp[4300], *rep[2];
+  int ret = NCUSE;
+  memset(c, 0, sizeof *c);
+  if (tmpdir(dir, sizeof dir) != 0) return NCUSE;
+  kr[0] = sp[0] = dp[0] = '\0';
+  if (tmpput(dir, "keyring.gpg", r->cls, r->clsn, kr, sizeof kr) != 0)
+    goto out;
+  if (sig != NULL) {
+    if (tmpput(dir, "sig.gpg", sig, sn, sp, sizeof sp) != 0) goto out;
+    rep[0] = sp;
+    rep[1] = (char *)(uintptr_t)dpath;
+    if (dpath == NULL) {
+      if (tmpput(dir, "data", data, dn, dp, sizeof dp) != 0) goto out;
+      rep[1] = dp;
+    }
+    ret = sysrun(argc, argv, kr, rep, c);
+  } else {
+    ret = sysrun(argc, argv, kr, NULL, c);
+  }
+out:
+  if (kr[0] != '\0') (void)unlink(kr);
+  if (sp[0] != '\0') (void)unlink(sp);
+  if (dp[0] != '\0') (void)unlink(dp);
+  (void)rmdir(dir);
+  return ret;
+}
+
+/* signatures that are all classical, over a keyring that holds keys of
+ * noqtis too, or a keyring folder: the system's gpgv checks them over
+ * the classical keys alone (gclsrun), its signers counted (clsneed) */
+static int gdeleg(const gring *r, int argc, char **argv) {
+  gcount c;
+  int ex = gclsrun(r, argc, argv, NULL, 0, NULL, 0, NULL, &c);
+  return clsneed(ex, &c);
 }
 #endif
 
@@ -2025,6 +2281,9 @@ int ncgpgrun(int argc, char **argv, int isv) {
     char lb[64];
     if (only || a[0] != '-' || a[1] == '\0') {
       if (np == NCMAXV) return bad(s.me, a);
+#ifndef _WIN32
+      gposi[np] = i;
+#endif
       pos[np++] = a;
       continue;
     }
@@ -2122,6 +2381,11 @@ int ncgpgrun(int argc, char **argv, int isv) {
     goto done;
   }
   ringjoin(r);
+#ifndef _WIN32
+  gargc = argc;
+  gargv = argv;
+  gnp = np;
+#endif
   if (s.vrfy) {
     if (np < 1 || np > 2) {
       ncmsg(s.me, "--verify takes a signature and, for a detached one, the "
