@@ -107,7 +107,9 @@ jobs:
     # (the classical keyrings go to gpgv-sq, GnuPG's gpgv is the
     # reference), then gpgv-sq as the reference too (/usr/bin/gpgv is
     # gpgv-sq), as on a host that has only Sequoia.
-    container: debian:trixie
+    continue-on-error: false
+    # debian:trixie
+    container: docker.io/library/debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     steps:
       - name: build tools, gnupg, gpgv, sqv and sequoia-chameleon-gnupg
         run: |
