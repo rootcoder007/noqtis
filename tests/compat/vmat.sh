@@ -9,8 +9,8 @@
 # every setup must give it: expired, revoked and subkey-expired keys
 # (the signatures dated inside the keys' lives), weak hashes and keys,
 # --assert-pubkey-algo, --signatures, cleartext headers (file and
-# standard input), armored keyrings, post-quantum keys first and an
-# unreadable key. It swaps /usr/bin/gpgv and /usr/bin/gpgv-sq, so it
+# standard input), armored keyrings, post-quantum keys first, an
+# unreadable key and a version 5 key beside the others. It swaps /usr/bin/gpgv and /usr/bin/gpgv-sq, so it
 # runs as root in a throwaway Debian 13 container: given NQVMIN=1 it
 # runs where it is (CI's compat-sequoia job), else it starts one with
 # docker (debian:trixie with gnupg, gpgv and sequoia-chameleon-gnupg).
@@ -112,6 +112,9 @@ cat cls.gpg p.bin > mix.gpg
 cat p.sig e.sig > pe.sig
 cat p.sig k.sig > pk.sig
 { printf '\231\0\1x'; cat cls.gpg; } > dmg.gpg
+# a version 5 key (LibrePGP's, GnuPG 2.4's Ed448), in a keyring of its own
+g --compliance=gnupg --quick-gen-key 'F <f@x>' ed448 sign never
+g --export f@x > v5.gpg
 
 # want, what, then the arguments of noqtis gpgv; a case ending in "<f"
 # reads standard input from f
@@ -135,6 +138,8 @@ cat > cases <<'EOF'
 1 post-quantum + expired classical, --signatures 2|--signatures 2 --keyring ./mix.gpg pe.sig t
 1 classical alone over a post-quantum keyring|--keyring ./mix.gpg k.sig t
 2 an unreadable key beside classical ones|--keyring ./dmg.gpg k.sig t
+0 classical signature, a version 5 key in a second keyring|--keyring ./cls.gpg --keyring ./v5.gpg k.sig t
+0 post-quantum signature, a version 5 key beside|--keyring ./p.bin --keyring ./v5.gpg p.sig t
 2 classical key in an armored keyring|--keyring ./k.asc k.sig t
 1 --assert-pubkey-algo >=rsa2048, ed25519 signer|--assert-pubkey-algo >=rsa2048 --keyring ./cls.gpg k.sig t
 0 --assert-pubkey-algo >=rsa2048, rsa3072 signer|--assert-pubkey-algo >=rsa2048 --keyring ./cls.gpg r.sig t

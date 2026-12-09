@@ -304,6 +304,24 @@ ok 2 "a damaged key in the keyring" "$nq" gpgv --status-fd 1 \
 has out "ERROR noqtis-gpg-keyring 1" "the keyring error line"
 ok 0 "a damaged key, --signatures 1" "$nq" gpgv --signatures 1 \
   --keyring ./home/a.pub --keyring "$v/dmg.pgp" one.asc Release
+# a key of version 5 (LibrePGP's, which GnuPG 2.4 makes for Ed448) is a
+# classical key, no part of what must sign: it was counted as a key of
+# noqtis that could not be read, and refused every file
+printf '\306\052\005\000\000\000\001\033\000\000\000\040%s' \
+  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA > v5.pgp
+ok 0 "a version 5 key in a second keyring" "$nq" gpgv --status-fd 1 \
+  --keyring ./home/a.pub --keyring ./v5.pgp one.asc Release
+hasnt out "ERROR noqtis-gpg-keyring" "the version 5 key not counted"
+"$nq" dearmor < home/a.pub > a5.bin
+cat v5.pgp >> a5.bin
+ok 0 "a version 5 key in the same keyring file" "$nq" gpgv \
+  --keyring ./a5.bin one.asc Release
+# a key of a version OpenPGP does not have is a damaged one, which may
+# have been the post-quantum key: still refused
+printf '\306\052\011\000\000\000\001\033\000\000\000\040%s' \
+  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA > v9.pgp
+ok 2 "a key of version 9 in a second keyring" "$nq" gpgv \
+  --keyring ./home/a.pub --keyring ./v9.pgp one.asc Release
 # its user ID's self-signature alone broken: not read either (it was,
 # with no user ID, and counted among the keys)
 ok 2 "a key with its user ID signature damaged" "$nq" gpgv --status-fd 1 \
@@ -689,6 +707,17 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
       ln -s "$nq" hk/apt-gpgv
       ok 1 "the apt hook, classical, --signatures 2, one signer" \
         "$w/hk/apt-gpgv" --signatures 2 --keyring ./cls.gpg c1.sig Release
+      # a version 5 key (GnuPG 2.4's Ed448) in apt's keyrings: a classical
+      # key, whose presence refused every source as a key that could not
+      # be read
+      if gq --compliance=gnupg --quick-gen-key "E5 <e5@example.org>" ed448 \
+        sign never; then
+        gq --export E5 > e5.gpg
+        ok 0 "a classical source, a version 5 key in a second keyring" \
+          "$nq" gpgv --status-fd 1 --keyring ./cls.gpg --keyring ./e5.gpg \
+          c1.sig Release
+        hasnt out "ERROR noqtis-gpg-keyring" "the version 5 key not counted"
+      fi
       # post-quantum and classical signatures in one file: the classical
       # ones checked by the system's gpgv, their signers counted with
       # those of noqtis

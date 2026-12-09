@@ -67,7 +67,7 @@ it is
 An option that is not listed here is refused with the words
 .Dq invalid option ,
 as gpg says it, and exit status 2: nothing is passed over in silence.
-Keys of versions 3 and 4, RSA, DSA and the NIST curves are not read.
+Keys of versions 3, 4 and 5, RSA, DSA and the NIST curves are not read.
 .Ss Keys
 The keys are the files of the keyring folder: the
 .Fl -homedir
@@ -244,6 +244,12 @@ and the line
 until it is taken out or
 .Fl -signatures
 says how many keys must sign.
+noqtis's kind is a key of version 6, or of a version OpenPGP does not
+have (a damaged one); a key of version 3, 4 or 5 (LibrePGP's, which
+GnuPG 2.4 makes for Ed448 and GnuPG 2.5 for its post-quantum keys) is a
+classical key, which the system's gpgv may check
+.Pq Sx gpgv and the system's gpgv ,
+and which never refuses the signatures of other keys.
 A signature that does not verify under the key of the keyring it names
 .Pq Li BADSIG
 refuses the file whatever else signed it (exit status 1), and so does,
@@ -345,8 +351,9 @@ whatever
 .Fl -signatures
 says.
 apt puts every keyring it trusts for a source into one: a classical key
-there (version 4, or an algorithm noqtis does not take) is no part of
-the keys that must sign.
+there (version 3, 4 or 5, or an algorithm noqtis does not take) is no
+part of the keys that must sign, and only the signatures it made
+depend on it.
 When none of the signatures is of version 6 and the keyring holds no
 post-quantum key of noqtis (ML-DSA or SLH-DSA; Ed25519 keys of version
 6 alone do not count), the system's gpgv checks them, given a keyring

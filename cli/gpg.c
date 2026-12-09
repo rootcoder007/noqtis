@@ -188,11 +188,12 @@ typedef struct {
 typedef struct {
   gkey k[GMAXK];
   int n;
-  /* keys of a kind noqtis reads that could not be read: damaged,
-   * revoked */
+  /* keys of noqtis's kind (version 6, or of no version OpenPGP has)
+   * that could not be read: damaged, revoked; and keyring files that
+   * could not be opened */
   int other;
-  /* keys of a kind it does not read (version 4, other algorithms),
-   * kept for the system's gpgv (gdeleg) */
+  /* keys of a kind it does not read (versions 3, 4 and 5, other
+   * algorithms), kept for the system's gpgv (gdeleg) */
   uint8_t *cls;
   size_t clsn;
   int ncls;
@@ -232,7 +233,20 @@ static int ringbin(gring *r, const uint8_t *b, size_t n, const char *src) {
     if (end || tag == 5 || tag == 6) {
       if (have) {
         nqpgpk f;
-        int rc = nqpgpinfo(b + st, at - st, &f);
+        int rc = nqpgpinfo(b + st, at - st, &f), t0;
+        size_t h0, l0;
+        /* noqtis's kind is a key of version 6. One of version 2 to 5
+         * (LibrePGP's version 5, as GnuPG 2.4 makes for Ed448 and GnuPG
+         * 2.5 for its post-quantum keys) is a classical key like those
+         * of version 4: the system's gpgv's, where it can affect the
+         * signatures made by itself alone, never a key of noqtis's kind
+         * that could not be read, which refuses every classical file
+         * (unread). A version no OpenPGP has is a damaged key, which
+         * may have been the post-quantum one: still that */
+        if (rc != NQOK && rc != NQENOSUP &&
+            pkthdr(b, n, st, &t0, &h0, &l0) == NQOK && l0 > 0 &&
+            b[st + h0] >= 2 && b[st + h0] <= 5)
+          rc = NQENOSUP;
         if (rc == NQENOSUP && r->armf > 0) {
           /* a classical key in an armored --keyring file: not kept
            * for the system's gpgv, as GnuPG's reads no armored
@@ -1055,8 +1069,9 @@ static int unread(const gring *r, int all) {
   if ((minsig != 0 && !all) || r->other == 0) return 0;
   st("ERROR noqtis-gpg-keyring %d", r->other);
   ncmsg(gme,
-        "%d key%s of the keyring could not be read (damaged or "
-        "revoked); %s, so nothing is accepted: remove %s%s",
+        "%d key%s of noqtis's kind in the keyring could not be read "
+        "(damaged, revoked, or a file that cannot be opened); %s, "
+        "so nothing is accepted: remove %s%s",
         r->other, r->other == 1 ? "" : "s",
         all ? "it may be post-quantum, which a classical signature alone "
               "does not pass"
