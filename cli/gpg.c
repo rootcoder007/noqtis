@@ -3099,12 +3099,11 @@ static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
  * the system's gpgv (gpgv-sq takes a wrong checksum and refuses a bad
  * header with exit status 1). The system's gpgv then checks the very
  * bytes read here, never the file read again; so is standard input,
- * which cannot be read twice. -1 for another regular file (binary),
- * which the system's gpgv reads itself */
+ * which cannot be read twice; a binary signature, from a file or
+ * standard input, is handed over as read too */
 static int gvalone(const gring *r, const char *sp, const char *dp,
                    int argc, char **argv) {
   static const char hd[] = "-----BEGIN PGP SIGNED MESSAGE-----";
-  static const char ab[] = "-----BEGIN PGP ";
   static const char sg[] = "-----BEGIN PGP SIGNATURE-----";
   static const char ms[] = "-----BEGIN PGP MESSAGE-----";
   uint8_t *s = NULL, *bin = NULL;
@@ -3113,19 +3112,9 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
   const char *dpath = dp != NULL ? dp : "";
   gcount *c;
   int ret = -1;
-  struct stat sb;
-  /* a regular file is looked at first; anything else (a pipe, a
-   * descriptor) is read whole, as it cannot be read twice */
-  if (strcmp(sp, "-") != 0) {
-    if (stat(sp, &sb) != 0) return -1;
-    if (S_ISREG(sb.st_mode)) {
-      char pk[sizeof ab - 1];
-      FILE *f = fopen(sp, "rb");
-      size_t k = f != NULL ? fread(pk, 1, sizeof pk, f) : 0;
-      if (f != NULL) fclose(f);
-      if (k < sizeof pk || memcmp(pk, ab, sizeof pk) != 0) return -1;
-    }
-  }
+  /* every input, a regular file too, is read once and judged from those
+   * bytes: looking at a file and then reading it again would judge one
+   * file and hand over another if it were swapped in between */
   if (ncrdx(sp, 0, NCRDMAX, &s, &sn) != NQOK) {
     ncmsg(gme, "cannot read %s%s", ncesc(sp), ncwhy());
     st("NODATA 1");
