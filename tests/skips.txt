@@ -1,0 +1,15 @@
+# The tests that may skip (exit 77), where, and why (tests/skip.sh runs
+# each). A line: the test, the jobs it may skip in (globs on
+# workflow/job, "local" outside GitHub Actions, between commas; !glob is
+# a job that must run it), then why it skips and which job runs it.
+# Lines that do not name a test (these comments) match nothing.
+tlnet *,!tlnet/tlnet public HTTPS servers, only with NQNET=1; tlnet.yml runs it on every push to main and daily, three tries
+tlsrv *,!ossl/tls OpenSSL 3.5 or later as the peer; ossl.yml tls (Fedora's OpenSSL) runs it
+tbl *,!interop/rmoriebricklayer Rscript and the rmoriebricklayer package; interop.yml runs it
+tdiff *,!diff/rmoriebricklayer Rscript and the rmoriebricklayer package; diff.yml runs it
+tpqrepo *,!pqrepo/apt-dnf podman and the network; pqrepo.yml runs it
+tcompat *,!guards/compat,!guards/compat-fedora,!guards/compat-sequoia gpg and gpgv; guards.yml compat, compat-fedora and compat-sequoia run it
+tfido * a FIDO2 authenticator (NQFIDODEV, NQFIDOPIN); ci.yml fido2 runs tests/cli/fido.sh itself against a virtual one
+tluks * root, cryptsetup and the device mapper; ci.yml fido2 runs LUKS2 as root through tests/cli/fido.sh, tests/cli/luks.ctr runs it in a container by hand
+thook *,!ci/linux /usr/bin/gpgv, which apt hook install needs; the linux jobs of ci.yml run it
+tchat *,!ci/linux,!ci/macos a build of the tool without chat; the linux and macos jobs of ci.yml run it

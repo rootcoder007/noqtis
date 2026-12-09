@@ -66,7 +66,7 @@ endif()
 # when asked for (-DNQPQREPO=ON); it exits 77 (skipped) without podman
 option(NQPQREPO "Test noqtis apt and rpm against apt and dnf in podman" OFF)
 if(NQPQREPO AND NOT WIN32)
-  add_test(NAME tpqrepo COMMAND sh
+  add_test(NAME tpqrepo COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tpqrepo sh
            ${PROJECT_SOURCE_DIR}/tests/interop/pqrepo.sh
            $<TARGET_FILE:nqcli>)
   set_tests_properties(tpqrepo PROPERTIES SKIP_RETURN_CODE 77
@@ -113,7 +113,8 @@ if(NOT WIN32)
   if(NQLUKSON)
     set(NQFPLUG $<TARGET_FILE:nqluks>)
   endif()
-  add_test(NAME tfido COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/fido.sh
+  add_test(NAME tfido COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tfido
+           sh ${CMAKE_CURRENT_SOURCE_DIR}/fido.sh
            $<TARGET_FILE:nqcli> ${NQFPLUG})
   set_tests_properties(tfido PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 endif()
@@ -122,7 +123,8 @@ endif()
 # exits 77 (skipped) elsewhere; tests/cli/luks.ctr runs it in a
 # privileged container
 if(NQLUKSON)
-  add_test(NAME tluks COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/luks.sh
+  add_test(NAME tluks COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tluks
+           sh ${CMAKE_CURRENT_SOURCE_DIR}/luks.sh
            $<TARGET_FILE:nqcli> $<TARGET_FILE:nqluks>)
   set_tests_properties(tluks PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 endif()
@@ -163,14 +165,16 @@ endif()
 # (tests/cli/hook.sh, POSIX sh), through the tool with its test hooks;
 # skipped (exit 77) without /usr/bin/gpgv
 if(NOT WIN32 AND NOT EMSCRIPTEN)
-  add_test(NAME thook COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/hook.sh
+  add_test(NAME thook COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh thook
+           sh ${CMAKE_CURRENT_SOURCE_DIR}/hook.sh
            $<TARGET_FILE:nqclit>)
   set_tests_properties(thook PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 # tbl: interop with rmoriebricklayer, live, both ways (tests/interop/
 # run.sh); skipped (exit 77) without Rscript and the R package
 if(NOT WIN32)
-  add_test(NAME tbl COMMAND sh ${PROJECT_SOURCE_DIR}/tests/interop/run.sh
+  add_test(NAME tbl COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tbl
+           sh ${PROJECT_SOURCE_DIR}/tests/interop/run.sh
            $<TARGET_FILE:nqcli> ${PROJECT_SOURCE_DIR}/tests)
   set_tests_properties(tbl PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 endif()
@@ -179,7 +183,8 @@ endif()
 # chat); and its relay and helpers from the inside (tchatr: cli/chat.c
 # compiled into the test). Not on Windows, where chat is not built.
 if(NOT WIN32)
-  add_test(NAME tchat COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/chat.sh
+  add_test(NAME tchat COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tchat
+           sh ${CMAKE_CURRENT_SOURCE_DIR}/chat.sh
            $<TARGET_FILE:nqcli>)
   set_tests_properties(tchat PROPERTIES
     ENVIRONMENT
@@ -205,7 +210,8 @@ option(NQGUARDS "Run the race and gpg compatibility guards" OFF)
 if(NQGUARDS AND NOT WIN32)
   add_test(NAME trace COMMAND sh ${PROJECT_SOURCE_DIR}/tests/race/run.sh
            $<TARGET_FILE:nqcli>)
-  add_test(NAME tcompat COMMAND sh ${PROJECT_SOURCE_DIR}/tests/compat/run.sh
+  add_test(NAME tcompat COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tcompat
+           sh ${PROJECT_SOURCE_DIR}/tests/compat/run.sh
            $<TARGET_FILE:nqcli>)
   set_tests_properties(trace PROPERTIES LABELS race TIMEOUT 3600
     ENVIRONMENT

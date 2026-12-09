@@ -574,7 +574,8 @@ if(NQTESTS)
     add_executable(dv tests/diff/dv.c)
     target_link_libraries(dv PRIVATE noqtis)
     target_compile_options(dv PRIVATE ${NQWARN})
-    add_test(NAME tdiff COMMAND sh ${PROJECT_SOURCE_DIR}/tests/diff/run.sh
+    add_test(NAME tdiff COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tdiff
+             sh ${PROJECT_SOURCE_DIR}/tests/diff/run.sh
              $<TARGET_FILE:dv>)
     set_tests_properties(tdiff PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 7200)
   endif()
@@ -614,13 +615,15 @@ if(NQTESTS)
         set(NQTLGET $<TARGET_FILE:tlget> off)
       endif()
       # public HTTPS servers, only with NQNET=1 in the environment
-      add_test(NAME tlnet COMMAND sh ${PROJECT_SOURCE_DIR}/tests/tls/net.sh
+      add_test(NAME tlnet COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tlnet
+               sh ${PROJECT_SOURCE_DIR}/tests/tls/net.sh
                $<TARGET_FILE:tlcli> $<TARGET_FILE:tlget> $<TARGET_FILE:hget>)
       set_tests_properties(tlnet PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     find_program(NQOSSLBIN openssl)
     if(NQOSSLBIN)
-      add_test(NAME tlsrv COMMAND sh ${PROJECT_SOURCE_DIR}/tests/tls/srv.sh
+      add_test(NAME tlsrv COMMAND sh ${PROJECT_SOURCE_DIR}/tests/skip.sh tlsrv
+               sh ${PROJECT_SOURCE_DIR}/tests/tls/srv.sh
                $<TARGET_FILE:tlcli> ${NQTLGET})
       set_tests_properties(tlsrv PROPERTIES SKIP_RETURN_CODE 77
                            ENVIRONMENT "OPENSSL=${NQOSSLBIN};NQPXY=$<TARGET_FILE:pxy>;NQHGET=$<TARGET_FILE:hget>")
