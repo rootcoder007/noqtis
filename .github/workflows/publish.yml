@@ -500,16 +500,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${TAG#v}
-          head -1 packaging/debian/changelog | grep -q "^noqtis ($v-"
+          dv="$v+dfsg"
+          head -1 packaging/debian/changelog | grep -q "^noqtis ($dv-"
           grep -qx "Version:        $v" packaging/rpm/noqtis.spec
           mkdir obs deb
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
             --pattern "noqtis-$v.tar.gz" --dir obs
           cp packaging/rpm/noqtis.spec obs/
-          cp "obs/noqtis-$v.tar.gz" "deb/noqtis_$v.orig.tar.gz"
+          # the +dfsg orig tarball, repacked as uscan does it
+          # (debian/copyright Files-Excluded), as packaging/pkgtest.sh does
           tar -xzf "obs/noqtis-$v.tar.gz" -C deb
-          cp -R packaging/debian "deb/noqtis-$v/debian"
-          (cd deb && dpkg-source -b "noqtis-$v")
+          rm -f "deb/noqtis-$v/tests/vectors/tls/rfc8448.txt"
+          mv "deb/noqtis-$v" "deb/noqtis-$dv"
+          tar -C deb -czf "deb/noqtis_$dv.orig.tar.gz" "noqtis-$dv"
+          cp -R packaging/debian "deb/noqtis-$dv/debian"
+          (cd deb && dpkg-source -b "noqtis-$dv")
           cp deb/*.dsc deb/*.debian.tar.* deb/*.orig.tar.gz obs/
           ls -l obs
       - name: commit to OBS (secrets NQ_OBS_USER, NQ_OBS_PASS)

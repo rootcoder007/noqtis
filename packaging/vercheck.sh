@@ -80,7 +80,8 @@ for f in NEWS.md bindings/r/NEWS.md; do
   fi
 done
 top=$(sed -n '1s/^noqtis (\([^)]*\)).*/\1/p' packaging/debian/changelog)
-if [ "$top" != "$v-1" ]; then
+# +dfsg: the archive tarball drops the RFC 8448 text (debian/copyright)
+if [ "$top" != "$v+dfsg-1" ]; then
   echo "vercheck: packaging/debian/changelog starts with $top" >&2
   bad=1
 fi
