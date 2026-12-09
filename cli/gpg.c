@@ -1035,6 +1035,12 @@ static int unread(const gring *r, int all) {
 #ifndef _WIN32
 static int gargc;
 static char **gargv; /* the command line, for the system's gpgv */
+#endif
+/* the cleartext file being checked (gclrn bytes), or NULL; clearsplit
+ * puts where its text is: gclr[gtxa..gtxb) */
+static const char *gclr;
+static size_t gclrn, gtxa, gtxb;
+#ifndef _WIN32
 /* what the system's gpgv said on its status descriptor: the signers
  * whose good signature it reported (a GOODSIG with the VALIDSIG of the
  * same key after it; EXPKEYSIG, REVKEYSIG, EXPSIG, BADSIG and ERRSIG do
@@ -1048,6 +1054,8 @@ typedef struct {
 static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
                    size_t sn, const void *data, size_t dn,
                    const char *dpath, gcount *c);
+static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
+                   gcount *c);
 #endif
 
 static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
@@ -1192,6 +1200,15 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
     if (path != NULL && strcmp(path, "-") == 0) {
       ncmsg(gme, "classical signatures over standard input: the system's "
             "gpgv cannot read it again; give the file");
+      ex = NCUSE;
+    } else if (textsig && gclr != NULL) {
+      /* a cleartext signature: its own text, as it stands in the file
+       * (dash escapes, white space, line ends), under a Hash: header of
+       * the classical signatures' hashes and with their armor alone, so
+       * the system's gpgv reads it by its own rules (a text rebuilt for
+       * a detached check came out BAD where gpgv hashes it as it is) */
+      ex = gclrrun(r, cs, cn, c);
+    } else if (textsig) {
       ex = NCUSE;
     } else {
       ex = gclsrun(r, gargc, gargv, cs, cn, data, dn, path, c);
@@ -1388,14 +1405,17 @@ static int clearsplit(const char *in, size_t n, char **txt, size_t *tn,
     if (b == i) break;
     if (!hashhdr(in + i, b - i)) return NQEDEC;
   }
+  gtxa = e + 1;
   for (;;) {
     size_t b, a;
     i = e + 1;
     if (i >= n) return NQEDEC;
     for (e = i; e < n && in[e] != '\n'; e++)
       ;
-    if (e - i >= sizeof sb - 1 && memcmp(in + i, sb, sizeof sb - 1) == 0)
+    if (e - i >= sizeof sb - 1 && memcmp(in + i, sb, sizeof sb - 1) == 0) {
+      gtxb = i;
       break;
+    }
     a = i;
     if (in[i] == '-') {
       if (e - i < 2 || in[i + 1] != ' ') return NQEDEC;
@@ -1489,7 +1509,10 @@ static int verify(gring *r, const char *sp, const char *dp, const char *out,
             "armor)", ncesc(sp));
       st("NODATA 3");
     } else {
+      gclr = (const char *)s;
+      gclrn = sn;
       ret = gvrfy(r, bin, bn, (const uint8_t *)t, tn, NULL, 1);
+      gclr = NULL;
       if (ret == NCOK && out != NULL) {
         if (strcmp(out, "-") == 0) {
           ncbin();
@@ -1980,7 +2003,9 @@ static int gclsrun(const gring *r, int argc, char **argv, const void *sig,
   if (sig != NULL) {
     if (tmpput(dir, "sig.gpg", sig, sn, sp, sizeof sp) != 0) goto out;
     rep[0] = sp;
-    rep[1] = (char *)(uintptr_t)dpath;
+    /* dpath "": a cleartext file, no data file beside it */
+    rep[1] = dpath != NULL && dpath[0] == '\0' ? NULL
+                                               : (char *)(uintptr_t)dpath;
     if (dpath == NULL) {
       if (tmpput(dir, "data", data, dn, dp, sizeof dp) != 0) goto out;
       rep[1] = dp;
@@ -1994,6 +2019,105 @@ out:
   if (sp[0] != '\0') (void)unlink(sp);
   if (dp[0] != '\0') (void)unlink(dp);
   (void)rmdir(dir);
+  return ret;
+}
+
+/* the name of the OpenPGP hash algorithm h in a Hash: header, or NULL */
+static const char *hname(int h) {
+  switch (h) {
+  case 2: return "SHA1";
+  case 3: return "RIPEMD160";
+  case 8: return "SHA256";
+  case 9: return "SHA384";
+  case 10: return "SHA512";
+  case 11: return "SHA224";
+  default: return NULL;
+  }
+}
+
+/* the armor checksum line of RFC 4880 section 6.1 ("=" and the CRC-24
+ * of b in base64) into o (6 bytes and a line end): GnuPG's gpgv reads a
+ * cleartext signature whose armor has none and no padding as "no valid
+ * OpenPGP data found" (exit status 2) after its good signature */
+static void crc24(const uint8_t *b, size_t n, char o[7]) {
+  static const char a[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  uint32_t c = 0xB704CEu;
+  size_t i;
+  int k;
+  for (i = 0; i < n; i++) {
+    c ^= (uint32_t)b[i] << 16;
+    for (k = 0; k < 8; k++) {
+      c <<= 1;
+      if (c & 0x1000000u) c ^= 0x1864CFBu;
+    }
+  }
+  c &= 0xFFFFFFu;
+  o[0] = '=';
+  o[1] = a[(c >> 18) & 63];
+  o[2] = a[(c >> 12) & 63];
+  o[3] = a[(c >> 6) & 63];
+  o[4] = a[c & 63];
+  o[5] = '\n';
+  o[6] = '\0';
+}
+
+/* the classical signatures cs (cn bytes, binary) of the cleartext file
+ * gclr: a cleartext file of its text as it stands there, under a Hash:
+ * header of those signatures' hashes and with their armor alone, checked
+ * by the system's gpgv over the classical keys (gclsrun) */
+static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
+                   gcount *c) {
+  static const char hd[] = "-----BEGIN PGP SIGNED MESSAGE-----\nHash: ";
+  char hs[80] = "";
+  size_t at = 0, hl, bl, an = 0, o, cap;
+  int tag, ret;
+  char *f;
+  /* the hashes, each once */
+  while (at < cn && pkthdr(cs, cn, at, &tag, &hl, &bl) == NQOK) {
+    const uint8_t *b = cs + at + hl;
+    const char *nm = bl > 16 ? hname(b[0] == 4 ? b[3] : b[0] == 3 ? b[16]
+                                                                   : -1)
+                             : NULL;
+    if (nm != NULL && strstr(hs, nm) == NULL &&
+        strlen(hs) + strlen(nm) + 3 < sizeof hs) {
+      if (hs[0] != '\0') strcat(hs, ", ");
+      strcat(hs, nm);
+    }
+    at += hl + bl;
+  }
+  if (hs[0] == '\0' || gtxa > gtxb || gtxb > gclrn) return NCUSE;
+  if (nqpgparm(NQPGPSIG, cs, cn, NULL, 0, &an) != NQOK) return NCUSE;
+  cap = sizeof hd + strlen(hs) + 2 + (gtxb - gtxa) + an + 8;
+  f = (char *)malloc(cap);
+  if (f == NULL) return nclib(gme, "memory", NQEMEM);
+  o = (size_t)snprintf(f, cap, "%s%s\n\n", hd, hs);
+  memcpy(f + o, gclr + gtxa, gtxb - gtxa);
+  o += gtxb - gtxa;
+  if (nqpgparm(NQPGPSIG, cs, cn, f + o, cap - o, &an) != NQOK) {
+    free(f);
+    return NCUSE;
+  }
+  {
+    /* the checksum line before the END line */
+    static const char en[] = "-----END PGP SIGNATURE-----";
+    char ck[7];
+    size_t e = o + an, q;
+    for (q = o; q + sizeof en - 1 <= e &&
+                memcmp(f + q, en, sizeof en - 1) != 0;
+         q++)
+      ;
+    if (q + sizeof en - 1 > e) {
+      free(f);
+      return NCUSE;
+    }
+    crc24(cs, cn, ck);
+    memmove(f + q + 6, f + q, e - q);
+    memcpy(f + q, ck, 6);
+    o = e + 6;
+  }
+  ret = gclsrun(r, gargc, gargv, f, o, NULL, 0, "", c);
+  free(f);
   return ret;
 }
 

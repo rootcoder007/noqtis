@@ -664,15 +664,35 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
       ok 1 "mixed, the data changed" "$nq" gpgv --signatures 2 \
         --keyring ./mixk.gpg mix.sig Changed
       # a cleartext signature by both: its text goes to the system's gpgv
-      # in a file of its own
-      "$nq" gpg -u "$fa" --clearsign -o mix.in Release
-      gq -u K1 --clearsign -o k1.in Release
+      # in a file of its own. The text has no line end after its last
+      # line: GnuPG versions differ there (Arch's 2.4.9 signs a final
+      # line end and shows it as an empty line, Fedora's does not), and
+      # a file signed over two different texts is no test of noqtis
+      printf '%s' "$(cat Release)" > relnn
+      "$nq" gpg -u "$fa" --clearsign -o mix.in relnn
+      gq -u K1 --clearsign -o k1.in relnn
       { cat mix.in; sed -n '/^-----BEGIN PGP SIGNATURE-----$/,$p' k1.in; } \
         > mixc.in
       ok 0 "mixed cleartext, --signatures 2" "$nq" gpgv --signatures 2 \
         --keyring ./mixk.gpg mixc.in
       ok 1 "mixed cleartext, --signatures 3" "$nq" gpgv --signatures 3 \
         --keyring ./mixk.gpg mixc.in
+      # its text as RFC 9580 section 7.1 signs it: trailing spaces and
+      # tabs cut, CR LF between lines, dash-escaped lines, no line end
+      # after the last (the classical part went to gpgv with LF alone,
+      # which GnuPG's gpgv hashes as it is: BAD)
+      printf 'a line  \t\n- a dash line\n-- two\n\ttab first\nend' > tx1
+      printf 'crlf one \r\n- dash\r\nlast' > tx2
+      printf 'one line, no end' > tx3
+      printf '\n\nblank lines first\n\nlast \t' > tx4
+      for f in tx1 tx2 tx3 tx4; do
+        "$nq" gpg -u "$fa" --clearsign -o "$f.n" "$f"
+        gq -u K1 --clearsign -o "$f.g" "$f"
+        { cat "$f.n"; sed -n '/^-----BEGIN PGP SIGNATURE-----/,$p' "$f.g"; } \
+          > "$f.in"
+        ok 0 "mixed cleartext $f, --signatures 2" "$nq" gpgv --signatures 2 \
+          --keyring ./mixk.gpg "$f.in"
+      done
       cat a.bin b.bin cls.gpg > mixk2.gpg
       ok 1 "mixed, a key of noqtis did not sign" "$nq" gpgv \
         --keyring ./mixk2.gpg mix2.sig Release
