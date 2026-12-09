@@ -6,7 +6,8 @@
 #   make         b/nqmac.kext, signed ad hoc
 #   make check   plist, signature, both slices (kext bundles exporting
 #                kmod_info), every import of each slice in kpi.txt and
-#                resolved by this Mac's kernel (kpicheck.sh)
+#                resolved by this Mac's kernel (kpicheck.sh); vmtest.sh's
+#                exit statuses with stubs (vmcheck.sh)
 #   make tmac    the same glue in user space (b/tmac): runs the known answers
 # The sources are the ones CMake builds with -DNQKERN=ON, read from its
 # compile_commands.json, so this file never lists them. GNU make (macOS's
@@ -76,6 +77,7 @@ check: $(B)/nqmac.kext
 	codesign --verify --strict -v $<
 	codesign -d --verbose=2 $< 2>&1 | grep -q 'Info.plist entries='
 	sh kpicheck.sh $< $(KMA)
+	sh vmcheck.sh
 	kmutil libraries -a $(KA) -p $$(cd $< && pwd -P) --xml
 	-kmutil print-diagnostics -a $(KA) -p $$(cd $< && pwd -P)
 

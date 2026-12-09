@@ -142,8 +142,10 @@ silicon Mac (or a spare Mac). It installs the kext in
 reads the `nqmac:` lines from the kernel's log, asks `kmutil unload` to
 unload it, and prints `vmtest: PASS` or `vmtest: FAIL: ...`. Exit status:
 0 pass, unloaded at once; 1 fail; 2 approval and a restart are still
-needed; 3 the self-test passed, and the unload takes effect at the next
-restart. Apple: from macOS 11 an unloaded kext "remains active and
+needed; 3 this run loaded the kext and its self-test passed, and the
+unload takes effect at the next restart; 4 not tested: an nqmac was
+still loaded from an earlier run, so nothing was loaded (restart and run
+again). Apple: from macOS 11 an unloaded kext "remains active and
 running until the user reboots the system" [3], so one load per boot
 is what can be tested; a second load (the start routine run again) is a
 run after the restart.
@@ -173,7 +175,8 @@ and in the machine's Terminal:
 The first run of a new build stops with status 2: macOS stages the kext
 and asks for approval. Allow it in System Settings, Privacy & Security,
 restart the machine, and run the same command again. A run that ends
-with status 3 passed; restart before the next run. On an Intel Mac or
+with status 3 passed; restart before the next run (a run before the
+restart ends with status 4, not tested). On an Intel Mac or
 an Intel macOS machine the x86_64 slice is used, and the same script
 applies.
 

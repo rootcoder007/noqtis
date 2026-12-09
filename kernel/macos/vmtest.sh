@@ -15,9 +15,10 @@
 #   exit 0  PASS: the load logged "self-test ok", and it unloaded at once
 #   exit 1  FAIL: a known answer failed, or a load or unload went wrong
 #   exit 2  not loaded yet: approve the kext, restart, run again
-#   exit 3  PASS, unload pending: "self-test ok", and the unload takes
-#           effect at the next restart (also: an nqmac still loaded from
-#           before; restart and run again)
+#   exit 3  PASS, unload pending: this run loaded the kext, it logged
+#           "self-test ok", and the unload takes effect at the next restart
+#   exit 4  NOT TESTED: an nqmac was still loaded from before (its unload
+#           pending), so nothing was loaded or tested; restart, run again
 set -eu
 
 id=dev.noqtis.nqmac
@@ -51,8 +52,8 @@ klog() {
 if loaded; then
   kmutil unload -b "$id" || die "an nqmac already loaded does not unload"
   if loaded; then
-    echo "vmtest: an nqmac is still loaded from before: its unload takes effect at the next restart; restart and run again" >&2
-    exit 3
+    echo "vmtest: NOT TESTED: an nqmac is still loaded from before, and its unload takes effect at the next restart; restart and run again" >&2
+    exit 4
   fi
 fi
 # a changed kext needs approving and a restart again, so copy only then
