@@ -47,8 +47,11 @@ for h in example.com www.google.com www.cloudflare.com github.com \
     esac
   done
 done
+# 1.1.1.1: a certificate for an IP address; its / now redirects to
+# one.one.one.one, another server, which the tool refuses to follow
+# unasked, so a page it serves itself
 for u in https://freetsa.org/ https://www.rfc-editor.org/rfc/rfc8448.txt \
-  https://1.1.1.1/; do
+  https://1.1.1.1/cdn-cgi/trace; do
   n=$((n + 1))
   out=$(SSL_CERT_FILE=$ca "$get" "$u" 2>&1 | head -1)
   case $out in
