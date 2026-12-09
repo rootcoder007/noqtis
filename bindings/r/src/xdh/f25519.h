@@ -18,7 +18,7 @@
  * function using the field keeps under the kernel's 1 KiB frame limit
  * (inlined, their temporaries pile up in the caller's frame). */
 #if defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
-#define NQFEBIG static __attribute__((noinline, unused))
+#define NQFEBIG static __attribute__((__noinline__, __unused__))
 #else
 #define NQFEBIG static inline
 #endif
