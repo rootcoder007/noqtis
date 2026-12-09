@@ -12,6 +12,7 @@ import "C"
 import (
 	"io"
 	"runtime"
+	"sync"
 	"unsafe"
 )
 
@@ -86,10 +87,16 @@ func PBKDF2(alg string, pw, salt []byte, iters uint32, n int) ([]byte, error) {
 }
 
 // cctx is a context in C memory, wiped and freed by drop or, when it is
-// lost, by the garbage collector.
+// lost, by the garbage collector. Every call into C with p goes through
+// use and a deferred done: the lock serializes goroutines sharing one
+// stream object (concurrent Writes would otherwise interleave inside C
+// and give a wrong digest or signature with no error), and done's
+// runtime.KeepAlive keeps c reachable until C has returned, so the
+// finalizer cannot wipe and free p during the call.
 type cctx struct {
-	p unsafe.Pointer
-	n C.size_t
+	mu sync.Mutex
+	p  unsafe.Pointer
+	n  C.size_t
 }
 
 func newctx(n uintptr) *cctx {
@@ -98,6 +105,8 @@ func newctx(n uintptr) *cctx {
 	return c
 }
 
+// drop wipes and frees p: from the finalizer (nothing else can hold c
+// then), on a failed start (c not shared yet), or with c.mu held.
 func (c *cctx) drop() {
 	if c.p != nil {
 		C.nqwipe(c.p, c.n)
@@ -106,16 +115,27 @@ func (c *cctx) drop() {
 	}
 }
 
-func (c *cctx) live() error {
+// use locks c and gives its C memory; ErrState once dropped. Pair it
+// with defer c.done().
+func (c *cctx) use() (unsafe.Pointer, error) {
+	c.mu.Lock()
 	if c.p == nil {
-		return cerr(-10)
+		c.mu.Unlock()
+		return nil, cerr(-10)
 	}
-	return nil
+	return c.p, nil
+}
+
+func (c *cctx) done() {
+	c.mu.Unlock()
+	runtime.KeepAlive(c)
 }
 
 // Hasher is a digest of data written in pieces (an io.Writer), as Hash
 // gives it for the whole. Sum may be called again for SHAKE, to squeeze
 // more output.
+// Safe for concurrent use: calls are serialized by a lock (the order of
+// pieces written from several goroutines at once is theirs to fix).
 type Hasher struct {
 	c     *cctx
 	n     int
@@ -138,10 +158,12 @@ func NewHasher(alg string) (*Hasher, error) {
 
 // Write adds p to the message.
 func (h *Hasher) Write(p []byte) (int, error) {
-	if err := h.c.live(); err != nil {
+	x, err := h.c.use()
+	if err != nil {
 		return 0, err
 	}
-	if err := rc(C.nqhupd((*C.nqhctx)(h.c.p), u8(p), sz(p))); err != nil {
+	defer h.c.done()
+	if err := rc(C.nqhupd((*C.nqhctx)(x), u8(p), sz(p))); err != nil {
 		return 0, err
 	}
 	return len(p), nil
@@ -155,11 +177,13 @@ func (h *Hasher) Sum(n int) ([]byte, error) {
 	if n == 0 {
 		n = h.n
 	}
-	if err := h.c.live(); err != nil {
+	x, err := h.c.use()
+	if err != nil {
 		return nil, err
 	}
+	defer h.c.done()
 	out := make([]byte, n)
-	if err := rc(C.nqhfin((*C.nqhctx)(h.c.p), u8(out), sz(out))); err != nil {
+	if err := rc(C.nqhfin((*C.nqhctx)(x), u8(out), sz(out))); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -168,6 +192,8 @@ func (h *Hasher) Sum(n int) ([]byte, error) {
 // KT is KangarooTwelve of data written in pieces (an io.Writer), as
 // KT128 and KT256 give it for the whole: Write any number of times, then
 // Sum once, with the customization string and the output length.
+// Safe for concurrent use: calls are serialized by a lock (the order of
+// pieces written from several goroutines at once is theirs to fix).
 type KT struct {
 	c *cctx
 }
@@ -184,10 +210,12 @@ func NewKT(bits int) (*KT, error) {
 
 // Write adds p to the message.
 func (k *KT) Write(p []byte) (int, error) {
-	if err := k.c.live(); err != nil {
+	x, err := k.c.use()
+	if err != nil {
 		return 0, err
 	}
-	if err := rc(C.nqktupd((*C.nqktctx)(k.c.p), u8(p), sz(p))); err != nil {
+	defer k.c.done()
+	if err := rc(C.nqktupd((*C.nqktctx)(x), u8(p), sz(p))); err != nil {
 		return 0, err
 	}
 	return len(p), nil
@@ -199,11 +227,13 @@ func (k *KT) Sum(custom []byte, n int) ([]byte, error) {
 	if n < 1 {
 		return nil, why(-1, "n: 1 byte or more")
 	}
-	if err := k.c.live(); err != nil {
+	x, err := k.c.use()
+	if err != nil {
 		return nil, err
 	}
+	defer k.c.done()
 	out := make([]byte, n)
-	if err := rc(C.nqktfin((*C.nqktctx)(k.c.p), u8(custom), sz(custom), u8(out), sz(out))); err != nil {
+	if err := rc(C.nqktfin((*C.nqktctx)(x), u8(custom), sz(custom), u8(out), sz(out))); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -346,6 +376,8 @@ func VerifyMu(alg string, pk, mu, sig []byte) (bool, error) {
 // secret key is the caller's slice, not a copy. ML-DSA (pure and
 // pre-hash), and HashSLH-DSA, Ed25519ph and the hybrids with Prehash
 // "SHA-512"; the others are ErrUnsupported. One use: after Sum, ErrState.
+// Safe for concurrent use: calls are serialized by a lock (the order of
+// pieces written from several goroutines at once is theirs to fix).
 type Signer struct {
 	a  Alg
 	sk []byte
@@ -389,10 +421,12 @@ func NewSigner(alg string, sk []byte, o *SignOpts) (*Signer, error) {
 }
 
 func supd(c *cctx, p []byte) (int, error) {
-	if err := c.live(); err != nil {
+	x, err := c.use()
+	if err != nil {
 		return 0, err
 	}
-	if err := rc(C.nqsupd((*C.nqsctx)(c.p), u8(p), sz(p))); err != nil {
+	defer c.done()
+	if err := rc(C.nqsupd((*C.nqsctx)(x), u8(p), sz(p))); err != nil {
 		return 0, err
 	}
 	return len(p), nil
@@ -403,9 +437,11 @@ func (s *Signer) Write(p []byte) (int, error) { return supd(s.c, p) }
 
 // Sum is the signature; o's Rnd or Deterministic as for Sign.
 func (s *Signer) Sum(o *SignOpts) ([]byte, error) {
-	if err := s.c.live(); err != nil {
+	x, err := s.c.use()
+	if err != nil {
 		return nil, err
 	}
+	defer s.c.done()
 	n, _ := RndLen(s.a.Name)
 	r, err := o.rnd(n)
 	if err != nil {
@@ -415,7 +451,7 @@ func (s *Signer) Sum(o *SignOpts) ([]byte, error) {
 	defer C.free(unsafe.Pointer(one))
 	sig := make([]byte, s.a.Sig)
 	var on C.size_t
-	c := C.nqsfin((*C.nqsctx)(s.c.p), u8(s.sk), sz(s.sk), rp(r, one), sz(r), u8(sig), sz(sig), &on)
+	c := C.nqsfin((*C.nqsctx)(x), u8(s.sk), sz(s.sk), rp(r, one), sz(r), u8(sig), sz(sig), &on)
 	s.c.drop()
 	if err := rc(c); err != nil {
 		return nil, err
@@ -424,6 +460,8 @@ func (s *Signer) Sum(o *SignOpts) ([]byte, error) {
 }
 
 // Verifier is Verify over a message written in pieces, as Signer.
+// Safe for concurrent use: calls are serialized by a lock (the order of
+// pieces written from several goroutines at once is theirs to fix).
 type Verifier struct {
 	pk []byte
 	c  *cctx
@@ -443,10 +481,12 @@ func (v *Verifier) Write(p []byte) (int, error) { return supd(v.c, p) }
 
 // Check reports whether sig is a valid signature of the whole message.
 func (v *Verifier) Check(sig []byte) (bool, error) {
-	if err := v.c.live(); err != nil {
+	x, err := v.c.use()
+	if err != nil {
 		return false, err
 	}
-	c := C.nqvfin((*C.nqsctx)(v.c.p), u8(v.pk), sz(v.pk), u8(sig), sz(sig))
+	defer v.c.done()
+	c := C.nqvfin((*C.nqsctx)(x), u8(v.pk), sz(v.pk), u8(sig), sz(sig))
 	v.c.drop()
 	switch c {
 	case 0:
@@ -504,12 +544,14 @@ const (
 )
 
 func kstep(c *cctx, op int, in []byte, cp int) ([]byte, error) {
-	if err := c.live(); err != nil {
+	p, err := c.use()
+	if err != nil {
 		return nil, err
 	}
+	defer c.done()
 	out := make([]byte, max(cp, 1))
 	var n C.size_t
-	x, o := (*C.nqkfctx)(c.p), u8(out)
+	x, o := (*C.nqkfctx)(p), u8(out)
 	var r C.int
 	switch op {
 	case kseal:
@@ -535,6 +577,8 @@ func kstep(c *cctx, op int, in []byte, cp int) ([]byte, error) {
 // format of noqtis box: write Header first, then Seal each full chunk of
 // Chunk bytes and Final the last (0 to Chunk bytes; a stream that ends
 // on a full chunk ends with it).
+// Safe for concurrent use: calls are serialized by a lock (the order of
+// pieces written from several goroutines at once is theirs to fix).
 type Boxer struct {
 	Header []byte
 	Chunk  int
@@ -579,6 +623,8 @@ func (b *Boxer) Final(p []byte) ([]byte, error) {
 // each sealed chunk (Chunk + 16 bytes) and Final the last. A chunk's
 // plaintext comes back only when its tag verifies (ErrVerify otherwise:
 // a changed, moved, dropped or cut chunk).
+// Safe for concurrent use: calls are serialized by a lock (the order of
+// pieces written from several goroutines at once is theirs to fix).
 type Unboxer struct {
 	Chunk int
 	c     *cctx
