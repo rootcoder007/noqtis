@@ -169,16 +169,62 @@ void nqslth(const nqslc *c, const uint8_t *a, const uint8_t *in,
   }
 }
 
-void nqslfp(const nqslc *c, const uint8_t *const *a, uint8_t *const *x,
-            unsigned cnt) {
+/* the SHA-2 F of nqslfp, eight at a time; a function of its own so its
+ * buffers and those of the SHAKE path never share one stack frame
+ * (NQKERN keeps every frame under 1 KiB) */
+/* lanes per call of nqs2cn: eight for its vector paths; four under
+ * NQKERN, which has none, so the buffers stay well inside 1 KiB */
+#ifdef NQKERN
+#define FPW 4
+#else
+#define FPW 8
+#endif
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((__noinline__))
+#endif
+static void fp2(const nqslc *c, const uint8_t *const *a, uint8_t *const *x,
+                unsigned cnt) {
   const unsigned n = c->p->n;
   unsigned i, j, k;
+  for (i = 0; i < cnt; i += FPW) {
+    /* F is one SHA-256 compression after PK.seed's block: ADRSc || M,
+     * padded (64 + 22 + n bytes, n at most 32) */
+    uint8_t b[FPW][64];
+    uint32_t h[FPW][8];
+    const uint8_t *bp[FPW];
+    const unsigned m = cnt - i < FPW ? cnt - i : FPW;
+    for (j = 0; j < m; j++) {
+      memset(b[j], 0, 64);
+      adrc(a[i + j], b[j]);
+      memcpy(b[j] + 22, x[i + j], n);
+      b[j][22 + n] = 0x80;
+      nqst64b(b[j] + 56, (uint64_t)(64 + 22 + n) * 8);
+      memcpy(h[j], c->m2.h, sizeof h[j]);
+      bp[j] = b[j];
+    }
+    nqs2cn(h, bp, m);
+    for (j = 0; j < m; j++) {
+      for (k = 0; k < n; k += 4) {
+        uint8_t w[4];
+        nqst32b(w, h[j][k / 4]);
+        memcpy(x[i + j] + k, w, n - k < 4 ? n - k : 4);
+      }
+    }
+    nqwipe(b, sizeof b);
+  }
+}
+
+void nqslfp(const nqslc *c, const uint8_t *const *a, uint8_t *const *x,
+            unsigned cnt) {
+  unsigned i;
   if (!c->p->sha2) {
     i = 0;
 #ifdef NQK4
     /* SHAKE256(PK.seed || ADRS || M): four sponges at once, one block
      * each (2n + 32 bytes fit the rate of 136) */
     if (nqk4ok()) {
+      const unsigned n = c->p->n;
+      unsigned j;
       nqk4ctx k4;
       uint8_t m[4][2 * NQSLNMX + 32], o[4][136];
       const uint8_t *mp[4];
@@ -203,32 +249,7 @@ void nqslfp(const nqslc *c, const uint8_t *const *a, uint8_t *const *x,
     for (; i < cnt; i++) nqslth(c, a[i], x[i], 1, x[i]);
     return;
   }
-  for (i = 0; i < cnt; i += 8) {
-    /* F is one SHA-256 compression after PK.seed's block: ADRSc || M,
-     * padded (64 + 22 + n bytes, n at most 32) */
-    uint8_t b[8][64];
-    uint32_t h[8][8];
-    const uint8_t *bp[8];
-    const unsigned m = cnt - i < 8 ? cnt - i : 8;
-    for (j = 0; j < m; j++) {
-      memset(b[j], 0, 64);
-      adrc(a[i + j], b[j]);
-      memcpy(b[j] + 22, x[i + j], n);
-      b[j][22 + n] = 0x80;
-      nqst64b(b[j] + 56, (uint64_t)(64 + 22 + n) * 8);
-      memcpy(h[j], c->m2.h, sizeof h[j]);
-      bp[j] = b[j];
-    }
-    nqs2cn(h, bp, m);
-    for (j = 0; j < m; j++) {
-      for (k = 0; k < n; k += 4) {
-        uint8_t w[4];
-        nqst32b(w, h[j][k / 4]);
-        memcpy(x[i + j] + k, w, n - k < 4 ? n - k : 4);
-      }
-    }
-    nqwipe(b, sizeof b);
-  }
+  fp2(c, a, x, cnt);
 }
 
 void nqslpm(const nqslp *p, const uint8_t *skp, const uint8_t *rnd,
