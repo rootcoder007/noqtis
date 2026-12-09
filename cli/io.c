@@ -625,74 +625,94 @@ int ncrdx(const char *path, int sec, size_t max, uint8_t **buf,
   /* no stdio buffer holds a copy of a secret */
   if (sec && !std)
     setvbuf(f, NULL, _IONBF, 0);
-  for (;;) {
-    size_t got;
-    if (n == cap && cap > 0 && cap == max) {
-      /* the buffer holds max: one byte more tells the limit, read into
-       * a byte of its own, so a pipe or device held to the limit peaks
-       * at about max, not twice it (a buffer doubled past it) */
-      uint8_t c1;
-      if (fread(&c1, 1, 1, f) == 1) {
-        nqwipe(&c1, 1);
-        ncfree(b, cap, sec);
-        if (!std)
-          fclose(f);
+  /* Read into blocks that are kept, never copied while reading: 4 KiB,
+   * doubled up to 64 MiB, then 64 MiB each, to max + 1 bytes at most.
+   * A buffer grown by copying frees every smaller one on its way, and
+   * an allocator that keeps freed pages resident a while (FreeBSD's
+   * jemalloc, until they decay) counted them all in the peak: 2 GiB for
+   * an input past the 1 GiB limit. Kept blocks hold the input alone,
+   * and are joined into one buffer only when it fits. */
+  {
+    enum { NB = 64 };
+    uint8_t *bk[NB];
+    size_t bn[NB], bc[NB], nb = 0, i, o;
+    int rc = NQOK;
+    for (;;) {
+      size_t got, want;
+      if (nb == 0 || bn[nb - 1] == bc[nb - 1]) {
+        size_t sz = nb == 0 ? 4096 : bc[nb - 1] < ((size_t)64 << 20)
+                                         ? bc[nb - 1] * 2
+                                         : bc[nb - 1];
+        /* one byte past max is room enough to tell the limit */
+        if (sz > max - n + 1 && max - n + 1 > 0)
+          sz = max - n + 1;
+        if (nb == NB || (bk[nb] = (uint8_t *)malloc(sz)) == NULL) {
+          /* no room for more (OpenBSD's default login class caps the
+           * data size, 1536 MiB on amd64, and anonymous memory counts
+           * against it): read on, into a block of its own, to tell an
+           * input past the limit from one that only did not fit */
+          uint8_t tb[4096];
+          size_t t = n, k;
+          while (t <= max && (k = fread(tb, 1, sizeof tb, f)) > 0)
+            t += k;
+          nqwipe(tb, sizeof tb);
+          if (t > max) {
+            ncerr = LIMIT;
+            nclim = max;
+            rc = NQELIM;
+          } else {
+            ncerr = ENOMEM;
+            rc = NQEMEM;
+          }
+          break;
+        }
+        bn[nb] = 0;
+        bc[nb] = sz;
+        nb++;
+      }
+      want = bc[nb - 1] - bn[nb - 1];
+      got = fread(bk[nb - 1] + bn[nb - 1], 1, want, f);
+      bn[nb - 1] += got;
+      n += got;
+      if (n > max) {
         ncerr = LIMIT;
         nclim = max;
-        return NQELIM;
+        rc = NQELIM;
+        break;
       }
-      break;
+      if (got < want)
+        break;
     }
-    if (n == cap) {
-      /* doubled, but never past max */
-      size_t nc = cap == 0 ? 4096 : cap > (size_t)-1 / 2 ? (size_t)-1
-                                                         : cap * 2;
-      uint8_t *nb;
-      if (nc > max && max > 0)
-        nc = max;
-      if (nc <= cap) {
-        ncfree(b, cap, sec);
-        if (!std)
-          fclose(f);
-        ncerr = LIMIT;
-        nclim = max;
-        return NQELIM;
-      }
-      nb = (uint8_t *)malloc(nc);
-      if (nb == NULL) {
-        ncfree(b, cap, sec);
-        if (!std)
-          fclose(f);
-        return NQEMEM;
-      }
-      if (n > 0)
-        memcpy(nb, b, n);
-      ncfree(b, cap, sec);
-      b = nb;
-      cap = nc;
+    if (rc == NQOK && ferror(f)) {
+      ncerr = errno;
+      rc = NQEIO;
     }
-    got = fread(b + n, 1, cap - n, f);
-    n += got;
-    if (got == 0)
-      break;
-    if (n > max) {
-      ncfree(b, cap, sec);
-      if (!std)
-        fclose(f);
-      ncerr = LIMIT;
-      nclim = max;
-      return NQELIM;
-    }
-  }
-  if (ferror(f)) {
-    ncerr = errno;
-    ncfree(b, cap, sec);
     if (!std)
       fclose(f);
-    return NQEIO;
+    /* one block: the buffer itself; more: joined, each freed once
+     * copied */
+    if (rc == NQOK && nb == 1) {
+      b = bk[0];
+      cap = bc[0];
+      nb = 0;
+    } else if (rc == NQOK) {
+      cap = n + 1;
+      b = (uint8_t *)malloc(cap);
+      if (b == NULL) {
+        ncerr = ENOMEM;
+        rc = NQEMEM;
+      } else {
+        for (i = 0, o = 0; i < nb; i++) {
+          memcpy(b + o, bk[i], bn[i]);
+          o += bn[i];
+        }
+      }
+    }
+    for (i = 0; i < nb; i++)
+      ncfree(bk[i], bc[i], sec);
+    if (rc != NQOK)
+      return rc;
   }
-  if (!std)
-    fclose(f);
   /* shrink the capacity bookkeeping away: callers wipe n bytes, so the
    * unused tail is wiped here */
   if (sec && cap > n)

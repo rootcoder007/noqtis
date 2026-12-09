@@ -831,6 +831,15 @@ if truncate -s 1025M huge 2>/dev/null; then
   lowmem "sign 1025 MiB, little memory" rss.h
   rm -f huge
 fi
+# a pipe is read in blocks, joined once whole: 3 MiB of text through
+# standard input is signed as it is
+awk 'BEGIN { for (i = 0; i < 60000; i++)
+  printf "%sline %d of the text, long enough", i ? "\n" : "", i }' > big.txt
+ok 0 "clearsign 3 MiB from a pipe" sh -c "cat big.txt | '$nq' gpg -u '$fa' \
+  --clearsign -o big.in"
+ok 0 "and it verifies" "$nq" gpgv --keyring ./ring.asc --signatures 1 big.in
+ok 0 "the text, whole" sh -c "'$nq' gpgv --keyring ./ring.asc --signatures 1 \
+  -o big.out big.in && [ \"\$('$nq' hash < big.out)\" = \"\$('$nq' hash < big.txt)\" ]"
 # a device or pipe, whose size is not known, is held up to the limit:
 # about 1 GiB of memory, not the 2 GiB a buffer doubled past it took
 if [ -r /dev/zero ]; then
@@ -838,7 +847,37 @@ if [ -r /dev/zero ]; then
     --clearsign -o zero.in /dev/zero
   has err "larger than 1 GiB" "the limit, said"
   if [ -s rss.z ] && [ -n "$(cat rss.z)" ]; then
-    ok 0 "clearsign a device, at most 1.5 GiB" test "$(cat rss.z)" -lt 1572864
+    ok 0 "clearsign a device, at most 1.5 GiB ($(cat rss.z) KiB)" \
+      test "$(cat rss.z)" -lt 1572864
+  fi
+  # an allocator that keeps freed pages resident (FreeBSD's jemalloc
+  # until they decay; here jemalloc told never to purge): the peak is
+  # still the input, as no buffer is grown by copying
+  for j in /usr/lib64/libjemalloc.so.2 /usr/lib/x86_64-linux-gnu/libjemalloc.so.2 \
+    /usr/lib/libjemalloc.so.2 /usr/local/lib/libjemalloc.so.2; do
+    [ -r "$j" ] || continue
+    if env LD_PRELOAD="$j" "$nq" --version >/dev/null 2>&1; then
+      ok 2 "clearsign a device, jemalloc keeping freed pages" peak rss.j \
+        env LD_PRELOAD="$j" MALLOC_CONF=dirty_decay_ms:-1,muzzy_decay_ms:-1 \
+        "$nq" gpg -u "$fa" --clearsign -o zero.in /dev/zero
+      if [ -s rss.j ] && [ -n "$(cat rss.j)" ]; then
+        ok 0 "jemalloc keeping freed pages, at most 1.5 GiB ($(cat rss.j) KiB)" \
+          test "$(cat rss.j)" -lt 1572864
+      fi
+    fi
+    break
+  done
+  # with less memory than the limit and its growth take (OpenBSD's
+  # default login class allows 1536 MiB of data), the input is still
+  # told past the limit,
+  # not "cannot read" with no reason; where ulimit -v is not taken, or
+  # the tool cannot start under it (sanitizers), skipped
+  if sh -c 'ulimit -v 786432 && exec "$1" --version' sh "$nq" \
+    >/dev/null 2>&1; then
+    ok 2 "clearsign a device, 768 MiB of memory" sh -c \
+      'ulimit -v 786432 && exec "$@"' sh "$nq" gpg -u "$fa" --clearsign \
+      -o zero.in /dev/zero
+    has err "larger than 1 GiB" "the limit, said, with too little memory"
   fi
 fi
 
