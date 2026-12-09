@@ -37,9 +37,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macos-14 left the matrix when GitHub retired its runner image
+        # ("configuration ... is not supported", 2026-12-09).
         # kmutil checks the runner's own architecture: arm64e on the
         # Apple silicon runners, x86_64 on the Intel one
-        os: [macos-14, macos-15, macos-15-intel]
+        os: [macos-15, macos-15-intel]
         xcode: [default]
         # and the newest Xcode on the newest runner: a compiler update
         # changes stack frames (Xcode 16.4 put nqslfp over 1 KiB), so it
