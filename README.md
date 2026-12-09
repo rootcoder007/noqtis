@@ -1,4 +1,11 @@
-# NOQTIS <img src="docs/logo/noqtis-hex.svg" align="right" height="139" alt="NOQTIS hex logo" />
+<div align="center">
+
+**English** · [简体中文](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_zh.md) · [繁體中文](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_zh-TW.md) · [日本語](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_ja.md) · [한국어](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_ko.md) · [Türkçe](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_tr.md) · [Русский](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_ru.md) · [Tiếng Việt](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_vi.md) · [ไทย](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_th.md) · [Deutsch](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_de.md) · [Español](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_es.md) · [Français](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_fr.md) · [Українська](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_uk.md) · [Polski](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_pl.md) · [Português (Brasil)](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_pt-BR.md) · [العربية](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_ar.md) · [فارسی](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_fa.md) · [Bahasa Indonesia](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_id.md) · [Italiano](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_it.md)
+· [Ελληνικά](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_el.md) · [മലയാളം](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_ml.md) · [Roman Urdu](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_ur-Latn.md) · [Română](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_ro.md) · [Български](https://github.com/rootcoder007/noqtis/blob/main/docs/readme/README_bg.md)
+
+</div>
+
+# NOQTIS <img src="https://raw.githubusercontent.com/rootcoder007/noqtis/main/docs/logo/noqtis-hex.svg" align="right" height="139" alt="NOQTIS hex logo" />
 
 [![Website](https://img.shields.io/badge/website-noqtis.dev-12706b)](https://noqtis.dev/)
 [![ci](https://github.com/rootcoder007/noqtis/actions/workflows/ci.yml/badge.svg)](https://github.com/rootcoder007/noqtis/actions/workflows/ci.yml)
@@ -23,7 +30,7 @@ exactly what did.**
 
 **N**otary **o**f **Q**uantum-Safe **T**raceable **I**nputs and **S**eals.
 
-![NOQTIS in a minute and a half: make a key, pin a table schema, seal a folder, check it, change one file, the check fails, then a table that no longer fits its schema; then the report sealed to two people and signed, a key kept in the key store, signed mail and an OpenPGP signature](docs/demo.svg)
+![NOQTIS in a minute and a half: make a key, pin a table schema, seal a folder, check it, change one file, the check fails, then a table that no longer fits its schema; then the report sealed to two people and signed, a key kept in the key store, signed mail and an OpenPGP signature](https://raw.githubusercontent.com/rootcoder007/noqtis/main/docs/demo.svg)
 
 A sealed folder (a capsule) carries a manifest of every file and a
 signature over it, so a check finds any file that changed, was added or
@@ -35,7 +42,7 @@ known-answer files). For key encapsulation on plain, unstructured lattices
 it has FrodoKEM (ISO/IEC 18033-2 Amd 2, all twelve parameter sets, every
 reference known answer), and the hybrids X-Wing (X25519 with ML-KEM-768)
 and X25519 or X448 with FrodoKEM. The
-[KEM guide](docs/guides/kem-choice.md) says which to pick. It has bindings
+[KEM guide](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/kem-choice.md) says which to pick. It has bindings
 for Python, JavaScript, R, Rust, Go and Java.
 
 ## What is claimed, tested and audited
@@ -52,32 +59,32 @@ no CAVP or CMVP certificate. The same CI compares NOQTIS with OpenSSL 3.5
 on the same inputs, runs apt and dnf themselves against repositories
 NOQTIS signed (Ubuntu 24.04, Debian 12, 13 and sid, and Fedora's rpm on
 rpm-sequoia; the results are in
-[docs/guides/pq-repo-signing.md](docs/guides/pq-repo-signing.md#what-each-client-did)),
+[docs/guides/pq-repo-signing.md](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/pq-repo-signing.md#what-each-client-did)),
 signs and verifies git commits and tags through `noqtis gpg`, and builds
 the Linux release archives a second time on a fresh runner, failing if
 the two builds differ by a byte.
 
 Two kinds of proof cover parts of the code.
-[CBMC](proofs/cbmc/README.md) shows that the parsers of untrusted bytes
+[CBMC](https://github.com/rootcoder007/noqtis/blob/main/proofs/cbmc/README.md) shows that the parsers of untrusted bytes
 (DER, base64, JSON) stay in bounds and never overflow, for every input
-up to a stated size. [Lean](proofs/lean/README.md) proves the arithmetic
+up to a stated size. [Lean](https://github.com/rootcoder007/noqtis/blob/main/proofs/lean/README.md) proves the arithmetic
 the C relies on: the reductions, roundings, NTT and encodings. Neither
 is a proof of the whole C program, and each README says where its proofs
 stop.
 
 Nobody outside the project has audited the code yet.
-[docs/review/scope.md](docs/review/scope.md) sets out a first, bounded
+[docs/review/scope.md](https://github.com/rootcoder007/noqtis/blob/main/docs/review/scope.md) sets out a first, bounded
 scope for an independent audit: key-file and sealed-record parsing, algorithm identity and
 malformed input, with a published method and a reproducer for every
 finding.
 
-To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
+To report a vulnerability privately, see [SECURITY.md](https://github.com/rootcoder007/noqtis/blob/main/SECURITY.md).
 
 ## Protections
 
 What NOQTIS does by default that OpenSSL 4.1.1, wolfSSL 5.9.4 and
 liboqs 0.16.0 do not, each checked against their sources
-([docs/protections.md](docs/protections.md) has the whole table and
+([docs/protections.md](https://github.com/rootcoder007/noqtis/blob/main/docs/protections.md) has the whole table and
 where each cell comes from; nobody outside the project has reviewed
 it):
 
@@ -92,7 +99,7 @@ The protections cost time: on one x86-64 machine, before the faster
 masking and the vector code of 0.3.0, masked ML-KEM-768 decapsulation
 ran about 18 times slower than unmasked, and masked, checked ML-DSA-44
 signing about 10 times slower than neither.
-[docs/perf.md](docs/perf.md) says why, what changed since, and how to
+[docs/perf.md](https://github.com/rootcoder007/noqtis/blob/main/docs/perf.md) says why, what changed since, and how to
 get the table beside other libraries, and `noqtis speed` measures
 noqtis on your machine. The ML-KEM
 and ML-DSA code that liboqs ships has machine-checked proofs (CBMC over
@@ -203,7 +210,7 @@ key tools already read:
   those keys; `noqtis apt sign` and `noqtis rpm sign` sign a repository
   with two keys of different families (ML-DSA-87+Ed448 and SLH-DSA),
   and `noqtis apt hook install` makes apt check them
-  ([guide](docs/guides/pq-repo-signing.md)).
+  ([guide](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/pq-repo-signing.md)).
 - **Keys on a token**: `noqtis token` signs and decapsulates with keys
   that stay on a PKCS #11 token (a smart card or a hardware security
   module), and `noqtis seal --token` seals a folder with one.
@@ -215,7 +222,7 @@ key tools already read:
   a key file), never through a lockout counter alone, with a
   post-quantum recovery key (`noqtis recovery`); new passphrases are
   estimated and weak ones refused
-  ([guide](docs/guides/disk-and-vault.md)).
+  ([guide](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/disk-and-vault.md)).
 - **Passphrase-protected keys**: Argon2id by default, or
   PBKDF2-HMAC-SHA-256 (`--kdf pbkdf2`) where rules require it;
   `noqtis passwd` changes the passphrase.
@@ -242,7 +249,7 @@ API, outside the core; see `noqtis-data(1)` and
 (OS release, packages, kernel settings, hashes of chosen files) as
 `noqtis.env.json`, and `noqtis check --env-diff` lists how the checking
 machine differs; see `noqtis-env(1)` and
-[docs/guides/env.md](docs/guides/env.md).
+[docs/guides/env.md](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/env.md).
 
 ## GitHub Action
 
@@ -262,7 +269,7 @@ for changes, on Linux, macOS and Windows runners.
 ```
 
 Every input and output (`ok`, `status`, `verified`, `changed`, `failed`,
-`report`, `json`, ...) is in the [CI guide](docs/guides/ci.md).
+`report`, `json`, ...) is in the [CI guide](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/ci.md).
 
 ## Install
 
@@ -371,28 +378,28 @@ nqrepfree(rep);
   [why post-quantum provenance now](https://noqtis.dev/explain/why/).
 - Manual pages, installed with the library: `man noqtis`, `man noqtis-seal`,
   `man noqtis-inspect`, `man noqtis-timestamp`,
-  `man nqsign`, `man noqtis-capsule` (sources in [man/](man/)).
+  `man nqsign`, `man noqtis-capsule` (sources in [man/](https://github.com/rootcoder007/noqtis/tree/main/man/)).
 - The capsule format specification:
-  [docs/spec/capsule.md](docs/spec/capsule.md); the data record format:
-  [docs/spec/data.md](docs/spec/data.md).
+  [docs/spec/capsule.md](https://github.com/rootcoder007/noqtis/blob/main/docs/spec/capsule.md); the data record format:
+  [docs/spec/data.md](https://github.com/rootcoder007/noqtis/blob/main/docs/spec/data.md).
 - Which key encapsulation to choose (structured or unstructured lattices,
   codes, hybrids), and how to change it later:
-  [docs/guides/kem-choice.md](docs/guides/kem-choice.md).
+  [docs/guides/kem-choice.md](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/kem-choice.md).
 - Post-quantum signed apt and rpm repositories, for maintainers and
   users, with what each apt, rpm and dnf release does with them:
-  [docs/guides/pq-repo-signing.md](docs/guides/pq-repo-signing.md).
+  [docs/guides/pq-repo-signing.md](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/pq-repo-signing.md).
 - Disk and vault encryption, the threat model (evil maid, bootkits,
   rollback) and how it differs from a TPM-only BitLocker:
-  [docs/guides/disk-and-vault.md](docs/guides/disk-and-vault.md).
-- Runnable examples: [docs/examples/](docs/examples/), compiled and run in CI.
+  [docs/guides/disk-and-vault.md](https://github.com/rootcoder007/noqtis/blob/main/docs/guides/disk-and-vault.md).
+- Runnable examples: [docs/examples/](https://github.com/rootcoder007/noqtis/tree/main/docs/examples/), compiled and run in CI.
 
 ## Contributing, security, citing
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): build, tests, commit style and the
+- [CONTRIBUTING.md](https://github.com/rootcoder007/noqtis/blob/main/CONTRIBUTING.md): build, tests, commit style and the
   rules for the code. Everyone follows the
-  [Code of Conduct](CODE_OF_CONDUCT.md).
-- [SECURITY.md](SECURITY.md): report a vulnerability privately.
-- [CITATION.cff](CITATION.cff): how to cite NOQTIS.
+  [Code of Conduct](https://github.com/rootcoder007/noqtis/blob/main/CODE_OF_CONDUCT.md).
+- [SECURITY.md](https://github.com/rootcoder007/noqtis/blob/main/SECURITY.md): report a vulnerability privately.
+- [CITATION.cff](https://github.com/rootcoder007/noqtis/blob/main/CITATION.cff): how to cite NOQTIS.
 
 ## Acknowledgements
 
@@ -428,8 +435,8 @@ who reviewed this work.
 Licensed under either of
 
 - the Apache License, Version 2.0, with the LLVM exception
-  ([LICENSE-APACHE](LICENSE-APACHE)), or
-- the MIT license ([LICENSE-MIT](LICENSE-MIT) or
+  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), or
+- the MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) or
   <https://opensource.org/licenses/MIT>),
 
 at your option (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
@@ -439,7 +446,7 @@ the Linux kernel takes code under licences compatible with the GPL version
 2, among them MIT, and not under Apache-2.0 alone. Closed products, other
 kernels and drivers may use either licence. The kernel build
 (`-DNQKERN=ON`) keeps every stack frame within 1 KiB and takes its working
-memory from the caller's allocator; [kernel/](kernel/) has a Linux module, a
+memory from the caller's allocator; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) has a Linux module, a
 library for Windows drivers and a macOS kext built on it.
 
 Unless you explicitly state otherwise, any contribution intentionally
