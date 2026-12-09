@@ -10,15 +10,18 @@ package noqtis
 import "C"
 
 import (
+	"sync"
 	"unsafe"
 )
 
 // Token is a loaded PKCS #11 module: the tokens it reaches (smart
 // cards, hardware security modules, a software token) and, after
 // Login, the keys of one. Private keys stay on the token. A Token is
-// for one goroutine at a time; Close it when done.
+// safe for concurrent use: a lock serializes its calls, Close among
+// them. Close it when done.
 type Token struct {
-	p *C.nqp11
+	mu sync.Mutex
+	p  *C.nqp11
 }
 
 // TokenInfo is one token present.
@@ -56,6 +59,8 @@ func OpenToken(module string) (*Token, error) {
 
 // Close ends the session and unloads the module.
 func (t *Token) Close() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.p != nil {
 		C.nqp11close(t.p)
 		t.p = nil
@@ -64,7 +69,11 @@ func (t *Token) Close() {
 
 // Why is the module's own return value for the last call that failed
 // with ErrIO or ErrUnsupported: a CKR number of the standard.
-func (t *Token) Why() uint { return uint(C.nqp11why(t.p)) }
+func (t *Token) Why() uint {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return uint(C.nqp11why(t.p))
+}
 
 func (t *Token) live() error {
 	if t.p == nil {
@@ -75,6 +84,8 @@ func (t *Token) live() error {
 
 // Tokens lists the tokens present.
 func (t *Token) Tokens() ([]TokenInfo, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return nil, err
 	}
@@ -96,6 +107,8 @@ func (t *Token) Tokens() ([]TokenInfo, error) {
 // Login opens a session with the token in slot and, with pin not "",
 // logs the user in. ErrVerify for a wrong or locked PIN.
 func (t *Token) Login(slot uint, pin string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return err
 	}
@@ -125,6 +138,8 @@ func tokkey(k *C.nqp11k) TokenKey {
 // Keys lists the private keys of the token that noqtis can use. A
 // token shows its private keys after the PIN.
 func (t *Token) Keys() ([]TokenKey, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return nil, err
 	}
@@ -148,6 +163,8 @@ func (t *Token) Keys() ([]TokenKey, error) {
 
 // PublicKey is the public key of k, as Verify and Encap take it.
 func (t *Token) PublicKey(k TokenKey) ([]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return nil, err
 	}
@@ -161,6 +178,8 @@ func (t *Token) PublicKey(k TokenKey) ([]byte, error) {
 // Sign signs msg on the token with the signature key k and the context
 // ctx (nil for none): the signature Sign makes, which Verify checks.
 func (t *Token) Sign(k TokenKey, msg, ctx []byte) ([]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return nil, err
 	}
@@ -181,6 +200,8 @@ func (t *Token) Sign(k TokenKey, msg, ctx []byte) ([]byte, error) {
 // key k, as Decap does. The module must be of PKCS #11 version 3.2;
 // an older one is ErrUnsupported.
 func (t *Token) Decaps(k TokenKey, ct []byte) ([]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return nil, err
 	}
@@ -204,6 +225,8 @@ func (t *Token) Decaps(k TokenKey, ct []byte) ([]byte, error) {
 // private key is marked never to leave it. ML-DSA, SLH-DSA, Ed25519
 // and ML-KEM keys are made on tokens; others are ErrUnsupported.
 func (t *Token) Generate(alg, label string) (TokenKey, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return TokenKey{}, err
 	}
@@ -235,6 +258,8 @@ func (t *Token) Generate(alg, label string) (TokenKey, error) {
 // anything is written. A KEM key gives ErrArg, an Ed25519 key
 // ErrUnsupported.
 func (t *Token) Seal(k TokenKey, dir string, format int, meta string, in []Input) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if err := t.live(); err != nil {
 		return err
 	}

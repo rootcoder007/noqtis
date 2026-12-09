@@ -23,8 +23,8 @@ import java.util.List;
  * Keys on a token, through PKCS #11: a smart card, a hardware security
  * module, or a software token. The private key stays there; the token
  * signs and decapsulates. The post-quantum key types are those of PKCS
- * #11 version 3.2. A Token is for one thread at a time; close it when
- * done.
+ * #11 version 3.2. A Token is safe to share between threads: its
+ * methods are synchronized, close among them. Close it when done.
  *
  * <pre>{@code
  * try (Token t = Token.open(Path.of("/usr/lib/softhsm/libsofthsm2.so"))) {
@@ -112,7 +112,7 @@ public final class Token implements AutoCloseable {
 
   /** Ends the session and unloads the module. */
   @Override
-  public void close() {
+  public synchronized void close() {
     if (p != null) {
       try {
         CLOSE.invoke(p);
@@ -141,7 +141,7 @@ public final class Token implements AutoCloseable {
    *
    * @return the number
    */
-  public long why() {
+  public synchronized long why() {
     try {
       return W ? Integer.toUnsignedLong((int) WHY.invoke(live())) : (long) WHY.invoke(live());
     } catch (Throwable t) {
@@ -154,7 +154,7 @@ public final class Token implements AutoCloseable {
    *
    * @return the tokens
    */
-  public List<Info> tokens() {
+  public synchronized List<Info> tokens() {
     try (Arena m = Arena.ofConfined()) {
       MemorySegment ts = m.allocate(TSIZE * 64, 8), n = m.allocate(JAVA_LONG);
       Native.rc((int) TOKS.invoke(live(), ts, 64L, n));
@@ -184,7 +184,7 @@ public final class Token implements AutoCloseable {
    * @param slot the slot
    * @param pin the PIN, or null for a session without login
    */
-  public void login(long slot, String pin) {
+  public synchronized void login(long slot, String pin) {
     byte[] b = pin == null ? null : pin.getBytes(StandardCharsets.UTF_8);
     try (Arena m = Arena.ofConfined()) {
       MemorySegment pn = Native.in(m, b);
@@ -238,7 +238,7 @@ public final class Token implements AutoCloseable {
    *
    * @return the keys
    */
-  public List<Key> keys() {
+  public synchronized List<Key> keys() {
     try (Arena m = Arena.ofConfined()) {
       MemorySegment ks = m.allocate(KSIZE * 64, 8), n = m.allocate(JAVA_LONG);
       int c = (int) KEYS.invoke(live(), ks, 64L, n);
@@ -263,7 +263,7 @@ public final class Token implements AutoCloseable {
    * @param k the key
    * @return its public key
    */
-  public byte[] publicKey(Key k) {
+  public synchronized byte[] publicKey(Key k) {
     try (Arena m = Arena.ofConfined()) {
       MemorySegment h = live(), c = ck(m, k, k.kem() ? "kem" : "sign");
       return Native.sized(m, 4096, (o, cap, n) -> (int) PUB.invoke(h, c, o, cap, n));
@@ -282,7 +282,7 @@ public final class Token implements AutoCloseable {
    * @param ctx the context, at most 255 bytes, or null
    * @return the signature
    */
-  public byte[] sign(Key k, byte[] msg, byte[] ctx) {
+  public synchronized byte[] sign(Key k, byte[] msg, byte[] ctx) {
     Noqtis.Alg a = Noqtis.find(k.alg(), "sign");
     try (Arena m = Arena.ofConfined()) {
       MemorySegment h = live(), c = ck(m, k, "sign");
@@ -306,7 +306,7 @@ public final class Token implements AutoCloseable {
    * @param ct the ciphertext
    * @return the shared secret
    */
-  public byte[] decap(Key k, byte[] ct) {
+  public synchronized byte[] decap(Key k, byte[] ct) {
     Noqtis.Alg a = Noqtis.find(k.alg(), "kem");
     try (Arena m = Arena.ofConfined()) {
       MemorySegment ss = m.allocate(a.ss());
@@ -331,7 +331,7 @@ public final class Token implements AutoCloseable {
    * @param label the label, 1 to 64 bytes
    * @return the key
    */
-  public Key generate(String alg, String label) {
+  public synchronized Key generate(String alg, String label) {
     Noqtis.Alg a = Noqtis.alg(alg);
     try (Arena m = Arena.ofConfined()) {
       MemorySegment k = m.allocate(KSIZE, 8);
@@ -364,7 +364,7 @@ public final class Token implements AutoCloseable {
    * @param inputs the capsules it was made from (formats 2 and 3), or an
    *     empty list
    */
-  public void seal(Key k, Path dir, int format, String meta, List<Capsule.Input> inputs) {
+  public synchronized void seal(Key k, Path dir, int format, String meta, List<Capsule.Input> inputs) {
     List<Capsule.Input> ins = inputs == null ? List.of() : inputs;
     if (format < 1 || format > 3 || (format == 1 && !ins.isEmpty())) {
       throw new NoqtisException(-1, "format: 1, 2 or 3; inputs need 2 or 3");

@@ -8,6 +8,8 @@ package noqtis
 
 import (
 	"bytes"
+	"errors"
+	"os"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -163,4 +165,72 @@ func TestEmptySignatureAndNames(t *testing.T) {
 			t.Fatalf("%s: %v", n, err)
 		}
 	}
+}
+
+// A Token used from several goroutines: signatures made at once all
+// verify, and Close racing the calls leaves them ErrState, never a freed
+// handle in use. Without NQTOKPATH, the closed (zero) Token alone, under
+// -race.
+func TestTokenShared(t *testing.T) {
+	var z Token
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			z.Why()
+			z.Close()
+			if _, err := z.Tokens(); err == nil {
+				t.Error("Tokens on a closed Token: no error")
+			}
+		}()
+	}
+	wg.Wait()
+	mod := os.Getenv("NQTOKPATH")
+	if mod == "" {
+		t.Skip("NQTOKPATH is not set")
+	}
+	tk, err := OpenToken(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := tk.Tokens()
+	if err != nil || len(ts) != 1 {
+		t.Fatalf("Tokens: %v %v", ts, err)
+	}
+	if err := tk.Login(ts[0].Slot, "1234"); err != nil {
+		t.Fatal(err)
+	}
+	k, err := tk.Generate("ML-DSA-44", "go-shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk, err := tk.PublicKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			msg := []byte{byte(g)}
+			for i := 0; i < 5; i++ {
+				sig, err := tk.Sign(k, msg, nil)
+				if g == 7 && i == 4 {
+					tk.Close()
+				}
+				if err != nil {
+					if !errors.Is(err, ErrState) {
+						t.Errorf("Sign: %v", err)
+					}
+					return
+				}
+				if ok, err := Verify("ML-DSA-44", pk, msg, sig, nil); !ok || err != nil {
+					t.Errorf("a signature made beside others: %v %v", ok, err)
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	tk.Close()
 }

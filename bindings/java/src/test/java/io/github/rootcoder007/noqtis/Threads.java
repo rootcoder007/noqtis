@@ -19,12 +19,16 @@ final class Threads {
   static final int N = 2000, T = 8;
 
   static void hammer(Runnable r) throws InterruptedException {
+    hammer(r, N);
+  }
+
+  static void hammer(Runnable r, int n) throws InterruptedException {
     List<Thread> ts = new ArrayList<>();
     for (int i = 0; i < T; i++) {
       Thread t =
           new Thread(
               () -> {
-                for (int j = 0; j < N; j++) {
+                for (int j = 0; j < n; j++) {
                   r.run();
                 }
               });
@@ -85,6 +89,26 @@ final class Threads {
     }
     for (String n : new String[] {"SHA-512", "sha512", "Sha_512", "SHA-512/224", "sha512-224", "sha3_256"}) {
       ok(Noqtis.hash(n, x).length > 0, "hash name " + n);
+    }
+    // a Token shared by threads (with NQTOKPATH, the software token of
+    // tests/p11): signatures made at once all verify
+    String mod = System.getenv("NQTOKPATH");
+    if (mod != null && !mod.isEmpty()) {
+      try (Token t = Token.open(java.nio.file.Path.of(mod))) {
+        t.login(t.tokens().get(0).slot(), "1234");
+        Token.Key tk = t.generate("ML-DSA-44", "java-shared");
+        byte[] tpk = t.publicKey(tk);
+        java.util.concurrent.atomic.AtomicInteger bad = new java.util.concurrent.atomic.AtomicInteger();
+        hammer(
+            () -> {
+              byte[] m = {(byte) Thread.currentThread().threadId()};
+              if (!Sign.verify("ML-DSA-44", tpk, m, t.sign(tk, m, null))) {
+                bad.incrementAndGet();
+              }
+            },
+            10);
+        ok(bad.get() == 0, "token signatures made at once");
+      }
     }
   }
 }

@@ -83,3 +83,35 @@ def test_blob_limit(tmp_path):
         f.truncate((1 << 30) + 1)  # sparse: no disk used
     with pytest.raises(noqtis.LimitError):
         noqtis.check(proof=str(big))
+
+
+def test_token_shared():
+    import os
+    from noqtis.token import Token
+    mod = os.environ.get("NQTOKPATH")
+    if not mod:
+        pytest.skip("NQTOKPATH is not set")
+    t = Token(mod)
+    s = t.tokens()[0].slot
+    t.login(s, "1234")
+    k = t.generate("ML-DSA-44", "py-shared")
+    pk = t.publickey(k)
+    bad = []
+
+    def run(g):
+        for _ in range(5):
+            try:
+                sig = t.sign(k, bytes([g]))
+            except noqtis.StateError:
+                return  # closed by the last thread
+            if not sign.verify("ML-DSA-44", pk, bytes([g]), sig):
+                bad.append(g)
+        if g == 7:
+            t.close()
+    ts = [threading.Thread(target=run, args=(g,)) for g in range(8)]
+    for x in ts:
+        x.start()
+    for x in ts:
+        x.join()
+    t.close()
+    assert not bad

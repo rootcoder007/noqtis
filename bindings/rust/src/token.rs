@@ -23,7 +23,9 @@ use std::path::Path;
 use std::ptr;
 
 /// A loaded PKCS #11 module. Dropping it ends the session and unloads
-/// the module.
+/// the module. Neither `Send` nor `Sync` (it holds the module's raw
+/// handle): it stays on the thread that opened it, where the other
+/// bindings lock a shared one.
 pub struct Token {
     p: *mut ffi::P11,
 }

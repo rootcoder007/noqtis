@@ -12,6 +12,7 @@ version 3.2.
 ...     sig = t.sign(k, b"a release")
 """
 import os
+import threading
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any, NamedTuple, Optional, Union
 
@@ -65,16 +66,19 @@ def _key(t: tuple) -> Key:
 class Token:
     """A loaded PKCS #11 module, at the path ``module``. The path must
     have a folder in it: a bare name, which the system would search for,
-    raises ArgError. Close it, or use it in a ``with`` block; it is for
-    one thread at a time."""
+    raises ArgError. Close it, or use it in a ``with`` block. Safe to
+    share between threads: a lock serializes the calls, close among
+    them."""
 
     def __init__(self, module: Union[str, bytes, "os.PathLike[str]",
                                      "os.PathLike[bytes]"]) -> None:
+        self._lk = threading.Lock()
         self._h: Any = _c.p11open(path(module))
 
     def close(self) -> None:
         """Ends the session and unloads the module."""
-        _c.p11close(self._h)
+        with self._lk:
+            _c.p11close(self._h)
 
     def __enter__(self) -> "Self":
         return self
@@ -85,29 +89,34 @@ class Token:
     def why(self) -> int:
         """The module's own return value for the last call it refused: a
         CKR number of the standard."""
-        return _c.p11why(self._h)
+        with self._lk:
+            return _c.p11why(self._h)
 
     def tokens(self) -> list[Info]:
         """The tokens present."""
-        return [Info(s, la, ma, mo, se, bool(lo))
-                for s, la, ma, mo, se, lo in _c.p11toks(self._h)]
+        with self._lk:
+            return [Info(s, la, ma, mo, se, bool(lo))
+                    for s, la, ma, mo, se, lo in _c.p11toks(self._h)]
 
     def login(self, slot: int, pin: Optional[str] = None) -> None:
         """Opens a session with the token in ``slot`` and, with a PIN,
         logs the user in. Raises VerifyError for a wrong or locked PIN."""
-        _c.p11login(self._h, int(slot),
-                    None if pin is None else pin.encode())
+        with self._lk:
+            _c.p11login(self._h, int(slot),
+                        None if pin is None else pin.encode())
 
     def keys(self) -> list[Key]:
         """The private keys of the token that noqtis can use. A token
         shows its private keys after the PIN."""
-        return [_key(t) for t in _c.p11keys(self._h)]
+        with self._lk:
+            return [_key(t) for t in _c.p11keys(self._h)]
 
     def _use(self, op: int, k: Key, data: bytes,
              ctx: Optional[bytes]) -> bytes:
         a = find(k.alg, "kem" if k.kem else "sign")
-        return _c.p11use(self._h, op, int(k.kem), a.id, k.handle, k.id,
-                         data, ctx)
+        with self._lk:
+            return _c.p11use(self._h, op, int(k.kem), a.id, k.handle, k.id,
+                             data, ctx)
 
     def publickey(self, key: Key) -> bytes:
         """The public key of ``key``, as sign.verify and kem.encap take it."""
@@ -140,8 +149,9 @@ class Token:
         f = _fmt(format, inputs)
         ins = () if inputs is None else _inputs(inputs)
         a = find(key.alg, "kem" if key.kem else "sign")
-        _c.p11seal(self._h, int(key.kem), a.id, key.handle, key.id,
-                   path(dir), f, m, ins)
+        with self._lk:
+            _c.p11seal(self._h, int(key.kem), a.id, key.handle, key.id,
+                       path(dir), f, m, ins)
 
     def generate(self, alg: AlgLike, label: str) -> Key:
         """A new key pair of ``alg`` on the token under ``label``; the
@@ -150,4 +160,5 @@ class Token:
             kem, a = 0, find(alg, "sign").id
         except UnsupportedError:
             kem, a = 1, find(alg, "kem").id
-        return _key(_c.p11gen(self._h, kem, a, label))
+        with self._lk:
+            return _key(_c.p11gen(self._h, kem, a, label))
