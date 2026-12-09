@@ -613,6 +613,16 @@ if truncate -s 1025M huge 2>/dev/null; then
   lowmem "sign 1025 MiB, little memory" rss.h
   rm -f huge
 fi
+# a device or pipe, whose size is not known, is held up to the limit:
+# about 1 GiB of memory, not the 2 GiB a buffer doubled past it took
+if [ -r /dev/zero ]; then
+  ok 2 "clearsign a device, its memory" peak rss.z "$nq" gpg -u "$fa" \
+    --clearsign -o zero.in /dev/zero
+  has err "larger than 1 GiB" "the limit, said"
+  if [ -s rss.z ] && [ -n "$(cat rss.z)" ]; then
+    ok 0 "clearsign a device, at most 1.5 GiB" test "$(cat rss.z)" -lt 1572864
+  fi
+fi
 
 # run as gpg and gpgv by name; rpm's command line
 ln -s "$nq" bin/gpg

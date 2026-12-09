@@ -627,10 +627,30 @@ int ncrdx(const char *path, int sec, size_t max, uint8_t **buf,
     setvbuf(f, NULL, _IONBF, 0);
   for (;;) {
     size_t got;
+    if (n == cap && cap > 0 && cap == max) {
+      /* the buffer holds max: one byte more tells the limit, read into
+       * a byte of its own, so a pipe or device held to the limit peaks
+       * at about max, not twice it (a buffer doubled past it) */
+      uint8_t c1;
+      if (fread(&c1, 1, 1, f) == 1) {
+        nqwipe(&c1, 1);
+        ncfree(b, cap, sec);
+        if (!std)
+          fclose(f);
+        ncerr = LIMIT;
+        nclim = max;
+        return NQELIM;
+      }
+      break;
+    }
     if (n == cap) {
-      size_t nc = cap == 0 ? 4096 : cap * 2;
+      /* doubled, but never past max */
+      size_t nc = cap == 0 ? 4096 : cap > (size_t)-1 / 2 ? (size_t)-1
+                                                         : cap * 2;
       uint8_t *nb;
-      if (nc <= cap || nc > (size_t)-1 / 2) {
+      if (nc > max && max > 0)
+        nc = max;
+      if (nc <= cap) {
         ncfree(b, cap, sec);
         if (!std)
           fclose(f);
@@ -2600,7 +2620,9 @@ static int rdall(int fd, size_t hint, size_t max, uint8_t **out,
         free(b);
         return NQELIM;
       }
-      cap *= 2;
+      /* doubled, but never past max + 1 (a file that grew past its
+       * size held to the limit, not twice it) */
+      cap = cap * 2 > max + 1 ? max + 1 : cap * 2;
       if ((g = (uint8_t *)realloc(b, cap)) == NULL) {
         free(b);
         return NQEMEM;

@@ -94,6 +94,7 @@
 - Fixed: `nqp11gen` that made a key pair the token then could not describe (`NQEIO`) left the pair on the token; it now destroys it.
 - Fixed: a file over the size a command reads whole was refused as "cannot read" with no reason; the message now gives the limit.
 - Fixed: `noqtis apt hook install` run as root wrote `--link` into `APT::Key::GPGVCommand` as it was given, after checking the folders that path resolves to. A link on the path as given, in a folder another user can write, could be pointed elsewhere later, and apt would run what it then led to as root. apt.conf now names the path that was checked, its links resolved, and the configuration file is written there. The same held for the PKCS #11 module an unlock record names (`nqukp11at`): the module, checked after its links were resolved, was then loaded by the name in the record; the path checked is now the one loaded.
+- Fixed: a pipe or device read whole (`gpg --clearsign`, `gpg --sign`, `pgp sign`, `hash -c` and others) took up to 2 GiB of memory before it was refused at the 1 GiB limit, as its buffer doubled past the limit; the buffer now grows to the limit at most, and one byte more is read on its own to tell the limit. A file that grows while it is read is held to the limit the same way.
 
 # noqtis 0.2.2
 
