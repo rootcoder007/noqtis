@@ -11,7 +11,8 @@
 #' `"sha512-224"`, `"sha512-256"`, `"sha3-224"`, `"sha3-256"`,
 #' `"sha3-384"`, `"sha3-512"`, `"shake128"`, `"shake256"` (case, `-`,
 #' `/` and `_` are ignored, so the library's own names such as
-#' `"SHA-512"` and `"SHA-512/224"` are taken too). The output is 28, 32, 48, 64, 28, 32, 28, 32, 48 and 64
+#' `"SHA-512"` and `"SHA-512/224"` are taken too). The output is 28,
+#' 32, 48, 64, 28, 32, 28, 32, 48 and 64
 #' bytes for the fixed-length hashes; SHAKE128 and SHAKE256 are
 #' extendable-output functions that give `len` bytes (by default 32 and
 #' 64).

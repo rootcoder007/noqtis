@@ -719,7 +719,7 @@ class Hasher:
     more output.
     Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_lk", "_c", "_n", "_shake")
+    __slots__ = ("_c", "_lk", "_n", "_shake")
 
     def __init__(self, alg: str) -> None:
         self._lk = threading.Lock()
@@ -761,7 +761,7 @@ class KT:
     True
     """
 
-    __slots__ = ("_lk", "_c", "_n")
+    __slots__ = ("_c", "_lk", "_n")
 
     def __init__(self, bits: int = 128) -> None:
         self._lk = threading.Lock()

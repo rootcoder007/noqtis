@@ -72,7 +72,7 @@ class Boxer:
     ``chunk`` bytes; a stream that ends on a full chunk ends with it).
     Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_lk", "_c", "chunk", "header")
+    __slots__ = ("_c", "_lk", "chunk", "header")
 
     def __init__(self, alg: AlgLike, pk: Bytes, ctx: Bytes = b"",
                  chunk: int = CHUNK) -> None:
@@ -100,7 +100,7 @@ class Unboxer:
     (VerifyError otherwise: a changed, moved, dropped or cut chunk).
     Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_lk", "_c", "chunk")
+    __slots__ = ("_c", "_lk", "chunk")
 
     def __init__(self, alg: AlgLike, sk: Bytes, header: Bytes,
                  ctx: Bytes = b"") -> None:

@@ -31,12 +31,22 @@ fn shared_streams() {
     let sk: &'static [u8] = Box::leak(sk.into_boxed_slice());
     let pk: &'static [u8] = Box::leak(pk.into_boxed_slice());
     let all = vec![b'x'; N * T];
-    let s = Arc::new(Mutex::new(Some(Signer::new("ML-DSA-44", sk, &Opts::default()).unwrap())));
+    let s = Arc::new(Mutex::new(Some(
+        Signer::new("ML-DSA-44", sk, &Opts::default()).unwrap(),
+    )));
     let s2 = Arc::clone(&s);
     hammer(move || s2.lock().unwrap().as_mut().unwrap().update(b"x").unwrap());
-    let sig = s.lock().unwrap().take().unwrap().finish(&Opts::default()).unwrap();
+    let sig = s
+        .lock()
+        .unwrap()
+        .take()
+        .unwrap()
+        .finish(&Opts::default())
+        .unwrap();
     assert!(sign::verify("ML-DSA-44", pk, &all, &sig, &Opts::default()).unwrap());
-    let v = Arc::new(Mutex::new(Some(Verifier::new("ML-DSA-44", pk, &Opts::default()).unwrap())));
+    let v = Arc::new(Mutex::new(Some(
+        Verifier::new("ML-DSA-44", pk, &Opts::default()).unwrap(),
+    )));
     let v2 = Arc::clone(&v);
     hammer(move || v2.lock().unwrap().as_mut().unwrap().update(b"x").unwrap());
     assert!(v.lock().unwrap().take().unwrap().finish(&sig).unwrap());
@@ -69,7 +79,14 @@ fn empty_signature_is_false() {
 
 #[test]
 fn hash_names() {
-    for n in ["SHA-512", "sha512", "Sha_512", "SHA-512/224", "sha512-224", "sha3_256"] {
+    for n in [
+        "SHA-512",
+        "sha512",
+        "Sha_512",
+        "SHA-512/224",
+        "sha512-224",
+        "sha3_256",
+    ] {
         assert!(noqtis::hash(n, b"abc", None).is_ok(), "{n}");
     }
 }

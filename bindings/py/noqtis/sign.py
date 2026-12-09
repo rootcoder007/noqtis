@@ -148,7 +148,7 @@ class Signer:
     UnsupportedError. One use: after ``finish`` it raises StateError.
     Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_lk", "_a", "_c", "_k")
+    __slots__ = ("_a", "_c", "_k", "_lk")
 
     def __init__(self, alg: AlgLike, sk: Bytes, ctx: Bytes = b"",
                  prehash: Optional[str] = None) -> None:
@@ -183,7 +183,7 @@ class Verifier:
     then ``finish(sig)``, True when it verifies. As ``Signer``.
     Safe to share between threads: a lock serializes the calls."""
 
-    __slots__ = ("_lk", "_c", "_k")
+    __slots__ = ("_c", "_k", "_lk")
 
     def __init__(self, alg: AlgLike, pk: Bytes, ctx: Bytes = b"",
                  prehash: Optional[str] = None) -> None:

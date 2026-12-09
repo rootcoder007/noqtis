@@ -87,6 +87,7 @@ def test_blob_limit(tmp_path):
 
 def test_token_shared():
     import os
+
     from noqtis.token import Token
     mod = os.environ.get("NQTOKPATH")
     if not mod:

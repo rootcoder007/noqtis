@@ -38,7 +38,8 @@ Hash names: \code{"sha224"}, \code{"sha256"}, \code{"sha384"}, \code{"sha512"},
 \code{"sha512-224"}, \code{"sha512-256"}, \code{"sha3-224"}, \code{"sha3-256"},
 \code{"sha3-384"}, \code{"sha3-512"}, \code{"shake128"}, \code{"shake256"} (case, \code{-},
 \code{/} and \code{_} are ignored, so the library's own names such as
-\code{"SHA-512"} and \code{"SHA-512/224"} are taken too). The output is 28, 32, 48, 64, 28, 32, 28, 32, 48 and 64
+\code{"SHA-512"} and \code{"SHA-512/224"} are taken too). The output is 28,
+32, 48, 64, 28, 32, 28, 32, 48 and 64
 bytes for the fixed-length hashes; SHAKE128 and SHAKE256 are
 extendable-output functions that give \code{len} bytes (by default 32 and
 64).
