@@ -236,11 +236,13 @@ jobs:
           persist-credentials: false
       - run: CC=${{ matrix.cc }} cmake -S . -B build -DNQFREE=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build -j4
-      - name: only memcpy, memmove, memset and strcmp from outside
+      - name: at most memcpy, memmove, memset and strcmp from outside
         run: |
           u=$(nm -u build/libnoqtis.a | awk 'NF == 2 {print $2}' | grep -v '^nq' | sort -u | tr '\n' ' ')
           echo "undefined: $u"
-          [ "$u" = "memcpy memmove memset strcmp " ]
+          # a subset: a compiler may inline some of them away (gcc -Os)
+          x=$(echo "$u" | tr ' ' '\n' | sed '/^$/d' | grep -vx 'memcpy\|memmove\|memset\|strcmp' || :)
+          [ -z "$x" ] || { echo "not promised: $x"; exit 1; }
       - name: the self-test, a signature and a KEM round trip with the caller's source
         run: |
           ${{ matrix.cc }} -O2 -std=c11 -Wall -Wextra -Werror -I include tests/free/tfree.c build/libnoqtis.a -o tfree
@@ -252,7 +254,8 @@ jobs:
           u=$(nm -u bssp/libnoqtis.a | awk 'NF == 2 {print $2}' | grep -v '^nq' | sort -u | tr '\n' ' ')
           echo "undefined: $u"
           # x86-64 keeps the canary in %fs, so no __stack_chk_guard here
-          [ "$u" = "__stack_chk_fail memcpy memmove memset strcmp " ]
+          x=$(echo "$u" | tr ' ' '\n' | sed '/^$/d' | grep -vx '__stack_chk_fail\|memcpy\|memmove\|memset\|strcmp' || :)
+          [ -z "$x" ] || { echo "not promised: $x"; exit 1; }
           ${{ matrix.cc }} -O2 -std=c11 -Wall -Wextra -Werror -I include tests/free/tfree.c bssp/libnoqtis.a -o tfreessp
           ./tfreessp
       - name: NQKERN, no stack frame over 1 KiB, and the same tests on the caller's allocator
@@ -261,7 +264,45 @@ jobs:
           cmake --build bkern -j4
           u=$(nm -u bkern/libnoqtis.a | awk 'NF == 2 {print $2}' | grep -v '^nq' | sort -u | tr '\n' ' ')
           echo "undefined: $u"
-          [ "$u" = "memcpy memmove memset strcmp " ]
+          x=$(echo "$u" | tr ' ' '\n' | sed '/^$/d' | grep -vx 'memcpy\|memmove\|memset\|strcmp' || :)
+          [ -z "$x" ] || { echo "not promised: $x"; exit 1; }
+          ${{ matrix.cc }} -O2 -std=c11 -Wall -Wextra -Werror -DNQKERN -I include tests/free/tfree.c bkern/libnoqtis.a -o tfreekern
+          ./tfreekern
+
+  kernopt:
+    # NQKERN at every optimization level a kernel or a debug build uses
+    # (Linux's CONFIG_CC_OPTIMIZE_FOR_SIZE is -Os; a Debug build is -O0),
+    # with gcc and clang, on x86-64 and arm64: no frame over 1 KiB, at
+    # most the four promised C library functions, and the self-test on
+    # the caller's allocator. Release (-O3) is the freestanding job's.
+    name: kernopt ${{ matrix.arch }} ${{ matrix.cc }} ${{ matrix.opt }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm64 Linux runners are free only for public repositories, as
+        # in the arm64 job
+        arch: ${{ fromJSON((github.event_name != 'push' && github.event_name != 'pull_request' || !github.event.repository.private) && '["x86-64", "arm64"]' || '["x86-64"]') }}
+        cc: [gcc, clang]
+        opt: [-O0, -O1, -O2, -Os]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: NQKERN ${{ matrix.opt }}, frames of at most 1 KiB
+        run: |
+          CC=${{ matrix.cc }} cmake -S . -B bkern -DNQKERN=ON -DCMAKE_BUILD_TYPE=None \
+            -DCMAKE_C_FLAGS="${{ matrix.opt }}"
+          cmake --build bkern -j4
+      - name: at most memcpy, memmove, memset and strcmp from outside
+        run: |
+          u=$(nm -u bkern/libnoqtis.a | awk 'NF == 2 {print $2}' | grep -v '^nq' | sort -u | tr '\n' ' ')
+          echo "undefined: $u"
+          x=$(echo "$u" | tr ' ' '\n' | sed '/^$/d' | grep -vx 'memcpy\|memmove\|memset\|strcmp' || :)
+          [ -z "$x" ] || { echo "not promised: $x"; exit 1; }
+      - name: the self-test, a signature and a KEM round trip on the caller's allocator
+        run: |
           ${{ matrix.cc }} -O2 -std=c11 -Wall -Wextra -Werror -DNQKERN -I include tests/free/tfree.c bkern/libnoqtis.a -o tfreekern
           ./tfreekern
 

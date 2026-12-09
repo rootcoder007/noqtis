@@ -353,6 +353,18 @@ static void vmul(ge p, vw *v, ge a, const uint8_t ka[32],
   }
 }
 
+/* In the kernel build these keep their own frames: red's and scma's
+ * 512-byte sums and hdom's SHA-512 state, inlined together into
+ * nqedsignz, exceed the 1 KiB a kernel frame may hold (1088 bytes with
+ * clang -O2 on aarch64) */
+#if defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
+#define EDNOINL __attribute__((__noinline__))
+#elif defined(NQKERN) && defined(_MSC_VER)
+#define EDNOINL __declspec(noinline)
+#else
+#define EDNOINL
+#endif
+
 /* r = x mod L, x as 64 signed limbs of 8 bits */
 static void modl(uint8_t r[32], int64_t x[64]) {
   int64_t c;
@@ -381,7 +393,7 @@ static void modl(uint8_t r[32], int64_t x[64]) {
 }
 
 /* r (64 bytes) = r mod L, in its first 32 bytes */
-static void red(uint8_t r[64]) {
+EDNOINL static void red(uint8_t r[64]) {
   int64_t x[64];
   int i;
   for (i = 0; i < 64; i++) x[i] = r[i];
@@ -441,8 +453,8 @@ static void scsub(uint8_t s[32], const uint8_t a[32], const uint8_t b[32]) {
 }
 
 /* s = r + k a mod L (r may be NULL for 0) */
-static void scma(uint8_t s[32], const uint8_t *r, const uint8_t k[32],
-                 const uint8_t a[32]) {
+EDNOINL static void scma(uint8_t s[32], const uint8_t *r,
+                         const uint8_t k[32], const uint8_t a[32]) {
   int64_t x[64];
   int i, j;
   for (i = 0; i < 64; i++) x[i] = 0;
@@ -520,7 +532,7 @@ static int unneg(ge r, const uint8_t p[32]) {
   fld(r[1], p);
   fst(e, r[1]);
   e[31] = (uint8_t)(e[31] | (p[31] & 0x80));
-  if (memcmp(e, p, 32) != 0) return -1; /* y >= 2^255 - 19 */
+  if (!nqcteq(e, p, 32)) return -1; /* y >= 2^255 - 19 */
   f1(r[2]);
   fsq(u, r[1]);
   flw(t, cd);
@@ -622,9 +634,10 @@ int nqedtck(void) {
 static const char dom[] = "SigEd25519 no Ed25519 collisions";
 
 /* SHA-512 of dom2(ph, ctx) || a || b || m */
-static void hdom(uint8_t out[64], int ph, const uint8_t *ctx, size_t ctxlen,
-                 const uint8_t *a, size_t al, const uint8_t *b, size_t bl,
-                 const uint8_t *m, size_t ml) {
+EDNOINL static void hdom(uint8_t out[64], int ph, const uint8_t *ctx,
+                         size_t ctxlen, const uint8_t *a, size_t al,
+                         const uint8_t *b, size_t bl, const uint8_t *m,
+                         size_t ml) {
   nqs5ctx c;
   uint8_t f[2];
   nqs5ini(&c, NQS512);
@@ -835,7 +848,7 @@ static int vfy(edw *w, const uint8_t pk[NQEDPK], const uint8_t *msg,
   red(w->k);
   vmul(p, &w->v, q, w->k, sig + 32); /* [k](-A) + [S]B */
   gpack(t, p);
-  return memcmp(t, sig, 32) == 0 ? NQOK : NQEVRFY;
+  return nqcteq(t, sig, 32) ? NQOK : NQEVRFY;
 }
 
 int nqedvrfy(const uint8_t pk[NQEDPK], const uint8_t *msg, size_t msglen,
@@ -906,7 +919,7 @@ int nqedop(unsigned op, const uint8_t in[64], uint8_t out[32]) {
       gpack(t, w->g[2]);
       t[31] ^= 0x80; /* [s](-B) = -[s]B: the sign of x */
       /* 1: the two disagree */
-      if (!fisz(w->g[2][0]) && memcmp(t, out, 32) != 0) rc = 1;
+      if (!fisz(w->g[2][0]) && !nqcteq(t, out, 32)) rc = 1;
     } else if (op % 12 == 10) {
       /* [s]A + [t]B in variable time, A from its encoding */
       uint8_t s[32], t[32];

@@ -329,8 +329,10 @@ cmake --install build --prefix ~/.local
 ```
 
 `-DNQTESTS=OFF` skips the tests; `-DNQFREE=ON` builds the freestanding,
-algorithms-only library (it needs only `memcpy`, `memmove`, `memset` and
-`strcmp`; give it a random source with `nqsetrng` and, for Argon2id, an
+algorithms-only library (it needs at most `memcpy`, `memmove`, `memset`
+and `strcmp`, at every optimization level, which CI checks with GCC and
+clang on x86-64 and arm64; Apple's clang adds `bzero` for a macOS kext;
+give it a random source with `nqsetrng` and, for Argon2id, an
 allocator with `nqsetal`). The install gives the `noqtis` tool,
 `libnoqtis`, `noqtis.h`, `noqtis.pc`, a CMake package and the manual pages
 (`-DNQMAN=OFF` skips them), and the data layer `libnqd` and `nqd.h`

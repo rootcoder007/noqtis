@@ -127,7 +127,10 @@ static int sgn(const nqslp *p, const uint8_t *sk, const uint8_t *pre,
                size_t prelen, const uint8_t *msg, size_t msglen,
                const uint8_t *rnd, uint8_t *sig) {
   nqslc c;
-  uint8_t pk[2 * NQSLNMX], dg[NQSLMMX], a[32], fpk[NQSLNMX], r[NQSLNMX];
+  uint8_t pk[2 * NQSLNMX], dg[NQSLMMX], a[32], fpk[NQSLNMX];
+  /* R, in a until a becomes the address (a buffer less in a kernel's
+   * 1 KiB frame, clang -O0) */
+  uint8_t *const r = a;
   uint64_t tree;
   uint32_t leaf;
   unsigned n = p->n;
@@ -172,7 +175,9 @@ static int sgn(const nqslp *p, const uint8_t *sk, const uint8_t *pre,
     static const uint32_t tg[2] = {NQVTA, NQVTB};
     volatile uint32_t v[2] = {0, 0};
     const uint8_t *ht = sig + n + (size_t)p->k * (p->a + 1) * n;
-    uint8_t f2[NQSLNMX];
+    /* fpk is done with: it holds the FORS keys the checks recompute
+     * (one buffer less in a kernel's 1 KiB frame, clang -O0) */
+    uint8_t *const f2 = fpk;
     int rc;
     NQSLDECL(sig, p->sig);
     if (NQFLT(NQFSIG)) sig[p->sig / 2] ^= 1;
@@ -181,12 +186,12 @@ static int sgn(const nqslp *p, const uint8_t *sk, const uint8_t *pre,
     if (!NQFLT(NQFV1)) {
       v[0] = nqvif(nqslhvf(&c, f2, ht, tree, leaf, pk + n) != 0, NQVTA);
     }
-    memset(f2, 0, sizeof f2);
+    memset(f2, 0, NQSLNMX);
     ffs2(&c, sig + n, dg, a, f2);
     if (!NQFLT(NQFV2)) {
       v[1] = nqvif(hvf2(&c, f2, ht, tree, leaf, pk + n) != 0, NQVTB);
     }
-    nqwipe(f2, sizeof f2);
+    nqwipe(f2, NQSLNMX);
     nqpend();
     rc = nqrel(sig, p->sig, v, tg, 2);
     nqwipe(&c, sizeof c);

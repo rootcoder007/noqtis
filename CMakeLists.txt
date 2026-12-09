@@ -62,9 +62,10 @@ option(NQDIFF "Build the differential test against rmoriebricklayer" OFF)
 option(NQTLS "Build the TLS and HTTPS client" ON)
 # The algorithms alone, for firmware, bootloaders and kernels: no files,
 # no network, no operating system random source (nqsetrng) and no
-# default allocator (nqsetal); the library then needs only memcpy,
-# memmove, memset and strcmp of the C library. Implies no CLI, no tests
-# and no TLS.
+# default allocator (nqsetal); the library then needs at most memcpy,
+# memmove, memset and strcmp of the C library, at -O0 to -O3 and -Os
+# (ci.yml kernopt; a compiler may emit fewer, and Apple's clang adds
+# bzero for a macOS kext). Implies no CLI, no tests and no TLS.
 option(NQFREE "Build the freestanding, algorithms-only library" OFF)
 # with NQFREE: keep stack protection (-fstack-protector-strong), for a
 # target that provides __stack_chk_fail (and __stack_chk_guard where the

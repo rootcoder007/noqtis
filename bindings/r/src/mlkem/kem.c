@@ -251,8 +251,19 @@ static int rej(nqmkpoly *a, int n, const uint8_t *buf, size_t len) {
   return n;
 }
 
+/* In the kernel build the samplers keep their own frames: inlined into
+ * pkenc, their SHAKE states and buffers add up to more than the 1 KiB a
+ * kernel frame may hold (1152 bytes with clang on aarch64) */
+#if defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
+#define MKNOINL __attribute__((__noinline__))
+#elif defined(NQKERN) && defined(_MSC_VER)
+#define MKNOINL __declspec(noinline)
+#else
+#define MKNOINL
+#endif
+
 /* SampleNTT(rho || i || j): rejection on public bytes */
-static void sntt(nqmkpoly *a, const uint8_t rho[32], uint8_t i,
+MKNOINL static void sntt(nqmkpoly *a, const uint8_t rho[32], uint8_t i,
                  uint8_t j) {
   uint8_t seed[34], buf[168];
   nqkctx c;
@@ -352,7 +363,8 @@ static void cbd(nqmkpoly *a, const uint8_t *b, int eta) {
   }
 }
 
-void nqmkprf(nqmkpoly *a, const uint8_t s[32], uint8_t n, int eta) {
+MKNOINL void nqmkprf(nqmkpoly *a, const uint8_t s[32], uint8_t n,
+                     int eta) {
   uint8_t in[33], buf[192];
   memcpy(in, s, 32);
   in[32] = n;
