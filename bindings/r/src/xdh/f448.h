@@ -14,7 +14,14 @@
 /* NQKERN: the multiply and the inversion stay out of line, so a
  * function using the field keeps under the kernel's 1 KiB frame limit
  * (inlined, their temporaries pile up in the caller's frame). */
-#if defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
+#if defined(NQKERN) && defined(__GNUC__) && !defined(__clang__) && \
+    !defined(__OPTIMIZE__)
+/* GCC at -O0 (a Debug NQKERN build) keeps every 128-bit product of the
+ * multiply in its own slot: 1552 bytes on aarch64. These two functions
+ * are optimised whatever the level, as a kernel always is */
+#define NQFEBIG \
+  static __attribute__((__noinline__, __unused__, __optimize__("O1")))
+#elif defined(NQKERN) && (defined(__GNUC__) || defined(__clang__))
 #define NQFEBIG static __attribute__((__noinline__, __unused__))
 #else
 #define NQFEBIG static inline
