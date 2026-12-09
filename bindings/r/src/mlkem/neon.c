@@ -44,10 +44,18 @@ static int16x8_t mh(int16x8_t a, int16x8_t b) {
   return vuzp2q_s16(vreinterpretq_s16_s32(l), vreinterpretq_s16_s32(h));
 }
 
+/* the low 16 bits of a b lane by lane, wrapping as MUL does: on
+ * unsigned lanes, as gcc's arm_neon.h multiplies the vector types in C
+ * and its UBSan takes a signed wrap for an overflow */
+static int16x8_t ml(int16x8_t a, int16x8_t b) {
+  return vreinterpretq_s16_u16(
+      vmulq_u16(vreinterpretq_u16_s16(a), vreinterpretq_u16_s16(b)));
+}
+
 /* nqmkmr(b * z) lane by lane: t = low(b z) q^-1, then high(b z) -
  * high(t q), which is exact because the low halves agree */
 static int16x8_t mr8(int16x8_t b, int16x8_t z) {
-  const int16x8_t t = vmulq_s16(vmulq_s16(b, z), vdupq_n_s16(-3327));
+  const int16x8_t t = ml(ml(b, z), vdupq_n_s16(-3327));
   return vsubq_s16(mh(b, z), mh(t, vdupq_n_s16(NQMKQ)));
 }
 
@@ -55,7 +63,7 @@ static int16x8_t mr8(int16x8_t b, int16x8_t z) {
 static int16x8_t br8(int16x8_t a) {
   int16x8_t t = mh(a, vdupq_n_s16(20159));
   t = vshrq_n_s16(vaddq_s16(t, vdupq_n_s16(512)), 10);
-  return vsubq_s16(a, vmulq_s16(t, vdupq_n_s16(NQMKQ)));
+  return vsubq_s16(a, ml(t, vdupq_n_s16(NQMKQ)));
 }
 
 #define FB(x, y, z)                                                      \

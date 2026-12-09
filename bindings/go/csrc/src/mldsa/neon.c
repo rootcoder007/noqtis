@@ -28,10 +28,18 @@ static int32x4_t mh(int32x4_t a, int32x4_t b) {
   return vuzp2q_s32(vreinterpretq_s32_s64(l), vreinterpretq_s32_s64(h));
 }
 
+/* the low 32 bits of a b lane by lane, wrapping as MUL does: on
+ * unsigned lanes, as gcc's arm_neon.h multiplies the vector types in C
+ * and its UBSan takes a signed wrap for an overflow */
+static int32x4_t ml(int32x4_t a, int32x4_t b) {
+  return vreinterpretq_s32_u32(
+      vmulq_u32(vreinterpretq_u32_s32(a), vreinterpretq_u32_s32(b)));
+}
+
 /* nqmdmr(z * b) lane by lane: t = low(b z) q^-1, then high(b z) -
  * high(t q), exact because the low halves agree */
 static int32x4_t mmul(int32x4_t b, int32x4_t z) {
-  const int32x4_t t = vmulq_s32(vmulq_s32(b, z), vdupq_n_s32(58728449));
+  const int32x4_t t = ml(ml(b, z), vdupq_n_s32(58728449));
   return vsubq_s32(mh(b, z), mh(t, vdupq_n_s32(NQMDQ)));
 }
 

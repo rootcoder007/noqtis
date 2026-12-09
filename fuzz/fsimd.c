@@ -27,7 +27,7 @@ int LLVMFuzzerInitialize(int *argc, char ***argv) {
 /* the input stretched or cut to exactly n bytes */
 static void take(uint8_t *o, size_t n, const uint8_t *d, size_t len) {
   size_t i;
-  for (i = 0; i < n; i++) o[i] = len ? (uint8_t)(d[i % len] + i / len) : 0;
+  for (i = 0; i < n; i++) o[i] = (uint8_t)(len ? d[i % len] + i / len : 0);
 }
 
 static void same(const void *a, const void *b, size_t n, int ra, int rb) {
