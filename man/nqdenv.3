@@ -78,6 +78,12 @@ whose programs run only when
 .Fa root
 is
 .Dv NULL .
+The environment variables a config names are read, from this process,
+only then too: under a
+.Fa root
+the
+.Cm env
+object is empty and a note says why.
 On other systems the host part holds what
 .Xr uname 3 ,
 on macOS kern.osproductversion, and on Windows RtlGetVersion give, and

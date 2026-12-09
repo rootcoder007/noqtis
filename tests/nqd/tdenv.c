@@ -191,7 +191,9 @@ static void fixture(void) {
                     "\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e7304"
                     "3362938b9824\",\"size\":5},{\"path\":\"/etc/os-release\"",
                  140) == 0);
-  NQTCHK(has(s, "\"env\":{\"NQTDENVUNSET\":null}"));
+  /* under a root the variables, this machine's, are left out, said */
+  NQTCHK(has(s, "\"env\":{}"));
+  NQTCHK(has(s, "env: not read under a root folder"));
   NQTCHK(has(s, "\"format\":\"noqtis-env-1\""));
   NQTCHK(has(s, "\"host\":{\"arch\":\"x86_64\",\"hostname\":\"fixhost\","
                 "\"kernel\":\"Linux\",\"kernel_release\":\"6.1.0-test\","
@@ -414,6 +416,15 @@ static void self(void) {
 #endif
   NQTEQI(nqdenvdiff(o, n, o, n, d, sizeof d, &m, why, sizeof why), NQOK);
   NQTCHK(strcmp(d, "[]") == 0);
+  /* the variables a config names are this machine's, recorded */
+  {
+    static const char kc[] = "{\"env_keys\":[\"NQTDENVUNSET\"]}";
+    NQTEQI(nqdenv(NULL, kc, sizeof kc - 1, NQDENVNOPKG | NQDENVNOSYS, o,
+                  sizeof o, &n, why, sizeof why),
+           NQOK);
+    NQTCHK(has(o, "\"env\":{\"NQTDENVUNSET\":null}"));
+    NQTCHK(!has(o, "env: not read"));
+  }
 }
 
 int main(void) {

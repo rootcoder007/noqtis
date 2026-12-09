@@ -137,7 +137,8 @@ as a copy of another machine's
 .Pa /etc
 and
 .Pa /var/lib ;
-no program is run then.
+no program is run then, and the environment variables a config names,
+which would be this machine's, are not recorded (the notes say so).
 Every path is resolved inside
 .Ar dir ,
 as in a chroot: a symbolic link or

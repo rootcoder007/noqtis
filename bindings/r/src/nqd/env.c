@@ -916,6 +916,14 @@ static void configs(ectx *e, djs *a, const djs *paths) {
 
 static void envs(ectx *e, djs *o, const djs *keys) {
   size_t i;
+  /* the variables are those of the process that runs, not of the copy
+   * under the root: left out, as units and the host name are */
+  if (e->root[0] != '\0') {
+    if (keys != NULL && keys->n > 0)
+      note(e, "env: not read under a root folder (the variables would "
+              "be this machine's)");
+    return;
+  }
   for (i = 0; keys != NULL && i < keys->n; i++) {
     const char *v = getenv(keys->k[i]->s);
     if (v == NULL)

@@ -94,6 +94,7 @@ ln -s /usr/lib/os-release "$m2/etc/os-release"
 to=
 command -v timeout >/dev/null 2>&1 && to="timeout 60"
 if mkfifo "$m2/proc/sys/kernel/arch" 2>/dev/null; then
+  # shellcheck disable=SC2086 # $to: a command and its argument, or none
   ok 0 "env --root, a link out and a FIFO" $to "$nq" env --root "$m2"
   has "$w/out" '"os_id":"inroot"' "the root's os-release, not the host's"
 fi
@@ -103,6 +104,9 @@ printf '{"config_paths":["/etc/app.conf"],"env_keys":["NQENVT"],"x":1}' \
   > "$w/c.json"
 ok 0 "env -c" env NQENVT=yes "$nq" env --root "$m" -c "$w/c.json"
 has "$w/out" '{"path":"/etc/app.conf","sha256":"5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03","size":6}' "a config path is hashed"
+has "$w/out" '"env":{}' "under a root, no variable of this machine"
+has "$w/out" 'env: not read under a root folder' "and the notes say it"
+ok 0 "env -c, this machine" env NQENVT=yes "$nq" env -c "$w/c.json"
 has "$w/out" '"env":{"NQENVT":"yes"}' "a config variable is recorded"
 has "$w/err" 'unknown key "x" left out' "an unknown key is a warning"
 printf '{"env_keys":["API_TOKEN"]}' > "$w/c2.json"

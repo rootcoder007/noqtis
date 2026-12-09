@@ -79,10 +79,10 @@ def test_diff_and_like(m, monkeypatch):
     assert env.diff(a, env.like(a, root=m)) == []
     monkeypatch.setenv("NQPYENV", "b")
     (m / "proc/sys/vm/swappiness").write_text("10\n")
+    # under a root the variables, this machine's, are not read
     assert env.diff(a, env.like(a, root=m)) == [
         {"key": "vm.swappiness", "now": "10", "section": "sysctls",
-         "was": "60"},
-        {"key": "NQPYENV", "now": "b", "section": "env", "was": "a"}]
+         "was": "60"}]
 
 
 def test_seal_with_env(tmp_path):

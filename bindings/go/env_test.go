@@ -101,9 +101,9 @@ func TestEnvDiff(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, err := EnvDiff(a, b)
-	if err != nil || len(d) != 2 || d[0].Key != "vm.swappiness" ||
-		*d[0].Was != "60" || *d[0].Now != "10" || d[1].Section != "env" ||
-		*d[1].Now != "b" {
+	// under a root the variables, this machine's, are not read
+	if err != nil || len(d) != 1 || d[0].Key != "vm.swappiness" ||
+		*d[0].Was != "60" || *d[0].Now != "10" {
 		t.Fatal(d, err)
 	}
 }

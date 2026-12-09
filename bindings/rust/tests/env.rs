@@ -84,22 +84,15 @@ fn differences() {
     fs::write(m.join("proc/sys/vm/swappiness"), "10\n").unwrap();
     let b = env::like(&a, Some(&m)).unwrap();
     let d = env::diff(&a, &b).unwrap();
+    // under a root the variables, this machine's, are not read
     assert_eq!(
         d,
-        vec![
-            env::DiffRow {
-                section: "sysctls".into(),
-                key: "vm.swappiness".into(),
-                was: Some("60".into()),
-                now: Some("10".into())
-            },
-            env::DiffRow {
-                section: "env".into(),
-                key: "NQRSENV".into(),
-                was: Some("a".into()),
-                now: Some("b\n\"c".into())
-            },
-        ]
+        vec![env::DiffRow {
+            section: "sysctls".into(),
+            key: "vm.swappiness".into(),
+            was: Some("60".into()),
+            now: Some("10".into())
+        }]
     );
     std::env::remove_var("NQRSENV");
     fs::remove_dir_all(m).unwrap();

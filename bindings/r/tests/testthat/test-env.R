@@ -66,14 +66,12 @@ test_that("differences are listed, and a like snapshot has none", {
   expect_identical(nrow(nqenvdiff(a, nqenvlike(a, root = m))), 0L)
   Sys.setenv(NQRENVT = "b")
   writeBin(charToRaw("10\n"), file.path(m, "proc/sys/vm/swappiness"))
+  # under a root the variables, this machine's, are not read
   d <- nqenvdiff(a, nqenvlike(a, root = m))
   expect_identical(d, data.frame(
-    section = c("sysctls", "env"), key = c("vm.swappiness", "NQRENVT"),
-    was = c("60", "a"), now = c("10", "b"), stringsAsFactors = FALSE
+    section = "sysctls", key = "vm.swappiness",
+    was = "60", now = "10", stringsAsFactors = FALSE
   ))
-  Sys.unsetenv("NQRENVT")
-  d <- nqenvdiff(a, nqenvlike(a, root = m))
-  expect_true(is.na(d$now[d$key == "NQRENVT"]))
 })
 
 test_that("a capsule sealed with env = TRUE holds and checks its snapshot", {
