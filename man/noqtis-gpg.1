@@ -224,7 +224,16 @@ lines name
 and a file whose signatures are all classical (version 3 or 4) needs
 such a line, as RFC 4880 takes MD5 where there is none; a version 6
 signature needs none, and noqtis writes none.
-These rules hold for every cleartext signature, also one whose keys go
+The armor of a signature, a cleartext one's and a detached or signed
+message's alike, must have armor headers of a key, a colon and a space,
+and a checksum line
+.Pq Dq = Ns Ar xxxx ,
+RFC 4880 section 6.1) that is the CRC-24 of what it holds, when it has
+one: any other is refused (exit status 2,
+.Dq CRC error ) ,
+as GnuPG refuses it (RFC 9580 lets a reader pass a wrong checksum
+over, and Sequoia's gpgv-sq does).
+These rules hold for every armored signature, also one whose keys go
 to the system's gpgv
 .Pq Sx gpgv and the system's gpgv :
 it is checked against them before, and that gpgv is then given the
@@ -268,6 +277,11 @@ does not move it), signs nothing: its signatures get
 and do not count, as gpgv's do not for apt.
 A revoked key is not read, so its signatures get
 .Li NO_PUBKEY .
+A signature dated more than 30 minutes (Sequoia's allowance for clocks
+that differ) after the system clock is not good yet: it gets
+.Li BADSIG
+and refuses the file with exit status 1, as gpgv-sq says it, also when
+GnuPG's gpgv checks it (which takes it).
 .Fl -ignore-time-conflict
 is taken and has no further effect.
 .Pp
@@ -343,6 +357,18 @@ never falls back to its own default keyring (GnuPG's
 a folder that holds no key, or is missing, refuses every file (exit
 status 2,
 .Dq the keyring ... holds no key ) .
+Copies of one classical key (one fingerprint) in the keyrings, as apt
+joins them, are merged into one as OpenPGP merges them (the user IDs,
+subkeys and signatures of every copy, each once), and the system's gpgv
+is given the merged keys as its keyring in place of the files: GnuPG's
+gpgv reads only the first copy of a key and gpgv-sq merges them, so a
+key renewed after it expired, its old copy first, passed through one
+and not the other.
+The signature and data files named must be there and readable before
+anything is handed over (exit status 2 otherwise), and an armored
+signature is read and held to the armor rules
+.Pq Sx Verifying
+first.
 A key of noqtis's kind in the keyring that could not be read (damaged,
 revoked, unreadable) may be the post-quantum one: no file goes to the
 system's gpgv then (exit status 2, the line
@@ -385,6 +411,11 @@ even when the system's gpgv passed it.
 A pass with no
 .Li VALIDSIG
 names no key noqtis could judge, and is refused (exit status 1).
+The system's gpgv's exit status is taken as GnuPG's gpgv gives it: 1
+only when it reports a signature that does not verify or count
+.Pq Li BADSIG , EXPSIG , EXPKEYSIG , REVKEYSIG ,
+and 2 for any other failure (gpgv-sq exits 1 also for a file it could
+not read, bytes after a signature, or an armor it does not take).
 .Pp
 Every signature the system's gpgv calls good is judged by noqtis too,
 from the keyring noqtis read and the
@@ -400,8 +431,12 @@ in place of the
 .Li GOODSIG ,
 a key revoked by its primary key
 .Li REVKEYSIG ,
-and a signature past its own expiration
-.Li EXPSIG ;
+a signature past its own expiration
+.Li EXPSIG ,
+and a signature dated more than 30 minutes after the system clock
+.Li BADSIG
+(with no
+.Li VALIDSIG ) ;
 none of them counts, and the file fails with exit status 1.
 A signature over MD5, SHA-1 or RIPEMD-160, by an RSA, DSA or ElGamal
 key under 2048 bits, or by a key whose self-signature is over MD5 or
@@ -564,7 +599,8 @@ Every program started from that environment sees it; prefer
 .El
 .Sh EXIT STATUS
 0 when the file is signed, or verifies as asked; 1 when a signature
-does not verify, its key has expired, too few keys signed, or only
+does not verify or is dated in the future, its key has expired, too few
+keys signed, or only
 classical keys signed over a keyring with post-quantum keys; 2 on a
 usage or file error, when no signature is found, when a signature
 cannot be checked (no key for it, or of a kind not taken here), and

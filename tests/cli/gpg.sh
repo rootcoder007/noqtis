@@ -322,6 +322,27 @@ printf '\306\052\011\000\000\000\001\033\000\000\000\040%s' \
   AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA > v9.pgp
 ok 2 "a key of version 9 in a second keyring" "$nq" gpgv \
   --keyring ./home/a.pub --keyring ./v9.pgp one.asc Release
+# a signature dated after the clock, past the 30 minutes of skew Sequoia
+# allows, is BAD, as gpgv-sq says it (and so for classical signatures,
+# whichever gpgv checks them)
+ok 0 "sign, dated 2031" env SOURCE_DATE_EPOCH=1924992000 "$nq" gpg \
+  -u "$fa" -b -o fut6.sig Release
+ok 1 "a signature dated 2031" "$nq" gpgv --status-fd 1 \
+  --keyring ./home/a.pub fut6.sig Release
+has out "^\[GNUPG:\] BADSIG " "BADSIG"
+hasnt out "GOODSIG" "no GOODSIG"
+ok 1 "gpg --verify, a signature dated 2031" "$nq" gpg \
+  --keyring ./home/a.pub --verify fut6.sig Release
+ok 0 "sign a message, dated 2031" env SOURCE_DATE_EPOCH=1924992000 \
+  "$nq" gpg -u "$fa" -s -o fut6.gpg Release
+ok 1 "a signed message dated 2031" "$nq" gpgv --keyring ./home/a.pub \
+  fut6.gpg
+# an armored signature's checksum line is held as GnuPG holds it
+sed 's/^=....$/=AAAA/' Release.gpg > Rcrc.gpg
+if grep -q '^=....$' Release.gpg && ! cmp -s Release.gpg Rcrc.gpg; then
+  ok 2 "a wrong checksum line" "$nq" gpgv --keyring ./ring.asc Rcrc.gpg \
+    Release
+fi
 # its user ID's self-signature alone broken: not read either (it was,
 # with no user ID, and counted among the keys)
 ok 2 "a key with its user ID signature damaged" "$nq" gpgv --status-fd 1 \
@@ -717,6 +738,72 @@ if command -v gpg >/dev/null 2>&1 && [ -x /usr/bin/gpgv ]; then
           "$nq" gpgv --status-fd 1 --keyring ./cls.gpg --keyring ./e5.gpg \
           c1.sig Release
         hasnt out "ERROR noqtis-gpg-keyring" "the version 5 key not counted"
+      fi
+      # one answer whichever system gpgv is installed, where gpgv-sq and
+      # GnuPG's gpgv judged apart: an armored detached signature is held
+      # to the armor rules (its header lines, its checksum line) before
+      # any hand-over, as a cleartext one is; a signature dated in the
+      # future is BAD; a missing file, or bytes after a binary signature,
+      # exit status 2 (gpgv-sq gave 1); copies of one key in two keyrings
+      # are merged (GnuPG's gpgv took the first)
+      gq -u K1 -a -b -o c1.asc Release
+      sed 's/^=....$/=AAAA/' c1.asc > c1crc.asc
+      sed '/^-----BEGIN PGP SIGNATURE-----$/a\
+Comment:x' c1.asc > c1hdr.asc
+      sed 's/^=....$/=AAAA/' cc.asc > cccrc.asc
+      cp c1.asc Release.asc
+      ok 0 "classical armored detached" "$nq" gpgv --keyring ./cls.gpg \
+        c1.asc Release
+      ok 0 "classical armored detached, the data by its name" "$nq" gpgv \
+        --keyring ./cls.gpg Release.asc
+      if ! cmp -s c1.asc c1crc.asc; then
+        ok 2 "classical armored detached, a wrong checksum line" "$nq" \
+          gpgv --keyring ./cls.gpg c1crc.asc Release
+        has err "CRC error" "said"
+      fi
+      ok 2 "classical armored detached, a Comment:x header" "$nq" gpgv \
+        --keyring ./cls.gpg c1hdr.asc Release
+      if ! cmp -s cc.asc cccrc.asc; then
+        ok 2 "classical cleartext, a wrong checksum line" "$nq" gpgv \
+          --keyring ./cls.gpg cccrc.asc
+        ok 2 "classical cleartext, a wrong checksum line, standard input" \
+          sh -c "'$nq' gpgv --keyring ./cls.gpg - < cccrc.asc"
+      fi
+      ok 2 "classical, a missing signature file" "$nq" gpgv \
+        --keyring ./cls.gpg nosuch.sig Release
+      ok 2 "classical, a missing data file" "$nq" gpgv --keyring ./cls.gpg \
+        c1.sig nosuch
+      ok 2 "classical armored, a missing data file" "$nq" gpgv \
+        --keyring ./cls.gpg c1.asc nosuch
+      { cat c1.sig; printf x; } > c1t.sig
+      ok 2 "classical, a byte after the signature" "$nq" gpgv \
+        --keyring ./cls.gpg c1t.sig Release
+      gq --faked-system-time 20300101T000000 -u K1 -b -o cfut.sig Release
+      ok 1 "classical, a signature dated 2030" "$nq" gpgv --status-fd 1 \
+        --keyring ./cls.gpg cfut.sig Release
+      has out "^\[GNUPG:\] BADSIG " "BADSIG"
+      hasnt out "^\[GNUPG:\] GOODSIG" "no GOODSIG"
+      if gq --faked-system-time 20200101T000000 \
+        --quick-gen-key "KN <kn@example.org>" ed25519 sign 1d; then
+        knf=$(GNUPGHOME="$w/gh" gpg --with-colons --list-keys KN \
+          2>/dev/null | awk -F: '/^fpr/ { print $10; exit }')
+        gq --export KN > knold.gpg
+        gq --quick-set-expire "$knf" 0
+        gq --export KN > knnew.gpg
+        gq -u KN -b -o kn.sig Release
+        ok 1 "a renewed key, the expired copy alone" "$nq" gpgv \
+          --keyring ./knold.gpg kn.sig Release
+        ok 0 "a renewed key, the expired copy first" "$nq" gpgv \
+          --keyring ./knold.gpg --keyring ./knnew.gpg kn.sig Release
+        ok 0 "a renewed key, the renewed copy first" "$nq" gpgv \
+          --keyring ./knnew.gpg --keyring ./knold.gpg kn.sig Release
+        cat knold.gpg knnew.gpg > knboth.gpg
+        ok 0 "a renewed key, both copies in one keyring" "$nq" gpgv \
+          --keyring ./knboth.gpg kn.sig Release
+        mkdir -m 700 knh
+        cp knold.gpg knnew.gpg knh/
+        ok 0 "a renewed key, both copies in a keyring folder" "$nq" gpgv \
+          --homedir knh kn.sig Release
       fi
       # post-quantum and classical signatures in one file: the classical
       # ones checked by the system's gpgv, their signers counted with

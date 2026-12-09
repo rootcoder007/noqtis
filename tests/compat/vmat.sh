@@ -10,7 +10,9 @@
 # (the signatures dated inside the keys' lives), weak hashes and keys,
 # --assert-pubkey-algo, --signatures, cleartext headers (file and
 # standard input), armored keyrings, post-quantum keys first, an
-# unreadable key and a version 5 key beside the others. It swaps /usr/bin/gpgv and /usr/bin/gpgv-sq, so it
+# unreadable key and a version 5 key beside the others, the armor of
+# detached signatures (headers, checksum), signatures dated in the
+# future, missing files and copies of one key in two keyrings. It swaps /usr/bin/gpgv and /usr/bin/gpgv-sq, so it
 # runs as root in a throwaway Debian 13 container: given NQVMIN=1 it
 # runs where it is (CI's compat-sequoia job), else it starts one with
 # docker (debian:trixie with gnupg, gpgv and sequoia-chameleon-gnupg).
@@ -115,6 +117,21 @@ cat p.sig k.sig > pk.sig
 # a version 5 key (LibrePGP's, GnuPG 2.4's Ed448), in a keyring of its own
 g --compliance=gnupg --quick-gen-key 'F <f@x>' ed448 sign never
 g --export f@x > v5.gpg
+# a key renewed after it expired: the expired copy and the renewed one
+g --faked-system-time $old --quick-gen-key 'N <n@x>' ed25519 sign 1d
+g --export n@x > nold.gpg
+g --quick-set-expire "$(fpr n@x)" 0
+g --export n@x > nnew.gpg
+g -u n@x -b -o n.sig t
+# armor: a detached one, a wrong checksum line, a Comment:x header; a
+# signature dated 2030; a byte after a binary signature
+g -u k@x -a -b -o ka.asc t
+sed 's/^=....$/=AAAA/' ka.asc > kacrc.asc
+sed '/^-----BEGIN PGP SIGNATURE-----$/a\
+Comment:x' ka.asc > kahdr.asc
+sed 's/^=....$/=AAAA/' c.asc > ccrc.asc
+g -u k@x --faked-system-time 20300101T000000 -b -o fut.sig t
+{ cat k.sig; printf x; } > ktr.sig
 
 # want, what, then the arguments of noqtis gpgv; a case ending in "<f"
 # reads standard input from f
@@ -140,6 +157,18 @@ cat > cases <<'EOF'
 2 an unreadable key beside classical ones|--keyring ./dmg.gpg k.sig t
 0 classical signature, a version 5 key in a second keyring|--keyring ./cls.gpg --keyring ./v5.gpg k.sig t
 0 post-quantum signature, a version 5 key beside|--keyring ./p.bin --keyring ./v5.gpg p.sig t
+1 renewed key, the expired copy alone|--keyring ./nold.gpg n.sig t
+0 renewed key, the expired copy first|--keyring ./nold.gpg --keyring ./nnew.gpg n.sig t
+0 renewed key, the renewed copy first|--keyring ./nnew.gpg --keyring ./nold.gpg n.sig t
+0 armored detached signature|--keyring ./cls.gpg ka.asc t
+2 armored detached, a wrong checksum line|--keyring ./cls.gpg kacrc.asc t
+2 armored detached, a Comment:x header|--keyring ./cls.gpg kahdr.asc t
+2 cleartext, a wrong checksum line|--keyring ./cls.gpg ccrc.asc
+2 cleartext, a wrong checksum line, standard input|--keyring ./cls.gpg - <ccrc.asc
+1 signature dated 2030|--keyring ./cls.gpg fut.sig t
+2 a byte after a binary signature|--keyring ./cls.gpg ktr.sig t
+2 missing signature file|--keyring ./cls.gpg nosuch.sig t
+2 missing data file|--keyring ./cls.gpg k.sig nosuch
 2 classical key in an armored keyring|--keyring ./k.asc k.sig t
 1 --assert-pubkey-algo >=rsa2048, ed25519 signer|--assert-pubkey-algo >=rsa2048 --keyring ./cls.gpg k.sig t
 0 --assert-pubkey-algo >=rsa2048, rsa3072 signer|--assert-pubkey-algo >=rsa2048 --keyring ./cls.gpg r.sig t
