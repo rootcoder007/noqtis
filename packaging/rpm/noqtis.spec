@@ -13,6 +13,12 @@ Source0:        %{url}/releases/download/v%{version}/%{name}-%{version}.tar.gz
 BuildRequires:  gcc
 BuildRequires:  cmake
 BuildRequires:  make
+# RHEL 8 and 9 and their rebuilds: rpm 4.14 and 4.16 cannot read the
+# post-quantum signatures, so a dnf plug-in checks repositories with noqtis
+%if 0%{?rhel} && 0%{?rhel} < 10
+%global nqdnf 1
+BuildRequires:  python3-devel
+%endif
 
 %description
 noqtis records the exact files a result came from and signs that record
@@ -28,6 +34,20 @@ Requires:       %{name}%{?_isa} = %{version}-%{release}
 The header, the pkg-config file and the CMake package config for building
 against %{name}.
 
+%if 0%{?nqdnf}
+%package -n     python3-dnf-plugin-%{name}
+Summary:        dnf plug-in that checks repositories signed with post-quantum keys
+BuildArch:      noarch
+Requires:       %{name} = %{version}-%{release}
+Requires:       python3-dnf
+
+%description -n python3-dnf-plugin-%{name}
+rpm on this system cannot read version 6 OpenPGP signatures. For each
+repository named in /etc/dnf/plugins/noqtis.conf, this plug-in has noqtis
+check the signature of the repository's index and compares every package
+with it; a repository or package that does not check out is refused.
+%endif
+
 %prep
 %autosetup
 
@@ -37,6 +57,10 @@ against %{name}.
 
 %install
 %cmake_install
+%if 0%{?nqdnf}
+install -Dpm 0644 packaging/dnf/noqtis.py %{buildroot}%{python3_sitelib}/dnf-plugins/noqtis.py
+install -Dpm 0644 packaging/dnf/noqtis.conf %{buildroot}%{_sysconfdir}/dnf/plugins/noqtis.conf
+%endif
 
 %check
 # riscv64 builds on COPR run under QEMU: sample the slowest vectors, as
@@ -82,6 +106,14 @@ exit 0
 %{_datadir}/zsh/site-functions/_noqtis
 %dir %{_datadir}/fish/vendor_completions.d
 %{_datadir}/fish/vendor_completions.d/noqtis.fish
+
+%if 0%{?nqdnf}
+%files -n python3-dnf-plugin-%{name}
+%license LICENSE
+%{python3_sitelib}/dnf-plugins/noqtis.py
+%{python3_sitelib}/dnf-plugins/__pycache__/noqtis.*
+%config(noreplace) %{_sysconfdir}/dnf/plugins/noqtis.conf
+%endif
 
 %files devel
 %{_includedir}/noqtis.h

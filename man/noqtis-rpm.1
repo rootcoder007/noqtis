@@ -134,6 +134,39 @@ every package is checked by rpm, and
 .Pa repomd.xml.asc
 is there for mirrors and auditors to check with
 .Ql sqv --signatures 2 .
+.Ss The dnf plug-in for RHEL, Rocky and Alma Linux 8 and 9
+rpm 4.14 and 4.16 cannot read version 6 signatures, so with
+.Li gpgcheck=1
+dnf refuses such a repository.
+The plug-in
+.Pq package Sy python3-dnf-plugin-noqtis ,
+in the source as
+.Pa packaging/dnf/noqtis.py
+checks it with
+.Nm noqtis
+instead, for each repository named in
+.Pa /etc/dnf/plugins/noqtis.conf :
+.Bd -literal
+[repo]
+keyring=/etc/pki/rpm-gpg/repo.asc
+signatures=2
+.Ed
+.Pp
+.Pa repodata/repomd.xml ,
+as dnf loaded it, must carry that many good signatures of the keys in the
+keyring, checked with
+.Ql noqtis gpgv ,
+and every package taken from the repository must have the SHA-256 or
+stronger hash that index lists for it.
+The repository keeps
+.Li gpgcheck=1 :
+the plug-in turns rpm's check off only for a repository it has verified,
+in the running dnf alone, so without the plug-in, or when anything fails,
+the packages are refused.
+The keyring is what the repository is trusted by: take it over a channel
+you trust, and keep it writable by root only.
+As with any signed repository without an expiry date, an old index that
+was once validly signed would still be taken.
 .Sh EXIT STATUS
 0 on success; 2 on a usage, file or key error, when rpmsign fails, and
 when a written

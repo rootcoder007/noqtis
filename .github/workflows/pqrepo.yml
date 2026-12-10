@@ -19,6 +19,8 @@ on:
       - "cli/pgp.c"
       - "src/pgp/**"
       - "tests/interop/pqrepo.sh"
+      - "tests/interop/dnfhook.sh"
+      - "packaging/dnf/**"
       - ".github/workflows/pqrepo.yml"
   pull_request:
     paths:
@@ -28,6 +30,8 @@ on:
       - "cli/pgp.c"
       - "src/pgp/**"
       - "tests/interop/pqrepo.sh"
+      - "tests/interop/dnfhook.sh"
+      - "packaging/dnf/**"
       - ".github/workflows/pqrepo.yml"
   workflow_dispatch:
 
@@ -57,3 +61,14 @@ jobs:
             tee pqrepo.txt
           grep -q '100% tests passed' pqrepo.txt
           if grep -q 'Skipped' pqrepo.txt; then exit 1; fi
+
+  # the dnf plug-in on the distributions whose rpm cannot read these signatures
+  dnf-plugin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rocky Linux 8 and 9 (must run, not skip)
+        run: sh tests/interop/dnfhook.sh .
