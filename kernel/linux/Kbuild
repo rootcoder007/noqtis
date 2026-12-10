@@ -2,7 +2,8 @@
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 #
 # noqtis.ko: the algorithms of the freestanding build (CMakeLists.txt,
-# NQFREE with NQKERN) and glue.c; nqtest.ko: known answers run against it.
+# NQFREE with NQKERN), glue.c and kapi.c (the crypto API drivers); nqtest.ko:
+# known answers run against it and through those drivers.
 
 nqtop := $(abspath $(src)/../..)
 
@@ -18,7 +19,7 @@ nqsrc := $(filter-out src/core/json.c,$(patsubst $(nqtop)/%,%,\
 $(shell mkdir -p $(src)/out && cp -rsf $(nqtop)/src $(src)/out/)
 
 obj-m := noqtis.o nqtest.o
-noqtis-y := glue.o $(patsubst %.c,out/%.o,$(nqsrc))
+noqtis-y := glue.o kapi.o $(patsubst %.c,out/%.o,$(nqsrc))
 
 NQKERNFRAME ?= 1024
 ccflags-y := -DNQFREE -DNQKERN -I$(src)/inc -I$(nqtop)/include \

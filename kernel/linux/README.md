@@ -9,9 +9,11 @@ Two out-of-tree modules:
   `NQKERN`: ML-KEM, ML-DSA, SLH-DSA, HQC, FrodoKEM, X25519/X448 and the
   hybrids, Ed25519/Ed448, the hashes, HMAC, HKDF, Argon2id) and `glue.c`,
   which hands the library the kernel's allocator and random source, runs
-  `nqselftest()` at load and exports the public functions.
+  `nqselftest()` at load and exports the public functions; and `kapi.c`,
+  which registers the signatures and X25519/X448 with the kernel crypto
+  API (below).
 - `nqtest.ko`: known answers from `tests/vectors`, run through those
-  exports.
+  exports and through the crypto API drivers.
 
 ## Build
 
@@ -47,11 +49,12 @@ chosen vectors change: `python3 mkkat.py > kat.h`.
 
 ```sh
 sudo insmod noqtis.ko     # dmesg: "noqtis 0.3.0: self-test passed"
-sudo insmod nqtest.ko     # dmesg: "nqtest: all 16 known answers passed"
+sudo insmod nqtest.ko     # dmesg: "nqtest: all 32 known answers passed" (26 before 6.13)
 sudo rmmod nqtest noqtis
 ```
 
-`noqtis.ko` refuses to load (`-EINVAL`) when the self-test fails.
+`noqtis.ko` refuses to load (`-EINVAL`) when the self-test fails, and with
+the kernel's error when an algorithm cannot be registered.
 `nqtest.ko` refuses to load when any known answer fails, and logs a
 `FAIL` line for each one. The known answers are:
 
@@ -61,7 +64,14 @@ sudo rmmod nqtest noqtis
   SHAKE-128f (ACVP, external interface, pure);
 - Ed25519 (RFC 8032, section 7.1, tests 1 to 3), each also verified;
 - X-Wing, two vectors of draft-connolly-cfrg-xwing-kem-11: ML-KEM-768
-  and X25519 key generation, encapsulation and decapsulation.
+  and X25519 key generation, encapsulation and decapsulation;
+- through the crypto API: X25519 and X448 shared secrets
+  (`crypto_alloc_kpp`), three valid Wycheproof cases of each that must
+  agree and two whose shared secret is zero, which must be refused;
+- on kernel 6.13 and later, a sign and verify through `crypto_alloc_sig`
+  for ML-DSA-44/65/87, SLH-DSA-SHA2-128f, SLH-DSA-SHAKE-128f and Ed25519:
+  the signature verifies through the driver and through `nqvrfy`, and
+  fails with `-EBADMSG` once one bit is changed.
 
 ## Use from another module
 
@@ -89,6 +99,44 @@ kvfree(sk);
 
 Every function returns `NQOK` (0) or a negative `NQE*` code, which is
 not an errno. `nqerr()` names it.
+
+## The crypto API
+
+`noqtis.ko` registers these algorithms when it loads, after the
+self-test, so that kernel code reaches them through `crypto_alloc_sig()`
+and `crypto_alloc_kpp()` as it reaches any driver:
+
+| Type | `cra_name` | Kernel |
+|---|---|---|
+| `sig` | `mldsa44`, `mldsa65`, `mldsa87` | 6.13 and later |
+| `sig` | `slhdsa-sha2-128s`, `-128f`, `-192s`, `-192f`, `-256s`, `-256f`; the same with `slhdsa-shake-` | 6.13 and later |
+| `sig` | `ed25519` | 6.13 and later |
+| `kpp` | `curve25519` (X25519), `curve448` (X448) | any |
+
+Every driver name is the `cra_name` with `-noqtis` added
+(`mldsa65-noqtis`), at priority 100. The kernel's own drivers rank above
+it (its ML-DSA is at 5000), so where the kernel has an algorithm itself,
+`crypto_alloc_sig("mldsa65", 0, 0)` gives the kernel's and
+`crypto_alloc_sig("mldsa65-noqtis", 0, 0)` this one. `/proc/crypto` lists
+them once the module is loaded.
+
+- **Signatures.** Pure signing with an empty context: the message is
+  given whole, as the kernel's own ML-DSA verifies it [mldsa].
+  `crypto_sig_set_privkey()` takes the secret key as the standard writes
+  it (`nqssize`), or noqtis's container of it (`nqsxmk`), which is
+  checked again after each signature; `crypto_sig_set_pubkey()` takes the
+  public key. `crypto_sig_sign()` returns the signature's length; a
+  signature that does not verify gives `-EBADMSG`. The kernel's own
+  ML-DSA, there since Linux 7.0 for module signing [lwn], only verifies
+  (its `sign` returns `-EOPNOTSUPP`) [mldsa]; this one also signs.
+  SLH-DSA's "s" sets take seconds to sign.
+- **X25519 and X448.** As the kernel's former `curve25519` driver took
+  them [c25519]: `crypto_kpp_set_secret()` takes the raw private key, or
+  no key to draw a random one; `crypto_kpp_generate_public_key()` gives
+  the public key, `crypto_kpp_compute_shared_secret()` the shared secret
+  with the peer's public key in the request's source. Unlike that driver,
+  an all-zero shared secret (a peer key of small order) is refused with
+  `-EINVAL`, as RFC 7748 section 6 allows and TLS 1.3 requires.
 
 ## Allocator and random source
 
@@ -141,10 +189,11 @@ export `nqsetal`, `nqsetrng`, `nqsetprog`, `nqsetstop` or `nqsettmp`.
   state, so any number of tasks may call them at once. The only shared
   values are the progress counters of `src/core/rand.c`, which the hook
   ignores.
-- **Not a kernel crypto API provider.** The functions are called
-  directly, not registered with `crypto_register_akcipher` or `kpp`. A
-  provider would be a separate glue layer. Mainline itself has had ML-DSA
-  verification since Linux 7.0, for module signing [lwn].
+- **KEMs are not in the crypto API.** The kernel has no KEM type to
+  register under (its public-key types are `sig`, `akcipher` and `kpp`),
+  so ML-KEM, HQC, FrodoKEM and X-Wing are reached through the exports
+  alone. The signatures need kernel 6.13, where the `sig` type appeared;
+  on an older kernel only X25519 and X448 are registered.
 - **No assembly.** These are the portable C implementations, with no AVX2
   or NEON. They are constant-time by construction and checked in user
   space with ctgrind, dudect and TVLA (`.github/workflows/ct.yml`)
@@ -207,6 +256,14 @@ so modules under any licence can call them.
 - [lwn] D. Howells, "x509, pkcs7, crypto: Add ML-DSA and RSASSA-PSS
   signing" (patch set v14, 21 January 2026), on LWN:
   <https://lwn.net/Articles/1055529/>
+- [mldsa] crypto/mldsa.c, the kernel's `crypto_sig` wrapper of its
+  ML-DSA library:
+  <https://raw.githubusercontent.com/torvalds/linux/master/crypto/mldsa.c>;
+  the `sig_alg` interface, include/crypto/sig.h:
+  <https://raw.githubusercontent.com/torvalds/linux/master/include/crypto/sig.h>
+- [c25519] crypto/curve25519-generic.c of Linux 6.12, the kernel's last
+  `kpp` driver for X25519:
+  <https://raw.githubusercontent.com/torvalds/linux/v6.12/crypto/curve25519-generic.c>
 - [dudect] O. Reparaz, J. Balasch, I. Verbauwhede, "Dude, is my code
   constant time?", DATE 2017; Cryptology ePrint Archive 2016/1123:
   <https://eprint.iacr.org/2016/1123>

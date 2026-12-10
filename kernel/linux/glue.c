@@ -8,6 +8,7 @@
 #include <linux/random.h>
 #include <linux/sched.h>
 #include "noqtis.h"
+#include "kapi.h"
 
 /* noqtis wipes memory before it frees it (core.c, nqfree), so plain
  * kvfree; kvmalloc falls back to vmalloc for the large working areas */
@@ -51,11 +52,17 @@ static int __init nqkinit(void)
 		return -EINVAL;
 	}
 	pr_info("noqtis %s: self-test passed\n", nqver());
-	return 0;
+	/* only after the self-test: a registered algorithm can be used at
+	 * once */
+	rc = nqkreg();
+	if (rc)
+		pr_err("noqtis: crypto API registration failed: %d\n", rc);
+	return rc;
 }
 
 static void __exit nqkexit(void)
 {
+	nqkunreg();
 }
 
 module_init(nqkinit);
@@ -114,5 +121,5 @@ EXPORT_SYMBOL(nqwipe);
 /* noqtis is MIT OR Apache-2.0 WITH LLVM-exception; the kernel takes the
  * MIT option, which it lists as "Dual MIT/GPL" (README.md, Licensing) */
 MODULE_LICENSE("Dual MIT/GPL");
-MODULE_DESCRIPTION("noqtis post-quantum algorithms: ML-KEM, ML-DSA, SLH-DSA, HQC, FrodoKEM");
+MODULE_DESCRIPTION("noqtis post-quantum algorithms: ML-KEM, ML-DSA, SLH-DSA, HQC, FrodoKEM; ML-DSA, SLH-DSA, Ed25519, X25519 and X448 in the crypto API");
 MODULE_AUTHOR("Vansh Singh Ruhela (rootcoder007)");

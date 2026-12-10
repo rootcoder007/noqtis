@@ -107,6 +107,22 @@ for sk, pk, es, ct, ss in rows:
         dg(bytes.fromhex(ss))))
 w("};")
 
+# X25519 and X448 through the crypto API (kpp): from each Wycheproof set
+# the first three valid cases, which must agree, and the first two whose
+# shared secret is zero, which noqtis.ko refuses
+w("static const struct nqxk xk[] = {")
+for f, cra in (("x25519", "curve25519"), ("x448", "curve448")):
+    with open(os.path.join(V, "wycheproof", f + "_test.json")) as fh:
+        ts = [t for g in json.load(fh)["testGroups"] for t in g["tests"]]
+    good = [t for t in ts if t["result"] == "valid"][:3]
+    zero = [t for t in ts if "ZeroSharedSecret" in t["flags"]][:2]
+    for t, z in [(t, 0) for t in good] + [(t, 1) for t in zero]:
+        sk, pk, ss = (bytes.fromhex(t[x]) for x in ("private", "public", "shared"))
+        a, b, c = lit(sk), lit(pk), lit(ss)
+        w('  {"%s", %d, %d, (const u8 *)%s, (const u8 *)%s, (const u8 *)%s, %d},'
+          % (cra, t["tcId"], len(sk), a[0], b[0], c[0], z))
+w("};")
+
 print("/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */")
 print("/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */")
 print("/* Written by mkkat.py from tests/vectors; do not edit. */")

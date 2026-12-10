@@ -3,11 +3,18 @@
 /* nqtest.ko: known answers from tests/vectors (kat.h, written by
  * mkkat.py), run through noqtis.ko's exports at load: ML-KEM, ML-DSA and
  * SLH-DSA (the fast sets) key generation, deterministic ML-DSA, SLH-DSA
- * and Ed25519 signatures, and X-Wing (ML-KEM-768 with X25519). It prints
+ * and Ed25519 signatures, and X-Wing (ML-KEM-768 with X25519); then the
+ * crypto API drivers of noqtis.ko: X25519 and X448 known answers (kpp)
+ * and, on kernel 6.13 and later, a sign and verify of each signature
+ * (sig). It prints
  * a line per answer and "nqtest: all N known answers passed", and does
  * not load when one fails. */
 #include <linux/module.h>
 #include <linux/mm.h>
+#include <linux/scatterlist.h>
+#include <linux/slab.h>
+#include <linux/version.h>
+#include <crypto/kpp.h>
 #include "noqtis.h"
 
 struct nqkg {
@@ -37,6 +44,14 @@ struct nqxw {
 	const u8 *es;
 	size_t esl;
 	u8 pk[32], ct[32], ss[32];
+};
+
+struct nqxk {
+	const char *cra;
+	int tc; /* the Wycheproof test number */
+	unsigned int n;
+	const u8 *sk, *pk, *ss;
+	int zero; /* the shared secret is zero: refused */
 };
 
 #include "kat.h"
@@ -169,6 +184,111 @@ static void xwing(const struct nqxw *t)
 	kvfree(ct);
 }
 
+/* the shared secret of t through the kpp driver: equal to the answer, or
+ * refused when it is zero */
+static void xkpp(const struct nqxk *t)
+{
+	char drv[32], what[48];
+	struct crypto_kpp *tfm;
+	struct kpp_request *req = NULL;
+	struct scatterlist src, dst;
+	DECLARE_CRYPTO_WAIT(wait);
+	u8 *pk = NULL, *ss = NULL;
+	int rc, ok = 0;
+
+	snprintf(drv, sizeof drv, "%s-noqtis", t->cra);
+	snprintf(what, sizeof what, "%s tcId %d", t->cra, t->tc);
+	tfm = crypto_alloc_kpp(drv, 0, 0);
+	if (IS_ERR(tfm)) {
+		tell("kpp", what, 0);
+		return;
+	}
+	pk = kmemdup(t->pk, t->n, GFP_KERNEL);
+	ss = kzalloc(t->n, GFP_KERNEL);
+	req = kpp_request_alloc(tfm, GFP_KERNEL);
+	if (pk && ss && req && !crypto_kpp_set_secret(tfm, t->sk, t->n)) {
+		sg_init_one(&src, pk, t->n);
+		sg_init_one(&dst, ss, t->n);
+		kpp_request_set_input(req, &src, t->n);
+		kpp_request_set_output(req, &dst, t->n);
+		kpp_request_set_callback(req, 0, crypto_req_done, &wait);
+		rc = crypto_wait_req(crypto_kpp_compute_shared_secret(req),
+				     &wait);
+		ok = t->zero ? rc == -EINVAL :
+			       !rc && !memcmp(ss, t->ss, t->n);
+	}
+	tell("kpp", what, ok);
+	kpp_request_free(req);
+	kfree(pk);
+	kfree_sensitive(ss);
+	crypto_free_kpp(tfm);
+}
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
+#include <crypto/sig.h>
+
+/* a fresh key, signed through the sig driver; the signature verifies
+ * through it and through nqvrfy, and fails with one bit changed */
+static void xsig(int alg, const char *drv)
+{
+	static const u8 msg[] = "noqtis.ko through crypto_alloc_sig";
+	struct crypto_sig *tfm;
+	nqssz z;
+	u8 *pk = NULL, *sk = NULL, *sig = NULL;
+	int n = 0, ok = 0;
+
+	tfm = crypto_alloc_sig(drv, 0, 0);
+	if (IS_ERR(tfm)) {
+		tell("sig", drv, 0);
+		return;
+	}
+	if (nqssize(alg, &z) == NQOK) {
+		pk = kvmalloc(z.pk, GFP_KERNEL);
+		sk = kvmalloc(z.sk, GFP_KERNEL);
+		sig = kvmalloc(z.sig, GFP_KERNEL);
+	}
+	if (pk && sk && sig && nqskg(alg, pk, z.pk, sk, z.sk) == NQOK &&
+	    !crypto_sig_set_privkey(tfm, sk, z.sk) &&
+	    !crypto_sig_set_pubkey(tfm, pk, z.pk) &&
+	    crypto_sig_keysize(tfm) == z.pk &&
+	    crypto_sig_maxsize(tfm) == z.sig) {
+		n = crypto_sig_sign(tfm, msg, sizeof msg, sig, z.sig);
+		ok = n > 0 &&
+		     !crypto_sig_verify(tfm, sig, n, msg, sizeof msg) &&
+		     nqvrfy(alg, pk, z.pk, msg, sizeof msg, NULL, 0, 0, sig,
+			    n) == NQOK;
+		if (ok) {
+			sig[n / 2] ^= 1;
+			ok = crypto_sig_verify(tfm, sig, n, msg, sizeof msg) ==
+			     -EBADMSG;
+		}
+	}
+	tell("sig", drv, ok);
+	if (sk)
+		nqwipe(sk, z.sk);
+	kvfree(pk);
+	kvfree(sk);
+	kvfree(sig);
+	crypto_free_sig(tfm);
+}
+
+static void xsigs(void)
+{
+	/* one of each family; the slow SLH-DSA sets ("s") are left to
+	 * tests/, as the known answers above leave them */
+	xsig(NQMLDSA44, "mldsa44-noqtis");
+	xsig(NQMLDSA65, "mldsa65-noqtis");
+	xsig(NQMLDSA87, "mldsa87-noqtis");
+	xsig(NQSLH128F, "slhdsa-sha2-128f-noqtis");
+	xsig(NQSLHK128F, "slhdsa-shake-128f-noqtis");
+	xsig(NQED25519, "ed25519-noqtis");
+}
+#else
+static void xsigs(void)
+{
+}
+#endif
+
 static int __init nqtinit(void)
 {
 	size_t i;
@@ -181,6 +301,9 @@ static int __init nqtinit(void)
 		sign(&sgen[i]);
 	for (i = 0; i < ARRAY_SIZE(xw); i++)
 		xwing(&xw[i]);
+	for (i = 0; i < ARRAY_SIZE(xk); i++)
+		xkpp(&xk[i]);
+	xsigs();
 	if (bad) {
 		pr_err("nqtest: %d of %d known answers failed\n", bad, run);
 		return -EINVAL;
