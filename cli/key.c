@@ -14,6 +14,13 @@
  */
 #include "cli.h"
 
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -392,6 +399,21 @@ bad:
         NCMAGIC " <alg> <pub|sec>\" or \"" NCMAGIC2 " <alg> sec\")",
         path);
   return NCUSE;
+}
+
+/* No core file, and on Linux no reading of this process's memory by
+ * another of the same user (/proc/<pid>/mem, environ, a debugger): it
+ * holds secret keys and passphrases. A program it runs starts afresh. */
+void ncnocore(void) {
+#ifndef _WIN32
+  struct rlimit l;
+  l.rlim_cur = 0;
+  l.rlim_max = 0;
+  (void)setrlimit(RLIMIT_CORE, &l);
+#endif
+#ifdef __linux__
+  (void)prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+#endif
 }
 
 int nckrd(const char *cmd, const char *path, nckey *k) {

@@ -58,21 +58,6 @@
 
 static const char *gme = "gpg"; /* the name messages go under */
 
-/* No core file, and on Linux no reading of this process's memory by
- * another of the same user (/proc/<pid>/mem, environ, a debugger): it
- * holds secret keys and passphrases. A program it runs starts afresh. */
-void ncnocore(void) {
-#ifndef _WIN32
-  struct rlimit l;
-  l.rlim_cur = 0;
-  l.rlim_max = 0;
-  (void)setrlimit(RLIMIT_CORE, &l);
-#endif
-#ifdef __linux__
-  (void)prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
-#endif
-}
-
 /* ---- packets ---- */
 
 /* the header of the packet at p[at]: its tag, the header's length and

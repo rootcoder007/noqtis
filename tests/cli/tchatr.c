@@ -56,6 +56,17 @@ int ncpwget(const char *cmd, const ncpw *o, uint8_t **b, size_t *n) {
   *n = 0;
   return NCOK;
 }
+/* the passphrase floor of init (cli/unl.c): every passphrase passes here,
+ * the floor itself is tested through the command (chat.sh) */
+int ncpwchk(const char *cmd, const uint8_t *pw, size_t n, const char *cost,
+            double gpu, double ms, const ncuo *u) {
+  (void)cmd, (void)pw, (void)n, (void)cost, (void)gpu, (void)ms, (void)u;
+  return NCOK;
+}
+double ncgpua2(uint32_t m, uint32_t t) {
+  (void)m, (void)t;
+  return 1;
+}
 
 /* a body: s16 name, then n bytes of x */
 static size_t body(uint8_t *b, const char *name, size_t n, uint8_t x) {
