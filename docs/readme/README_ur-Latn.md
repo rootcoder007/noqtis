@@ -462,11 +462,11 @@ Band (closed) products, doosre kernels aur drivers dono mein se koi bhi
 licence istemal kar sakte hain. Kernel build (`-DNQKERN=ON`) har stack frame
 ko 1 KiB ke andar rakhta hai aur apni working memory caller ke allocator se
 leta hai; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) mein is par bana ek Linux module, Windows
-drivers ke liye ek library aur ek macOS kext hai.
+drivers ke liye ek library aur ek macOS kext hai. Linux module apne signatures (ML-DSA, SLH-DSA, Ed25519) aur X25519/X448 ko kernel ki crypto API mein register karta hai.
 
 Jab tak aap wazeh taur par kuch aur na kahein, aap ki taraf se kaam mein
 shamil karne ke liye jaan boojh kar bheja gaya har contribution, jaisa ke
 Apache-2.0 license mein define kiya gaya hai, upar ki tarah dual licensed
 hoga, baghair kisi izafi sharait ya terms ke.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

@@ -449,7 +449,9 @@ the Linux kernel takes code under licences compatible with the GPL version
 kernels and drivers may use either licence. The kernel build
 (`-DNQKERN=ON`) keeps every stack frame within 1 KiB and takes its working
 memory from the caller's allocator; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) has a Linux module, a
-library for Windows drivers and a macOS kext built on it.
+library for Windows drivers and a macOS kext built on it. The Linux module
+registers its signatures (ML-DSA, SLH-DSA, Ed25519) and X25519/X448 with
+the kernel crypto API.
 
 Unless you explicitly state otherwise, any contribution intentionally
 submitted for inclusion in the work by you, as defined in the Apache-2.0

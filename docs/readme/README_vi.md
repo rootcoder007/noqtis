@@ -243,8 +243,8 @@ Cũng xin cảm ơn những người đã dành thời gian: Uwe Ligges và các
 
 tùy bạn lựa chọn (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
 
-Lựa chọn MIT giúp noqtis dùng được ở những nơi mà riêng Apache License thì không: nhân Linux nhận mã theo các giấy phép tương thích với GPL phiên bản 2, trong đó có MIT, và không nhận mã chỉ theo Apache-2.0. Sản phẩm đóng, các nhân khác và trình điều khiển có thể dùng một trong hai giấy phép. Bản biên dịch cho nhân (`-DNQKERN=ON`) giữ mỗi khung ngăn xếp trong phạm vi 1 KiB và lấy bộ nhớ làm việc từ bộ cấp phát của bên gọi; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) có một mô-đun Linux, một thư viện cho trình điều khiển Windows và một kext macOS được xây dựng trên nó.
+Lựa chọn MIT giúp noqtis dùng được ở những nơi mà riêng Apache License thì không: nhân Linux nhận mã theo các giấy phép tương thích với GPL phiên bản 2, trong đó có MIT, và không nhận mã chỉ theo Apache-2.0. Sản phẩm đóng, các nhân khác và trình điều khiển có thể dùng một trong hai giấy phép. Bản biên dịch cho nhân (`-DNQKERN=ON`) giữ mỗi khung ngăn xếp trong phạm vi 1 KiB và lấy bộ nhớ làm việc từ bộ cấp phát của bên gọi; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) có một mô-đun Linux, một thư viện cho trình điều khiển Windows và một kext macOS được xây dựng trên nó. Mô-đun Linux đăng ký các chữ ký của nó (ML-DSA, SLH-DSA, Ed25519) và X25519/X448 với API mật mã của nhân.
 
 Trừ khi bạn tuyên bố rõ ràng khác đi, mọi đóng góp mà bạn cố ý gửi để đưa vào tác phẩm, như được định nghĩa trong giấy phép Apache-2.0, sẽ được cấp phép kép như trên, không kèm bất kỳ điều khoản hay điều kiện bổ sung nào.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

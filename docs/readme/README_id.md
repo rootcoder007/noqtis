@@ -475,11 +475,11 @@ tertutup, kernel lain, dan driver dapat menggunakan salah satu lisensi.
 Build kernel (`-DNQKERN=ON`) menjaga setiap stack frame dalam 1 KiB dan
 mengambil memori kerjanya dari alokator pemanggil; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/)
 berisi modul Linux, pustaka untuk driver Windows, dan kext macOS yang
-dibangun di atasnya.
+dibangun di atasnya. Modul Linux mendaftarkan tanda tangannya (ML-DSA, SLH-DSA, Ed25519) serta X25519/X448 ke API kriptografi kernel.
 
 Kecuali Anda secara eksplisit menyatakan lain, setiap kontribusi yang
 dengan sengaja Anda kirimkan untuk dimasukkan ke dalam karya ini,
 sebagaimana didefinisikan dalam lisensi Apache-2.0, akan berlisensi ganda
 seperti di atas, tanpa syarat atau ketentuan tambahan apa pun.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

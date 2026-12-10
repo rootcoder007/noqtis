@@ -243,8 +243,8 @@ NOQTIS 實作的是已發布的標準，並對照他人的成果進行檢查。
 
 由你選擇（SPDX：`MIT OR Apache-2.0 WITH LLVM-exception`）。
 
-MIT 選項讓 noqtis 能用於僅憑 Apache License 無法使用的場合：Linux 核心接受採用與 GPL 第 2 版相容之授權（其中包括 MIT）的程式碼，而不接受僅採用 Apache-2.0 的程式碼。封閉原始碼產品、其他核心與驅動程式可以使用兩者中的任一授權。核心建置（`-DNQKERN=ON`）將每個堆疊框架控制在 1 KiB 以內，並從呼叫端的配置器取得工作記憶體；[kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) 中有以它為基礎建置的 Linux 模組、Windows 驅動程式程式庫與 macOS kext。
+MIT 選項讓 noqtis 能用於僅憑 Apache License 無法使用的場合：Linux 核心接受採用與 GPL 第 2 版相容之授權（其中包括 MIT）的程式碼，而不接受僅採用 Apache-2.0 的程式碼。封閉原始碼產品、其他核心與驅動程式可以使用兩者中的任一授權。核心建置（`-DNQKERN=ON`）將每個堆疊框架控制在 1 KiB 以內，並從呼叫端的配置器取得工作記憶體；[kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) 中有以它為基礎建置的 Linux 模組、Windows 驅動程式程式庫與 macOS kext。Linux 模組會將其簽章演算法（ML-DSA、SLH-DSA、Ed25519）以及 X25519/X448 註冊到核心加密 API。
 
 除非你明確另有聲明，否則你有意提交以納入本著作的任何貢獻（依 Apache-2.0 授權中的定義）均依上述方式雙重授權，不附帶任何額外條款或條件。
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

@@ -459,10 +459,10 @@ jądra i sterowniki mogą używać dowolnej z tych licencji. Build dla jądra
 (`-DNQKERN=ON`) utrzymuje każdą ramkę stosu w granicach 1 KiB i pobiera
 pamięć roboczą z alokatora wywołującego; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) zawiera moduł
 Linuksa, bibliotekę dla sterowników Windows i kext macOS zbudowane na tej
-podstawie.
+podstawie. Moduł dla Linuksa rejestruje swoje podpisy (ML-DSA, SLH-DSA, Ed25519) oraz X25519/X448 w kryptograficznym API jądra.
 
 O ile wyraźnie nie zaznaczysz inaczej, każdy wkład celowo przesłany przez
 ciebie do włączenia do dzieła, w rozumieniu licencji Apache-2.0, będzie
 objęty podwójną licencją jak wyżej, bez żadnych dodatkowych warunków.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

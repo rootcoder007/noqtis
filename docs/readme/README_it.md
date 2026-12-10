@@ -469,11 +469,11 @@ altri kernel e driver possono usare l'una o l'altra licenza. La build per
 kernel (`-DNQKERN=ON`) mantiene ogni stack frame entro 1 KiB e prende la
 memoria di lavoro dall'allocatore del chiamante; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contiene
 un modulo Linux, una libreria per driver Windows e una kext macOS costruiti
-su di essa.
+su di essa. Il modulo Linux registra le sue firme (ML-DSA, SLH-DSA, Ed25519) e X25519/X448 presso l'API crittografica del kernel.
 
 Salvo tua esplicita dichiarazione contraria, qualsiasi contributo da te
 inviato intenzionalmente per l'inclusione nell'opera, come definito nella
 licenza Apache-2.0, sarà concesso in doppia licenza come sopra, senza alcun
 termine o condizione aggiuntivi.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

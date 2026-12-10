@@ -243,8 +243,8 @@ NOQTIS 实现的是已发布的标准，并对照他人的工作进行检查。
 
 由你选择（SPDX：`MIT OR Apache-2.0 WITH LLVM-exception`）。
 
-MIT 选项使 noqtis 能用于仅凭 Apache License 无法使用的场合：Linux 内核接受采用与 GPL 第 2 版兼容的许可证（其中包括 MIT）的代码，而不接受仅采用 Apache-2.0 的代码。闭源产品、其他内核和驱动程序可以使用两者中的任一许可证。内核构建（`-DNQKERN=ON`）将每个栈帧控制在 1 KiB 以内，并从调用方的分配器获取工作内存；[kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) 中有基于它构建的 Linux 模块、Windows 驱动程序库和 macOS kext。
+MIT 选项使 noqtis 能用于仅凭 Apache License 无法使用的场合：Linux 内核接受采用与 GPL 第 2 版兼容的许可证（其中包括 MIT）的代码，而不接受仅采用 Apache-2.0 的代码。闭源产品、其他内核和驱动程序可以使用两者中的任一许可证。内核构建（`-DNQKERN=ON`）将每个栈帧控制在 1 KiB 以内，并从调用方的分配器获取工作内存；[kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) 中有基于它构建的 Linux 模块、Windows 驱动程序库和 macOS kext。Linux 模块会将其签名算法（ML-DSA、SLH-DSA、Ed25519）以及 X25519/X448 注册到内核加密 API。
 
 除非你明确另有声明，否则你有意提交以纳入本作品的任何贡献（按 Apache-2.0 许可证中的定义）均按上述方式双重许可，不附带任何额外条款或条件。
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

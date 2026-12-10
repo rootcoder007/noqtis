@@ -243,8 +243,8 @@ Aşağıdakilerden biri altında lisanslanmıştır:
 
 seçim sizindir (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
 
-MIT seçeneği noqtis'i, Apache License'ın tek başına yetmediği yerlerde kullanılabilir kılar: Linux çekirdeği, aralarında MIT'nin de bulunduğu GPL sürüm 2 ile uyumlu lisanslar altındaki kodu kabul eder, yalnızca Apache-2.0 altındakini kabul etmez. Kapalı ürünler, diğer çekirdekler ve sürücüler iki lisanstan birini kullanabilir. Çekirdek derlemesi (`-DNQKERN=ON`) her yığın çerçevesini 1 KiB sınırı içinde tutar ve çalışma belleğini çağıranın bellek ayırıcısından alır; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) bunun üzerine kurulu bir Linux modülü, Windows sürücüleri için bir kütüphane ve bir macOS kext'i içerir.
+MIT seçeneği noqtis'i, Apache License'ın tek başına yetmediği yerlerde kullanılabilir kılar: Linux çekirdeği, aralarında MIT'nin de bulunduğu GPL sürüm 2 ile uyumlu lisanslar altındaki kodu kabul eder, yalnızca Apache-2.0 altındakini kabul etmez. Kapalı ürünler, diğer çekirdekler ve sürücüler iki lisanstan birini kullanabilir. Çekirdek derlemesi (`-DNQKERN=ON`) her yığın çerçevesini 1 KiB sınırı içinde tutar ve çalışma belleğini çağıranın bellek ayırıcısından alır; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) bunun üzerine kurulu bir Linux modülü, Windows sürücüleri için bir kütüphane ve bir macOS kext'i içerir. Linux modülü imzalarını (ML-DSA, SLH-DSA, Ed25519) ve X25519/X448'i çekirdeğin kripto API'sine kaydeder.
 
 Açıkça aksini belirtmediğiniz sürece, Apache-2.0 lisansında tanımlandığı şekilde esere dahil edilmek üzere kasıtlı olarak sunduğunuz her katkı, yukarıdaki gibi ek hüküm ya da koşul olmaksızın çift lisanslı olur.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

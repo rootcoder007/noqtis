@@ -470,11 +470,11 @@ Apache-2.0. Produsele închise, alte nuclee și drivere pot folosi oricare
 dintre licențe. Compilarea pentru nucleu (`-DNQKERN=ON`) păstrează fiecare
 cadru de stivă sub 1 KiB și își ia memoria de lucru din alocatorul
 apelantului; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) conține un modul Linux, o bibliotecă pentru
-drivere Windows și un kext macOS construite pe ea.
+drivere Windows și un kext macOS construite pe ea. Modulul Linux își înregistrează semnăturile (ML-DSA, SLH-DSA, Ed25519) și X25519/X448 în API-ul criptografic al nucleului.
 
 Dacă nu declari explicit altfel, orice contribuție trimisă intenționat de
 tine pentru includere în lucrare, așa cum este definită în licența
 Apache-2.0, va avea licență dublă ca mai sus, fără termeni sau condiții
 suplimentare.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

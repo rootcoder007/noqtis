@@ -243,8 +243,8 @@ NOQTIS는 공개된 표준을 구현하며, 다른 사람들의 작업과 대조
 
 어느 것을 택할지는 사용자의 선택입니다(SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
 
-MIT 선택지 덕분에 Apache License만으로는 쓸 수 없는 곳에서도 noqtis를 쓸 수 있습니다. Linux 커널은 MIT를 포함해 GPL 버전 2와 호환되는 라이선스의 코드를 받아들이지만, Apache-2.0만 적용된 코드는 받아들이지 않습니다. 비공개 제품, 다른 커널, 드라이버는 두 라이선스 중 어느 것이든 쓸 수 있습니다. 커널용 빌드(`-DNQKERN=ON`)는 모든 스택 프레임을 1 KiB 이내로 유지하고 작업 메모리를 호출자의 할당자에서 받습니다. [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/)에는 이를 바탕으로 만든 Linux 모듈, Windows 드라이버용 라이브러리, macOS kext가 있습니다.
+MIT 선택지 덕분에 Apache License만으로는 쓸 수 없는 곳에서도 noqtis를 쓸 수 있습니다. Linux 커널은 MIT를 포함해 GPL 버전 2와 호환되는 라이선스의 코드를 받아들이지만, Apache-2.0만 적용된 코드는 받아들이지 않습니다. 비공개 제품, 다른 커널, 드라이버는 두 라이선스 중 어느 것이든 쓸 수 있습니다. 커널용 빌드(`-DNQKERN=ON`)는 모든 스택 프레임을 1 KiB 이내로 유지하고 작업 메모리를 호출자의 할당자에서 받습니다. [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/)에는 이를 바탕으로 만든 Linux 모듈, Windows 드라이버용 라이브러리, macOS kext가 있습니다. Linux 모듈은 서명(ML-DSA, SLH-DSA, Ed25519)과 X25519/X448을 커널 암호화 API에 등록합니다.
 
 명시적으로 달리 밝히지 않는 한, Apache-2.0 라이선스에 정의된 대로 여러분이 저작물에 포함되도록 의도적으로 제출한 모든 기여는 추가 조건 없이 위와 같이 이중 라이선스가 적용됩니다.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->

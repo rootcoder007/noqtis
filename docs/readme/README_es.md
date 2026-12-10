@@ -243,8 +243,8 @@ Con licencia bajo cualquiera de estas:
 
 a su elección (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
 
-La opción MIT hace que noqtis se pueda usar donde la Apache License sola no lo permite: el kernel de Linux acepta código bajo licencias compatibles con la GPL versión 2, entre ellas MIT, y no bajo Apache-2.0 sola. Los productos cerrados, otros núcleos y los controladores pueden usar cualquiera de las dos licencias. La compilación para kernel (`-DNQKERN=ON`) mantiene cada marco de pila dentro de 1 KiB y toma su memoria de trabajo del asignador de quien llama; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contiene un módulo de Linux, una biblioteca para controladores de Windows y una kext de macOS construida sobre ella.
+La opción MIT hace que noqtis se pueda usar donde la Apache License sola no lo permite: el kernel de Linux acepta código bajo licencias compatibles con la GPL versión 2, entre ellas MIT, y no bajo Apache-2.0 sola. Los productos cerrados, otros núcleos y los controladores pueden usar cualquiera de las dos licencias. La compilación para kernel (`-DNQKERN=ON`) mantiene cada marco de pila dentro de 1 KiB y toma su memoria de trabajo del asignador de quien llama; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contiene un módulo de Linux, una biblioteca para controladores de Windows y una kext de macOS construida sobre ella. El módulo de Linux registra sus firmas (ML-DSA, SLH-DSA, Ed25519) y X25519/X448 en la API criptográfica del kernel.
 
 Salvo que usted indique expresamente lo contrario, cualquier contribución que envíe intencionadamente para su inclusión en la obra, tal como se define en la licencia Apache-2.0, tendrá doble licencia como se indica arriba, sin términos ni condiciones adicionales.
 
-<!-- source: README.md SHA256 6b848d46e24020c11f749e67a475a2845d2e182f0160bce5f4ce240308ba75ba -->
+<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
