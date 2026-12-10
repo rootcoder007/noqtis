@@ -12,6 +12,10 @@ configuration asks for checks (`SDECFG_DO_CHECK`); then the build runs them
 with `make test`. The `[D]` checksum is T2's: the SHA-224 of the
 decompressed tarball (`gzip -dc noqtis-X.Y.Z.tar.gz | sha224sum`).
 
+The `[COPY]` block is T2's own, GPL-2.0 with the T2 SDE Project's
+copyright, as in every T2 package: the `.desc` file is part of the T2 tree,
+which is GPL. noqtis's own licence is given by `[L]` (`MIT APL`).
+
 To try it in a T2 tree (on T2, as root):
 
     cp -R packaging/community/t2/package/security/noqtis /usr/src/t2-src/package/security/
