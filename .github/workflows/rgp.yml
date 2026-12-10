@@ -127,7 +127,11 @@ jobs:
                 length(rc$warnings), " notes:", length(rc$notes), "\n")
             writeLines(c(rc$errors, rc$warnings))
           }
-          # a cross (U+2716) is a failing check
+          # a cross (U+2716) is a failing check. "No continuous integration
+          # checks" is left out: pkgcheck looks only at recent runs that a
+          # push started, so it says so whenever R-CMD-check was filtered
+          # by path or started by hand. R-CMD-check is a check of its own
+          s <- s[!grepl("has no continuous integration checks", s)]
           quit(status = as.integer(any(grepl("✖", s))))
           RSCRIPT
           # the review bot kills a check that needs more than about 2 GB
