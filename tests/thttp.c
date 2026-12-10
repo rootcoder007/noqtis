@@ -309,9 +309,12 @@ static void tframe(void) {
   NQTCHK(big != NULL);
   if (big != NULL) {
     size_t i;
-    strcpy(big, "HTTP/1.1 200 OK\r\n");
-    for (i = 0; i < 700; i++) strcat(big, "X-Pad: 0123456789012345678901234567890123456789\r\n");
-    strcat(big, "\r\n");
+    static const char st[] = "HTTP/1.1 200 OK\r\n",
+                      pad[] = "X-Pad: 0123456789012345678901234567890123456789\r\n";
+    size_t at = sizeof st - 1;
+    memcpy(big, st, at);
+    for (i = 0; i < 700; i++, at += sizeof pad - 1) memcpy(big + at, pad, sizeof pad - 1);
+    memcpy(big + at, "\r\n", 3);
     NQTEQI(one(big, 0, NULL, NULL), NQELIM);
     free(big);
   }

@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 /* exit codes */
@@ -56,7 +57,17 @@ int nchget(int argc, char **argv);
 
 /* ---- messages ---- */
 
-void ncmsg(const char *cmd, const char *fmt, ...);
+/* printf-style checking of the message functions' arguments, under the
+ * name the headers give the printf family in use */
+#if defined(__MINGW32__) && defined(__MINGW_PRINTF_FORMAT)
+#define NCFMT(f, v) __attribute__((format(__MINGW_PRINTF_FORMAT, f, v)))
+#elif defined(__GNUC__) || defined(__clang__)
+#define NCFMT(f, v) __attribute__((format(printf, f, v)))
+#else
+#define NCFMT(f, v)
+#endif
+
+void ncmsg(const char *cmd, const char *fmt, ...) NCFMT(2, 3);
 /* 1 when NOQTIS_ERRORS=json: messages are then lines of JSON */
 int ncjerr(void);
 /* writes s (n bytes; ncjs: up to its NUL) to f as a JSON string */
@@ -704,5 +715,19 @@ int ncsrc(int argc, char **argv);
 /* s as a JSON string, to stdout or into a new buffer (free it) */
 void ncjstr(const char *s);
 char *ncjq(const char *s);
+
+/* s into d of cap bytes, cut to fit and always ended; and s after what d
+ * holds. The callers size d first: these only make the bound explicit. */
+static inline void ncscpy(char *d, size_t cap, const char *s) {
+  size_t n = strlen(s);
+  if (cap == 0) return;
+  if (n >= cap) n = cap - 1;
+  memcpy(d, s, n);
+  d[n] = '\0';
+}
+static inline void ncscat(char *d, size_t cap, const char *s) {
+  size_t m = strlen(d);
+  if (m < cap) ncscpy(d + m, cap - m, s);
+}
 
 #endif /* NQCLI_H */

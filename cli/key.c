@@ -411,6 +411,8 @@ int ncskrdk(const char *cmd, const char *path, const ncpw *o,
   k->b = NULL;
   k->n = 0;
   k->sec = 1;
+  /* a secret key is about to be in memory, under a passphrase or not */
+  ncnocore();
   if (ncpwgetn(cmd, o, opt, &pw, &pn) != NCOK)
     return NCUSE;
   rc = nckrdp(cmd, path, 1, pw, pn, opt, k, kdf);
@@ -501,6 +503,8 @@ int ncpwgetn(const char *cmd, const ncpw *o, const char *opt, uint8_t **b,
   *n = 0;
   if (o->fd == NULL && o->env == NULL)
     return NCOK;
+  /* a passphrase is about to be in memory: no core file holds it */
+  ncnocore();
   if (o->fd != NULL && o->env != NULL) {
     ncmsg(cmd, "give one of --%s-fd and --%s-env, not both", opt, opt);
     return NCUSE;

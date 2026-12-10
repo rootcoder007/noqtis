@@ -128,7 +128,7 @@ static void requests(void) {
     if (big != NULL) {
       memset(big, 'a', 5100);
       memcpy(big, "{\"base\":\"https://x.org/", 23);
-      strcpy(big + 4980, "\",\"id\":\"x\",\"kind\":\"ckan\"}");
+      memcpy(big + 4980, "\",\"id\":\"x\",\"kind\":\"ckan\"}", sizeof "\",\"id\":\"x\",\"kind\":\"ckan\"}");
       NQTEQI(nqdrslv(big, strlen(big), out, sizeof out, &n, why,
                      sizeof why), NQEARG);
       free(big);

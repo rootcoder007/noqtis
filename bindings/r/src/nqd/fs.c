@@ -82,7 +82,7 @@ static void dsyncp(const char *path) {
   if (n >= sizeof d)
     return;
   memcpy(d, path, n);
-  strcpy(d + n, s == NULL ? "." : n == 0 ? "/" : "");
+  dscpy(d + n, sizeof d - n, s == NULL ? "." : n == 0 ? "/" : "");
   if ((fd = open(d, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0) {
     (void)qdsync(fd);
     close(fd);
@@ -290,7 +290,7 @@ int qdwrite(const char *path, const char *b, size_t len) {
     if (dl + strlen(nm) >= sizeof tmp)
       return NQELIM;
     memcpy(tmp, path, dl);
-    strcpy(tmp + dl, nm);
+    dscpy(tmp + dl, sizeof tmp - dl, nm);
     tmpev(NQTPRE, tmp);
     f = qdfnew(tmp);
     tmpev(f != NULL ? NQTNEW : NQTNOT, tmp);
@@ -711,7 +711,7 @@ int qdwriteat(const char *dir, const char *rel, const char *b, size_t len) {
         return NQELIM;
       }
       memcpy(tp, p, dl);
-      strcpy(tp + dl, tmp);
+      dscpy(tp + dl, sizeof tp - dl, tmp);
       tmpev(NQTPRE, tp);
       fd = openat(pfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW |
                   O_CLOEXEC, 0644);

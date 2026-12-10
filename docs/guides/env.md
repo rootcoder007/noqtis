@@ -53,10 +53,13 @@ noqtis env -c env-config.json
 `config_paths` names files to hash, `env_keys` names variables to
 record, and `skip` leaves parts out. A key the format does not know is
 a warning. A wrong type, or a path or name given twice, is an error.
-noqtis refuses paths that may hold a secret (under `.ssh` or `.gnupg`,
-a `private` folder, `shadow`) and variable names with `PASS`,
-`SECRET`, `TOKEN`, `KEY` or similar words in them: a SHA-256 of a
-short secret lets it be guessed.
+noqtis refuses paths that may hold a secret (under `.ssh`, `.gnupg`,
+`.aws`, `.kube`, `.docker` and other credential folders, a `private`
+folder, files such as `shadow`, `.netrc`, `.pgpass`, `.env`,
+`credentials` or `id_*`, in any case and with `\` as `/`) and variable
+names with `PASS`, `SECRET`, `TOKEN`, `KEY`, `DSN`, `JWT`,
+`DATABASE_URL` or similar words in them, or `PAT`, `PW` or `PIN` as a
+word of their own: a SHA-256 of a short secret lets it be guessed.
 
 ## Seal it with the results
 

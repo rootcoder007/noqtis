@@ -38,6 +38,13 @@ jobs:
           curl -fsS --form-string "token=$TOKEN" \
             --form-string "project=rootcoder007/noqtis" \
             -o "$RUNNER_TEMP/cov.tgz" https://scan.coverity.com/download/cxx/linux64
+          # Coverity's own check of the tool it serves (its MD5, from the
+          # same endpoint): it catches a broken or cut download; the tool
+          # changes with each Coverity release, so no hash can be pinned here
+          curl -fsS --form-string "token=$TOKEN" \
+            --form-string "project=rootcoder007/noqtis" --form-string "md5=1" \
+            -o "$RUNNER_TEMP/cov.md5" https://scan.coverity.com/download/cxx/linux64
+          echo "$(tr -d ' \n' < "$RUNNER_TEMP/cov.md5")  $RUNNER_TEMP/cov.tgz" | md5sum -c -
           mkdir "$RUNNER_TEMP/cov"
           tar -xzf "$RUNNER_TEMP/cov.tgz" -C "$RUNNER_TEMP/cov" --strip-components=1
       - name: build under cov-build

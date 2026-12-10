@@ -308,7 +308,7 @@ static int hexf(uint8_t *b, size_t cap, size_t *n, const char *v) {
 static int setf(const char *k, const char *v) {
   if (strcmp(k, "alg") == 0) {
     if (strlen(v) >= sizeof R.alg) return -1;
-    strcpy(R.alg, v);
+    memcpy(R.alg, v, strlen(v) + 1);
     return 0;
   }
   if (strcmp(k, "tc") == 0) {
@@ -391,7 +391,7 @@ int main(int argc, char **argv) {
         r = 2;
         break;
       }
-      strcpy(R.kind, v);
+      memcpy(R.kind, v, strlen(v) + 1);
       inm = 1;
     } else if (strcmp(k, "end") == 0) {
       if (!inm) {

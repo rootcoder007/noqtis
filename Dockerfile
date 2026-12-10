@@ -24,6 +24,8 @@ RUN cmake -S . -B /b -DCMAKE_BUILD_TYPE=Release -DNQSHARED=ON \
 FROM cgr.dev/chainguard/wolfi-base@sha256:dbcc3a4a3b1b9e68420a4742940aa6267c97e61811736a5fef0918a06ade1827
 COPY --from=build /out/usr/ /usr/
 COPY LICENSE-APACHE LICENSE-MIT /usr/share/licenses/noqtis/
+# not root: the capsules and keys it reads come from outside
+USER 65532
 # /usr/bin/noqtis comes with the install above; run it as
 #   docker run --rm -v "$PWD:/w" -w /w noqtis noqtis check results
 LABEL org.opencontainers.image.title="noqtis" \

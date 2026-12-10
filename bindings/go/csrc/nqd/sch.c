@@ -442,9 +442,9 @@ static void madend(qdrule *u, qdctx *x, const char *who) {
     }
   }
   if (qdnumfmt(med, a) != NQOK)
-    strcpy(a, "?");
+    dscpy(a, sizeof a, "?");
   if (qdnumfmt(s, b) != NQOK)
-    strcpy(b, "?");
+    dscpy(b, sizeof b, "?");
   ok = u->bad == 0;
   if (ok)
     qdrepadd(x->rep, "rule", 1, "%s: holds (median %s, scaled MAD %s)", who,

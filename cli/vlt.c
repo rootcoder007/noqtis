@@ -950,8 +950,8 @@ static int addone(const char *cmd, vlt *v, size_t *cap, const char *src,
     free(e->src);
     return nclib(cmd, "memory", NQEMEM);
   }
-  strcpy(e->name, name);
-  strcpy(e->src, src);
+  ncscpy(e->name, strlen(name) + 1, name);
+  ncscpy(e->src, strlen(src) + 1, src);
   e->tl = tl;
   e->id[0] = id[0];
   e->id[1] = id[1];

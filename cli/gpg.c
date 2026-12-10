@@ -718,6 +718,7 @@ static int findsec(const gring *r, const char *spec) {
 
 static int sfd = -1;
 
+static void st(const char *fmt, ...) NCFMT(1, 2);
 static void st(const char *fmt, ...) {
   char b[1024];
   int n;
@@ -1125,7 +1126,7 @@ static void errsig(const gres *g, int rc) {
   if (g->s.hasfp)
     hex(g->s.fp, g->s.hasfp == 6 ? 32 : 20, fp);
   else
-    strcpy(fp, "-");
+    ncscpy(fp, sizeof fp, "-");
   st("NEWSIG");
   st("ERRSIG %s %d %d %02x %lu %d %s", kid, g->s.pk, g->s.h, g->s.type,
      (unsigned long)g->s.created, rc, fp);
@@ -1448,7 +1449,7 @@ static int gvrfy(gring *r, const uint8_t *sig, size_t sn,
         if (x->s.hasfp)
           hex(x->s.fp, x->s.hasfp == 6 ? 32 : 20, fp);
         else
-          strcpy(fp, "(no issuer fingerprint)");
+          ncscpy(fp, sizeof fp, "(no issuer fingerprint)");
         ncmsg(gme, "%s %s", x->res == RNOKEY ? "no key in the keyring for "
                                                  "the signature of"
                                                : "cannot check the "
@@ -2086,7 +2087,7 @@ static uint32_t be32(const uint8_t *p) {
 }
 
 /* SHA-1, for the fingerprints of version 4 keys alone (RFC 4880
- * section 12.2): the library's API has none. ponytail: a byte at a
+ * section 12.2): the library's API has none. A byte at a
  * time, enough for the keys of a keyring */
 typedef struct {
   uint32_t h[5];
@@ -3144,8 +3145,8 @@ static int gclrrun(const gring *r, const uint8_t *cs, size_t cn,
                              : NULL;
     if (nm != NULL && strstr(hs, nm) == NULL &&
         strlen(hs) + strlen(nm) + 3 < sizeof hs) {
-      if (hs[0] != '\0') strcat(hs, ", ");
-      strcat(hs, nm);
+      if (hs[0] != '\0') ncscat(hs, sizeof hs, ", ");
+      ncscat(hs, sizeof hs, nm);
     }
     at += hl + bl;
   }

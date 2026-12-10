@@ -602,7 +602,7 @@ static void tkem(const char *alg) {
       free(f);
     }
     penv("NQTPWH", "a long pass phrase 1");
-    sn(a, sizeof a, "keygen -a %s -o q.eh --force --pass-env NQTPWH", alg);
+    sn(a, sizeof a, "keygen --weak -a %s -o q.eh --force --pass-env NQTPWH", alg);
     want(0, a, NULL);
     want(0, "enc -p q.eh.pub -o q.ect --force q.ess", NULL);
     want(0, "dec -k q.eh -o q.ess2 --force --pass-env NQTPWH q.ect", NULL);
@@ -946,7 +946,7 @@ static int mktsa(const char *n) {
   wrs(f, c);
   /* the reply command must work here (LibreSSL's ts differs a little) */
   remove("q.tsr");
-  strcat(c, " >q.ossl 2>&1");
+  memcpy(c + strlen(c), " >q.ossl 2>&1", sizeof " >q.ossl 2>&1");
   if (system("openssl ts -query -data q.c.pub -sha256 -cert -out q.tsq "
              ">q.ossl 2>&1") != 0 || system(c) != 0 || !exists("q.tsr"))
     return 0;
@@ -981,10 +981,10 @@ static void tts(void) {
   ok(has("q.err", "port"), "seal refuses a bad port");
   want(2, "seal -k q.c --anchor q.none qts", NULL);
   ok(has("q.err", "give --tsa <url> too"), "--anchor needs --tsa");
-  strcpy(a, "seal -k q.c");
+  memcpy(a, "seal -k q.c", sizeof "seal -k q.c");
   for (i = 0; i < 33; i++)
-    strcat(a, " --tsa http://127.0.0.1:1/");
-  strcat(a, " qts");
+    memcpy(a + strlen(a), " --tsa http://127.0.0.1:1/", sizeof " --tsa http://127.0.0.1:1/");
+  memcpy(a + strlen(a), " qts", sizeof " qts");
   want(2, a, NULL);
   ok(has("q.err", "at most 32 times"), "at most 32 --tsa");
   ok(!exists("qts/noqtis.sig"), "nothing sealed after a refused --tsa");
@@ -2169,6 +2169,13 @@ static void treview(void) {
   ok(has("q.out", "\\x1b[2K\\x1b[1Aesc") && !has("q.out", "\x1b"),
      "check: a name's escape characters are printed escaped");
   shell("rm -f 'qrv/'$(printf '\\033')'[2K'$(printf '\\033')'[1Aesc'");
+  /* a right-to-left override (U+202E) in a name is printed as its bytes,
+   * so the name cannot show its letters in another order */
+  wrs("qrv/rlo\xe2\x80\xaetxt.exe", "y\n");
+  want(1, "check -p q.rk.pub qrv", NULL);
+  ok(has("q.out", "rlo\\xe2\\x80\\xaetxt.exe") && !has("q.out", "\xe2\x80\xae"),
+     "check: a name's bidirectional override is printed escaped");
+  shell("rm -f 'qrv/rlo'$(printf '\\342\\200\\256')'txt.exe'");
   /* the public key's mode does not follow a umask of 000 */
   {
     struct stat st;
@@ -2493,7 +2500,11 @@ static void tpass(void) {
   penv("NQTPW", pw);
   penv("NQTPW2", "another pass phrase");
   penv("NQTPWE", NULL);
-  want(0, "keygen -a ML-DSA-44 -o q.pk --pass-env NQTPW", NULL);
+  /* the test passphrase is weak: refused unless --weak keeps it */
+  want(2, "keygen -a ML-DSA-44 -o q.pk --pass-env NQTPW", NULL);
+  ok(has("q.err", "refused: under"), "keygen refuses a weak passphrase");
+  ok(!exists("q.pk"), "nothing is written for a refused passphrase");
+  want(0, "keygen --weak -a ML-DSA-44 -o q.pk --pass-env NQTPW", NULL);
   ok(has("q.out", "under the passphrase"), "keygen says the key is protected");
   ok(has("q.pk", "noqtis-key-2 ML-DSA-44 sec"),
      "a protected key keeps the key file's first line");
@@ -2523,7 +2534,7 @@ static void tpass(void) {
   remove("q.pw");
 #endif
   /* a KEM key under a passphrase */
-  want(0, "keygen -a ML-KEM-512 -o q.ek --pass-env NQTPW", NULL);
+  want(0, "keygen --weak -a ML-KEM-512 -o q.ek --pass-env NQTPW", NULL);
   want(0, "enc -p q.ek.pub -o q.ect --force q.ess", NULL);
   want(2, "dec -k q.ek -o q.ess2 --force q.ect", NULL);
   want(0, "dec -k q.ek -o q.ess2 --force --pass-env NQTPW q.ect", NULL);
@@ -2589,22 +2600,22 @@ static void tpass(void) {
   /* --kdf pbkdf2: such a key file signs and decrypts, read as any other;
    * the header's KDF byte (the sixth: "NQPW", version, KDF) is 2, so
    * its base64 starts TlFQVwEC (TlFQVwEB for Argon2id) */
-  want(0, "keygen -a ML-DSA-44 -o q.pb --force --pass-env NQTPW --kdf pbkdf2",
+  want(0, "keygen --weak -a ML-DSA-44 -o q.pb --force --pass-env NQTPW --kdf pbkdf2",
        NULL);
   ok(has("q.pb", "sec\nTlFQVwEC"), "keygen --kdf pbkdf2: the KDF byte is 2");
   want(0, "sign -k q.pb -o q.psig --force --pass-env NQTPW q.m", NULL);
   want(0, "verify -p q.pb.pub -s q.psig q.m", NULL);
   want(2, "sign -k q.pb -o q.psig --force --pass-env NQTPW2 q.m", NULL);
   ok(has("q.err", "wrong passphrase"), "a PBKDF2 key: a wrong passphrase");
-  want(0, "keygen -a ML-KEM-512 -o q.pbk --force --pass-env NQTPW "
+  want(0, "keygen --weak -a ML-KEM-512 -o q.pbk --force --pass-env NQTPW "
           "--kdf pbkdf2", NULL);
   want(0, "enc -p q.pbk.pub -o q.pct --force q.pss", NULL);
   want(0, "dec -k q.pbk -o q.pss2 --force --pass-env NQTPW q.pct", NULL);
   ok(same("q.pss", "q.pss2"), "a PBKDF2 KEM key decrypts");
-  want(0, "keygen -a ML-DSA-44 -o q.pb2 --force --pass-env NQTPW "
+  want(0, "keygen --weak -a ML-DSA-44 -o q.pb2 --force --pass-env NQTPW "
           "--kdf argon2id", NULL);
   ok(has("q.pb2", "sec\nTlFQVwEB"), "keygen --kdf argon2id: the KDF byte is 1");
-  want(2, "keygen -a ML-DSA-44 -o q.pb2 --force --pass-env NQTPW --kdf scrypt",
+  want(2, "keygen --weak -a ML-DSA-44 -o q.pb2 --force --pass-env NQTPW --kdf scrypt",
        NULL);
   ok(has("q.err", "give argon2id or pbkdf2"), "keygen: an unknown --kdf");
   want(2, "keygen -a ML-DSA-44 -o q.pb2 --force --kdf pbkdf2", NULL);
@@ -2690,9 +2701,9 @@ static void tpassk(void) {
   wrs("qpk/b/y.txt", "y\n");
   penv("NQTPW", pw);
   penv("NQTPW2", "another pass phrase");
-  want(0, "keygen -a ML-DSA-44 -o q.sk --force --pass-env NQTPW", NULL);
-  want(0, "keygen -a ML-DSA-44 -o q.sk2 --force --pass-env NQTPW2", NULL);
-  want(0, "keygen -a ML-DSA-44 -o q.sk3 --force --pass-env NQTPW", NULL);
+  want(0, "keygen --weak -a ML-DSA-44 -o q.sk --force --pass-env NQTPW", NULL);
+  want(0, "keygen --weak -a ML-DSA-44 -o q.sk2 --force --pass-env NQTPW2", NULL);
+  want(0, "keygen --weak -a ML-DSA-44 -o q.sk3 --force --pass-env NQTPW", NULL);
   /* seal */
   want(2, "seal -k q.sk qpk/a", NULL);
   ok(has("q.err", need) && !has("q.err", "keygen, sign and dec"),
@@ -3036,7 +3047,7 @@ static void tbox(void) {
   want(2, "unbox -k q.kk -o q.y9 q.t", NULL);
   /* a protected signing key, and the refusals */
   penv("NQTBP", "box pass phrase");
-  want(0, "keygen -a ML-DSA-44 -o q.sgp --force --pass-env NQTBP", NULL);
+  want(0, "keygen --weak -a ML-DSA-44 -o q.sgp --force --pass-env NQTBP", NULL);
   want(2, "box -p q.kk.pub -s q.sgp -o q.s5 --force q.b1", NULL);
   ok(has("q.err", "protected by a passphrase"), "box --sign: a protected key");
   want(0, "box -p q.kk.pub -s q.sgp --pass-env NQTBP -o q.s5 --force q.b1",

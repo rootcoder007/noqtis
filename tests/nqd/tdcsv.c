@@ -36,7 +36,7 @@ static int rdall(const char *s, size_t n, char delim, char *out, size_t cap,
     out[o] = '\0';
   }
   if (why != NULL)
-    strcpy(why, c.why);
+    memcpy(why, c.why, sizeof c.why);
   qdcsvclose(&c);
   return rc;
 }

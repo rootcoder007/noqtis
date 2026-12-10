@@ -231,20 +231,41 @@ Refused: a path under
 or
 .Pa /dev ,
 and one that may hold a secret (under
-.Pa .ssh
-or
+.Pa .ssh ,
 .Pa .gnupg ,
-a
+.Pa .aws ,
+.Pa .azure ,
+.Pa .kube ,
+.Pa .docker ,
+.Pa .config/gcloud ,
+.Pa .config/gh ,
+.Pa .password-store
+or a keyring folder, a
 .Pa private
-folder, a file named
-.Pa shadow*
+folder, or a file whose name starts
+.Pa shadow ,
+.Pa gshadow ,
+.Pa .netrc ,
+.Pa .pgpass ,
+.Pa .git-credentials ,
+.Pa .npmrc ,
+.Pa .pypirc ,
+.Pa .my.cnf ,
+.Pa .env ,
+.Pa credentials
 or
-.Pa gshadow* ) .
+.Pa id_ ;
+compared in any case and with
+.Ql \e
+read as
+.Ql / ) .
 .It Cm env_keys
 an array of up to 256 variable names
 .Pq Ql [A-Za-z_][A-Za-z0-9_]* ,
-each once; a name with PASS, SECRET, TOKEN, KEY, CRED, AUTH, COOKIE,
-SESSION or PRIVATE in it, in any case, is refused.
+each once; refused: a variable name with PASS, SECRET, TOKEN, KEY, CRED, AUTH, COOKIE,
+SESSION, PRIVATE, JWT, DSN, DATABASE_URL, DB_URL, CONNECTION_STRING,
+CONN_STR, WEBHOOK, SIGNING or SALT in it, or the word PAT, PW, PIN,
+OTP, MFA or TOTP between underscores, in any case.
 .It Cm skip
 an array of parts to leave out:
 .Cm packages ,

@@ -237,14 +237,14 @@ static int dadd(int argc, char **argv) {
       v = (char *)malloc(n);
       if (v == NULL)
         return nclib("data add", "memory", NQEMEM);
-      strcpy(v, "[");
+      ncscpy(v, n, "[");
       for (j = 0; j < nmir; j++) {
         if (j)
-          strcat(v, ",");
-        strcat(v, q[j]);
+          ncscat(v, n, ",");
+        ncscat(v, n, q[j]);
         free(q[j]);
       }
-      strcat(v, "]");
+      ncscat(v, n, "]");
       free(q);
       e = nqdset(r, "sources", p, "mirrors", v, strlen(v), why, sizeof why);
       free(v);
@@ -1199,7 +1199,7 @@ static int denv(int argc, char **argv) {
           "Mersenne-Twister)");
     return NCUSE;
   }
-  strcpy(b, "{");
+  ncscpy(b, sizeof b, "{");
   {
     static const char *const kn[] = {"os", "arch", "noqtis", "locale",
                                      "tz"};
@@ -1224,7 +1224,7 @@ static int denv(int argc, char **argv) {
       }
     }
   }
-  strcat(b, "}");
+  ncscat(b, sizeof b, "}");
   if ((rc = ncdload("env", argv[0], 1, &r)) != NCOK)
     return rc;
   if (nqdput(r, "env", b, strlen(b), why, sizeof why) != NQOK) {
@@ -1244,7 +1244,7 @@ static int denv(int argc, char **argv) {
       nqdrfree(r);
       return NCUSE;
     }
-    strcat(g, "}");
+    ncscat(g, sizeof g, "}");
     if (nqdset(r, "env", NULL, "rng", g, strlen(g), why, sizeof why) !=
         NQOK) {
       ncmsg("env", "--rng: %s", why);
@@ -1292,9 +1292,9 @@ static int denv(int argc, char **argv) {
         nqdrfree(r);
         return NCUSE;
       }
-      strcat(a, e);
+      ncscat(a, sizeof a, e);
     }
-    strcat(a, "]");
+    ncscat(a, sizeof a, "]");
     if (k > 0 &&
         nqdset(r, "env", NULL, "locks", a, strlen(a), why, sizeof why) !=
             NQOK) {

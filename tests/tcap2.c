@@ -551,8 +551,8 @@ static char *swap(const char *b, const char *a, const char *c, size_t *n) {
   o = (char *)malloc(k + 1);
   if (o == NULL) return NULL;
   memcpy(o, b, (size_t)(at - b));
-  strcpy(o + (at - b), c);
-  strcat(o, at + strlen(a));
+  memcpy(o + (at - b), c, strlen(c));
+  memcpy(o + (at - b) + strlen(c), at + strlen(a), strlen(at + strlen(a)) + 1);
   *n = k;
   return o;
 }

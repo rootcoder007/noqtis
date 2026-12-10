@@ -261,8 +261,12 @@ static void tkat(void) {
     NQTCHK(fs != NULL && fe != NULL);
     if (fs != NULL && fe != NULL) {
       size_t a = (size_t)(fs - m);
+      size_t r = strlen(fe + 2);
+      NQTCHK(a + r < sizeof hd);
+      if (a + r >= sizeof hd) r = sizeof hd - 1 - a;
       memcpy(hd, m, a);
-      strcpy(hd + a, fe + 2);
+      memcpy(hd + a, fe + 2, r);
+      hd[a + r] = 0;
       nqhash(NQS256, (const uint8_t *)hd, strlen(hd), h, 32);
       NQTEQI(nqcapid(d, id), NQOK);
       NQTEQM(id, h, 32);

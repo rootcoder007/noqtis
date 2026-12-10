@@ -154,7 +154,10 @@ $ NQPASS=$(cat pass.txt) noqtis sign -k me --pass-env NQPASS report.pdf
 The passphrase is read from the open descriptor `<n>` up to a newline,
 or taken from the environment variable whose name the option gives; it
 is never an argument (other users can read the process list), never
-echoed, and at most 4096 bytes. `noqtis sign`, `dec`, `unbox`,
+echoed, and at most 4096 bytes. keygen first estimates how long the
+passphrase would take to guess at the KDF's cost and refuses one under
+100 years on 100 GPUs (`--gpus <n>` changes the count), the check
+`passwd` makes; `--weak` keeps it anyway. `noqtis sign`, `dec`, `unbox`,
 `box --sign`, `seal`, `rotate`, `revoke`, `expire`, `idcard`,
 `pack build`, `export --as dsse`, `cert`, `smime`, `keys certify` and
 `pgp` take the same options (`rotate` also takes `--new-pass-fd` and

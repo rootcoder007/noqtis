@@ -318,7 +318,7 @@ int ncrec(const char *cmd, int (*fn)(int, char **), int argc, char **argv) {
         break;
       }
       memcpy(w, argv[k], (size_t)(pv - argv[k]));
-      strcpy(w + (pv - argv[k]), ab);
+      ncscpy(w + (pv - argv[k]), strlen(ab) + 1, ab);
       free(ab);
       a[n] = own[no++] = w;
     }

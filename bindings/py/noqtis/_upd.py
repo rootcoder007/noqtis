@@ -37,9 +37,12 @@ def parse(location: str | None) -> str | None:
 def latest(timeout: float = 2.0) -> str | None:
     """The version of the latest release, or None when it cannot be had."""
     import http.client
+    import ssl
 
     try:
-        c = http.client.HTTPSConnection(HOST, timeout=timeout)
+        c = http.client.HTTPSConnection(
+            HOST, timeout=timeout, context=ssl.create_default_context()
+        )
         try:
             c.request("HEAD", PATH, headers={"User-Agent": "noqtis"})
             return parse(c.getresponse().getheader("Location"))

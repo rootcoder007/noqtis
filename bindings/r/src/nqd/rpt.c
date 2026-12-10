@@ -50,7 +50,7 @@ static void val(qdrp *r, const djs *v) {
     break;
   case DJNUM:
     if (qdnumfmt(v->d, t) != NQOK)
-      strcpy(t, "?");
+      dscpy(t, sizeof t, "?");
     qdbstr(r->b, t);
     break;
   case DJTRUE:

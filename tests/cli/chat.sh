@@ -74,10 +74,10 @@ case $(ls -l "$w/port") in
 esac
 
 for u in alice bob carol; do
-  ok 0 "init $u" $u init $u --suite "$suite" -n 2
+  ok 0 "init $u" $u init $u --weak --suite "$suite" -n 2
   has "init $u" "fingerprint:"
 done
-ok 2 "init twice" alice init alice --suite "$suite"
+ok 2 "init twice" alice init alice --weak --suite "$suite"
 
 # dave's folder holds a link where the identity's temporary file went
 # (<file>.tmp before), and a world-readable leftover where the salt's
@@ -87,7 +87,16 @@ mkdir -m 700 "$w/dave"
 ln -s "$w/target" "$w/dave/id.tmp"
 : >"$w/dave/salt.tmp"
 chmod 644 "$w/dave/salt.tmp"
-ok 0 "init dave" dave init dave --suite "$suite" -n 0
+ok 0 "init dave" dave init dave --weak --suite "$suite" -n 0
+# the test passphrase is weak: init refuses it unless --weak keeps it,
+# and writes nothing; -n is a count 0 to 100; --weak is for init only
+ok 2 "init refuses a weak passphrase" gina init gina --suite "$suite" -n 0
+grep -q "refused: under" "$w/err" || fail "a weak passphrase is named as refused"
+[ ! -e "$w/gina/salt" ] || fail "a refused init writes no folder"
+ok 2 "-n is a number" hank init hank --weak --suite "$suite" -n 2x
+ok 2 "-n at most 100" hank init hank --weak --suite "$suite" -n 101
+ok 2 "publish -n is checked" dave publish -n -1
+ok 2 "--weak goes with init" dave publish --weak -n 1
 n=$((n + 1))
 [ -s "$w/target" ] && fail "init wrote through a link"
 for f in id salt; do
@@ -101,14 +110,14 @@ done
 # a folder that is there must be the user's alone: one others can read
 # or write, or a link to one, is refused and nothing is written in it
 mkdir -m 755 "$w/eve"
-ok 2 "init in a folder others can read" eve init eve --suite "$suite" -n 0
+ok 2 "init in a folder others can read" eve init eve --weak --suite "$suite" -n 0
 n=$((n + 1))
 grep -q "not yours alone" "$w/err" || fail "the refusal is said"
 n=$((n + 1))
 [ -z "$(ls -A "$w/eve")" ] || fail "something was written in it"
 mkdir -m 700 "$w/real"
 ln -s "$w/real" "$w/fred"
-ok 2 "init through a link" fred init fred --suite "$suite" -n 0
+ok 2 "init through a link" fred init fred --weak --suite "$suite" -n 0
 n=$((n + 1))
 [ -z "$(ls -A "$w/real")" ] || fail "something was written through the link"
 
@@ -120,6 +129,16 @@ ok 0 "bob joins" bob recv
 has "bob joins" "[$g] * you joined (3 members)"
 ok 0 "carol joins" carol recv
 has "carol joins" "you joined"
+
+# a pin that is there but cannot be read is never replaced by the key on
+# offer: add refuses (not as root, whom file modes do not stop)
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$w/alice/pins"/*
+  ok 1 "an unreadable pin is not trusted" alice add "$g" bob
+  n=$((n + 1))
+  grep -q "cannot be read" "$w/err" || fail "an unreadable pin: no message"
+  chmod 600 "$w/alice/pins"/*
+fi
 
 ok 0 "alice sends" alice send "$g" hello from alice
 ok 0 "bob reads" bob recv

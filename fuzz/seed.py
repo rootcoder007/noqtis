@@ -15,13 +15,13 @@ T0 = 1767225600
 def put(t, b):
     if isinstance(b, str): b = b.encode()
     d = top / t; d.mkdir(exist_ok=True)
-    (d / hashlib.sha1(b).hexdigest()).write_bytes(b)
+    (d / hashlib.sha256(b).hexdigest()).write_bytes(b)
 msg = b"Content-Type: text/plain\r\n\r\nhello, fuzz\r\n"
 # armor
 put("farm", mail.armor("CERTIFICATE", b"\x30\x03\x02\x01\x01"))
 put("farm", mail.armor("NOQTIS FUZZ", b""))
 put("farm", mail.armor("X", bytes(range(100))))
-for k in (pgp.MESSAGE, pgp.PUBLICKEY, pgp.PRIVATEKEY, pgp.SIGNATURE):
+for k in (pgp.MESSAGE, pgp.PUBLICKEY, pgp.SIGNATURE):
     put("farm", pgp.armor(k, bytes(range(50))))
 put("farm", b"-----BEGIN A-----\n\n-----END A-----\n")
 put("farm", b"\x00\x01\x02")

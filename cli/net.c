@@ -68,6 +68,7 @@ typedef size_t iolen;
 #define NCREAD ((size_t)1 << 20) /* the most bytes one recv asks for */
 #define NCRESUME 3         /* times ncfetch resumes a cut transfer */
 
+static void say(char *err, size_t cap, const char *fmt, ...) NCFMT(3, 4);
 static void say(char *err, size_t cap, const char *fmt, ...) {
   va_list ap;
   va_start(ap, fmt);

@@ -272,10 +272,10 @@ static int hookdir(const char *path, int mk, int root, uid_t ru, char *bn,
     errno = EINVAL;
     return -1;
   }
-  strcpy(bn, nm);
+  ncscpy(bn, bc, nm);
   /* the folder: "." for a name alone, "/" for one in / */
   memcpy(d, path, n);
-  strcpy(d + n, b == NULL ? "." : n == 0 ? "/" : "");
+  ncscpy(d + n, sizeof d - n, b == NULL ? "." : n == 0 ? "/" : "");
   if (realpath(d, r) == NULL) {
     /* only the last folder may be missing, to be made */
     char *p = strrchr(d, '/');
@@ -288,8 +288,8 @@ static int hookdir(const char *path, int mk, int root, uid_t ru, char *bn,
       errno = ENAMETOOLONG;
       return -1;
     }
-    if (strcmp(r, "/") != 0) strcat(r, "/");
-    strcat(r, p + 1);
+    if (strcmp(r, "/") != 0) ncscat(r, sizeof r, "/");
+    ncscat(r, sizeof r, p + 1);
   }
   if (rp != NULL &&
       snprintf(rp, rc, "%s%s%s", r, strcmp(r, "/") != 0 ? "/" : "", bn) >=
@@ -733,7 +733,7 @@ int ncrpm(int argc, char **argv) {
         ret = NCUSE;
         break;
       }
-      strcpy(tmp, "/tmp/noqtis-rpm.XXXXXX");
+      ncscpy(tmp, sizeof tmp, "/tmp/noqtis-rpm.XXXXXX");
       if (mkdtemp(tmp) == NULL) {
         ncmsg("rpm", "cannot make a temporary folder: %s", strerror(errno));
         tmp[0] = '\0';

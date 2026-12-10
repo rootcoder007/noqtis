@@ -42,7 +42,8 @@ static const nccmd cmds[] = {
    "usage: noqtis keygen -a <alg> -o <key> [--seed <hex|file>]\n"
    "                     [--profile max|standard [--with-hqc]]\n"
    "                     [--pass-fd <n> | --pass-env <name>\n"
-   "                      [--kdf argon2id|pbkdf2]] [--force] [--json]\n"
+   "                      [--kdf argon2id|pbkdf2] [--weak] [--gpus <n>]]\n"
+   "                     [--force] [--json]\n"
    "  Writes the secret key to <key> (owner-only) and the public key to\n"
    "  <key>.pub. <alg> is a signature or KEM name from `noqtis algs`.\n"
    "  --profile  -a sig or -a kem is then the profile's signature or KEM\n"
@@ -57,6 +58,9 @@ static const nccmd cmds[] = {
    "  --kdf   how the passphrase becomes the key's key: argon2id (the\n"
    "          default) or pbkdf2 (PBKDF2-HMAC-SHA-256, 600000 iterations,\n"
    "          for places whose rules ask for it); reading needs nothing\n"
+   "  --weak  keep a passphrase the check refuses: it estimates the\n"
+   "          worst case to guess it at the KDF's cost and refuses under\n"
+   "          100 years on --gpus GPUs (default 100), as passwd does\n"
    "  --force replace existing files\n"
    "  --json  print what was written as one line of JSON: alg, kem,\n"
    "          secret, public, passphrase\n"},
@@ -159,6 +163,7 @@ static const nccmd cmds[] = {
    "usage: noqtis chat relay [--listen <host:port>] [--port-file <file>]\n"
    "       noqtis chat init <name> -d <dir> -r <host:port> [--suite <s>]\n"
    "                        [-n <count>] (--pass-fd <n> | --pass-env <v>)\n"
+   "                        [--weak] [--gpus <n>]\n"
    "       noqtis chat <command> -d <dir> -r <host:port> (--pass-fd <n> |\n"
    "                   --pass-env <v>)\n"
    "  commands: publish [-n <count>]; create <name>; add <group> <name>...;\n"
@@ -168,7 +173,10 @@ static const nccmd cmds[] = {
    "  with a post-quantum cipher suite (docs/spec/msg.md). <dir> keeps the\n"
    "  identity, KeyPackage secrets and group states under a key derived\n"
    "  from the passphrase (Argon2id); it must be the user's own, mode\n"
-   "  0700. relay: a store-and-forward server\n"
+   "  0700. init refuses a passphrase under 100 years to guess on --gpus\n"
+   "  GPUs (100) at that cost, as passwd does; --weak keeps it anyway.\n"
+   "  -n: 0 to 100 KeyPackages (init and publish). relay: a\n"
+   "  store-and-forward server\n"
    "  that sees ciphertext and routing ids only; no accounts: keep it on\n"
    "  a trusted network. --suite: pq (X448+ML-KEM-1024+FrodoKEM-1344,\n"
    "  ML-DSA-87; the default), pq-slh (SLH-DSA-SHAKE-256s, slow), mlkem\n"
@@ -967,26 +975,46 @@ static const nccmd cmds[] = {
 
 #define NCNCMD (sizeof cmds / sizeof cmds[0])
 
+/* the length of the UTF-8 bidirectional or invisible format character
+ * at p (U+061C, U+200B..U+200F, U+202A..U+202E, U+2060..U+2069,
+ * U+FEFF), 0 for any other */
+static size_t fmtch(const unsigned char *p) {
+  if (p[0] == 0xd8 && p[1] == 0x9c)
+    return 2;
+  if (p[0] == 0xe2 && p[1] == 0x80 &&
+      ((p[2] >= 0x8b && p[2] <= 0x8f) || (p[2] >= 0xaa && p[2] <= 0xae)))
+    return 3;
+  if (p[0] == 0xe2 && p[1] == 0x81 && p[2] >= 0xa0 && p[2] <= 0xa9)
+    return 3;
+  if (p[0] == 0xef && p[1] == 0xbb && p[2] == 0xbf)
+    return 3;
+  return 0;
+}
+
 /* s for a terminal: every C0 control character, DEL and C1 control
  * (U+0080..U+009F, CSI among them) as \xNN, so a file name or a
  * server's text cannot move the cursor, clear lines or recolour the
- * screen. The result lives until the fourth call after. */
+ * screen; and the bidirectional and invisible format characters
+ * (fmtch) as their bytes in \xNN, so a name cannot show its text in
+ * another order or hide a difference. The result lives until the
+ * fourth call after. */
 const char *ncesc(const char *s) {
   static char *b[4];
   static size_t cap[4];
   static int k = 0;
   const unsigned char *p = (const unsigned char *)s;
-  size_t i, n = 0, o = 0;
+  size_t i, n = 0, o = 0, w = 1;
   if (s == NULL)
     return "";
-  for (i = 0; p[i] != 0; i++) {
+  /* w: the bytes the character at i takes; the counter moves only here */
+  for (i = 0; p[i] != 0; i += w) {
     int c1 = p[i] == 0xc2 && p[i + 1] >= 0x80 && p[i + 1] <= 0x9f;
-    if (c1) {
-      n += 8;
-      i++;
-    } else {
+    size_t f = fmtch(p + i);
+    w = f != 0 ? f : c1 ? 2 : 1;
+    if (f != 0 || c1)
+      n += 4 * w;
+    else
       n += p[i] < 0x20 || p[i] == 0x7f ? 4 : 1;
-    }
   }
   if (n == i)
     return s;
@@ -998,11 +1026,13 @@ const char *ncesc(const char *s) {
     b[k] = nb;
     cap[k] = n + 1;
   }
-  for (i = 0; p[i] != 0; i++) {
-    if (p[i] == 0xc2 && p[i + 1] >= 0x80 && p[i + 1] <= 0x9f) {
-      snprintf(b[k] + o, 9, "\\x%02x\\x%02x", p[i], p[i + 1]);
-      o += 8;
-      i++;
+  for (i = 0; p[i] != 0; i += w) {
+    int c1 = p[i] == 0xc2 && p[i + 1] >= 0x80 && p[i + 1] <= 0x9f;
+    size_t f = fmtch(p + i), j;
+    w = f != 0 ? f : c1 ? 2 : 1;
+    if (f != 0 || c1) {
+      for (j = 0; j < w; j++, o += 4)
+        snprintf(b[k] + o, 5, "\\x%02x", p[i + j]);
     } else if (p[i] < 0x20 || p[i] == 0x7f) {
       snprintf(b[k] + o, 5, "\\x%02x", p[i]);
       o += 4;

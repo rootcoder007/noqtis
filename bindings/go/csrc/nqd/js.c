@@ -353,7 +353,7 @@ int qdnumfmt(double d, char *out) {
   if (!QDFIN(d) || dl > 8)
     return NQEARG;
   if (d == 0) {
-    strcpy(out, "0");
+    dscpy(out, 2, "0");
     return NQOK;
   }
   for (p = 1; p <= 17; p++) {

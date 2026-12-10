@@ -165,6 +165,8 @@ int nckeygen(int argc, char **argv) {
   const char *an = NULL, *out = NULL, *sd = NULL, *kv = NULL, *pf = NULL;
   int force = 0, help = 0, np, rc, wrc, kdf, prof, hqc = 0, json = 0;
   ncpw pwo = {NULL, NULL};
+  ncuo u = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+            NULL, 0, 0};
   ncopt o[] = {
     {'a', "alg", 1, &an, NULL},
     {'o', "out", 1, &out, NULL},
@@ -174,6 +176,8 @@ int nckeygen(int argc, char **argv) {
     {'\0', "pass-fd", 1, &pwo.fd, NULL},
     {'\0', "pass-env", 1, &pwo.env, NULL},
     {'\0', "kdf", 1, &kv, NULL},
+    {'\0', "weak", 0, NULL, &u.weak},
+    {'\0', "gpus", 1, &u.gpus, NULL},
     {'f', "force", 0, NULL, &force},
     {'\0', "json", 0, NULL, &json}
   };
@@ -233,9 +237,28 @@ int nckeygen(int argc, char **argv) {
   xn = skn;
   if (!a.kem && nqsxsz((nqsalg)a.alg, &xn) != NQOK)
     return nclib("keygen", a.name, NQENOSUP);
+  ncnocore(); /* the seed and the secret key it makes */
   if (sd != NULL && seedrd("keygen", sd, seed, &sn) != NCOK)
     return NCUSE;
   if (ncpwget("keygen", &pwo, &pw, &pwn) != NCOK) {
+    nqwipe(seed, sizeof seed);
+    return NCUSE;
+  }
+  /* the passphrase held to the same floor as passwd's (--weak keeps a
+   * weaker one), before anything is written */
+  if (pw != NULL) {
+    int chk = kdf == NQPWPB
+                  ? ncpwchk("keygen", pw, pwn, "PBKDF2-HMAC-SHA-256 x 600000",
+                            ncgpupb(NQPWI), 0, &u)
+                  : ncpwchk("keygen", pw, pwn, "Argon2id 64 MiB x 3 passes",
+                            ncgpua2(NQPWM, NQPWT), 0, &u);
+    if (chk != NCOK) {
+      ncfree(pw, NQPWLEN, 1);
+      nqwipe(seed, sizeof seed);
+      return NCUSE;
+    }
+  } else if (u.weak || u.gpus != NULL) {
+    ncmsg("keygen", "--weak and --gpus go with a passphrase");
     nqwipe(seed, sizeof seed);
     return NCUSE;
   }

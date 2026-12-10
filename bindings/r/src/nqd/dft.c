@@ -727,7 +727,7 @@ static void jnum(dbuf *b, const char *k, double v) {
   qdbstr(b, k);
   qdbstr(b, "\":");
   if (qdnumfmt(v, t) != NQOK)
-    strcpy(t, "null");
+    dscpy(t, sizeof t, "null");
   qdbstr(b, t);
 }
 

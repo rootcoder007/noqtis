@@ -402,7 +402,7 @@ int acvmain(int argc, char **argv, const char *name, acvfn run) {
   re = acvld(argv[2]);
   if (ex == NULL || re == NULL) goto out;
   nd = acvcmp(ex, re, &match, &miss);
-  printf("%s: %s: %ld tests match, %ld omitted, %ld differ\n", name,
+  fprintf(stdout, "%s: %s: %ld tests match, %ld omitted, %ld differ\n", name,
          argv[1], match, miss, nd);
   ok = nd == 0 && match > 0 && miss == omit;
   if (miss != omit) {

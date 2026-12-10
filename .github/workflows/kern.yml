@@ -64,7 +64,22 @@ jobs:
           sudo apt-get install -y flex bison bc libelf-dev libssl-dev jq
           v=$(curl -fsSL https://www.kernel.org/releases.json | jq -r .latest_stable.version)
           echo "kernel $v"
-          curl -fsSL "https://cdn.kernel.org/pub/linux/kernel/v${v%%.*}.x/linux-$v.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          # the tarball checked against kernel.org's signed list before use:
+          # the checksum autosigner's key (by WKD, refused unless it is this
+          # fingerprint), its signature on sha256sums.asc, then the sum
+          b="https://cdn.kernel.org/pub/linux/kernel/v${v%%.*}.x"
+          g="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$g"
+          GNUPGHOME="$g" gpg --batch --quiet --auto-key-locate clear,wkd --locate-keys autosigner@kernel.org
+          GNUPGHOME="$g" gpg --batch --with-colons --fingerprint autosigner@kernel.org |
+            grep -qx 'fpr:::::::::B8868C80BA62A1FFFAF5FDA9632D3A06589DA6B1:'
+          curl -fsSL "$b/sha256sums.asc" -o "$RUNNER_TEMP/sums.asc"
+          GNUPGHOME="$g" gpg --batch --status-fd 1 --verify "$RUNNER_TEMP/sums.asc" |
+            grep -q '^\[GNUPG:\] VALIDSIG B8868C80BA62A1FFFAF5FDA9632D3A06589DA6B1 '
+          curl -fsSL "$b/linux-$v.tar.xz" -o "$RUNNER_TEMP/linux.tar.xz"
+          s=$(awk -v f="linux-$v.tar.xz" '$2 == f { print $1 }' "$RUNNER_TEMP/sums.asc")
+          test -n "$s"
+          echo "$s  $RUNNER_TEMP/linux.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/linux.tar.xz" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/linux-$v"
           make -s defconfig
           make -s -j"$(nproc)" modules_prepare

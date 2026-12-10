@@ -996,7 +996,7 @@ static void rmtree(char *p, size_t cap) {
   for (i = 0; i < n; i++) {
     if (l + 1 + strlen(nm[i]) < cap) {
       p[l] = '/';
-      strcpy(p + l + 1, nm[i]);
+      ncscpy(p + l + 1, cap - l - 1, nm[i]);
       rmtree(p, cap);
       p[l] = '\0';
     }
@@ -1176,12 +1176,23 @@ static void nopipe(void) {
 }
 #else
 /* writes slot i's kept bytes over its file */
+/* by the Win32 file functions, not stdio: the CRT runs a SIGINT handler
+ * on a thread of its own, and a stdio lock the main thread holds at that
+ * moment would hold the handler forever */
 static void putback(int i) {
-  FILE *f = fopen(pnd[i], "wb");
-  if (f != NULL) {
-    (void)fwrite(pbk[i], 1, pbkn[i], f);
-    (void)fclose(f);
+  HANDLE h = CreateFileA(pnd[i], GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                         FILE_ATTRIBUTE_NORMAL, NULL);
+  size_t o = 0;
+  if (h == INVALID_HANDLE_VALUE)
+    return;
+  while (o < pbkn[i]) {
+    DWORD w = 0, n = pbkn[i] - o > 0x40000000u ? 0x40000000u
+                                               : (DWORD)(pbkn[i] - o);
+    if (!WriteFile(h, pbk[i] + o, n, &w, NULL) || w == 0)
+      break;
+    o += w;
   }
+  (void)CloseHandle(h);
 }
 #endif
 
@@ -1271,7 +1282,7 @@ static void onpend(int s) {
         putback(i);
         continue;
       }
-      remove(pnd[i]);
+      (void)DeleteFileA(pnd[i]); /* not remove(): see putback() */
 #else
       rmone(i);
 #endif
@@ -2279,7 +2290,8 @@ static int addf(char ***v, size_t *n, size_t *cap, const char *p) {
   }
   if (((*v)[*n] = (char *)malloc(strlen(p) + 1)) == NULL)
     return NCUSE;
-  strcpy((*v)[(*n)++], p);
+  ncscpy((*v)[*n], strlen(p) + 1, p);
+  (*n)++;
   return NCOK;
 }
 
@@ -2399,7 +2411,7 @@ int ncwalk(const char *cmd, const char *dir, char ***out, size_t *n,
     errno = ENAMETOOLONG;
     return NCUSE;
   }
-  strcpy(path, dir);
+  ncscpy(path, sizeof path, dir);
   fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   if (fd < 0 || wpush(&st[0], fd, strlen(path)) != NCOK)
     return NCUSE;
@@ -2461,7 +2473,7 @@ int ncwalk(const char *cmd, const char *dir, char ***out, size_t *n,
       continue;
     }
     path[l] = '/';
-    strcpy(path + l + 1, e->d_name);
+    ncscpy(path + l + 1, sizeof path - l - 1, e->d_name);
     rc = addf(&v, &nv, &cap, path);
     if (rc != NCOK)
       werr = ENOMEM;
@@ -2569,7 +2581,7 @@ char *ncabs(const char *p) {
 #endif
   o = (char *)malloc(strlen(p) + 1);
   if (o != NULL)
-    strcpy(o, p);
+    ncscpy(o, strlen(p) + 1, p);
   return o;
 }
 

@@ -330,7 +330,7 @@ static int selfpath(char *p) {
   if (t != NULL) {
     if (*t == '\0' || strlen(t) >= NCPATH)
       return 0;
-    strcpy(p, t);
+    ncscpy(p, NCPATH, t);
     return 1;
   }
 #endif
@@ -432,7 +432,7 @@ int ncupdself(int insec) {
     return NCBAD;
   }
   /* PREFIX/bin/noqtis, as the installers lay it out */
-  strcpy(prefix, exe);
+  ncscpy(prefix, sizeof prefix, exe);
   e = strrchr(prefix, '/');
   if (strrchr(prefix, '\\') > e) e = strrchr(prefix, '\\');
   if (e != NULL) *e = '\0';
@@ -509,8 +509,22 @@ int ncupdself(int insec) {
         free(rk);
       }
     }
-    rc = _spawnlp(_P_WAIT, "powershell.exe", "powershell.exe", "-NoProfile",
-                  "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc, (char *)NULL);
+    {
+      /* powershell.exe by its full path in System32: a bare name is looked
+       * for in the current folder first, where anyone could have put one */
+      char pw[MAX_PATH + 64];
+      UINT sl = GetSystemDirectoryA(pw, MAX_PATH);
+      if (sl == 0 || sl >= MAX_PATH) {
+        /* a failed run: what follows puts the program moved aside back */
+        ncmsg("update", "cannot find the Windows system folder");
+        rc = -1;
+      } else {
+        ncscat(pw, sizeof pw, "\\WindowsPowerShell\\v1.0\\powershell.exe");
+        rc = _spawnl(_P_WAIT, pw, "powershell.exe", "-NoProfile",
+                     "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc,
+                     (char *)NULL);
+      }
+    }
     free(enc);
     if (kpath[0] != '\0')
       DeleteFileA(kpath);

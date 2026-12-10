@@ -251,7 +251,7 @@ static int uput(void *v, int op, const char *path, uint64_t size,
    * unpacked or removed takes nothing outside it */
   if (strlen(path) >= sizeof p)
     return NQELIM;
-  strcpy(p, path);
+  dscpy(p, sizeof p, path);
   if (s->rm) {
     qdrmat(s->dir, p, 0);
     /* each folder above it, once it is empty */

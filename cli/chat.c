@@ -34,6 +34,7 @@ int ncchat(int argc, char **argv) {
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -112,9 +113,15 @@ static uint64_t g64(const uint8_t *p) {
 
 /* ---- sockets ---- */
 
+/* the deadline for the exchange in progress (0: none): the relay's for
+ * the request it reads, the client's for its whole request and answer */
+static time_t dl;
+
 static int wall(int fd, const uint8_t *p, size_t n) {
   while (n > 0) {
-    ssize_t k = write(fd, p, n);
+    ssize_t k;
+    if (dl != 0 && time(NULL) > dl) return -1;
+    k = write(fd, p, n);
     if (k < 0 && errno == EINTR) continue;
     if (k <= 0) return -1;
     p += k;
@@ -122,9 +129,6 @@ static int wall(int fd, const uint8_t *p, size_t n) {
   }
   return 0;
 }
-
-/* the relay's deadline for the request it reads (0: none) */
-static time_t dl;
 
 static int rall(int fd, uint8_t *p, size_t n) {
   while (n > 0) {
@@ -139,6 +143,25 @@ static int rall(int fd, uint8_t *p, size_t n) {
     n -= (size_t)k;
   }
   return 0;
+}
+
+/* connect within the 30 s a read or write gets (SO_SNDTIMEO does not
+ * bound connect everywhere) */
+static int conn(int fd, const struct sockaddr *sa, socklen_t sn) {
+  int fl = fcntl(fd, F_GETFL), e = 0;
+  socklen_t el = (socklen_t)sizeof e;
+  struct pollfd pf;
+  if (fl < 0 || fcntl(fd, F_SETFL, fl | O_NONBLOCK) != 0) return -1;
+  if (connect(fd, sa, sn) != 0) {
+    if (errno != EINPROGRESS) return -1;
+    pf.fd = fd;
+    pf.events = POLLOUT;
+    pf.revents = 0;
+    if (poll(&pf, 1, 30000) != 1 ||
+        getsockopt(fd, SOL_SOCKET, SO_ERROR, &e, &el) != 0 || e != 0)
+      return -1;
+  }
+  return fcntl(fd, F_SETFL, fl);
 }
 
 static void tmo(int fd) {
@@ -161,7 +184,7 @@ static int hostport(const char *s, char *h, size_t hc, char *p, size_t pc) {
   if (hn >= hc) return -1;
   memcpy(h, s, hn);
   h[hn] = 0;
-  strcpy(p, c + 1);
+  ncscpy(p, pc, c + 1);
   return 0;
 }
 
@@ -186,7 +209,7 @@ static int ask(const char *relay, uint8_t op, const buf *body, uint8_t *st,
     fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
     if (fd >= 0) {
       tmo(fd);
-      if (connect(fd, a->ai_addr, a->ai_addrlen) != 0) {
+      if (conn(fd, a->ai_addr, a->ai_addrlen) != 0) {
         close(fd);
         fd = -1;
       }
@@ -197,6 +220,9 @@ static int ask(const char *relay, uint8_t op, const buf *body, uint8_t *st,
     ncmsg("chat", "cannot connect to the relay at %s", ncesc(relay));
     return -1;
   }
+  /* the whole request and answer within two minutes: a relay that
+   * trickles a byte at a time cannot hold the client longer */
+  dl = time(NULL) + 120;
   memcpy(hd, "NQR1", 4);
   hd[4] = op;
   hd[5] = (uint8_t)(body->n >> 24), hd[6] = (uint8_t)(body->n >> 16);
@@ -212,6 +238,7 @@ static int ask(const char *relay, uint8_t op, const buf *body, uint8_t *st,
       free(q);
     }
   }
+  dl = 0;
   if (rc != 0) ncmsg("chat", "the relay at %s did not answer", ncesc(relay));
   close(fd);
   return rc;
@@ -255,7 +282,7 @@ static queue *qget(char kind, const char *key, int make) {
   }
   memset(&qs[nq], 0, sizeof qs[nq]);
   qs[nq].kind = kind;
-  strcpy(qs[nq].key, key);
+  ncscpy(qs[nq].key, sizeof qs[nq].key, key);
   held += QCOST;
   return &qs[nq++];
 }
@@ -583,7 +610,9 @@ static int unseal(const cl *c, const char *p, buf *m) {
 }
 
 /* the folder key from the passphrase and the folder's salt */
-static int open_(cl *c, const ncpw *pw, int make) {
+/* u: on init, the passphrase check's options (the floor passwd and
+ * keygen hold a passphrase to); NULL otherwise */
+static int open_(cl *c, const ncpw *pw, int make, const ncuo *u) {
   char p[4096];
   uint8_t *pass = NULL, salt[16];
   size_t pn = 0;
@@ -595,6 +624,10 @@ static int open_(cl *c, const ncpw *pw, int make) {
     return NCUSE;
   }
   path(c, p, sizeof p, "salt", NULL);
+  if (make && u != NULL &&
+      ncpwchk("chat", pass, pn, "Argon2id 64 MiB x 3 passes",
+              ncgpua2(NQPWM, NQPWT), 0, u) != NCOK)
+    goto out;
   if (make) {
     if (mkdir(c->dir, 0700) != 0 && errno != EEXIST) {
       ncmsg("chat", "cannot make %s", ncesc(c->dir));
@@ -659,7 +692,8 @@ out:
 }
 
 /* the fingerprint pinned for name, or pins fp when none: 0 same or new,
- * -1 different */
+ * -1 different, -2 a pin that is there but cannot be read (never replaced:
+ * a read error must not turn into trust in whatever key is offered) */
 static int pin(const cl *c, const char *name, const char *fp) {
   char p[4096], h[520];
   buf b = {NULL, 0, 0};
@@ -671,7 +705,14 @@ static int pin(const cl *c, const char *name, const char *fp) {
   if (rdf(p, &b) == 0) {
     rc = b.n == 30 && memcmp(b.p, fp, 30) == 0 ? 0 : -1;
   } else {
-    (void)wrf(p, (const uint8_t *)fp, 30);
+    struct stat st;
+    if (fstatat(cdfd, p, &st, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT) {
+      ncmsg("chat", "the fingerprint pinned for %s cannot be read: not "
+            "trusted until %s/pins is fixed", ncesc(name), ncesc(c->dir));
+      rc = -2;
+    } else {
+      (void)wrf(p, (const uint8_t *)fp, 30);
+    }
   }
   bfree(&b);
   return rc;
@@ -811,7 +852,7 @@ static void pins(const cl *c, const nqgr *g, const char *gid) {
     char n[256], fp[NQFPLEN];
     if (nqgrmem(g, l, NULL, 0, &(size_t){0}, NULL) == NQEARG) continue;
     mname(g, l, n, fp);
-    if (fp[0] != 0 && pin(c, n, fp) != 0)
+    if (fp[0] != 0 && pin(c, n, fp) == -1)
       printf("[%s] WARNING: %s's fingerprint is not the one first seen; "
              "compare it (noqtis chat fp)\n", ncesc(gid), ncesc(n));
   }
@@ -1072,7 +1113,9 @@ static void fpgrp(const char *a, char *o) {
 static int chat_(int argc, char **argv, cl *cp) {
   const char *dir = NULL, *rel = NULL, *lis = "127.0.0.1:7473", *pf = NULL,
              *su = NULL, *pfd = NULL, *penv = NULL, *nkp = NULL;
-  int help = 0, np, rc;
+  int help = 0, np, rc, n = NKP;
+  ncuo u = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+            NULL, 0, 0};
   ncopt o[] = {
     {'d', "dir", 1, &dir, NULL},
     {'r', "relay", 1, &rel, NULL},
@@ -1081,7 +1124,9 @@ static int chat_(int argc, char **argv, cl *cp) {
     {'\0', "suite", 1, &su, NULL},
     {'n', "keypackages", 1, &nkp, NULL},
     {'\0', "pass-fd", 1, &pfd, NULL},
-    {'\0', "pass-env", 1, &penv, NULL}
+    {'\0', "pass-env", 1, &penv, NULL},
+    {'\0', "weak", 0, NULL, &u.weak},
+    {'\0', "gpus", 1, &u.gpus, NULL}
   };
   ncpw pw;
   const char *sub;
@@ -1094,6 +1139,19 @@ static int chat_(int argc, char **argv, cl *cp) {
   }
   sub = argv[0];
   if (strcmp(sub, "relay") == 0) return relay(lis, pf);
+  if (nkp != NULL) {
+    char *e = NULL;
+    long v = strtol(nkp, &e, 10);
+    if (*nkp == '\0' || e == NULL || *e != '\0' || v < 0 || v > 100) {
+      ncmsg("chat", "-n takes a count of KeyPackages, 0 to 100");
+      return NCUSE;
+    }
+    n = (int)v;
+  }
+  if ((u.weak || u.gpus != NULL) && strcmp(sub, "init") != 0) {
+    ncmsg("chat", "--weak and --gpus go with init");
+    return NCUSE;
+  }
     pw.fd = pfd;
   pw.env = penv;
   cp->dir = dir;
@@ -1107,8 +1165,7 @@ static int chat_(int argc, char **argv, cl *cp) {
     uint8_t id[40000];
     size_t idn = 0;
     char p[4096], fp[NQFPLEN], g[40];
-    int n = nkp ? atoi(nkp) : NKP;
-    if (np != 2 || rel == NULL || cs == 0 || n < 0 || n > 100) {
+    if (np != 2 || rel == NULL || cs == 0) {
       ncuse(stderr, "chat");
       return NCUSE;
     }
@@ -1116,7 +1173,7 @@ static int chat_(int argc, char **argv, cl *cp) {
       ncmsg("chat", "a name is 1 to 255 bytes");
       return NCUSE;
     }
-    if ((rc = open_(cp, &pw, 1)) != NCOK) return rc;
+    if ((rc = open_(cp, &pw, 1, &u)) != NCOK) return rc;
     rc = nqidkg(cs, (const uint8_t *)argv[1], strlen(argv[1]), id, sizeof id,
                 &idn);
     if (rc != NQOK) {
@@ -1130,7 +1187,7 @@ static int chat_(int argc, char **argv, cl *cp) {
     }
     cp->id = id;
     cp->idn = idn;
-    strcpy(cp->name, argv[1]);
+    ncscpy(cp->name, sizeof cp->name, argv[1]);
     nqidfp(id, idn, fp);
     fpgrp(fp, g);
     rc = publish(cp, n);
@@ -1141,7 +1198,7 @@ static int chat_(int argc, char **argv, cl *cp) {
              "fingerprint: %s\n", ncesc(argv[1]), n, g);
     return rc;
   }
-  if ((rc = open_(cp, &pw, 0)) != NCOK) return rc;
+  if ((rc = open_(cp, &pw, 0, NULL)) != NCOK) return rc;
   {
     /* the identity's name: "NQID", 1, the suite, then name<V> */
     size_t nl = 0, at = 8;
@@ -1188,7 +1245,7 @@ static int chat_(int argc, char **argv, cl *cp) {
     ncmsg("chat", "give the relay with --relay host:port");
     return NCUSE;
   }
-  if (strcmp(sub, "publish") == 0) return publish(cp, nkp ? atoi(nkp) : NKP);
+  if (strcmp(sub, "publish") == 0) return publish(cp, n);
   if (strcmp(sub, "recv") == 0) return recvall(cp);
   if (strcmp(sub, "create") == 0 && np == 2) {
     nqgr *g = NULL;
@@ -1275,6 +1332,7 @@ static int chat_(int argc, char **argv, cl *cp) {
       uint8_t st = 0, nm[256];
       size_t nl = 0;
       uint16_t cs = 0;
+      int pr;
       char fp[NQFPLEN];
       if (bs16(&body, argv[2 + i]) != 0 ||
           ask(cp->relay, 'K', &body, &st, &a[i]) != 0 || st != '+') {
@@ -1288,10 +1346,11 @@ static int chat_(int argc, char **argv, cl *cp) {
         ncmsg("chat", "the KeyPackage filed under %s names someone else",
               ncesc(argv[2 + i]));
         rc = NCBAD;
-      } else if (pin(cp, argv[2 + i], fp) != 0) {
-        ncmsg("chat", "%s's fingerprint is not the one first seen: not "
-              "added (compare fingerprints, or remove %s/pins)",
-              ncesc(argv[2 + i]), ncesc(cp->dir));
+      } else if ((pr = pin(cp, argv[2 + i], fp)) != 0) {
+        if (pr == -1)
+          ncmsg("chat", "%s's fingerprint is not the one first seen: not "
+                "added (compare fingerprints, or remove %s/pins)",
+                ncesc(argv[2 + i]), ncesc(cp->dir));
         rc = NCBAD;
       }
       kp[i] = a[i].p;

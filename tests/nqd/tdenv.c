@@ -129,7 +129,19 @@ static void cfg(void) {
       "{\"env_keys\":[\"A-B\"]}", "{\"env_keys\":[\"GITHUB_TOKEN\"]}",
       "{\"env_keys\":[\"db_password\"]}", "{\"skip\":[\"host\"]}",
       "{\"skip\":\"units\"}", "{\"env_keys\":[],\"env_keys\":[]}",
-      "{\"skip\":[\"units\",\"units\"]}", "{\"a\":1,}", "{\"a\":\"\xff\"}"};
+      "{\"skip\":[\"units\",\"units\"]}", "{\"a\":1,}", "{\"a\":\"\xff\"}",
+      /* credentials by other names and in other places, Windows paths
+       * in any case and with \ */
+      "{\"env_keys\":[\"DATABASE_URL\"]}", "{\"env_keys\":[\"SENTRY_DSN\"]}",
+      "{\"env_keys\":[\"APP_JWT\"]}", "{\"env_keys\":[\"GH_PAT\"]}",
+      "{\"env_keys\":[\"DB_PW\"]}", "{\"env_keys\":[\"PIN\"]}",
+      "{\"config_paths\":[\"/home/u/.aws/credentials\"]}",
+      "{\"config_paths\":[\"/home/u/.netrc\"]}",
+      "{\"config_paths\":[\"/home/u/.docker/config.json\"]}",
+      "{\"config_paths\":[\"/home/u/.kube/config\"]}",
+      "{\"config_paths\":[\"/srv/app/.env\"]}",
+      "{\"config_paths\":[\"C:\\\\Users\\\\u\\\\.SSH\\\\config\"]}",
+      "{\"config_paths\":[\"/ETC/SHADOW\"]}"};
   char why[600], *big;
   size_t i;
   for (i = 0; i < sizeof bad / sizeof bad[0]; i++) {
@@ -138,6 +150,12 @@ static void cfg(void) {
     if (rc != NQEDEC)
       fprintf(stderr, "accepted: %s\n", bad[i]);
     NQTCHK(why[0] != '\0');
+  }
+  {
+    /* PAT, PW and PIN are refused only as whole words */
+    static const char ok1[] =
+        "{\"env_keys\":[\"PATH\",\"PWD\",\"SPINNER\",\"OLDPWD\"]}";
+    NQTEQI(nqdenvcfg(ok1, strlen(ok1), why, sizeof why), NQOK);
   }
   NQTEQI(nqdenvcfg("{}", 2, why, sizeof why), NQOK);
   NQTCHK(why[0] == '\0');

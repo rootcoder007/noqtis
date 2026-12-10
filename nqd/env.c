@@ -1179,17 +1179,31 @@ static void mounts(ectx *e, djs *a) {
 /* ---- the config ---- */
 
 static int secret(const char *k) {
+  /* anywhere in the name */
   static const char *const w[] = {"PASS", "SECRET", "TOKEN", "KEY",
                                   "CRED", "AUTH", "COOKIE", "SESSION",
-                                  "PRIVATE"};
+                                  "PRIVATE", "JWT", "DSN", "DATABASE_URL",
+                                  "DB_URL", "CONNECTION_STRING", "CONN_STR",
+                                  "WEBHOOK", "SIGNING", "SALT"};
+  /* only as a whole word between underscores: PAT is in PATH, PW in PWD */
+  static const char *const t[] = {"PAT", "PW", "PIN", "OTP", "MFA", "TOTP"};
   char u[300];
-  size_t i;
+  size_t i, j;
   for (i = 0; k[i] && i + 1 < sizeof u; i++)
     u[i] = (char)(k[i] >= 'a' && k[i] <= 'z' ? k[i] - 'a' + 'A' : k[i]);
   u[i] = '\0';
   for (i = 0; i < sizeof w / sizeof w[0]; i++)
     if (strstr(u, w[i]) != NULL)
       return 1;
+  for (i = 0; u[i] != '\0';) {
+    size_t e = i;
+    while (u[e] != '\0' && u[e] != '_')
+      e++;
+    for (j = 0; j < sizeof t / sizeof t[0]; j++)
+      if (strlen(t[j]) == e - i && memcmp(u + i, t[j], e - i) == 0)
+        return 1;
+    i = u[e] == '_' ? e + 1 : e;
+  }
   return 0;
 }
 
@@ -1209,11 +1223,32 @@ static const char *okkey(const char *s, size_t n) {
 /* a path that may be hashed: NULL, or why not. Never one that may hold a
  * secret (a digest of a short secret lets it be guessed), nor the
  * kernel's own files and devices */
-static const char *okpath(const char *p, size_t n) {
+static const char *okpath(const char *p0, size_t n) {
   static const char *const sys[] = {"/proc", "/sys", "/dev"};
-  const char *b = strrchr(p, '/');
+  /* folders and file names that hold credentials (matched on the path
+   * with / for \ and in lower case, so a Windows path is caught too) */
+  static const char *const dir[] = {
+      "/.ssh/", "/.gnupg/", "/private/", "/.aws/", "/.azure/", "/.kube/",
+      "/.docker/", "/.config/gcloud/", "/.config/gh/", "/.password-store/",
+      "/keyrings/", "/.local/share/keyrings/", "/microsoft/credentials/",
+      "/microsoft/protect/"};
+  static const char *const base[] = {
+      "shadow", "gshadow", ".netrc", "_netrc", ".pgpass", ".git-credentials",
+      ".npmrc", ".pypirc", ".my.cnf", "credentials", ".env", "id_rsa",
+      "id_ed25519", "id_ecdsa", "id_dsa"};
+  char p[4001];
+  const char *b;
   size_t i;
-  int abs = p[0] == '/' ||
+  int abs;
+  if (n > 4000)
+    return "is not an absolute path";
+  for (i = 0; i < n; i++)
+    p[i] = p0[i] == '\\' ? '/'
+           : (p0[i] >= 'A' && p0[i] <= 'Z') ? (char)(p0[i] - 'A' + 'a')
+                                            : p0[i];
+  p[n] = '\0';
+  b = strrchr(p, '/');
+  abs = p[0] == '/' ||
             (((p[0] | 0x20) >= 'a' && (p[0] | 0x20) <= 'z') && p[1] == ':' &&
              (p[2] == '\\' || p[2] == '/'));
   if (!abs || n > 4000)
@@ -1224,10 +1259,12 @@ static const char *okpath(const char *p, size_t n) {
       return "is a file of the kernel or a device, never hashed";
   }
   b = b != NULL ? b + 1 : p;
-  if (strstr(p, "/.ssh/") != NULL || strstr(p, "/.gnupg/") != NULL ||
-      strncmp(b, "shadow", 6) == 0 || strncmp(b, "gshadow", 7) == 0 ||
-      strstr(p, "/private/") != NULL)
-    return "may hold a secret and is never hashed";
+  for (i = 0; i < sizeof dir / sizeof dir[0]; i++)
+    if (strstr(p, dir[i]) != NULL)
+      return "may hold a secret and is never hashed";
+  for (i = 0; i < sizeof base / sizeof base[0]; i++)
+    if (strncmp(b, base[i], strlen(base[i])) == 0)
+      return "may hold a secret and is never hashed";
   return NULL;
 }
 

@@ -49,6 +49,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     }
   }
   free(b);
+  b = NULL;
   if (nqdjson(r3, NULL, 0, &nb) != NQEBUF || nb != na ||
       (b = (char *)malloc(nb + 1)) == NULL ||
       nqdjson(r3, b, nb + 1, &nb) != NQOK || memcmp(a, b, na) != 0)

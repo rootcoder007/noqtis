@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "noqtis.h"
 #include "nqd.h"
@@ -319,5 +320,19 @@ typedef struct {
 } qdbio;
 /* reads one whole noqtis-bundle-1: NQOK, or NQEDEC/NQELIM with why */
 int qdbread(const qdbio *io, char *why, size_t cap);
+
+/* s into d of cap bytes, cut to fit and always ended; and s after what d
+ * holds. The callers size d first: these only make the bound explicit. */
+static inline void dscpy(char *d, size_t cap, const char *s) {
+  size_t n = strlen(s);
+  if (cap == 0) return;
+  if (n >= cap) n = cap - 1;
+  memcpy(d, s, n);
+  d[n] = '\0';
+}
+static inline void dscat(char *d, size_t cap, const char *s) {
+  size_t m = strlen(d);
+  if (m < cap) dscpy(d + m, cap - m, s);
+}
 
 #endif /* NQDINT_H */

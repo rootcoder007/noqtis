@@ -19,6 +19,8 @@
 .Op Fl -suite Ar suite
 .Op Fl n Ar count
 .Fl -pass-fd Ar n | Fl -pass-env Ar var
+.Op Fl -weak
+.Op Fl -gpus Ar n
 .Nm noqtis chat
 .Cm publish | create | add | remove | update | send | recv | fp
 .Op Ar argument ...
@@ -86,6 +88,16 @@ ML-DSA-87),
 .Cm x25519
 (RFC 9420 suite 0x0001, classical: not post-quantum).
 All members of a group must use the same suite.
+.Ar count
+is 0 to 100.
+The passphrase is first held to the floor
+.Xr noqtis-passwd 1
+uses: the worst case to guess it at Argon2id's cost, refused under 100
+years on
+.Fl -gpus
+GPUs (100 unless given), and nothing is written;
+.Fl -weak
+keeps it anyway.
 .It Cm publish
 Publishes
 .Ar count
@@ -144,7 +156,7 @@ file error.
 A relay, and Alice adding Bob:
 .Bd -literal -offset indent
 $ noqtis chat relay --listen 127.0.0.1:7473 &
-$ export P='a long passphrase'
+$ export P='ample tiger vinyl orbit sketch'
 $ noqtis chat init alice -d alice -r 127.0.0.1:7473 --pass-env P
 $ noqtis chat init bob -d bob -r 127.0.0.1:7473 --pass-env P
 $ g=$(noqtis chat create team -d alice -r 127.0.0.1:7473 --pass-env P)
