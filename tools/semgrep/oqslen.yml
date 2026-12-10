@@ -5,8 +5,7 @@
 # key, ciphertext or signature of the length the algorithm fixes, from a
 # pointer alone; a wrapper (R, Python, any language) that passes the pointer
 # of a caller's buffer without first comparing the buffer's length with
-# that size lets a short buffer be read past its end (CWE-125, root cause
-# CWE-1284). This is the class of rmorie's liboqs wrappers before 1.5.5.
+# that size lets a short buffer be read past its end.
 # The rule asks that the function making the call names the size it
 # expects; it cannot prove the comparison is right, only that one is there.
 # Tests: tools/semgrep/oqslen.c (semgrep --test tools/semgrep).
@@ -19,11 +18,8 @@ rules:
       function never compares a length with the algorithm's size
       (length_public_key, length_secret_key, length_ciphertext,
       length_signature or an OQS_*_length_* constant). Check the length of
-      the caller's buffer first (CWE-125, CWE-1284).
+      the caller's buffer first.
     metadata:
-      cwe:
-        - "CWE-125: Out-of-bounds Read"
-        - "CWE-1284: Improper Validation of Specified Quantity in Input"
       references:
         - https://github.com/rootcoder007/noqtis/blob/main/tests/tlen.c
     patterns:

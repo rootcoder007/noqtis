@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <oqs/oqs.h>
 
-/* rmorie before 1.5.5: the public key's length is never looked at */
+/* the public key's length is never looked at */
 int bad_encaps(OQS_KEM *k, const uint8_t *pk, size_t pkn, uint8_t *ct,
                uint8_t *ss) {
   (void)pkn;
