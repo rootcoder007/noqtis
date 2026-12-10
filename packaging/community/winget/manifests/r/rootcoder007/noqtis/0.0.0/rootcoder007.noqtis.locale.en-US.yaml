@@ -9,7 +9,7 @@ PublisherSupportUrl: https://github.com/rootcoder007/noqtis/issues
 Author: Vansh Singh Ruhela
 PackageName: noqtis
 PackageUrl: https://github.com/rootcoder007/noqtis
-License: MIT OR Apache-2.0 WITH LLVM-exception
+License: GPL-2.0-or-later
 LicenseUrl: https://github.com/rootcoder007/noqtis/blob/v0.0.0/README.md#licence
 ShortDescription: Post-quantum signing, KEMs and sealed input records in C11
 Description: |-

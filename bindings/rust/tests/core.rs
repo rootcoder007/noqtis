@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! Passphrase key files, streaming signatures and hashes, messages and
 //! streams sealed to an ML-KEM key, external mu, BLAKE2b and Argon2id,

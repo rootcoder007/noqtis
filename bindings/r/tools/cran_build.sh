@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Builds the CRAN tarball of the R package: a copy of the tracked files of
 # bindings/r with the guides of vignettes/ combined into five

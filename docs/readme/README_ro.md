@@ -454,27 +454,10 @@ celor care au revizuit această lucrare.
 
 ## Licență
 
-Licențiat sub oricare dintre
+noqtis este software liber sub GNU General Public License, versiunea 2 sau ulterioară ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Un program care include sau leagă noqtis și este distribuit trebuie distribuit și el sub GPL.
 
-- Apache License, Version 2.0, cu excepția LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), sau
-- licența MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) sau
-  <https://opensource.org/licenses/MIT>),
+Compilarea pentru nucleu (`-DNQKERN=ON`) ține fiecare cadru de stivă sub 1 KiB și își ia memoria de lucru din alocatorul apelantului; în [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) sunt un modul Linux, o bibliotecă pentru drivere Windows și un kext macOS construite pe ea. Modulul Linux își înregistrează semnăturile (ML-DSA, SLH-DSA, Ed25519) și X25519/X448 în API-ul criptografic al nucleului.
 
-la alegerea ta (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Contribuțiile sunt acceptate sub aceeași licență, fără condiții suplimentare.
 
-Opțiunea MIT face ca noqtis să poată fi folosit acolo unde doar Apache
-License nu este suficientă: nucleul Linux acceptă cod sub licențe
-compatibile cu GPL versiunea 2, printre care MIT, și nu doar sub
-Apache-2.0. Produsele închise, alte nuclee și drivere pot folosi oricare
-dintre licențe. Compilarea pentru nucleu (`-DNQKERN=ON`) păstrează fiecare
-cadru de stivă sub 1 KiB și își ia memoria de lucru din alocatorul
-apelantului; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) conține un modul Linux, o bibliotecă pentru
-drivere Windows și un kext macOS construite pe ea. Modulul Linux își înregistrează semnăturile (ML-DSA, SLH-DSA, Ed25519) și X25519/X448 în API-ul criptografic al nucleului.
-
-Dacă nu declari explicit altfel, orice contribuție trimisă intenționat de
-tine pentru includere în lucrare, așa cum este definită în licența
-Apache-2.0, va avea licență dublă ca mai sus, fără termeni sau condiții
-suplimentare.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

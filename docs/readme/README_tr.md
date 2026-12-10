@@ -236,15 +236,10 @@ Zamanını ayıran insanlara da teşekkürler: CRAN'daki Uwe Ligges ve meslekta�
 <a id="licence"></a>
 ## Lisans
 
-Aşağıdakilerden biri altında lisanslanmıştır:
+noqtis, GNU Genel Kamu Lisansı sürüm 2 veya sonrası ile dağıtılan özgür yazılımdır ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). noqtis'i içeren veya ona bağlanan ve dağıtılan bir program da GPL ile dağıtılmalıdır.
 
-- LLVM exception ile birlikte Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), ya da
-- MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) veya <https://opensource.org/licenses/MIT>),
+Çekirdek derlemesi (`-DNQKERN=ON`) her yığın çerçevesini 1 KiB içinde tutar ve çalışma belleğini çağıranın ayırıcısından alır; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) içinde bunun üzerine kurulu bir Linux modülü, Windows sürücüleri için bir kitaplık ve bir macOS kext'i vardır. Linux modülü imzalarını (ML-DSA, SLH-DSA, Ed25519) ve X25519/X448'i çekirdeğin crypto API'sine kaydeder.
 
-seçim sizindir (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Katkılar aynı lisansla, ek koşul olmadan kabul edilir.
 
-MIT seçeneği noqtis'i, Apache License'ın tek başına yetmediği yerlerde kullanılabilir kılar: Linux çekirdeği, aralarında MIT'nin de bulunduğu GPL sürüm 2 ile uyumlu lisanslar altındaki kodu kabul eder, yalnızca Apache-2.0 altındakini kabul etmez. Kapalı ürünler, diğer çekirdekler ve sürücüler iki lisanstan birini kullanabilir. Çekirdek derlemesi (`-DNQKERN=ON`) her yığın çerçevesini 1 KiB sınırı içinde tutar ve çalışma belleğini çağıranın bellek ayırıcısından alır; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) bunun üzerine kurulu bir Linux modülü, Windows sürücüleri için bir kütüphane ve bir macOS kext'i içerir. Linux modülü imzalarını (ML-DSA, SLH-DSA, Ed25519) ve X25519/X448'i çekirdeğin kripto API'sine kaydeder.
-
-Açıkça aksini belirtmediğiniz sürece, Apache-2.0 lisansında tanımlandığı şekilde esere dahil edilmek üzere kasıtlı olarak sunduğunuz her katkı, yukarıdaki gibi ek hüküm ya da koşul olmaksızın çift lisanslı olur.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

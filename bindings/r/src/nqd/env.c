@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The environment snapshot, noqtis-env-1 (noqtis-env(5)): what machine a
  * capsule's files were made on, so that a reader can see it and compare

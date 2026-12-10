@@ -431,26 +431,10 @@ Task Views و مجموعه‌های بستهٔ توزیع‌ها که به در�
 
 ## مجوز
 
-تحت هر یک از این دو مجوز
+noqtis نرم‌افزار آزاد تحت مجوز عمومی همگانی گنو، نسخهٔ ۲ یا بالاتر است ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). برنامه‌ای که noqtis را در بر دارد یا به آن پیوند می‌خورد و توزیع می‌شود نیز باید تحت GPL توزیع شود.
 
-- Apache License, Version 2.0، با استثنای LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE))، یا
-- مجوز MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) یا
-  <https://opensource.org/licenses/MIT>)،
+ساخت مخصوص هسته (`-DNQKERN=ON`) هر قاب پشته را در حد 1 KiB نگه می‌دارد و حافظهٔ کاری خود را از تخصیص‌دهندهٔ فراخواننده می‌گیرد؛ در [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) یک ماژول لینوکس، کتابخانه‌ای برای درایورهای ویندوز و یک kext برای macOS هست. ماژول لینوکس امضاهای خود (ML-DSA، SLH-DSA، Ed25519) و X25519/X448 را در API رمزنگاری هسته ثبت می‌کند.
 
-به انتخاب شما (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+مشارکت‌ها با همین مجوز و بدون شرط اضافی پذیرفته می‌شوند.
 
-گزینهٔ MIT باعث می‌شود noqtis جایی قابل استفاده باشد که Apache License به
-تنهایی نیست: هستهٔ لینوکس کد را تحت مجوزهای سازگار با GPL نسخهٔ 2، از جمله
-MIT، می‌پذیرد و تحت Apache-2.0 به تنهایی نمی‌پذیرد. محصولات بسته، هسته‌های
-دیگر و درایورها می‌توانند از هر یک از دو مجوز استفاده کنند. ساخت هسته
-(`-DNQKERN=ON`) هر قاب پشته را در حد 1 KiB نگه می‌دارد و حافظهٔ کاری‌اش را از
-تخصیص‌دهندهٔ فراخواننده می‌گیرد؛ [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) یک ماژول لینوکس، یک
-کتابخانه برای درایورهای ویندوز و یک kext برای macOS دارد که بر پایهٔ آن
-ساخته شده‌اند. ماژول Linux امضاهای خود (ML-DSA، SLH-DSA، Ed25519) و X25519/X448 را در API رمزنگاری هسته ثبت می‌کند.
-
-مگر آن‌که صریحاً خلاف آن را اعلام کنید، هر مشارکتی که عمداً برای گنجاندن در
-اثر ارسال می‌کنید، به تعریف مجوز Apache-2.0، بدون هیچ شرط یا ضابطهٔ اضافی،
-مانند بالا دارای مجوز دوگانه خواهد بود.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

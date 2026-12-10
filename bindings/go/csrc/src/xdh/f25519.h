@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The field GF(2^255 - 19) of X25519 (x25519.c) and Ed25519 (ed/ed.c).
  *

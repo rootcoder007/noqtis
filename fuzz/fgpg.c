@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over noqtis gpg and gpgv (cli/gpg.c): their command
  * line and the files they read, in a sandbox folder holding an Ed25519

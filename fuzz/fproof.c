@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over the proofs of format 2 and format 3 capsules
  * (nqchkp) and their partial check (nqchkx). At start it seals two small

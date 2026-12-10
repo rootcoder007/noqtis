@@ -419,25 +419,10 @@ Ooms على R-universe؛ وMark Padgham وMauro Lepore في مراجعة rOpenSc
 
 ## الترخيص
 
-مرخّص بموجب أيٍّ من الترخيصين التاليين
+noqtis برنامج حر بموجب رخصة جنو العمومية، الإصدار 2 أو أي إصدار أحدث ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). وأي برنامج يتضمن noqtis أو يرتبط به ويُوزَّع يجب أن يُوزَّع بموجب GPL أيضًا.
 
-- رخصة Apache License, Version 2.0، مع استثناء LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE))، أو
-- رخصة MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) أو
-  <https://opensource.org/licenses/MIT>)،
+يُبقي البناء الخاص بالنواة (`-DNQKERN=ON`) كل إطار في المكدس ضمن 1 KiB ويأخذ ذاكرة العمل من مخصِّص المستدعي؛ وفي [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) وحدة لينكس ومكتبة لتعريفات ويندوز وملحق نواة لنظام macOS مبنية عليه. تسجّل وحدة لينكس توقيعاتها (ML-DSA وSLH-DSA وEd25519) وX25519/X448 في واجهة التشفير بالنواة.
 
-حسب اختيارك (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+تُقبل المساهمات بالرخصة نفسها دون أي شروط إضافية.
 
-يجعل خيار MIT مكتبة noqtis قابلة للاستخدام حيث لا تكفي رخصة Apache
-وحدها: فنواة Linux تقبل الشيفرة بتراخيص متوافقة مع GPL الإصدار 2، ومنها
-MIT، ولا تقبلها بموجب Apache-2.0 وحدها. ويمكن للمنتجات المغلقة والنوى
-الأخرى وبرامج التشغيل استخدام أيٍّ من الترخيصين. ويُبقي بناء النواة
-(`-DNQKERN=ON`) كل إطار مكدس ضمن 1 KiB ويأخذ ذاكرة العمل من مخصّص ذاكرة
-المستدعي؛ ويحتوي [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) على وحدة Linux ومكتبة لبرامج تشغيل
-Windows وامتداد kext لنظام macOS مبنية عليه. وتسجّل وحدة Linux توقيعاتها (ML-DSA وSLH-DSA وEd25519) وX25519/X448 في واجهة التشفير البرمجية للنواة (kernel crypto API).
-
-ما لم تصرّح صراحةً بخلاف ذلك، فإن أي مساهمة تقدّمها عمدًا لإدراجها في
-العمل، على النحو المعرّف في رخصة Apache-2.0، تكون مرخّصة ترخيصًا مزدوجًا
-كما ورد أعلاه، دون أي شروط أو أحكام إضافية.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

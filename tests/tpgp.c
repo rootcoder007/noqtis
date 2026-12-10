@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* OpenPGP (nqpgpgen, nqpgpinfo, nqpgpsign, nqpgpvrfy, nqpgpenc,
  * nqpgpdec, nqpgparm, nqpgpdearm). The samples of RFC 9580 appendix A:

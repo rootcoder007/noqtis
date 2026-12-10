@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Shared by the BLAKE2b, Argon2, key file and sealed-message tests: a
  * vector file of records, each a run of "name=value" lines ended by a

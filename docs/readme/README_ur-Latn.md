@@ -446,27 +446,10 @@ kiya; aur har woh shakhs jis ne is kaam ko review kiya.
 
 ## Licence
 
-In mein se kisi ek ke tehat licensed:
+noqtis GNU General Public License, version 2 ya baad ke tehat free software hai ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Jo program noqtis ko shamil kare ya us se link ho aur taqseem kiya jaye, use bhi GPL ke tehat taqseem karna hoga.
 
-- Apache License, Version 2.0, LLVM exception ke saath
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), ya
-- MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) ya
-  <https://opensource.org/licenses/MIT>),
+Kernel build (`-DNQKERN=ON`) har stack frame ko 1 KiB ke andar rakhta hai aur working memory caller ke allocator se leta hai; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) mein is par bana Linux module, Windows drivers ke liye library aur macOS kext hai. Linux module apne signatures (ML-DSA, SLH-DSA, Ed25519) aur X25519/X448 kernel crypto API mein register karta hai.
 
-aap ki marzi se (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Contributions isi licence ke tehat, baghair kisi izafi shart ke, qubool ki jati hain.
 
-MIT option noqtis ko wahan qabil-e-istemal banata hai jahan akeli Apache
-License nahin: Linux kernel GPL version 2 se compatible licences ke tehat
-code leta hai, jin mein MIT shamil hai, aur akeli Apache-2.0 ke tehat nahin.
-Band (closed) products, doosre kernels aur drivers dono mein se koi bhi
-licence istemal kar sakte hain. Kernel build (`-DNQKERN=ON`) har stack frame
-ko 1 KiB ke andar rakhta hai aur apni working memory caller ke allocator se
-leta hai; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) mein is par bana ek Linux module, Windows
-drivers ke liye ek library aur ek macOS kext hai. Linux module apne signatures (ML-DSA, SLH-DSA, Ed25519) aur X25519/X448 ko kernel ki crypto API mein register karta hai.
-
-Jab tak aap wazeh taur par kuch aur na kahein, aap ki taraf se kaam mein
-shamil karne ke liye jaan boojh kar bheja gaya har contribution, jaisa ke
-Apache-2.0 license mein define kiya gaya hai, upar ki tarah dual licensed
-hoga, baghair kisi izafi sharait ya terms ke.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

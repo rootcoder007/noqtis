@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # After removal: the link and the apt.conf file `noqtis apt hook install`
 # made go too, each only while still the hook's own (as
 # packaging/debian/noqtis.postrm)

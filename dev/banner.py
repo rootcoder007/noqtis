@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The install banners: text versions of the two logos' motifs, printed by
 # install.sh and install.ps1 after the file table.

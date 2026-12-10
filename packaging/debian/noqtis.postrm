@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # `noqtis apt hook install` makes a link to the program and an apt.conf
 # file naming it, at run time, owned by no package. With the program
 # gone they are taken away too, each only while it is still the hook's

@@ -459,27 +459,10 @@ meninjau permintaan; dan semua orang yang meninjau karya ini.
 
 ## Lisensi
 
-Dilisensikan di bawah salah satu dari
+noqtis adalah perangkat lunak bebas di bawah GNU General Public License, versi 2 atau yang lebih baru ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Program yang menyertakan atau menautkan noqtis dan didistribusikan harus juga didistribusikan di bawah GPL.
 
-- Apache License, Version 2.0, dengan pengecualian LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), atau
-- lisensi MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) atau
-  <https://opensource.org/licenses/MIT>),
+Build kernel (`-DNQKERN=ON`) menjaga setiap stack frame dalam 1 KiB dan mengambil memori kerjanya dari alokator pemanggil; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) berisi modul Linux, pustaka untuk driver Windows, dan kext macOS yang dibangun di atasnya. Modul Linux mendaftarkan tanda tangannya (ML-DSA, SLH-DSA, Ed25519) serta X25519/X448 ke crypto API kernel.
 
-sesuai pilihan Anda (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Kontribusi diterima di bawah lisensi yang sama, tanpa syarat tambahan.
 
-Opsi MIT membuat noqtis dapat digunakan di tempat Apache License saja tidak
-bisa: kernel Linux menerima kode di bawah lisensi yang kompatibel dengan
-GPL versi 2, di antaranya MIT, dan tidak di bawah Apache-2.0 saja. Produk
-tertutup, kernel lain, dan driver dapat menggunakan salah satu lisensi.
-Build kernel (`-DNQKERN=ON`) menjaga setiap stack frame dalam 1 KiB dan
-mengambil memori kerjanya dari alokator pemanggil; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/)
-berisi modul Linux, pustaka untuk driver Windows, dan kext macOS yang
-dibangun di atasnya. Modul Linux mendaftarkan tanda tangannya (ML-DSA, SLH-DSA, Ed25519) serta X25519/X448 ke API kriptografi kernel.
-
-Kecuali Anda secara eksplisit menyatakan lain, setiap kontribusi yang
-dengan sengaja Anda kirimkan untuk dimasukkan ke dalam karya ini,
-sebagaimana didefinisikan dalam lisensi Apache-2.0, akan berlisensi ganda
-seperti di atas, tanpa syarat atau ketentuan tambahan apa pun.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

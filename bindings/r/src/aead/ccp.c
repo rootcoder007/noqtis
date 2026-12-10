@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ChaCha20, Poly1305 and their AEAD (RFC 8439). Poly1305 keeps the
  * accumulator in five 26-bit limbs and multiplies with 32 x 32 -> 64-bit

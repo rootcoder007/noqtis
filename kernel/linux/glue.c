@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* noqtis.ko: the library's allocator and random source are the kernel's;
  * the self-test runs at load, and the module refuses to load when it
@@ -118,8 +118,6 @@ EXPORT_SYMBOL(nqvrfy);
 EXPORT_SYMBOL(nqvrfymu);
 EXPORT_SYMBOL(nqwipe);
 
-/* noqtis is MIT OR Apache-2.0 WITH LLVM-exception; the kernel takes the
- * MIT option, which it lists as "Dual MIT/GPL" (README.md, Licensing) */
-MODULE_LICENSE("Dual MIT/GPL");
+MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("noqtis post-quantum algorithms: ML-KEM, ML-DSA, SLH-DSA, HQC, FrodoKEM; ML-DSA, SLH-DSA, Ed25519, X25519 and X448 in the crypto API");
 MODULE_AUTHOR("Vansh Singh Ruhela (rootcoder007)");

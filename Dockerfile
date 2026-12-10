@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 #
 # noqtis on Wolfi. The build stage compiles noqtis, runs every test, builds
 # the consumer program against the install and stages the install in /out;
@@ -23,11 +23,11 @@ RUN cmake -S . -B /b -DCMAKE_BUILD_TYPE=Release -DNQSHARED=ON \
 # cgr.dev/chainguard/wolfi-base:latest
 FROM cgr.dev/chainguard/wolfi-base@sha256:dbcc3a4a3b1b9e68420a4742940aa6267c97e61811736a5fef0918a06ade1827
 COPY --from=build /out/usr/ /usr/
-COPY LICENSE-APACHE LICENSE-MIT /usr/share/licenses/noqtis/
+COPY LICENSE /usr/share/licenses/noqtis/
 # not root: the capsules and keys it reads come from outside
 USER 65532
 # /usr/bin/noqtis comes with the install above; run it as
 #   docker run --rm -v "$PWD:/w" -w /w noqtis noqtis check results
 LABEL org.opencontainers.image.title="noqtis" \
-      org.opencontainers.image.licenses="MIT OR Apache-2.0 WITH LLVM-exception" \
+      org.opencontainers.image.licenses="GPL-2.0-or-later" \
       org.opencontainers.image.source="https://github.com/rootcoder007/noqtis"

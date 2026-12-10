@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over the classical public key parsers and verifiers
  * (src/cls): SubjectPublicKeyInfo, RSAPublicKey, SEC 1 points on P-256

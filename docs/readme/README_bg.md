@@ -442,27 +442,10 @@ Lepore, в рецензията на rOpenSci, чиито рецензии и и
 
 ## Лиценз
 
-Лицензирано по ваш избор под един от следните лицензи:
+noqtis е свободен софтуер под GNU General Public License, версия 2 или по-нова ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Програма, която включва или свързва noqtis и се разпространява, също трябва да се разпространява под GPL.
 
-- Apache License, Version 2.0, с изключението LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), или
-- лиценза MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) или
-  <https://opensource.org/licenses/MIT>),
+Компилацията за ядро (`-DNQKERN=ON`) държи всяка стекова рамка в рамките на 1 KiB и взема работната си памет от алокатора на извикващия; в [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) има модул за Linux, библиотека за драйвери за Windows и kext за macOS, изградени върху нея. Модулът за Linux регистрира подписите си (ML-DSA, SLH-DSA, Ed25519) и X25519/X448 в криптографския интерфейс на ядрото.
 
-(SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Приносите се приемат под същия лиценз, без допълнителни условия.
 
-Опцията MIT прави noqtis използваем там, където само Apache License не е
-достатъчен: ядрото на Linux приема код под лицензи, съвместими с GPL версия
-2, сред тях MIT, но не само под Apache-2.0. Затворени продукти, други ядра
-и драйвери могат да използват който и да е от двата лиценза. Компилацията
-за ядро (`-DNQKERN=ON`) държи всяка рамка на стека в рамките на 1 KiB и
-взема работната си памет от алокатора на извикващия; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/)
-съдържа модул за Linux, библиотека за драйвери за Windows и kext за macOS,
-изградени върху нея. Модулът за Linux регистрира своите подписи (ML-DSA, SLH-DSA, Ed25519) и X25519/X448 в криптографския API на ядрото.
-
-Освен ако изрично не посочите друго, всеки принос, умишлено изпратен от вас
-за включване в произведението, както е определено в лиценза Apache-2.0, ще
-бъде под двоен лиценз, както е посочено по-горе, без допълнителни условия
-или изисквания.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

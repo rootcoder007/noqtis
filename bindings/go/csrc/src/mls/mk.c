@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The multi-KEM of the hybrid MLS suites (nqlmk3, mls.h): X448 +
  * ML-KEM-1024 + FrodoKEM-1344-SHAKE, the max profile KEM of

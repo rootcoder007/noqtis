@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X25519 (RFC 7748 section 5), for the TLS 1.3 key exchange and the
  * hybrid KEMs, and X448 for the X448 + FrodoKEM hybrids; internal API,

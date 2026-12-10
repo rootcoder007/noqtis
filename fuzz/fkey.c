@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over the command line tool's key files (cli/key.c:
  * the "noqtis-key-1 <alg> <pub|sec>" or "noqtis-key-2 <alg> sec" line

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* What the ACVP harnesses share: reading a request (the "prompt" a CAVP
  * lab's ACVP server sends), writing the response through the canonical

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X448 tests: the RFC 7748 vectors of sections 5.2 (1 and 1,000
  * iterations; 1,000,000 with NQSLOW=1) and 6.2, every Wycheproof X448

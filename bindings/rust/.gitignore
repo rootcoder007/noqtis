@@ -1,7 +1,6 @@
 # made by tools/vendor.sh from ../../src, ../../include, ../../LICENSE*,
 # for `cargo package`
 /vendor/
-/LICENSE-APACHE
-/LICENSE-MIT
+/LICENSE
 /target/
 Cargo.lock

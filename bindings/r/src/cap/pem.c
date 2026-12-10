@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ASCII armor: bytes as text between a BEGIN and an END line, as RFC 7468
  * writes them (base64 of RFC 4648 section 4 in lines of 64 characters, no

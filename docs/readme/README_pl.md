@@ -443,26 +443,10 @@ przejrzeli; oraz wszystkim, którzy przejrzeli tę pracę.
 
 ## Licencja
 
-Licencjonowane na warunkach jednej z licencji:
+noqtis jest wolnym oprogramowaniem na licencji GNU General Public License w wersji 2 lub nowszej ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Program, który zawiera noqtis lub się z nim linkuje i jest rozpowszechniany, również musi być rozpowszechniany na GPL.
 
-- Apache License, Version 2.0, z wyjątkiem LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), lub
-- licencji MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) lub
-  <https://opensource.org/licenses/MIT>),
+Kompilacja dla jądra (`-DNQKERN=ON`) utrzymuje każdą ramkę stosu w granicach 1 KiB i bierze pamięć roboczą z alokatora wywołującego; w [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) są zbudowane na niej moduł Linuksa, biblioteka dla sterowników Windows i kext dla macOS. Moduł Linuksa rejestruje swoje podpisy (ML-DSA, SLH-DSA, Ed25519) oraz X25519/X448 w kryptograficznym API jądra.
 
-według twojego wyboru (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Wkład jest przyjmowany na tej samej licencji, bez dodatkowych warunków.
 
-Opcja MIT pozwala używać noqtis tam, gdzie sama Apache License nie
-wystarcza: jądro Linuksa przyjmuje kod na licencjach zgodnych z GPL w
-wersji 2, w tym MIT, a nie na samej Apache-2.0. Zamknięte produkty, inne
-jądra i sterowniki mogą używać dowolnej z tych licencji. Build dla jądra
-(`-DNQKERN=ON`) utrzymuje każdą ramkę stosu w granicach 1 KiB i pobiera
-pamięć roboczą z alokatora wywołującego; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) zawiera moduł
-Linuksa, bibliotekę dla sterowników Windows i kext macOS zbudowane na tej
-podstawie. Moduł dla Linuksa rejestruje swoje podpisy (ML-DSA, SLH-DSA, Ed25519) oraz X25519/X448 w kryptograficznym API jądra.
-
-O ile wyraźnie nie zaznaczysz inaczej, każdy wkład celowo przesłany przez
-ciebie do włączenia do dzieła, w rozumieniu licencji Apache-2.0, będzie
-objęty podwójną licencją jak wyżej, bez żadnych dodatkowych warunków.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

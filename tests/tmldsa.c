@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ML-DSA tests: every NIST ACVP ML-DSA keyGen / sigGen / sigVer test and
  * every Wycheproof mldsa_* test in vectors/ (or under $NQMDVEC, which

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 #
 # The PyPI package (bindings/py): abi3 wheels with cibuildwheel for Linux
 # (manylinux and musllinux, x86-64 and aarch64; manylinux ppc64le, s390x
@@ -175,8 +175,7 @@ jobs:
           tar -tzf dist/noqtis-*.tar.gz > list.txt
           grep -q '/vendor/include/noqtis.h$' list.txt
           grep -q '/vendor/src/core/core.c$' list.txt
-          grep -q '/LICENSE-APACHE$' list.txt
-          grep -q '/LICENSE-MIT$' list.txt
+          grep -q '/LICENSE$' list.txt
       - name: test the wheel built from the sdist
         run: |
           uv venv --python 3.12 "$RUNNER_TEMP/v"

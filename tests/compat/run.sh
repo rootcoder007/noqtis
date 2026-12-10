@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # noqtis gpgv and noqtis gpg --verify beside GnuPG's gpgv and gpg (and
 # Sequoia's sqv where it is installed), on the same inputs and the same

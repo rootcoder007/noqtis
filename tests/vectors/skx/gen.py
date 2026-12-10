@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Writes kat.txt: known answers of the version 2 secret-key container
 (docs/spec/keyfile.md, section 2), computed here from the specification

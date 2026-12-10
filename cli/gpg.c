@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /*
  * noqtis gpg and noqtis gpgv: the part of gpg's and gpgv's command line
@@ -3639,9 +3639,9 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
     break;
   }
   case OWARR:
-    printf("%s (noqtis) is free software under the MIT licence or the "
-           "Apache License 2.0 with the LLVM exception, at your option; "
-           "there is NO WARRANTY, to the extent permitted by law.\n", me);
+    printf("%s (noqtis) is free software under the GNU General Public "
+           "License, version 2 or later; there is NO WARRANTY, to the "
+           "extent permitted by law.\n", me);
     return -1;
   case OVERSION:
     printf("%s (noqtis) %s\nOpenPGP version 6 keys and signatures "

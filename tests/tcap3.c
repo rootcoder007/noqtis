@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Capsule format 3 (noqtis-capsule-3, noqtis-seal-3): salted Merkle
  * leaves. The salts, leaves, root and whole manifest of a seal with a

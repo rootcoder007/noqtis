@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Regenerates the locally made DER fixtures (throwaway PKIs, OpenSSL 3.5
 # as CA, TSA and OCSP responder). Run from tests/vectors/der/ with the

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* HQC-KEM, HQC-128/192/256 as the specification version 5.1 of
  * 2026-11-09 defines them (reference implementation v5.1.0). Keys and

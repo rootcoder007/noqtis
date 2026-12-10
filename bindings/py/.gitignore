@@ -1,7 +1,6 @@
 # made by setup.py from ../../src, ../../include, ../../LICENSE*
 /vendor/
-/LICENSE-APACHE
-/LICENSE-MIT
+/LICENSE
 /build/
 /dist/
 *.egg-info/

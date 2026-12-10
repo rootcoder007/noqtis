@@ -328,4 +328,4 @@ gives the same reference with the version number.
 
 ## License
 
-MIT OR Apache-2.0 WITH LLVM-exception, at your option. See LICENSE-MIT and LICENSE-APACHE.
+GPL-2.0-or-later. See LICENSE.

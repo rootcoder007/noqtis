@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Writes mu.txt, a few records of the ACVP ML-DSA external-mu groups
 (sigGen: the first test of each deterministic and each randomised group,

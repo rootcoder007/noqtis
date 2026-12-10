@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
 # noqtis in the macOS kernel
 
@@ -228,11 +228,9 @@ notarization need the account's certificate and are not part of CI.
 
 ## Licence
 
-noqtis is `MIT OR Apache-2.0 WITH LLVM-exception`. Both allow a closed
-kext. Under MIT, the copyright and permission notice go with the
-copies; under Apache-2.0, the LLVM exception lets portions of noqtis
-compiled into object form be redistributed without the conditions of
-its sections 4(a), 4(b) and 4(d) ([LICENSE-APACHE](../../LICENSE-APACHE)).
+noqtis is `GPL-2.0-or-later` ([LICENSE](../../LICENSE)). A kext that
+includes it and is distributed must be distributed under the GPL, with its
+source; it cannot be shipped closed.
 
 ## References
 

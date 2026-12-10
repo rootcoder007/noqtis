@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ACVP harness for ML-DSA (FIPS 204; ACVP algorithm ML-DSA, revision
  * FIPS204): keyGen, sigGen and sigVer for ML-DSA-44/65/87, with the

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The kernel crypto API's view of noqtis.ko: the signatures as "sig"
  * algorithms (ML-DSA, SLH-DSA, Ed25519; kernel 6.13 and later, where the

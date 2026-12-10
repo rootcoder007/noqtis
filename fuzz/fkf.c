@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* libFuzzer target over sealed streams (nqkfdini, nqkfdupd, nqkfdfin):
  * any bytes, opened with a fixed ML-KEM-768 key (from a fixed seed) as

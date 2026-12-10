@@ -236,15 +236,10 @@ Dank auch an die Menschen, die ihre Zeit gegeben haben: Uwe Ligges und seinen Ko
 <a id="licence"></a>
 ## Lizenz
 
-Lizenziert unter einer der folgenden Lizenzen:
+noqtis ist freie Software unter der GNU General Public License, Version 2 oder später ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Ein Programm, das noqtis enthält oder dagegen linkt und weitergegeben wird, muss ebenfalls unter der GPL weitergegeben werden.
 
-- der Apache License, Version 2.0, mit der LLVM exception ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), oder
-- der MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) oder <https://opensource.org/licenses/MIT>),
+Der Kernel-Build (`-DNQKERN=ON`) hält jeden Stackframe innerhalb von 1 KiB und holt seinen Arbeitsspeicher vom Allokator des Aufrufers; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) enthält ein Linux-Modul, eine Bibliothek für Windows-Treiber und eine macOS-Kext, die darauf aufbauen. Das Linux-Modul registriert seine Signaturen (ML-DSA, SLH-DSA, Ed25519) und X25519/X448 bei der Krypto-API des Kernels.
 
-nach Ihrer Wahl (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Beiträge werden unter derselben Lizenz angenommen, ohne zusätzliche Bedingungen.
 
-Die MIT-Option macht noqtis dort nutzbar, wo die Apache License allein es nicht ist: Der Linux-Kernel nimmt Code unter Lizenzen auf, die mit der GPL Version 2 kompatibel sind, darunter MIT, und nicht allein unter Apache-2.0. Geschlossene Produkte, andere Kernel und Treiber können jede der beiden Lizenzen verwenden. Der Kernel-Build (`-DNQKERN=ON`) hält jeden Stack-Frame innerhalb von 1 KiB und bezieht seinen Arbeitsspeicher vom Allokator des Aufrufers; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) enthält ein Linux-Modul, eine Bibliothek für Windows-Treiber und eine darauf aufbauende macOS-kext. Das Linux-Modul registriert seine Signaturen (ML-DSA, SLH-DSA, Ed25519) sowie X25519/X448 bei der Krypto-API des Kernels.
-
-Sofern Sie nicht ausdrücklich etwas anderes erklären, wird jeder Beitrag, den Sie absichtlich zur Aufnahme in das Werk einreichen, wie in der Apache-2.0-Lizenz definiert, wie oben doppelt lizenziert, ohne zusätzliche Bedingungen.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

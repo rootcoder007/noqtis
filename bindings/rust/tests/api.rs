@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! The binding against known answers (NIST ACVP, RFC 8032, RFC 4231, the
 //! repository's golden capsule) and round trips of every algorithm.

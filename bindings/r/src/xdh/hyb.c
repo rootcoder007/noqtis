@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X25519MLKEM768, the hybrid key exchange of RFC 10024
  * (TLS group 0x11ec): the client's share is ML-KEM-768's encapsulation

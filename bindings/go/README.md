@@ -329,7 +329,7 @@ by code.
 - Secret keys and shared secrets are plain `[]byte`: clear them with
   `Wipe` when that matters.
 
-Licensed under MIT OR Apache-2.0 WITH LLVM-exception, at your option.
+Licensed under GPL-2.0-or-later.
 
 ## Citation
 

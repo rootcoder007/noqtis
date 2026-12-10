@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The signature callbacks src/der needs to check a timestamp token:
  * RSA PKCS#1 v1.5, RSA-PSS and ECDSA through src/cls, ML-DSA and SLH-DSA

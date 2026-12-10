@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X25519 (RFC 7748): the Montgomery ladder of section 5 over the field
  * of xdh/f25519.h. A public key, the multiple of the base point, goes

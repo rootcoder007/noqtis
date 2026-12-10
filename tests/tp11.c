@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Keys on a token (nqp11open, nqp11toks, nqp11login, nqp11keys,
  * nqp11pub, nqp11sign, nqp11dec, nqp11gen), against the software token

@@ -4,7 +4,7 @@ version = 1
 path = "**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Vansh Singh Ruhela (rootcoder007)"
-SPDX-License-Identifier = "MIT OR Apache-2.0 WITH LLVM-exception"
+SPDX-License-Identifier = "GPL-2.0-or-later"
 
 [[annotations]]
 path = ["tests/vectors/acvp/**", "tests/vectors/cavp/**", "fuzz/corpus/fjson/cb28450c24afb7bf24330af8b6e6cdb3625fd589", "fuzz/corpus/fjson/5aa8e1d5d92d707dbc65a99debafa2b82fbdf59b", "fuzz/corpus/fjson/b7236aa4ab5f9d8094160402d9603eb0bbbda776"]
@@ -53,3 +53,9 @@ path = "bindings/r/tests/testthat/fixtures/kat.txt"
 precedence = "closest"
 SPDX-FileCopyrightText = ["National Institute of Standards and Technology (US government work)", "IETF Trust and the persons identified as the document authors", "The BLAKE2 authors (https://github.com/BLAKE2/BLAKE2)"]
 SPDX-License-Identifier = "LicenseRef-US-Government-Work AND LicenseRef-IETF-Trust AND (CC0-1.0 OR OpenSSL OR Apache-2.0)"
+
+[[annotations]]
+path = "packaging/community/t2/package/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 The T2 SDE Project"
+SPDX-License-Identifier = "GPL-2.0-only"

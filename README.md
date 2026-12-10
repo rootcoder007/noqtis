@@ -434,26 +434,18 @@ who reviewed this work.
 
 ## Licence
 
-Licensed under either of
+noqtis is free software under the GNU General Public License, version 2 or,
+at your option, any later version
+([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX:
+`GPL-2.0-or-later`). A program that includes or links noqtis and is
+distributed must be distributed under the GPL too.
 
-- the Apache License, Version 2.0, with the LLVM exception
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), or
-- the MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) or
-  <https://opensource.org/licenses/MIT>),
-
-at your option (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
-
-The MIT option makes noqtis usable where the Apache License alone is not:
-the Linux kernel takes code under licences compatible with the GPL version
-2, among them MIT, and not under Apache-2.0 alone. Closed products, other
-kernels and drivers may use either licence. The kernel build
+The kernel build
 (`-DNQKERN=ON`) keeps every stack frame within 1 KiB and takes its working
 memory from the caller's allocator; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) has a Linux module, a
 library for Windows drivers and a macOS kext built on it. The Linux module
 registers its signatures (ML-DSA, SLH-DSA, Ed25519) and X25519/X448 with
 the kernel crypto API.
 
-Unless you explicitly state otherwise, any contribution intentionally
-submitted for inclusion in the work by you, as defined in the Apache-2.0
-license, shall be dual licensed as above, without any additional terms or
-conditions.
+Contributions are accepted under the same licence, without any additional
+terms or conditions.

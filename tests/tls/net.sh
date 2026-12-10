@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Opt-in interoperation test of the TLS 1.3 client with public HTTPS
 # servers (NQNET=1; ctest counts 77 as skipped otherwise), with the

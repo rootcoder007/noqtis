@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Lists the translations of README.md that lag behind it. Each translation
 # ends with "<!-- source: README.md SHA256 H -->", H being the SHA-256 of

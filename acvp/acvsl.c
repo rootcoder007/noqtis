@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ACVP harness for SLH-DSA (FIPS 205; ACVP algorithm SLH-DSA, revision
  * FIPS205): keyGen, sigGen and sigVer for all twelve parameter sets,

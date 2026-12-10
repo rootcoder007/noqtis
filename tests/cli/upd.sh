@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # `noqtis version --check` and `noqtis update` (cli/upd.c). The plain
 # tool asks the network, so both ends pass, an answer or none; and no

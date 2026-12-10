@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # noqtis gpgv's rules (noqtis-gpg(1), noqtis-gpgv(1)) under every system
 # gpgv it may hand classical signatures to: GnuPG's gpgv beside Sequoia's

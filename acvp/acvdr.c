@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* ACVP harness for HMAC_DRBG (SP 800-90A Rev. 1; ACVP algorithm
  * hmacDRBG, revision 1.0) with SHA2-256 and SHA2-512, the two hashes

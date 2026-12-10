@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* BearSSL in the peer benchmark: X25519 (br_ec_get_default's Curve25519,
  * the constant-time code BearSSL picks for this machine) and SHA-256 and

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The HTTPS client (nqhreq): one HTTP/1.1 request per connection
  * (RFC 9110, RFC 9112) over the library's TLS client, redirects

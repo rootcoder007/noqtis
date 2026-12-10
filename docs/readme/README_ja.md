@@ -236,15 +236,10 @@ NOQTIS は公開された標準を実装し、他の人々の成果に照らし�
 <a id="licence"></a>
 ## ライセンス
 
-次のいずれかのライセンスで提供されます。
+noqtis は GNU General Public License バージョン 2 以降のもとで公開される自由ソフトウェアです ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`)。noqtis を含むかリンクするプログラムを配布する場合は、そのプログラムも GPL で配布する必要があります。
 
-- Apache License, Version 2.0（LLVM exception 付き）（[LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)）、または
-- MIT license（[LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) または <https://opensource.org/licenses/MIT>）
+カーネル向けビルド (`-DNQKERN=ON`) は各スタックフレームを 1 KiB 以内に保ち、作業メモリは呼び出し側のアロケーターから取ります。[kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) には、それを使った Linux モジュール、Windows ドライバー用ライブラリ、macOS の kext があります。Linux モジュールは署名（ML-DSA、SLH-DSA、Ed25519）と X25519/X448 をカーネルの crypto API に登録します。
 
-どちらを選ぶかは利用者の任意です（SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`）。
+貢献は同じライセンスで、追加の条件なしに受け付けます。
 
-MIT の選択肢があることで、Apache License だけでは使えない場面でも noqtis を使えます。Linux カーネルは GPL バージョン 2 と互換性のあるライセンス（MIT を含む）のコードを受け入れますが、Apache-2.0 のみのコードは受け入れません。クローズドな製品、ほかのカーネル、ドライバーはどちらのライセンスでも使えます。カーネル向けビルド（`-DNQKERN=ON`）はすべてのスタックフレームを 1 KiB 以内に収め、作業用メモリを呼び出し側のアロケーターから得ます。[kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) には、これを基にした Linux モジュール、Windows ドライバー用ライブラリ、macOS の kext があります。Linux モジュールは署名（ML-DSA、SLH-DSA、Ed25519）と X25519/X448 をカーネルの暗号 API に登録します。
-
-明示的に別段の表明をしない限り、Apache-2.0 ライセンスの定義に従ってあなたが本著作物に含めることを意図して提出したすべての貢献は、追加の条項や条件なしに、上記のとおりデュアルライセンスとなります。
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

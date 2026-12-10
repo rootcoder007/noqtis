@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # noqtis speed: each kind of algorithm (signature, KEM, hybrid KEM,
 # hash) in text and JSON, --seconds and what it refuses, unknown and

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X.509 by position, names, path checks, OCSP and CRLs, against the
  * rmoriebricklayer 1.0.3 fixtures and the local throwaway PKI

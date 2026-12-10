@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! KangarooTwelve, ChaCha20, AES-SIV and AES-GCM-SIV: an answer of each
 //! RFC, the round trips and the refusals.

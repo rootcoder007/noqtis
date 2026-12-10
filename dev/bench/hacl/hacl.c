@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* HACL* (hacl-packages, the C code F* extracts) in the peer benchmark:
  * FrodoKEM-640-SHAKE, -976-SHAKE and -1344-SHAKE (the round-3 KEM, the

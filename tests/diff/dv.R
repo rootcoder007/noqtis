@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # The rmoriebricklayer side of the differential test (run.sh): reads the
 # lines `dv gen` wrote (dv.c describes them), recomputes each with

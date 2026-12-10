@@ -236,15 +236,10 @@ NOQTIS ทำงานตามมาตรฐานที่เผยแพร�
 <a id="licence"></a>
 ## สัญญาอนุญาต
 
-อนุญาตให้ใช้ภายใต้สัญญาอนุญาตอย่างใดอย่างหนึ่งต่อไปนี้:
+noqtis เป็นซอฟต์แวร์เสรีภายใต้ GNU General Public License รุ่น 2 หรือใหม่กว่า ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`) โปรแกรมที่รวมหรือลิงก์กับ noqtis และนำไปแจกจ่าย ต้องแจกจ่ายภายใต้ GPL ด้วย
 
-- Apache License, Version 2.0 พร้อม LLVM exception ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)) หรือ
-- MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) หรือ <https://opensource.org/licenses/MIT>)
+บิลด์สำหรับเคอร์เนล (`-DNQKERN=ON`) จำกัดสแตกเฟรมทุกเฟรมไว้ไม่เกิน 1 KiB และขอหน่วยความจำทำงานจากตัวจัดสรรของผู้เรียก ใน [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) มีโมดูล Linux ไลบรารีสำหรับไดรเวอร์ Windows และ kext ของ macOS ที่สร้างบนบิลด์นี้ โมดูล Linux ลงทะเบียนลายเซ็น (ML-DSA, SLH-DSA, Ed25519) และ X25519/X448 กับ crypto API ของเคอร์เนล
 
-ตามที่คุณเลือก (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`)
+การมีส่วนร่วมรับภายใต้สัญญาอนุญาตเดียวกัน โดยไม่มีเงื่อนไขเพิ่มเติม
 
-ตัวเลือก MIT ทำให้ใช้ noqtis ได้ในที่ที่ Apache License เพียงอย่างเดียวใช้ไม่ได้: เคอร์เนล Linux รับโค้ดภายใต้สัญญาอนุญาตที่เข้ากันได้กับ GPL รุ่น 2 ซึ่งรวมถึง MIT แต่ไม่รับโค้ดภายใต้ Apache-2.0 เพียงอย่างเดียว ผลิตภัณฑ์ปิด เคอร์เนลอื่น และไดรเวอร์อาจใช้สัญญาอนุญาตใดก็ได้ บิลด์สำหรับเคอร์เนล (`-DNQKERN=ON`) รักษาทุกสแตกเฟรมไว้ไม่เกิน 1 KiB และรับหน่วยความจำทำงานจากตัวจัดสรรของผู้เรียก [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) มีโมดูล Linux ไลบรารีสำหรับไดรเวอร์ Windows และ kext ของ macOS ที่สร้างบนบิลด์นี้ โมดูล Linux ลงทะเบียนลายเซ็นของตน (ML-DSA, SLH-DSA, Ed25519) และ X25519/X448 กับ crypto API ของเคอร์เนล
-
-เว้นแต่คุณจะระบุไว้เป็นอย่างอื่นอย่างชัดแจ้ง การมีส่วนร่วมใด ๆ ที่คุณส่งโดยเจตนาเพื่อรวมไว้ในงาน ตามที่นิยามไว้ในสัญญาอนุญาต Apache-2.0 จะอยู่ภายใต้สัญญาอนุญาตคู่ตามข้างต้น โดยไม่มีข้อกำหนดหรือเงื่อนไขเพิ่มเติมใด ๆ
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Four SHAKE sponges side by side (see h.h): Keccak-f[1600] on four
  * states at once, one 64-bit lane of each in the four words of an AVX2

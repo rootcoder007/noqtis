@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Ed25519 (RFC 8032) in portable C11: the field is xdh/f25519.h, shared
  * with X25519 (five 51-bit limbs where the compiler has a 128-bit

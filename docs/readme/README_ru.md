@@ -236,15 +236,10 @@ NOQTIS реализует опубликованные стандарты и п�
 <a id="licence"></a>
 ## Лицензия
 
-Распространяется на условиях одной из следующих лицензий:
+noqtis — свободное программное обеспечение под GNU General Public License версии 2 или новее ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Программа, которая включает или компонует noqtis и распространяется, тоже должна распространяться под GPL.
 
-- Apache License, Version 2.0, с LLVM exception ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), или
-- MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) или <https://opensource.org/licenses/MIT>),
+Сборка для ядра (`-DNQKERN=ON`) держит каждый кадр стека в пределах 1 KiB и берёт рабочую память у аллокатора вызывающего; в [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) есть построенные на ней модуль Linux, библиотека для драйверов Windows и kext для macOS. Модуль Linux регистрирует свои подписи (ML-DSA, SLH-DSA, Ed25519) и X25519/X448 в crypto API ядра.
 
-по вашему выбору (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Вклады принимаются под той же лицензией, без дополнительных условий.
 
-Вариант MIT позволяет использовать noqtis там, где одной лишь Apache License недостаточно: ядро Linux принимает код под лицензиями, совместимыми с GPL версии 2, в том числе MIT, но не под одной лишь Apache-2.0. Закрытые продукты, другие ядра и драйверы могут использовать любую из двух лицензий. Сборка для ядра (`-DNQKERN=ON`) удерживает каждый кадр стека в пределах 1 KiB и берёт рабочую память у распределителя вызывающей стороны; в [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) есть модуль Linux, библиотека для драйверов Windows и kext для macOS, построенные на ней. Модуль для Linux регистрирует свои подписи (ML-DSA, SLH-DSA, Ed25519) и X25519/X448 в криптографическом API ядра.
-
-Если вы явно не указали иное, любой вклад, намеренно представленный вами для включения в произведение, как определено в лицензии Apache-2.0, лицензируется на двойной основе, как указано выше, без каких-либо дополнительных условий.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

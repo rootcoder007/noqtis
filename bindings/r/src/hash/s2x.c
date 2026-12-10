@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* SHA-256 on x86-64 vector units, chosen at run time by sha2.c
  * (core/cpu.h): the SHA extensions for one message, and AVX2 for eight

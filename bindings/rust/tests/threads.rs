@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 //! The rules the other bindings enforce with a lock, here by the type
 //! system: a stream object is changed only through `&mut`, so sharing

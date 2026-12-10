@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The profile KEMs (xdh.h): n post-quantum KEMs and one Diffie-Hellman
  * group under one combiner, whose shared secret stays secret while any

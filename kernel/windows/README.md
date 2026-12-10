@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!-- Copyright 2026 Vansh Singh Ruhela (rootcoder007) -->
 # noqtis in the Windows kernel
 
@@ -226,14 +226,9 @@ signed for release instead of test-signed.
 
 ## Licence
 
-noqtis is under MIT OR Apache-2.0 WITH LLVM-exception (`LICENSE-MIT`,
-`LICENSE-APACHE`), at the user's choice. Neither licence requires a
-program that links the library to publish its own source, so
-`noqtis.lib` can go into a closed-source driver. Under MIT, the
-copyright and permission notice go with copies of the library. Under
-Apache-2.0, the LLVM exception lets the compiled library ship inside a
-driver binary without the notice conditions of sections 4(a), 4(b) and
-4(d) (`LICENSE-APACHE`, end of file).
+noqtis is under GPL-2.0-or-later (`LICENSE`). A driver that links
+`noqtis.lib` and is distributed must be distributed under the GPL, with its
+source; it cannot be shipped closed.
 
 ## References
 

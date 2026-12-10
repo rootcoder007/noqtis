@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* X.509 certificates (RFC 5280), read by position; path checks to a
  * caller-supplied trust anchor; OCSP responses (RFC 6960) and CRLs

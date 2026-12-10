@@ -453,27 +453,10 @@ tutti coloro che hanno revisionato questo lavoro.
 
 ## Licenza
 
-Distribuito sotto una delle seguenti licenze:
+noqtis è software libero sotto la GNU General Public License, versione 2 o successiva ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Un programma che include o collega noqtis e viene distribuito deve essere distribuito anch'esso sotto la GPL.
 
-- la Apache License, Version 2.0, con l'eccezione LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), oppure
-- la licenza MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) o
-  <https://opensource.org/licenses/MIT>),
+La compilazione per il kernel (`-DNQKERN=ON`) tiene ogni frame dello stack entro 1 KiB e prende la memoria di lavoro dall'allocatore del chiamante; in [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) ci sono un modulo Linux, una libreria per i driver Windows e una kext macOS costruiti su di essa. Il modulo Linux registra le sue firme (ML-DSA, SLH-DSA, Ed25519) e X25519/X448 nella crypto API del kernel.
 
-a tua scelta (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+I contributi sono accettati con la stessa licenza, senza condizioni aggiuntive.
 
-L'opzione MIT rende noqtis utilizzabile dove la sola Apache License non lo
-è: il kernel Linux accetta codice con licenze compatibili con la GPL
-versione 2, tra cui la MIT, e non con la sola Apache-2.0. Prodotti chiusi,
-altri kernel e driver possono usare l'una o l'altra licenza. La build per
-kernel (`-DNQKERN=ON`) mantiene ogni stack frame entro 1 KiB e prende la
-memoria di lavoro dall'allocatore del chiamante; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contiene
-un modulo Linux, una libreria per driver Windows e una kext macOS costruiti
-su di essa. Il modulo Linux registra le sue firme (ML-DSA, SLH-DSA, Ed25519) e X25519/X448 presso l'API crittografica del kernel.
-
-Salvo tua esplicita dichiarazione contraria, qualsiasi contributo da te
-inviato intenzionalmente per l'inclusione nell'opera, come definito nella
-licenza Apache-2.0, sarà concesso in doppia licenza come sopra, senza alcun
-termine o condizione aggiuntivi.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

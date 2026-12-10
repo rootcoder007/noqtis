@@ -236,15 +236,10 @@ Merci aussi aux personnes qui ont donné de leur temps : Uwe Ligges et ses coll�
 <a id="licence"></a>
 ## Licence
 
-Sous licence selon l’une ou l’autre de :
+noqtis est un logiciel libre sous licence publique générale GNU, version 2 ou ultérieure ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Un programme qui inclut noqtis ou se lie à lui et qui est distribué doit lui aussi être distribué sous la GPL.
 
-- l’Apache License, Version 2.0, avec la LLVM exception ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), ou
-- la MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) ou <https://opensource.org/licenses/MIT>),
+La compilation pour le noyau (`-DNQKERN=ON`) garde chaque cadre de pile sous 1 KiB et prend sa mémoire de travail à l'allocateur de l'appelant ; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contient un module Linux, une bibliothèque pour les pilotes Windows et une kext macOS bâtis dessus. Le module Linux enregistre ses signatures (ML-DSA, SLH-DSA, Ed25519) et X25519/X448 auprès de l'API cryptographique du noyau.
 
-à votre choix (SPDX : `MIT OR Apache-2.0 WITH LLVM-exception`).
+Les contributions sont acceptées sous la même licence, sans condition supplémentaire.
 
-L’option MIT rend noqtis utilisable là où l’Apache License seule ne l’est pas : le noyau Linux accepte du code sous des licences compatibles avec la GPL version 2, dont MIT, et non sous la seule Apache-2.0. Les produits fermés, les autres noyaux et les pilotes peuvent utiliser l’une ou l’autre licence. La compilation pour le noyau (`-DNQKERN=ON`) garde chaque cadre de pile dans la limite de 1 KiB et prend sa mémoire de travail dans l’allocateur de l’appelant ; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contient un module Linux, une bibliothèque pour pilotes Windows et une kext macOS construite dessus. Le module Linux enregistre ses signatures (ML-DSA, SLH-DSA, Ed25519) et X25519/X448 auprès de l’API cryptographique du noyau.
-
-Sauf mention explicite contraire de votre part, toute contribution que vous soumettez intentionnellement en vue de son inclusion dans l’œuvre, au sens de la licence Apache-2.0, sera placée sous la double licence ci-dessus, sans conditions supplémentaires.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Monocypher in the peer benchmark: Ed25519 (its optional
  * monocypher-ed25519, the RFC 8032 one; crypto_eddsa itself is over

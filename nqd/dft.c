@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Drift: the summaries a record keeps of a CSV file ("stats", made by
  * nqdstats) and the comparison of a later file with them (nqddrift,

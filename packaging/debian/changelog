@@ -10,7 +10,7 @@ noqtis (0.3.0+dfsg-1) unstable; urgency=medium
   * debian/watch, autopkgtest (debian/tests/control) and
     debian/upstream/metadata.
 
- -- Vansh Singh Ruhela <vsruhela@proton.me>  Fri, 20 Nov 2026 04:00:00 -0500
+ -- Vansh Singh Ruhela <vsruhela@proton.me>  Thu, 10 Dec 2026 12:00:00 -0500
 
 noqtis (0.2.2-1) unstable; urgency=medium
 

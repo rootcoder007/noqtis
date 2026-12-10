@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* Composite ML-DSA (RFC 10073) through the X.509 code, against the RFC's
  * own test vectors (vectors/comp/rfc10073.txt): each self-signed x5c

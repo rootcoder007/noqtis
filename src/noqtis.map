@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The shared library's symbol versions (ELF): every public function of
  * noqtis.h at the one node NOQTIS_0, the ABI of major version 0; nothing

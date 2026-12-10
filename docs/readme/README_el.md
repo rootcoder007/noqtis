@@ -471,28 +471,10 @@ Task Views και των συλλογών πακέτων των διανομών
 
 ## Άδεια χρήσης
 
-Διατίθεται, κατ' επιλογή σας, υπό μία από τις εξής άδειες:
+Το noqtis είναι ελεύθερο λογισμικό με την GNU General Public License, έκδοση 2 ή νεότερη ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Ένα πρόγραμμα που περιλαμβάνει ή συνδέει το noqtis και διανέμεται πρέπει επίσης να διανέμεται με την GPL.
 
-- την Apache License, Version 2.0, με την εξαίρεση LLVM (LLVM exception)
-  ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), ή
-- την άδεια MIT ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) ή
-  <https://opensource.org/licenses/MIT>),
+Η έκδοση για πυρήνα (`-DNQKERN=ON`) κρατά κάθε πλαίσιο στοίβας εντός 1 KiB και παίρνει τη μνήμη εργασίας από τον κατανεμητή του καλούντος· στο [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) υπάρχουν μια μονάδα Linux, μια βιβλιοθήκη για οδηγούς Windows και ένα kext για macOS. Η μονάδα Linux καταχωρίζει τις υπογραφές της (ML-DSA, SLH-DSA, Ed25519) και τα X25519/X448 στο crypto API του πυρήνα.
 
-(SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Οι συνεισφορές γίνονται δεκτές με την ίδια άδεια, χωρίς πρόσθετους όρους.
 
-Η επιλογή MIT κάνει το noqtis χρησιμοποιήσιμο εκεί όπου η Apache License
-μόνη της δεν είναι: ο πυρήνας Linux δέχεται κώδικα υπό άδειες συμβατές με
-τη GPL έκδοση 2, ανάμεσά τους η MIT, και όχι υπό την Apache-2.0 μόνη της.
-Κλειστά προϊόντα, άλλοι πυρήνες και προγράμματα οδήγησης μπορούν να
-χρησιμοποιούν οποιαδήποτε από τις δύο άδειες. Η μεταγλώττιση για πυρήνα
-(`-DNQKERN=ON`) κρατά κάθε πλαίσιο στοίβας εντός 1 KiB και παίρνει τη μνήμη
-εργασίας της από τον εκχωρητή του καλούντα· το [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) περιέχει
-ένα άρθρωμα Linux, μια βιβλιοθήκη για προγράμματα οδήγησης Windows και ένα
-kext του macOS χτισμένα πάνω της. Η μονάδα για Linux καταχωρίζει τις υπογραφές της (ML-DSA, SLH-DSA, Ed25519) και τα X25519/X448 στο κρυπτογραφικό API του πυρήνα.
-
-Εκτός αν δηλώσετε ρητά κάτι διαφορετικό, κάθε συνεισφορά που υποβάλλετε
-σκόπιμα για συμπερίληψη στο έργο, όπως ορίζεται στην άδεια Apache-2.0, θα
-διατίθεται υπό διπλή άδεια όπως παραπάνω, χωρίς πρόσθετους όρους ή
-προϋποθέσεις.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

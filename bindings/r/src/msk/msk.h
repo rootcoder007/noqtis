@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* First-order Boolean masking for the masked SLH-DSA PRF (internal): a
  * mask generator, masked Keccak-f[1600] with SHAKE256 on top, and a

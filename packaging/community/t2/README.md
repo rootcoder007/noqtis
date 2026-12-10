@@ -14,7 +14,7 @@ decompressed tarball (`gzip -dc noqtis-X.Y.Z.tar.gz | sha224sum`).
 
 The `[COPY]` block is T2's own, GPL-2.0 with the T2 SDE Project's
 copyright, as in every T2 package: the `.desc` file is part of the T2 tree,
-which is GPL. noqtis's own licence is given by `[L]` (`MIT APL`).
+which is GPL. noqtis's own licence is given by `[L]` (`GPL`).
 
 To try it in a T2 tree (on T2, as root):
 

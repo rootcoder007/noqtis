@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # libFuzzer dictionary for the JSON targets (fjson, fcap): the grammar's
 # tokens and the field names of noqtis-capsule-1 and noqtis-seal-1.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 # Regenerates the TLS test PKI (OpenSSL 3.5 as the CA): a P-256 root, an
 # RSA intermediate and server certificates for tests/ttlscrt.c and the

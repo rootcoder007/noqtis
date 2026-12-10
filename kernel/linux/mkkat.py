@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 """Writes kat.h, the known answers of nqtest.c, from tests/vectors: a few
 vectors per algorithm, inputs as bytes, outputs as their SHA3-256.
@@ -123,7 +123,7 @@ for f, cra in (("x25519", "curve25519"), ("x448", "curve448")):
           % (cra, t["tcId"], len(sk), a[0], b[0], c[0], z))
 w("};")
 
-print("/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */")
+print("/* SPDX-License-Identifier: GPL-2.0-or-later */")
 print("/* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */")
 print("/* Written by mkkat.py from tests/vectors; do not edit. */")
 print("\n".join(out))

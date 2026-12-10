@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT OR Apache-2.0 WITH LLVM-exception */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Copyright 2026 Vansh Singh Ruhela (rootcoder007) */
 /* The TLS client's public functions (noqtis.h, nqtl*). They exist in
  * every build; with -DNQTLS=OFF they return NQENOSUP and the client is

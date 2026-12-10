@@ -236,15 +236,10 @@ Cũng xin cảm ơn những người đã dành thời gian: Uwe Ligges và các
 <a id="licence"></a>
 ## Giấy phép
 
-Được cấp phép theo một trong hai giấy phép:
+noqtis là phần mềm tự do theo GNU General Public License, phiên bản 2 hoặc mới hơn ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Chương trình bao gồm hoặc liên kết với noqtis và được phân phối thì cũng phải được phân phối theo GPL.
 
-- Apache License, Version 2.0, với LLVM exception ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), hoặc
-- MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) hoặc <https://opensource.org/licenses/MIT>),
+Bản biên dịch cho nhân (`-DNQKERN=ON`) giữ mỗi khung ngăn xếp trong 1 KiB và lấy bộ nhớ làm việc từ bộ cấp phát của bên gọi; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) có một mô-đun Linux, một thư viện cho trình điều khiển Windows và một kext macOS dựng trên đó. Mô-đun Linux đăng ký các chữ ký (ML-DSA, SLH-DSA, Ed25519) và X25519/X448 với crypto API của nhân.
 
-tùy bạn lựa chọn (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Đóng góp được nhận theo cùng giấy phép, không kèm điều kiện nào khác.
 
-Lựa chọn MIT giúp noqtis dùng được ở những nơi mà riêng Apache License thì không: nhân Linux nhận mã theo các giấy phép tương thích với GPL phiên bản 2, trong đó có MIT, và không nhận mã chỉ theo Apache-2.0. Sản phẩm đóng, các nhân khác và trình điều khiển có thể dùng một trong hai giấy phép. Bản biên dịch cho nhân (`-DNQKERN=ON`) giữ mỗi khung ngăn xếp trong phạm vi 1 KiB và lấy bộ nhớ làm việc từ bộ cấp phát của bên gọi; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) có một mô-đun Linux, một thư viện cho trình điều khiển Windows và một kext macOS được xây dựng trên nó. Mô-đun Linux đăng ký các chữ ký của nó (ML-DSA, SLH-DSA, Ed25519) và X25519/X448 với API mật mã của nhân.
-
-Trừ khi bạn tuyên bố rõ ràng khác đi, mọi đóng góp mà bạn cố ý gửi để đưa vào tác phẩm, như được định nghĩa trong giấy phép Apache-2.0, sẽ được cấp phép kép như trên, không kèm bất kỳ điều khoản hay điều kiện bổ sung nào.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

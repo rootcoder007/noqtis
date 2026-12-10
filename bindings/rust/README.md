@@ -353,7 +353,7 @@ library's message (`nqerr`), and its `Display` adds what was wrong.
 - `cargo package` needs the library inside the crate: run
   `sh tools/vendor.sh` first (it copies `../../src` to `vendor/`).
 
-Licensed under MIT OR Apache-2.0 WITH LLVM-exception, at your option.
+Licensed under GPL-2.0-or-later.
 
 ## Citation
 

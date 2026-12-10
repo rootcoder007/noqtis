@@ -236,15 +236,10 @@ Gracias también a las personas que dedicaron su tiempo: a Uwe Ligges y sus cole
 <a id="licence"></a>
 ## Licencia
 
-Con licencia bajo cualquiera de estas:
+noqtis es software libre bajo la GNU General Public License, versión 2 o posterior ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Un programa que incluya o enlace noqtis y se distribuya debe distribuirse también bajo la GPL.
 
-- la Apache License, Version 2.0, con la LLVM exception ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), o
-- la MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) o <https://opensource.org/licenses/MIT>),
+La compilación para kernel (`-DNQKERN=ON`) mantiene cada marco de pila dentro de 1 KiB y toma su memoria de trabajo del asignador de quien llama; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contiene un módulo de Linux, una biblioteca para controladores de Windows y una kext de macOS construidos sobre ella. El módulo de Linux registra sus firmas (ML-DSA, SLH-DSA, Ed25519) y X25519/X448 en la API criptográfica del kernel.
 
-a su elección (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Las contribuciones se aceptan bajo la misma licencia, sin condiciones adicionales.
 
-La opción MIT hace que noqtis se pueda usar donde la Apache License sola no lo permite: el kernel de Linux acepta código bajo licencias compatibles con la GPL versión 2, entre ellas MIT, y no bajo Apache-2.0 sola. Los productos cerrados, otros núcleos y los controladores pueden usar cualquiera de las dos licencias. La compilación para kernel (`-DNQKERN=ON`) mantiene cada marco de pila dentro de 1 KiB y toma su memoria de trabajo del asignador de quien llama; [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) contiene un módulo de Linux, una biblioteca para controladores de Windows y una kext de macOS construida sobre ella. El módulo de Linux registra sus firmas (ML-DSA, SLH-DSA, Ed25519) y X25519/X448 en la API criptográfica del kernel.
-
-Salvo que usted indique expresamente lo contrario, cualquier contribución que envíe intencionadamente para su inclusión en la obra, tal como se define en la licencia Apache-2.0, tendrá doble licencia como se indica arriba, sin términos ni condiciones adicionales.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->

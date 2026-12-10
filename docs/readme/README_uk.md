@@ -236,15 +236,10 @@ NOQTIS реалізує опубліковані стандарти й пере�
 <a id="licence"></a>
 ## Ліцензія
 
-Поширюється на умовах однієї з таких ліцензій:
+noqtis — вільне програмне забезпечення під GNU General Public License версії 2 або новішої ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Програма, яка містить або компонує noqtis і поширюється, теж має поширюватися під GPL.
 
-- Apache License, Version 2.0, з LLVM exception ([LICENSE-APACHE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-APACHE)), або
-- MIT license ([LICENSE-MIT](https://github.com/rootcoder007/noqtis/blob/main/LICENSE-MIT) або <https://opensource.org/licenses/MIT>),
+Збірка для ядра (`-DNQKERN=ON`) тримає кожен кадр стека в межах 1 KiB і бере робочу пам'ять у алокатора того, хто викликає; у [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) є побудовані на ній модуль Linux, бібліотека для драйверів Windows і kext для macOS. Модуль Linux реєструє свої підписи (ML-DSA, SLH-DSA, Ed25519) та X25519/X448 у crypto API ядра.
 
-на ваш вибір (SPDX: `MIT OR Apache-2.0 WITH LLVM-exception`).
+Внески приймаються під тією самою ліцензією, без додаткових умов.
 
-Варіант MIT дає змогу використовувати noqtis там, де однієї лише Apache License недостатньо: ядро Linux приймає код під ліцензіями, сумісними з GPL версії 2, зокрема MIT, але не під однією лише Apache-2.0. Закриті продукти, інші ядра й драйвери можуть використовувати будь-яку з двох ліцензій. Збірка для ядра (`-DNQKERN=ON`) утримує кожен кадр стека в межах 1 KiB і бере робочу пам’ять у розподілювача сторони, що викликає; у [kernel/](https://github.com/rootcoder007/noqtis/tree/main/kernel/) є модуль Linux, бібліотека для драйверів Windows і kext для macOS, побудовані на ній. Модуль для Linux реєструє свої підписи (ML-DSA, SLH-DSA, Ed25519) та X25519/X448 у криптографічному API ядра.
-
-Якщо ви явно не зазначили інше, будь-який внесок, навмисно поданий вами для включення до твору, як визначено в ліцензії Apache-2.0, ліцензується на подвійній основі, як зазначено вище, без будь-яких додаткових умов.
-
-<!-- source: README.md SHA256 67d0fda34b96880176f6f93e7e82d7f45ac4b6c11de01eedefee56e36fa8433c -->
+<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
