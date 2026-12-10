@@ -1,8 +1,9 @@
 # The checks the rOpenSci review bot runs on the R package (bindings/r):
 # goodpractice::gp() with all its default checks on every push to main
 # that touches the package or the library it vendors, and pkgcheck in the
-# bot's own image, by hand only: pkgcheck reads the repository's website
-# and workflow runs from GitHub. Each fails on any failed check.
+# bot's own image: pkgcheck reads the repository's website and workflow
+# runs from GitHub, so it waits for the commit's R-CMD-check first. Each
+# fails on any failed check.
 name: rgp
 
 on:
@@ -100,9 +101,8 @@ jobs:
             }'
 
   pkgcheck:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     permissions:
       contents: read
       actions: read
@@ -111,6 +111,24 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # pkgcheck's "continuous integration" check reads the newest runs a
+      # push started and wants R-CMD-check among them, finished and green
+      - name: wait for this commit's R-CMD-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 180); do
+            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/r.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"')
+            echo "R-CMD-check: $s"
+            case $s in
+              "completed success") exit 0 ;;
+              completed*) exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::R-CMD-check did not finish in 90 minutes"
+          exit 1
       - name: pkgcheck in the bot's image, at most 2 GB
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -127,11 +145,7 @@ jobs:
                 length(rc$warnings), " notes:", length(rc$notes), "\n")
             writeLines(c(rc$errors, rc$warnings))
           }
-          # a cross (U+2716) is a failing check. "No continuous integration
-          # checks" is left out: pkgcheck looks only at recent runs that a
-          # push started, so it says so whenever R-CMD-check was filtered
-          # by path or started by hand. R-CMD-check is a check of its own
-          s <- s[!grepl("has no continuous integration checks", s)]
+          # a cross (U+2716) is a failing check
           quit(status = as.integer(any(grepl("✖", s))))
           RSCRIPT
           # the review bot kills a check that needs more than about 2 GB

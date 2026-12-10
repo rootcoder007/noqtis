@@ -3,15 +3,10 @@
 name: R-CMD-check
 
 on:
+  # every push to main, whatever it touches: rOpenSci's pkgcheck (rgp.yml)
+  # looks for this run among the newest ones
   push:
     branches: [main]
-    paths:
-      - "bindings/r/**"
-      - "src/**"
-      - "include/**"
-      - "docs/guides/r.md"
-      - "docs/examples/guide.py"
-      - ".github/workflows/r.yml"
   pull_request:
     paths:
       - "bindings/r/**"
