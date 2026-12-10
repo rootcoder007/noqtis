@@ -35,4 +35,5 @@ recipes (`packaging/vercheck.sh` fails while `[V]` or the `[D]` file name
 lags them); the new checksum is the line T2's `scripts/Download -mk-cksum`
 prints for the new tarball.
 
-Status: submitted, rxrbln/t2sde pull request 515.
+Status: rxrbln/t2sde pull request 515 (0.2.2) was closed before the 0.3.0
+release, to be submitted again for 0.3.0.
