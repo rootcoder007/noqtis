@@ -70,13 +70,21 @@ foreach(e ${NQMANAKA})
   # each other name is a relative symbolic link to the real page, as
   # Debian and Fedora package man aliases (183 full copies were rpmlint's
   # files-duplicated-waste); Windows, with no reliable links, gets copies
+  # the man3 folder at install time: an absolute CMAKE_INSTALL_MANDIR
+  # (Gentoo's cmake.eclass, nixpkgs) stands as given, as install(FILES)
+  # takes it; a relative one is under the prefix
+  if(IS_ABSOLUTE "${CMAKE_INSTALL_MANDIR}")
+    set(m3 "${CMAKE_INSTALL_MANDIR}/man3")
+  else()
+    set(m3 "\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_MANDIR}/man3")
+  endif()
   foreach(n ${names})
     if(WIN32)
       install(FILES ${NQMANDIR}/${page}.3 DESTINATION
               ${CMAKE_INSTALL_MANDIR}/man3 RENAME ${n}.3)
     else()
       install(CODE "file(CREATE_LINK ${page}.3
-        \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_MANDIR}/man3/${n}.3\"
+        \"\$ENV{DESTDIR}${m3}/${n}.3\"
         SYMBOLIC)")
     endif()
   endforeach()

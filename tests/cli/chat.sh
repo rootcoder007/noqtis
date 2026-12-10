@@ -37,6 +37,9 @@ ok() {
   who=$3
   shift 3
   n=$((n + 1))
+  # the step on stderr first, so that a step that never returns is named
+  # in the log (ctest shows a timed-out test's output)
+  echo "chat: $what" >&2
   "$nq" chat "$@" -d "$w/$who" -r "$relay" --pass-env NQCHATPW \
     >"$w/out" 2>"$w/err"
   got=$?
