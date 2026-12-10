@@ -156,7 +156,7 @@ jobs:
           A: ${{ steps.a.outputs.file }}
         run: |
           mkdir "$RUNNER_TEMP/x"
-          unzip -q "$A" -d "$RUNNER_TEMP/x"
+          7z x -o"$RUNNER_TEMP/x" "$A" > /dev/null   # the Windows runner has no unzip
           p=$(cd "$RUNNER_TEMP"/x/noqtis-* && pwd -W)
           cmake -S tests/consumer -B cons -A x64 -DCMAKE_PREFIX_PATH="$p"
           cmake --build cons --config Release
