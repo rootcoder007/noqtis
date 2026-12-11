@@ -16,7 +16,7 @@ do_check() {
 }
 
 post_install() {
-	for f in LICENSE*; do
+	for f in LICENSE LICENSES/*; do
 		vlicense "$f"
 	done
 }

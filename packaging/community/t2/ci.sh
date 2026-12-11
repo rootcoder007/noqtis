@@ -61,7 +61,11 @@ diff /tmp/dep.old /tmp/dep.new || echo "the build's [DEP] lines differ from noqt
 
 echo "== Emerge-Pkg noqtis again, with its tests (SDECFG_DO_CHECK)"
 scripts/Config DO_CHECK=1
-scripts/Emerge-Pkg -optional-deps=no -parallel 1 -force noqtis
+scripts/Emerge-Pkg -optional-deps=no -parallel 1 -force noqtis || {
+  # T2 shows the last lines alone: which check of the failed tests it was
+  grep -h -B8 -E 'tunlk|tvault|FAIL' /var/adm/logs/*-noqtis.* | tail -n 120
+  exit 1
+}
 log=$(ls /var/adm/logs/*-noqtis.log)
 grep -E 'tests passed|Running make test' "$log"
 head -n 3 /var/adm/packages/noqtis

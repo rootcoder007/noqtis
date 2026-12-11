@@ -378,6 +378,7 @@ jobs:
       - name: Check-PkgFormat, Download, Emerge-Pkg (with the tests), use, -O2 and -Os -Werror
         run: |
           docker run --rm -e NQFAST=1 -e NQSLSUB=32 -e CTEST_PARALLEL_LEVEL="$(nproc)" \
+            -e CTEST_OUTPUT_ON_FAILURE=1 \
             -v /tmp/t2:/t2:ro -v "$PWD:/nq:ro" t2 \
             sh /nq/packaging/community/t2/ci.sh
 
