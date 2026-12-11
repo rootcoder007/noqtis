@@ -116,7 +116,10 @@ def _fetch(baseurls, path):
             last = "unsupported address %s" % base
             continue
         try:
-            with urllib.request.urlopen(base.rstrip("/") + "/" + path, timeout=30) as answer:
+            # a name of our own: some content networks refuse Python's
+            ask = urllib.request.Request(base.rstrip("/") + "/" + path,
+                                         headers={"User-Agent": "noqtis-dnf"})
+            with urllib.request.urlopen(ask, timeout=30) as answer:
                 got = answer.read(LIMIT + 1)
             if len(got) > LIMIT:
                 raise ValueError("the signature file is too large")
