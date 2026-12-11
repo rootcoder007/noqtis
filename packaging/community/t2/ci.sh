@@ -18,6 +18,10 @@ p=/nq/packaging/community/t2/package/security/noqtis
 # a T2 install runs this as the ca-certificates postinstall step
 update-ca-certificates >/dev/null 2>&1
 cp -a /t2/. "$s/"
+# the mounted tree belongs to the runner; a T2 system's belongs to root, and
+# noqtis, run as root, loads a token module from no folder that does not
+chown -R 0:0 "$s"
+chmod -R go-w "$s"
 # the ExactBuild makefiles are an svn:externals of the T2 tree, which its
 # git mirror lacks; T2's Config builds its Lua accelerator with them
 [ -f "$s/misc/luabash/build/top.make" ] ||
