@@ -62,12 +62,19 @@ alpine)
   ;;
 rpm | rpmel)
   # rpm on Fedora, rpmel on Rocky Linux (the EPEL builds COPR makes)
-  dnf -y install rpm-build gcc cmake make pkgconf-pkg-config
+  # python3-devel: on RHEL 8 and 9 the spec also builds the dnf plug-in
+  dnf -y install rpm-build gcc cmake make pkgconf-pkg-config python3-devel
   mkdir -p "$w/rpm/SOURCES"
   cp "$tar" "$w/rpm/SOURCES/noqtis-$v.tar.gz"
   rpmbuild --define "_topdir $w/rpm" -ba packaging/rpm/noqtis.spec
   dnf -y install "$w"/rpm/RPMS/*/noqtis-*.rpm
   rpm -ql noqtis noqtis-devel
+  # the dnf plug-in, where it was built: it installs and dnf still runs
+  if ls "$w"/rpm/RPMS/*/python3-dnf-plugin-noqtis-*.rpm >/dev/null 2>&1; then
+    dnf -y install "$w"/rpm/RPMS/*/python3-dnf-plugin-noqtis-*.rpm
+    rpm -ql python3-dnf-plugin-noqtis
+    dnf -q repolist
+  fi
   consumer /usr
   ;;
 debian)
