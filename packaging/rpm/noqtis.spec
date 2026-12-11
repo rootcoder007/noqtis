@@ -102,6 +102,11 @@ exit 0
 %{_mandir}/man1/*
 %{_mandir}/man7/*
 %{_datadir}/bash-completion/completions/noqtis
+# openSUSE wants every directory owned, and nothing it requires owns these two
+%if 0%{?suse_version}
+%dir %{_datadir}/zsh
+%dir %{_datadir}/fish
+%endif
 %dir %{_datadir}/zsh/site-functions
 %{_datadir}/zsh/site-functions/_noqtis
 %dir %{_datadir}/fish/vendor_completions.d

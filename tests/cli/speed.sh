@@ -62,7 +62,7 @@ eq "text hash MB/s" \
 eq "text sig MB/s" \
   "$(awk '$1 == "ML-DSA-44" && $2 == "sign" {print $NF}' t.txt)" -
 
-# JSON: the same, one line; cycles on x86-64 only
+# JSON: the same, one line; cycles on x86, 64- and 32-bit
 "$nq" speed --seconds=$s --json Ed25519 HQC-128 sha512 >j.json
 eq "json exit" $? 0
 eq "json lines" "$(wc -l <j.json | tr -d " ")" 1
@@ -73,7 +73,7 @@ has "json kem" j.json '"alg":"HQC-128","op":"decaps"'
 has "json hash" j.json '"alg":"sha512","op":"hash"'
 has "json MB/s" j.json '"mb_per_s":'
 case $(uname -m) in
-x86_64 | amd64) has "json cycles" j.json '"cycles_per_op":' ;;
+x86_64 | amd64 | i?86) has "json cycles" j.json '"cycles_per_op":' ;;
 *) eq "json no cycles" "$(grep -c cycles_per_op j.json)" 0 ;;
 esac
 if [ -n "$py" ]; then
