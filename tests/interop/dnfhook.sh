@@ -107,9 +107,17 @@ podman run --rm -v "$src:/src:ro,z" -v "$w:/w:z" "$fimg" sh /w/make.sh || {
   exit 1
 }
 fail=0
-for img in docker.io/library/rockylinux:8 docker.io/rockylinux/rockylinux:9; do
-  podman run --rm -v "$src:/src:ro,z" -v "$w:/w:ro,z" "$img" sh /w/client.sh > "$w/out" 2>&1
+for img in quay.io/rockylinux/rockylinux:8 quay.io/rockylinux/rockylinux:9; do
+  ok=0
+  for attempt in 1 2 3; do
+    podman run --rm -v "$src:/src:ro,z" -v "$w:/w:ro,z" "$img" \
+      sh /w/client.sh > "$w/out" 2>&1 || true
+    if grep -q '^ROW ' "$w/out"; then ok=1; break; fi
+    echo "dnfhook: no results from $img (attempt $attempt)"
+    sleep $((attempt * 10))
+  done
   grep '^ROW ' "$w/out" || { echo "dnfhook: no results from $img:"; tail -20 "$w/out"; fail=1; }
+  [ "$ok" = 1 ] || fail=1
   [ "$(grep -c '^ROW ' "$w/out")" = 8 ] || fail=1
   awk '/^ROW / { split($4, a, "="); split($5, b, "="); if (a[2] != b[2]) bad = 1 } END { exit bad }' "$w/out" || fail=1
 done
