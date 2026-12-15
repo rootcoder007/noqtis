@@ -5,8 +5,7 @@
 class Noqtis < Formula
   desc "Post-quantum signing, KEMs and sealed input records in C11"
   homepage "https://github.com/rootcoder007/noqtis"
-  url "https://github.com/rootcoder007/noqtis/releases/download/" +
-      "v0.3.1/noqtis-0.3.1.tar.gz"
+  url "https://github.com/rootcoder007/noqtis/releases/download/v0.3.1/noqtis-0.3.1.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "GPL-2.0-or-later"
   head "https://github.com/rootcoder007/noqtis.git", branch: "main"
