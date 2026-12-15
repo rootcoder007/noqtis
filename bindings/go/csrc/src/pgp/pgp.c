@@ -1777,8 +1777,7 @@ int nqpgpdearm(const char *in, size_t n, int *kind, uint8_t *out, size_t cap,
   size_t at = 0;
   int kd = 0, rc;
   if (outlen != NULL) *outlen = 0;
-  if (in == NULL || outlen == NULL || (out == NULL && cap != 0))
-    return NQEARG;
+  if (in == NULL || outlen == NULL || out == NULL) return NQEARG;
   if (n > PGPMAX) return NQELIM;
   rc = dearm(in, n, &at, &kd, out, cap, outlen);
   if (rc != NQOK) {
@@ -1813,6 +1812,7 @@ static int canontext(const uint8_t *in, size_t n, int strip, int crlf,
     if (strip) {
       while (t > i && (in[t - 1] == ' ' || in[t - 1] == '\t')) t--;
     }
+    if (t < i) t = i;
     nqdwraw(w, in + i, t - i);
     if (e < n) nqdwraw(w, (const uint8_t *)"\r\n" + (crlf ? 0 : 1),
                        crlf ? 2 : 1);

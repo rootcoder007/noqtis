@@ -446,7 +446,7 @@ int nqp11pub(nqp11 *p, const nqp11k *k, uint8_t *pk, size_t cap,
     return NQEARG;
   if (!p->open) return NQESTATE;
   need = pubsize(k);
-  if (need == 0) return NQEARG;
+  if (need == 0 || need > SIZE_MAX - 64) return NQEARG;
   *pklen = need;
   if (pk == NULL) return NQOK;
   if (cap < need) return NQEBUF;

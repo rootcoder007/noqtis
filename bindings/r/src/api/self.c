@@ -465,7 +465,7 @@ static void tecdsa(nqs2ctx *h, sbuf *b) {
   size_t kl = unhex(pk, b->pk), sl = unhex(sg, b->sig);
   putrc(h, nqckey(&k, b->pk, kl));
   putrc(h, nqecv(&k, NQS256, m, 0, b->sig, sl, 0));
-  b->sig[sl - 1] ^= 1;
+  if (sl > 0) b->sig[sl - 1] ^= 1;
   putrc(h, nqecv(&k, NQS256, m, 0, b->sig, sl, 0));
 }
 

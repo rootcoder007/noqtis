@@ -92,6 +92,7 @@ void nqmkint(nqmkpoly *a) {
       const int16_t z = zetas[k--];
       for (j = st; j < st + len; j++) {
         const int16_t t = r[j];
+        if (j + len >= 256) break;
         r[j] = nqmkbr((int16_t)(t + r[j + len]));
         r[j + len] = (int16_t)(r[j + len] - t);
         r[j + len] = nqmkmr((int32_t)z * r[j + len]);
