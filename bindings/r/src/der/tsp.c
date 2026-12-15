@@ -510,7 +510,7 @@ int nqtsprs(const uint8_t *p, size_t n, nqts *ts) {
     /* TimeStampResp: PKIStatusInfo, then the token */
     int64_t st;
     nqdtlv y;
-    nqdnext(&c, &x);
+    if ((r = nqdnext(&c, &x)) != NQOK) return r;
     if ((r = nqddown(&x, &s)) != NQOK || (r = nqdnext(&s, &y)) != NQOK ||
         (r = nqdi64(&y, &st)) != NQOK) {
       return r == NQELIM ? NQEDEC : r;
