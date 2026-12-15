@@ -201,7 +201,11 @@ serve -cert $pki/ec384.pem -key $pki/ec384.key -www -tls1_2 -cipher ECDHE-ECDSA-
 serve $c -www -tls1_2 -cipher ECDHE-RSA-CHACHA20-POLY1305 -max_send_frag 512 && check "TLS 1.2, ChaCha20, small records" "ok cca8 001d 0 * 0303 1" localhost $port $r
 serve $c -www -tls1_2 -cipher AES128-GCM-SHA256 && check "TLS 1.2, RSA key transport refused" "fail: *handshake_failure*" localhost $port $r
 serve $c -www -tls1_2 -cipher ECDHE-RSA-AES128-SHA256 && check "TLS 1.2, CBC refused" "fail: *handshake_failure*" localhost $port $r
-serve $c -www -tls1_2 -cipher DHE-RSA-AES128-GCM-SHA256 && check "TLS 1.2, DHE refused" "fail: *handshake_failure*" localhost $port $r
+if [ "$lib" = libressl ]; then
+  serve $c -www -tls1_2 -cipher DHE-RSA-AES128-GCM-SHA256 && check "TLS 1.2, DHE refused" "fail: cannot connect" localhost $port $r
+else
+  serve $c -www -tls1_2 -cipher DHE-RSA-AES128-GCM-SHA256 && check "TLS 1.2, DHE refused" "fail: *handshake_failure*" localhost $port $r
+fi
 serve $c -www -tls1_2 -groups ffdhe2048:P-521 && check "TLS 1.2, no common group" "fail: *handshake_failure*" localhost $port $r
 serve $c -www -tls1_2 && check "TLS 1.2, wrong host" "fail: *not for this host name*" example.com $port $r
 serve -cert $pki/old.pem -key $pki/ec.key -cert_chain $pki/inter.pem -www -tls1_2 && check "TLS 1.2, expired" "fail: *expired*" localhost $port $r
