@@ -665,7 +665,10 @@ int nqdrsp(const char *rslvj, size_t n, const char *reply, size_t rn,
   b.max = QDURL + 64;
   k = sget(rs, "kind", &kn);
   base = sget(rs, "base", &bn);
-  if (rp->t != DJOBJ) {
+  if (k == NULL || base == NULL) {
+    qdwhy(why, wcap, "the reply names no kind or base");
+    rc = NQEDEC;
+  } else if (rp->t != DJOBJ) {
     qdwhy(why, wcap, "the reply is not a JSON object");
     rc = NQEDEC;
   } else if (strcmp(k, "ckan") == 0) {

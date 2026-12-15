@@ -100,7 +100,10 @@ static void firstbad(const nqrep *r, char *out, size_t cap) {
   for (i = 0; i < nqrepn(r); i++) {
     const char *c = NULL, *d = NULL;
     int ok = 1;
-    nqrepi(r, i, &c, &ok, &d);
+    if (nqrepi(r, i, &c, &ok, &d) != NQOK) {
+      qdwhy(out, cap, "check: report entry unavailable");
+      return;
+    }
     if (!ok) {
       qdwhy(out, cap, "%s: %s", c != NULL ? c : "?", d != NULL ? d : "");
       return;

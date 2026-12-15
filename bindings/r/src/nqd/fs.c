@@ -307,7 +307,10 @@ int qdwrite(const char *path, const char *b, size_t len) {
 #endif
   bad |= fclose(f) != 0;
   if (bad || drename(tmp, path) != 0) {
-    dremove(tmp);
+    if (dremove(tmp) != 0) {
+      tmpev(NQTEND, tmp);
+      return NQEIO;
+    }
     tmpev(NQTEND, tmp);
     return NQEIO;
   }

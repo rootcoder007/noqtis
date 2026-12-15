@@ -318,7 +318,7 @@ static int ersvrf(const ers *e, const uint8_t *sb, size_t sn,
   for (i = 0; i < e->na; i++) {
     const ats *a = &e->a[i];
     used |= abit(a->alg);
-    if (!a->first && a->alg != e->a[i - 1].alg) {
+    if (i > 0 && !a->first && a->alg != e->a[i - 1].alg) {
       *why = "the archive timestamps of one chain use different hashes";
       return NQEVRFY;
     }

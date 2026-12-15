@@ -53,7 +53,7 @@ const repo = "../.."
 var nodet = &SignOpts{Deterministic: true}
 
 func TestVersionAndTable(t *testing.T) {
-	if Version() != "0.3.0" {
+	if Version() != "0.3.1" {
 		t.Fatalf("version %q", Version())
 	}
 	ns, nk := 0, 0
@@ -384,7 +384,7 @@ func TestSealAndCheck(t *testing.T) {
 	if x, _ := must(Inspect(d)).Get("info.meta"); x.Detail != `{"project":"go"}` {
 		t.Fatal(x)
 	}
-	// Seal writes format 3 from 0.3.0; Seal1 the format of before
+	// Seal writes format 3 from 0.3.1; Seal1 the format of before
 	if x, _ := must(Inspect(d)).Get("info.format"); x.Detail != "noqtis-capsule-3" {
 		t.Fatal("Seal's format", x)
 	}

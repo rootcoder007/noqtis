@@ -1,0 +1,116 @@
+name: Set up R with apt retry
+description: Refresh apt, retry setup-r once, and drop an unrelated broken Microsoft source.
+
+inputs:
+  r-version:
+    description: R version passed to r-lib/actions/setup-r
+    default: release
+  use-public-rspm:
+    description: Whether setup-r uses Posit Public Package Manager
+    default: "true"
+  install-r:
+    description: Whether setup-r installs R
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Refresh apt package data
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        # shellcheck shell=bash
+        set -euo pipefail
+        update() {
+          sudo apt-get -y -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
+        }
+        for attempt in 1 2 3 4 5; do
+          if update; then
+            exit 0
+          fi
+          echo "apt update attempt ${attempt} failed" >&2
+          sleep $((attempt * 10))
+        done
+        # noqtis needs no Microsoft packages. Drop only this unrelated
+        # source if it is still blocking the R install, then refresh once.
+        while IFS= read -r -d '' source; do
+          if grep -q 'packages[.]microsoft[.]com' "$source"; then
+            echo "Removing unavailable apt source: ${source}" >&2
+            sudo rm -f "$source"
+          fi
+        done < <(find /etc/apt/sources.list.d -maxdepth 1 -type f -print0)
+        update
+
+    - name: Setup R
+      id: primary
+      uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+      continue-on-error: true
+      with:
+        r-version: ${{ inputs.r-version }}
+        use-public-rspm: ${{ inputs.use-public-rspm }}
+        install-r: ${{ inputs.install-r }}
+
+    - name: Setup R (retry 1 after a transient download failure)
+      id: retry1
+      if: steps.primary.outcome == 'failure'
+      uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+      continue-on-error: true
+      with:
+        r-version: ${{ inputs.r-version }}
+        use-public-rspm: ${{ inputs.use-public-rspm }}
+        install-r: ${{ inputs.install-r }}
+
+    - name: Setup R (retry 2)
+      id: retry2
+      if: steps.retry1.outcome == 'failure'
+      uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+      continue-on-error: true
+      with:
+        r-version: ${{ inputs.r-version }}
+        use-public-rspm: ${{ inputs.use-public-rspm }}
+        install-r: ${{ inputs.install-r }}
+
+    - name: Setup R (retry 3)
+      id: retry3
+      if: steps.retry2.outcome == 'failure'
+      uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+      continue-on-error: true
+      with:
+        r-version: ${{ inputs.r-version }}
+        use-public-rspm: ${{ inputs.use-public-rspm }}
+        install-r: ${{ inputs.install-r }}
+
+    - name: Setup R (retry 4)
+      id: retry4
+      if: steps.retry3.outcome == 'failure'
+      uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+      with:
+        r-version: ${{ inputs.r-version }}
+        use-public-rspm: ${{ inputs.use-public-rspm }}
+        install-r: ${{ inputs.install-r }}
+
+    - name: Ensure pak is installed
+      if: steps.primary.outcome == 'success' || steps.retry1.outcome == 'success' || steps.retry2.outcome == 'success' || steps.retry3.outcome == 'success' || steps.retry4.outcome == 'success'
+      shell: bash
+      run: |
+        # shellcheck shell=bash
+        set -euo pipefail
+        script="$RUNNER_TEMP/ensure-pak.R"
+        cat > "$script" <<'RS'
+        if (!requireNamespace("pak", quietly = TRUE)) {
+          repo <- sprintf(
+            "https://r-lib.github.io/p/pak/%s/%s/%s/%s",
+            "stable", .Platform$pkgType, R.Version()$os, R.Version()$arch
+          )
+          install.packages("pak", repos = repo)
+        }
+        quit(status = as.integer(!requireNamespace("pak", quietly = TRUE)))
+        RS
+        for attempt in 1 2 3 4 5; do
+          if Rscript "$script"; then
+            exit 0
+          fi
+          echo "pak install attempt ${attempt} failed" >&2
+          sleep $((attempt * 10))
+        done
+        exit 1

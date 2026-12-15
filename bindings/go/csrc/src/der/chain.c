@@ -224,9 +224,9 @@ static int scan(nqspan l, uint32_t ty, nqspan n, int ex, int *any) {
   nqdinit(&e, l.p, l.n);
   while (!nqdend(&e)) {
     /* nqcprs checked the form */
-    nqdnext(&e, &s);
-    nqddown(&s, &f);
-    nqdnext(&f, &b);
+    if (nqdnext(&e, &s) != NQOK || nqddown(&s, &f) != NQOK ||
+        nqdnext(&f, &b) != NQOK)
+      return 0;
     if (b.tag == ty) {
       *any = 1;
       if (wf(ty, n) && gnin(ty, n, &b, ex)) {
@@ -282,16 +282,14 @@ static int ncchk(const nqcert *ca, const nqcert *c) {
     return 1;
   }
   /* no subjectAltName: the subject's emailAddress attributes */
-  nqddown(&t, &g);
+  if (nqddown(&t, &g) != NQOK) return 0;
   while (!nqdend(&g)) {
-    nqdnext(&g, &e);
-    nqddown(&e, &r);
+    if (nqdnext(&g, &e) != NQOK || nqddown(&e, &r) != NQOK) return 0;
     while (!nqdend(&r)) {
       nqdtlv o, v;
-      nqdnext(&r, &e);
-      nqddown(&e, &a);
-      nqdnext(&a, &o);
-      nqdnext(&a, &v);
+      if (nqdnext(&r, &e) != NQOK || nqddown(&e, &a) != NQOK ||
+          nqdnext(&a, &o) != NQOK || nqdnext(&a, &v) != NQOK)
+        return 0;
       if (nqdoideq(&o, mail, sizeof mail) && !ncok(ca, GMAIL, v.v)) {
         return 0;
       }

@@ -69,7 +69,12 @@ jobs:
           # fingerprint), its signature on sha256sums.asc, then the sum
           b="https://cdn.kernel.org/pub/linux/kernel/v${v%%.*}.x"
           g="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$g"
-          GNUPGHOME="$g" gpg --batch --quiet --auto-key-locate clear,wkd --locate-keys autosigner@kernel.org
+          if ! GNUPGHOME="$g" gpg --batch --quiet --auto-key-locate clear,wkd \
+              --locate-keys autosigner@kernel.org; then
+            GNUPGHOME="$g" gpg --batch --quiet \
+              --keyserver hkps://keyserver.ubuntu.com \
+              --recv-keys B8868C80BA62A1FFFAF5FDA9632D3A06589DA6B1
+          fi
           GNUPGHOME="$g" gpg --batch --with-colons --fingerprint autosigner@kernel.org |
             grep -qx 'fpr:::::::::B8868C80BA62A1FFFAF5FDA9632D3A06589DA6B1:'
           curl -fsSL "$b/sha256sums.asc" -o "$RUNNER_TEMP/sums.asc"

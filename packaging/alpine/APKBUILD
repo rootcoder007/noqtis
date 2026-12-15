@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Alpine Linux. `abuild checksum` fills sha512sums for a release.
 pkgname=noqtis
-pkgver=0.3.0
+pkgver=0.3.1
 pkgrel=0
 pkgdesc="Post-quantum signing, KEMs and sealed input records in C11"
 url="https://github.com/rootcoder007/noqtis"

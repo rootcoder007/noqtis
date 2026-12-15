@@ -429,6 +429,7 @@ static int relay(const char *listen_, const char *pf) {
     ncmsg("chat", "cannot listen on %s: %s", ncesc(listen_),
           strerror(errno));
     freeaddrinfo(ai);
+    if (fd >= 0) close(fd);
     return NCUSE;
   }
   freeaddrinfo(ai);

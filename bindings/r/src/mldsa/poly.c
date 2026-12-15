@@ -97,6 +97,7 @@ void nqmdint(int32_t a[NQMDN]) {
       int32_t z = -nqmdzt[--k];
       for (j = start; j < start + len; j++) {
         int32_t t = a[j];
+        if (j + len >= NQMDN) break;
         a[j] = t + a[j + len];
         a[j + len] = t - a[j + len];
         a[j + len] = nqmdmr((int64_t)z * a[j + len]);

@@ -125,7 +125,7 @@ int qdpiece(nqdrep *rep, const djs *e, const char *dir, const char *piece,
   qdjint(qdjget(e, "size"), &si);
   chunk = (uint64_t)ci;
   size = (uint64_t)si;
-  if (off % chunk != 0 || off > size)
+  if (chunk == 0 || off % chunk != 0 || off > size)
     return qdrepadd(rep, "chunk", 0, "%s: byte %llu is not where a chunk "
                     "starts (every %llu bytes, up to %llu)", path,
                     (unsigned long long)off, (unsigned long long)chunk,

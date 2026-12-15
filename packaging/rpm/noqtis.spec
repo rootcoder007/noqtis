@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Fedora, EPEL, openSUSE-style RPM.
 Name:           noqtis
-Version:        0.3.0
+Version:        0.3.1
 Release:        1%{?dist}
 Summary:        Post-quantum signing, KEMs and sealed input records in C11
 License:        GPL-2.0-or-later
@@ -131,7 +131,7 @@ exit 0
 %{_mandir}/man5/*
 
 %changelog
-* Thu Dec 10 2026 Vansh Singh Ruhela <vsruhela@proton.me> - 0.3.0-1
+* Thu Dec 10 2026 Vansh Singh Ruhela <vsruhela@proton.me> - 0.3.1-1
 - The package pages carry the project's badges; built and tested on FreeBSD, OpenBSD and NetBSD
 - noqtis version --check asks whether a newer release exists
 - New: KangarooTwelve, AES-SIV, AES-GCM-SIV and the ChaCha20 stream

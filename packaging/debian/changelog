@@ -1,3 +1,11 @@
+noqtis (0.3.1+dfsg-1) unstable; urgency=medium
+
+  * Coverity static-analysis fixes: bounds and length checks in the masked
+    ML-KEM, ML-KEM/ML-DSA transform, PKCS #11, JSON, export and descriptor
+    paths; leaked descriptors and libraries are closed.
+
+ -- Vansh Singh Ruhela <vsruhela@proton.me>  Tue, 15 Dec 2026 12:00:00 -0500
+
 noqtis (0.3.0+dfsg-1) unstable; urgency=medium
 
   * The package pages carry the project's badges; built and tested on

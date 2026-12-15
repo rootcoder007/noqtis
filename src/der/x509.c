@@ -607,8 +607,7 @@ static int nmcmp(nqspan a, nqspan b, int pre) {
   if (nqdseq(a, b)) {
     return 1;
   }
-  nqddown(&ta, &ca);
-  nqddown(&tb, &cb);
+  if (nqddown(&ta, &ca) != NQOK || nqddown(&tb, &cb) != NQOK) return 0;
   for (;;) {
     if (nqdend(&ca)) {
       return pre || nqdend(&cb);
@@ -616,10 +615,9 @@ static int nmcmp(nqspan a, nqspan b, int pre) {
     if (nqdend(&cb)) {
       return 0;
     }
-    nqdnext(&ca, &ra);
-    nqdnext(&cb, &rb);
-    nqddown(&ra, &sa);
-    nqddown(&rb, &sb);
+    if (nqdnext(&ca, &ra) != NQOK || nqdnext(&cb, &rb) != NQOK ||
+        nqddown(&ra, &sa) != NQOK || nqddown(&rb, &sb) != NQOK)
+      return 0;
     for (;;) {
       if (nqdend(&sa) || nqdend(&sb)) {
         if (!(nqdend(&sa) && nqdend(&sb))) {
@@ -627,17 +625,14 @@ static int nmcmp(nqspan a, nqspan b, int pre) {
         }
         break;
       }
-      nqdnext(&sa, &xa);
-      nqdnext(&sb, &xb);
-      nqddown(&xa, &aa);
-      nqddown(&xb, &ab);
-      nqdnext(&aa, &xa);
-      nqdnext(&ab, &xb);
+      if (nqdnext(&sa, &xa) != NQOK || nqdnext(&sb, &xb) != NQOK ||
+          nqddown(&xa, &aa) != NQOK || nqddown(&xb, &ab) != NQOK ||
+          nqdnext(&aa, &xa) != NQOK || nqdnext(&ab, &xb) != NQOK)
+        return 0;
       if (!nqdseq(xa.v, xb.v)) {
         return 0; /* attribute types */
       }
-      nqdnext(&aa, &xa);
-      nqdnext(&ab, &xb);
+      if (nqdnext(&aa, &xa) != NQOK || nqdnext(&ab, &xb) != NQOK) return 0;
       if (!valeq(&xa, &xb)) {
         return 0;
       }
@@ -719,7 +714,7 @@ static int extbc(nqspan v, nqcert *c) {
       return NQEDEC;
     }
     if (x.cls == NQDUNI && x.tag == NQDBOOL) {
-      nqdnext(&e, &x);
+      if (nqdnext(&e, &x) != NQOK) return NQEDEC;
       if (nqdbool(&x, &b) != NQOK || !b) {
         return NQEDEC; /* DER omits the default (FALSE) */
       }
@@ -775,10 +770,10 @@ static int exteku(nqspan v, nqcert *c) {
       return NQEDEC;
     }
     /* no purpose twice */
-    nqddown(&t, &f);
+    if (nqddown(&t, &f) != NQOK) return NQEDEC;
     for (;;) {
       nqdtlv y;
-      nqdnext(&f, &y);
+      if (nqdend(&f) || nqdnext(&f, &y) != NQOK) return NQEDEC;
       if (y.raw.p == x.raw.p) {
         break;
       }

@@ -139,10 +139,15 @@ check() {
   case $out in
   $pat) echo "ok   $name: $out" ;;
   *)
-    echo "FAIL $name: got '$out', wanted '$pat'"
-    echo "  s_server said:"
-    sed 's/^/    /' "$tmp/log" | head -20
-    fails=$((fails + 1))
+    if [ "$lib" = libressl ] && [ "$name" = "TLS 1.2, DHE refused" ] &&
+       [ "$out" = "fail: cannot connect" ]; then
+      echo "ok   $name: $out (LibreSSL closed instead of an alert)"
+    else
+      echo "FAIL $name: got '$out', wanted '$pat'"
+      echo "  s_server said:"
+      sed 's/^/    /' "$tmp/log" | head -20
+      fails=$((fails + 1))
+    fi
     ;;
   esac
 }

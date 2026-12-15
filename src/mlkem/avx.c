@@ -180,7 +180,7 @@ NQAVX2 void nqmkintx(int16_t *r, const int16_t *zt) {
   for (c = 0; c < 16; c++) {
     if ((c & 2) == 0) IB(v[c], v[c + 2], LD(i2 + 16 * (c >> 2)));
   }
-  for (c = 0; c < 16; c++) {
+  for (c = 0; c < 12; c++) {
     if ((c & 4) == 0) IB(v[c], v[c + 4], LD(i4 + 16 * (c >> 3)));
   }
   for (c = 0; c < 8; c++) IB(v[c], v[c + 8], LD(i8));
