@@ -3636,7 +3636,9 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
       ncmsg(me, "%s %s: cannot write there", a, ncesc(val));
       return NCUSE;
     }
+#ifndef _WIN32
     if (g->id == OLOGF && fd > 2) close(fd);
+#endif
     break;
   }
   case OWARR:
