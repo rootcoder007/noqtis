@@ -151,7 +151,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
-      - uses: ./.github/actions/setup-r-retry
+      - uses: $/.github/actions/setup-r-retry
         with:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
