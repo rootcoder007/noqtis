@@ -203,7 +203,8 @@ static void seg(const a2m *a, a2w *w, uint32_t r, uint32_t s, uint32_t l) {
     rl = r == 0 && s == 0 ? l : (uint32_t)((rnd >> 32) % a->p);
     /* the blocks it may reference (section 3.4.1.2) */
     if (r == 0) {
-      area = rl == l ? col - 1 : s * sl - (uint32_t)(i == 0);
+      area = rl == l ? (col > 0 ? col - 1 : 0)
+                     : s * sl - (uint32_t)(i == 0);
     } else {
       area = rl == l ? a->q - sl + i - 1 : a->q - sl - (uint32_t)(i == 0);
     }

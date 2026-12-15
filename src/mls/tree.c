@@ -27,9 +27,15 @@ uint32_t nqltroot(uint32_t n) {
   return (1u << k) - 1;
 }
 
-uint32_t nqltleft(uint32_t x) { return x ^ (1u << (nqltlvl(x) - 1)); }
+uint32_t nqltleft(uint32_t x) {
+  const uint32_t k = nqltlvl(x);
+  return k == 0 ? 0 : x ^ (1u << (k - 1));
+}
 
-uint32_t nqltright(uint32_t x) { return x ^ (3u << (nqltlvl(x) - 1)); }
+uint32_t nqltright(uint32_t x) {
+  const uint32_t k = nqltlvl(x);
+  return k == 0 ? 0 : x ^ (3u << (k - 1));
+}
 
 uint32_t nqltpar(uint32_t x) {
   uint32_t k = nqltlvl(x), b = (x >> (k + 1)) & 1;

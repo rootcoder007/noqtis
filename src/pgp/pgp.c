@@ -1777,8 +1777,7 @@ int nqpgpdearm(const char *in, size_t n, int *kind, uint8_t *out, size_t cap,
   size_t at = 0;
   int kd = 0, rc;
   if (outlen != NULL) *outlen = 0;
-  if (in == NULL || outlen == NULL || (out == NULL && cap != 0))
-    return NQEARG;
+  if (in == NULL || outlen == NULL || out == NULL) return NQEARG;
   if (n > PGPMAX) return NQELIM;
   rc = dearm(in, n, &at, &kd, out, cap, outlen);
   if (rc != NQOK) {

@@ -870,13 +870,13 @@ static int rdscalar(rd *r, djs **out) {
 
 int qdjparse(const char *buf, size_t len, djs **out, char *why, size_t cap) {
   rd r;
-  djs *st[DJDEPTH];
-  char *pk[DJDEPTH]; /* the key waiting for its value, per object */
-  size_t pkl[DJDEPTH];
+  djs *st[DJDEPTH + 1];
+  char *pk[DJDEPTH + 1]; /* the key waiting for its value, per object */
+  size_t pkl[DJDEPTH + 1];
   /* per object: its keys so far in increasing byte order, so a new key
    * after the last cannot be one of them (a canonical object is read
    * without comparing each key with every earlier one) */
-  unsigned char up[DJDEPTH];
+  unsigned char up[DJDEPTH + 1];
   int top = -1, rc = NQOK;
   djs *root = NULL;
   r.b = buf;
