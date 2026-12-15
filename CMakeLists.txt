@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Vansh Singh Ruhela (rootcoder007)
 cmake_minimum_required(VERSION 3.20)
-project(noqtis VERSION 0.3.0 LANGUAGES C)
+project(noqtis VERSION 0.3.1 LANGUAGES C)
 
 # compile_commands.json in the build tree, for clangd and other editors
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

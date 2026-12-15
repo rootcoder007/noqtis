@@ -1,3 +1,11 @@
+# noqtis 0.3.1
+
+- Fix: Coverity static analysis found real defects in the export, descriptor
+  sync, masked ML-KEM, ML-KEM/ML-DSA transform, PKCS #11 public-key, JSON
+  parser, update and chat paths: bounds and length checks were added, and
+  leaked descriptors and libraries are closed. The container formats are
+  unchanged.
+
 # noqtis 0.3.0
 
 - New: a dnf plug-in for RHEL, Rocky and Alma Linux 8 and 9, whose rpm cannot read post-quantum signatures (package `python3-dnf-plugin-noqtis`, `packaging/dnf/noqtis.py`). For each repository named in `/etc/dnf/plugins/noqtis.conf` it has `noqtis gpgv` check the signatures of `repodata/repomd.xml` and compares every package with the hash that index lists. The repository keeps `gpgcheck=1`, so without the plug-in, or when a check fails, dnf refuses the packages. `tests/interop/dnfhook.sh` runs it in Rocky Linux 8 and 9.

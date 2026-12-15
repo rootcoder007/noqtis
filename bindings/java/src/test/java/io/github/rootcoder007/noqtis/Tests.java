@@ -80,7 +80,7 @@ public final class Tests {
   }
 
   static void table() {
-    eq(Noqtis.version(), "0.3.0", "version");
+    eq(Noqtis.version(), "0.3.1", "version");
     Noqtis.selfTest();
     ok(true, "the self-test passes");
     long s = Noqtis.algs().stream().filter(a -> a.kind().equals("sign")).count();
@@ -327,7 +327,7 @@ public final class Tests {
     Capsule.Opts o = Capsule.Opts.none().withTrust(k.pk());
     ok(Capsule.check(d, o).ok(), "sealed");
     eq(Capsule.inspect(d).get("info.meta").orElseThrow().detail(), "{\"project\":\"java\"}", "meta");
-    // seal writes format 3 from 0.3.0; seal1 the format of before
+    // seal writes format 3 from 0.3.1; seal1 the format of before
     eq(Capsule.inspect(d).get("info.format").orElseThrow().detail(), "noqtis-capsule-3", "format 3");
     Path d1 = tmp();
     Files.writeString(d1.resolve("a.txt"), "a");

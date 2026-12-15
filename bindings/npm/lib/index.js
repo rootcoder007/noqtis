@@ -230,7 +230,7 @@ export function algs() {
   return out;
 }
 
-/** The library version, "0.3.0". */
+/** The library version, "0.3.1". */
 export function version() {
   need();
   return M.UTF8ToString(M._nqver());
@@ -1599,7 +1599,7 @@ export const capsule = Object.freeze({
    * with a secret salt in each leaf, for capsule.prove, so that a proof
    * confirms no guess of the other files; 2: the same without salts,
    * whose proofs let such a guess be confirmed; 1: a flat manifest, signed
-   * whole; 2 and 1 for readers older than 0.3.0), `inputs` (formats 3 and
+   * whole; 2 and 1 for readers older than 0.3.1), `inputs` (formats 3 and
    * 2: [{ name, id }], the capsules this one was made from, each id the 32
    * bytes capsule.id gives), `saltKey` (format 3: 32 secret bytes the
    * salts are derived from, for a reproducible capsule; else fresh, so two

@@ -175,7 +175,7 @@ pub fn errmsg(code: i32) -> String {
     cstr(unsafe { ffi::nqerr(code) })
 }
 
-/// The library's version, "0.3.0".
+/// The library's version, "0.3.1".
 pub fn version() -> String {
     // SAFETY: a static string
     cstr(unsafe { ffi::nqver() })

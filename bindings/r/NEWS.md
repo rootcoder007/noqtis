@@ -1,3 +1,8 @@
+# noqtis 0.3.1
+
+- Fix: Coverity static-analysis fixes in the native library (bounds checks and
+  closed descriptors); the R interface and file formats are unchanged.
+
 # noqtis 0.3.0
 
 - New: environment snapshots. `nqenvsnap()` records the machine R runs on (OS release, packages, kernel settings, hashes of chosen files, chosen environment variables, mounts; the host name, systemd units and listening sockets only when asked for), `nqenvput()` writes one into a capsule folder as `noqtis.env.json`, `nqseal(env = TRUE)` does so before sealing, `nqenvlike()` takes one as a recorded one was, `nqenvdiff()` lists the differences as a data frame and `nqenvcfg()` checks a config.

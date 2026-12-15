@@ -38,7 +38,7 @@ extern "C" {
 
 #define NQVMAJ 0
 #define NQVMIN 3
-#define NQVPAT 0
+#define NQVPAT 1
 
 /* ---- error codes ---------------------------------------------------- */
 

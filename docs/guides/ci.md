@@ -53,11 +53,12 @@ only the job can read, seal, and remove it:
 
 `SOURCE_DATE_EPOCH` from the commit and the salt key make the manifest
 reproducible: the same commit gives the same `noqtis.json`. The seal is
-in format 3, the default from 0.3.0, whose Merkle leaves each hold a
+in format 3, the default from 0.3.1, whose Merkle leaves each hold a
 secret salt; without `--salt-key` the salts are fresh and two seals of
 the same files differ. Keep the salt key secret, as the signing key:
 whoever has it can compute every salt. `--format 1` writes the format of
-before 0.3.0 instead, with no salts and no proofs. Put the commit, the workflow run
+before 0.3.1 instead, with no salts and no proofs. Put the commit, the
+workflow run
 and the tool versions in `build-meta.json` so the capsule records how the
 results were made.
 
@@ -68,7 +69,7 @@ builds `noqtis` from the action's own source with CMake (cached, so later
 runs skip the build), puts it on `PATH`, and seals, checks or reports
 on a folder. It
 runs on Linux, macOS and Windows runners. The tag `v0` follows each 0.x
-release; pin a full version (`@v0.3.0`) or a commit if a workflow must not
+release; pin a full version (`@v0.3.1`) or a commit if a workflow must not
 change when noqtis does.
 
 ```yaml
