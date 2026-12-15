@@ -156,8 +156,10 @@ static size_t asklib(int secs, char *buf, size_t cap) {
   p[3] = dlsym(h, "curl_easy_getinfo");
   p[4] = dlsym(h, "curl_easy_cleanup");
   for (i = 0; i < 5; i++) {
-    if (p[i] == NULL)
+    if (p[i] == NULL) {
+      dlclose(h);
       return 0;
+    }
   }
   /* an object pointer to a function pointer, as POSIX has dlsym give it */
   memcpy(&finit, &p[0], sizeof finit);
@@ -166,8 +168,10 @@ static size_t asklib(int secs, char *buf, size_t cap) {
   memcpy(&finfo, &p[3], sizeof finfo);
   memcpy(&fend, &p[4], sizeof fend);
   c = finit();
-  if (c == NULL)
+  if (c == NULL) {
+    dlclose(h);
     return 0;
+  }
   snprintf(u, sizeof u, "%slatest", relurl());
   fset(c, 10002, u);
   fset(c, 44, 1L);

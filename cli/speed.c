@@ -174,8 +174,8 @@ static int one(const char *nm, ncsp *s) {
     s->pk = (uint8_t *)malloc(ks.pk);
     s->sk = (uint8_t *)malloc(ks.sk);
     s->ct = (uint8_t *)malloc(ks.ct);
-    s->ss = (uint8_t *)malloc(ks.ss);
-    s->ss2 = (uint8_t *)malloc(ks.ss);
+    s->ss = (uint8_t *)calloc(1, ks.ss);
+    s->ss2 = (uint8_t *)calloc(1, ks.ss);
     if (s->pk == NULL || s->sk == NULL || s->ct == NULL || s->ss == NULL ||
         s->ss2 == NULL)
       return NQEMEM;

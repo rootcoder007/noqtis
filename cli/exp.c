@@ -112,6 +112,7 @@ static const char *row(const nqrep *r, const char *name) {
 
 static void cpy(char *o, size_t cap, const char *s) {
   size_t n = s != NULL ? strlen(s) : 0;
+  if (cap == 0) return;
   if (n >= cap) n = cap - 1;
   if (n > 0) memcpy(o, s, n);
   o[n] = 0;

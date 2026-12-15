@@ -1813,6 +1813,7 @@ static int canontext(const uint8_t *in, size_t n, int strip, int crlf,
     if (strip) {
       while (t > i && (in[t - 1] == ' ' || in[t - 1] == '\t')) t--;
     }
+    if (t < i) t = i;
     nqdwraw(w, in + i, t - i);
     if (e < n) nqdwraw(w, (const uint8_t *)"\r\n" + (crlf ? 0 : 1),
                        crlf ? 2 : 1);

@@ -1738,6 +1738,7 @@ static void dsadd(int d) {
       return;
   if (dsn == NDSYNC)
     dsync();
+  if (dsn < 0 || dsn >= NDSYNC) return;
   if ((nd = fcntl(d, F_DUPFD_CLOEXEC, 0)) < 0) {
 #if defined(__linux__)
     if (dsfs && syncfs(d) == 0) {

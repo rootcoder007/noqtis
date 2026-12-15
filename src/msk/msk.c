@@ -140,6 +140,7 @@ static void nqmtr(uint32_t a[32]) {
    * the rows whose bit j is clear */
   for (j = 16; j != 0; j >>= 1, m ^= m << j) {
     for (k = 0; k < 32; k = (k + j + 1) & ~j) {
+      if (k + j >= 32) break;
       t = ((a[k] >> j) ^ a[k + j]) & m;
       a[k] ^= t << j;
       a[k + j] ^= t;
@@ -758,7 +759,7 @@ void nqms2bx(const uint32_t h[8], const uint8_t *b0, const uint8_t *b1,
     bandw(m->v, s[1], s[2], g);
     bxor(m->u, m->u, m->v);
     badd(m->t2, m->t2, m->u, g);
-    memmove(&s[1], &s[0], 7 * sizeof(bsw));
+    for (b = 7; b > 0; b--) memcpy(&s[b], &s[b - 1], sizeof *s);
     badd(s[4], s[4], m->t1, g);
     badd(s[0], m->t1, m->t2, g);
   }

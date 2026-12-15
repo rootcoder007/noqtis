@@ -928,8 +928,13 @@ int qdjparse(const char *buf, size_t len, djs **out, char *why, size_t cap) {
       pk[top] = NULL;
     }
     if (v->t == DJOBJ || v->t == DJARR) {
+      if (top + 1 >= DJDEPTH) {
+        rc = rderr(&r, NQELIM, "nested deeper than 32 levels");
+        goto fail;
+      }
       st[++top] = v;
       pk[top] = NULL;
+      pkl[top] = 0;
       up[top] = 1;
       ws(&r);
       if (r.i < r.n && buf[r.i] == (v->t == DJOBJ ? '}' : ']')) {

@@ -3361,7 +3361,7 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
       ret = NCUSE;
       goto out;
     }
-  } else if (sn - a >= sizeof sg - 1 &&
+  } else if (a <= sn && sn - a >= sizeof sg - 1 &&
              memcmp(s + a, sg, sizeof sg - 1) == 0) {
     /* a detached signature: of dp, or of the file of its name without
      * .sig, .asc or .gpg, as gpgv takes it (the system's gpgv gets a
@@ -3636,6 +3636,7 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
       ncmsg(me, "%s %s: cannot write there", a, ncesc(val));
       return NCUSE;
     }
+    if (g->id == OLOGF && fd > 2) close(fd);
     break;
   }
   case OWARR:
