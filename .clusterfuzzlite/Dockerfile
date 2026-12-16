@@ -3,7 +3,7 @@
 # ClusterFuzzLite build image (.github/workflows/cflite.yml): the same
 # build as OSS-Fuzz's (fuzz/oss-fuzz/), from the checked-out source
 # instead of a clone of main.
-FROM gcr.io/oss-fuzz-base/base-builder@sha256:2d90b29754ce25b5bc2c2386a15dee582749f38983ecbab8c3f27b352a67e30e
+FROM gcr.io/oss-fuzz-base/base-builder@sha256:2c4bb830ab74f9ade2249dbd79755d9fe9558f3f8c384b61b78bfc3f63561349
 COPY . $SRC/noqtis
 WORKDIR $SRC/noqtis
 COPY fuzz/oss-fuzz/build.sh $SRC/
