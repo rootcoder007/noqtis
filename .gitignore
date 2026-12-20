@@ -12,3 +12,6 @@ compile_flags.txt
 /chan.md
 # design notes, kept local
 /DESIGN.md
+
+# build output of the Awesome-OS recipe in contrib/awesome-os
+/prebuilt/

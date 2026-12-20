@@ -1,0 +1,28 @@
+NOQTIS (cap-noqtis)
+===================
+
+Copyright 2026 Vansh Singh Ruhela (rootcoder007)
+  https://github.com/rootcoder007/noqtis
+  https://noqtis.dev
+  ORCID 0009-0004-1750-3592
+
+This capability integrates NOQTIS, which is distributed under the GNU General
+Public License, version 2 or later (SPDX: GPL-2.0-or-later). The full licence
+text and the copyright notices are part of the NOQTIS source tree: COPYING, and
+the header of each source file.
+
+The Apache-2.0 licence of this repository applies to the files in this
+repository. It does not alter the licence of NOQTIS, which remains under
+GPL-2.0-or-later wherever it is distributed.
+
+When a built image, package or layered artifact includes NOQTIS, whether linked
+statically, linked dynamically or shipped in a layer, Section 3 of the GPL
+requires that the corresponding source code and this notice accompany it.
+
+Citation:
+
+  Ruhela, Vansh Singh. NOQTIS: Notary of Quantum-Safe Traceable Inputs and
+  Seals. Version 0.3.1, 2026. https://github.com/rootcoder007/noqtis
+  ORCID 0009-0004-1750-3592. https://noqtis.dev
+
+The machine-readable form is CITATION.cff in the NOQTIS source tree.
