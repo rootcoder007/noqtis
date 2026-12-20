@@ -56,7 +56,12 @@ meta)
   else say reuse "skipped: reuse not installed (pip install reuse)"; fi
 
   if head -1 NEWS.md | grep -q "$v"; then say news "opens with $v"
-  else say news "FAILED: NEWS.md does not open with $v"; rc=1; fi ;;
+  else say news "FAILED: NEWS.md does not open with $v"; rc=1; fi
+
+  # the 23 translated READMEs carry the hash of the English one they were made
+  # from, and CI fails when one lags; check it before the push, not after
+  if out=$(sh docs/readme/stale.sh 2>&1); then say translate "no README translation lags"
+  else say translate "FAILED: translations lag README.md"; printf '%s\n' "$out" | head -5; rc=1; fi ;;
 build)
   t=$(mktemp -d)
   if cmake -S "$root" -B "$t/b" -DCMAKE_BUILD_TYPE=Release -DNQSHARED=ON -DNQTESTS=OFF \
