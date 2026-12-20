@@ -452,6 +452,9 @@ special administratorilor săi de sistem, pentru ajutorul cu COPR;
 distribuțiilor, care au răspuns la cereri și le-au examinat; și tuturor
 celor care au revizuit această lucrare.
 
+Și lui Thomas (Tom) Buckley-Houston, al cărui Tattoy împinge interfețele text mai departe decât încearcă majoritatea dintre noi; lui René Rebe, al cărui T2 SDE ține în viață o distribuție independentă; și lui Frank Lemanschik, al cărui Awesome-OS s-a arătat interesat să împacheteze această lucrare: pentru că țin în funcțiune capătul incomod și independent al acestui ecosistem, și pentru conversațiile care apar când biblioteca ajunge acolo.
+
+
 ## Licență
 
 noqtis este software liber sub GNU General Public License, versiunea 2 sau ulterioară ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Un program care include sau leagă noqtis și este distribuit trebuie distribuit și el sub GPL.
@@ -460,4 +463,4 @@ Compilarea pentru nucleu (`-DNQKERN=ON`) ține fiecare cadru de stivă sub 1 KiB
 
 Contribuțiile sunt acceptate sub aceeași licență, fără condiții suplimentare.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

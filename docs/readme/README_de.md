@@ -234,6 +234,9 @@ NOQTIS implementiert veröffentlichte Standards und wird gegen die Arbeit andere
 Dank auch an die Menschen, die ihre Zeit gegeben haben: Uwe Ligges und seinen Kolleginnen und Kollegen bei CRAN; Jeroen Ooms für R-universe; Mark Padgham und Mauro Lepore im Review von rOpenSci, deren Reviews und Werkzeuge die Prüfungen hier geprägt haben; der Fedora-Community und besonders ihren Systemadministratoren für ihre Hilfe mit COPR; den Maintainern der CRAN Task Views und der Paketsammlungen der Distributionen, die die Anfragen beantwortet und geprüft haben; und allen, die diese Arbeit begutachtet haben.
 
 <a id="licence"></a>
+
+Und an Thomas (Tom) Buckley-Houston, dessen Tattoy textbasierte Oberflächen weiter treibt, als die meisten von uns es versuchen; René Rebe, dessen T2 SDE eine unabhängige Distribution am Leben hält; und Frank Lemanschik, dessen Awesome-OS Interesse gezeigt hat, diese Arbeit zu paketieren: dafür, dass sie das unbequeme, unabhängige Ende dieses Ökosystems am Laufen halten, und für die Gespräche, die entstehen, wenn die Bibliothek dort auftaucht.
+
 ## Lizenz
 
 noqtis ist freie Software unter der GNU General Public License, Version 2 oder später ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Ein Programm, das noqtis enthält oder dagegen linkt und weitergegeben wird, muss ebenfalls unter der GPL weitergegeben werden.
@@ -242,4 +245,4 @@ Der Kernel-Build (`-DNQKERN=ON`) hält jeden Stackframe innerhalb von 1 KiB und 
 
 Beiträge werden unter derselben Lizenz angenommen, ohne zusätzliche Bedingungen.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

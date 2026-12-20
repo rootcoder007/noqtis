@@ -234,6 +234,9 @@ NOQTIS 實作的是已發布的標準，並對照他人的成果進行檢查。
 也感謝付出時間的各位：CRAN 的 Uwe Ligges 及其同事；Jeroen Ooms，感謝 R-universe；在 rOpenSci 審查中的 Mark Padgham 與 Mauro Lepore，他們的審查與工具形塑了這裡的檢查；Fedora 社群，尤其是其系統管理員，感謝他們在 COPR 方面的協助；回覆並審閱了請求的 CRAN Task Views 與各發行版套件集合的維護者；以及所有審閱過這項工作的人。
 
 <a id="licence"></a>
+
+也感謝 Thomas（Tom）Buckley-Houston，他的 Tattoy 把純文字介面推得比我們大多數人敢嘗試的更遠；感謝 René Rebe，他的 T2 SDE 讓一個獨立的發行版活了下來；並感謝 Frank Lemanschik，他的 Awesome-OS 對打包這項工作產生了興趣：感謝他們讓這個生態裡彆扭而獨立的那一端繼續運轉，也感謝當這個函式庫出現在那裡時隨之而來的對話。
+
 ## 授權
 
 noqtis 是自由軟體，以 GNU 通用公共授權條款第 2 版或更新版本授權 ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`)。包含或連結 noqtis 並散布的程式，也必須以 GPL 散布。
@@ -242,4 +245,4 @@ noqtis 是自由軟體，以 GNU 通用公共授權條款第 2 版或更新版�
 
 貢獻以同一授權條款接收，不附加任何條件。
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

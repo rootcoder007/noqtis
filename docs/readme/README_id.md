@@ -457,6 +457,9 @@ para administrator sistemnya, atas bantuan mereka dengan COPR; para
 pengelola CRAN Task Views dan koleksi paket distribusi yang menanggapi dan
 meninjau permintaan; dan semua orang yang meninjau karya ini.
 
+Dan kepada Thomas (Tom) Buckley-Houston, yang Tattoy-nya mendorong antarmuka berbasis teks lebih jauh daripada yang dicoba sebagian besar dari kami; René Rebe, yang T2 SDE-nya menjaga distribusi independen tetap hidup; dan Frank Lemanschik, yang Awesome-OS-nya tertarik mengemas karya ini: karena menjaga ujung ekosistem ini yang canggung dan independen tetap berjalan, dan untuk percakapan yang menyusul ketika pustaka ini muncul di sana.
+
+
 ## Lisensi
 
 noqtis adalah perangkat lunak bebas di bawah GNU General Public License, versi 2 atau yang lebih baru ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Program yang menyertakan atau menautkan noqtis dan didistribusikan harus juga didistribusikan di bawah GPL.
@@ -465,4 +468,4 @@ Build kernel (`-DNQKERN=ON`) menjaga setiap stack frame dalam 1 KiB dan mengambi
 
 Kontribusi diterima di bawah lisensi yang sama, tanpa syarat tambahan.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

@@ -234,6 +234,9 @@ NOQTIS cài đặt các tiêu chuẩn đã công bố và được kiểm tra đ
 Cũng xin cảm ơn những người đã dành thời gian: Uwe Ligges và các đồng nghiệp tại CRAN; Jeroen Ooms, vì R-universe; Mark Padgham và Mauro Lepore, trong đợt bình duyệt của rOpenSci, những người có nhận xét và công cụ đã định hình các bước kiểm tra ở đây; cộng đồng Fedora, đặc biệt là các quản trị viên hệ thống, vì đã giúp đỡ với COPR; những người bảo trì CRAN Task Views và các bộ sưu tập gói của các bản phân phối đã trả lời và xem xét các yêu cầu; và tất cả những ai đã xem xét công trình này.
 
 <a id="licence"></a>
+
+Và xin cảm ơn Thomas (Tom) Buckley-Houston, người có Tattoy đẩy giao diện văn bản xa hơn mức hầu hết chúng ta dám thử; René Rebe, người có T2 SDE giữ một bản phân phối độc lập còn sống; và Frank Lemanschik, người có Awesome-OS đã quan tâm đến việc đóng gói công trình này: vì đã giữ cho phần cuối độc lập và khó nhằn của hệ sinh thái này tiếp tục chạy, và vì những cuộc trò chuyện nảy ra khi thư viện xuất hiện ở đó.
+
 ## Giấy phép
 
 noqtis là phần mềm tự do theo GNU General Public License, phiên bản 2 hoặc mới hơn ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Chương trình bao gồm hoặc liên kết với noqtis và được phân phối thì cũng phải được phân phối theo GPL.
@@ -242,4 +245,4 @@ Bản biên dịch cho nhân (`-DNQKERN=ON`) giữ mỗi khung ngăn xếp trong
 
 Đóng góp được nhận theo cùng giấy phép, không kèm điều kiện nào khác.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

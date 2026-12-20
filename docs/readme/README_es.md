@@ -234,6 +234,9 @@ NOQTIS implementa estándares publicados y se comprueba contra el trabajo de otr
 Gracias también a las personas que dedicaron su tiempo: a Uwe Ligges y sus colegas de CRAN; a Jeroen Ooms, por R-universe; a Mark Padgham y Mauro Lepore, en la revisión de rOpenSci, cuyas revisiones y herramientas dieron forma a las comprobaciones de aquí; a la comunidad de Fedora, y en especial a sus administradores de sistemas, por su ayuda con COPR; a los mantenedores de las CRAN Task Views y de las colecciones de paquetes de las distribuciones que respondieron y revisaron las solicitudes; y a todas las personas que revisaron este trabajo.
 
 <a id="licence"></a>
+
+Y a Thomas (Tom) Buckley-Houston, cuyo Tattoy lleva las interfaces de texto más lejos de lo que la mayoría intentamos; a René Rebe, cuyo T2 SDE mantiene viva una distribución independiente; y a Frank Lemanschik, cuyo Awesome-OS se ha interesado por empaquetar este trabajo: por mantener en marcha el extremo incómodo e independiente de este ecosistema, y por las conversaciones que surgen cuando la biblioteca aparece por allí.
+
 ## Licencia
 
 noqtis es software libre bajo la GNU General Public License, versión 2 o posterior ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Un programa que incluya o enlace noqtis y se distribuya debe distribuirse también bajo la GPL.
@@ -242,4 +245,4 @@ La compilación para kernel (`-DNQKERN=ON`) mantiene cada marco de pila dentro d
 
 Las contribuciones se aceptan bajo la misma licencia, sin condiciones adicionales.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

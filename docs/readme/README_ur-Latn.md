@@ -444,6 +444,9 @@ COPR mein madad ke liye; CRAN Task Views aur distributions ki package
 collections ke maintainers jinhon ne requests ka jawab diya aur unhein review
 kiya; aur har woh shakhs jis ne is kaam ko review kiya.
 
+Aur Thomas (Tom) Buckley-Houston ka shukriya, jis ka Tattoy text-based interface ko us se aage le jata hai jitna hum mein se aksar koshish karte hain; René Rebe ka, jis ka T2 SDE ek azad distribution ko zinda rakhta hai; aur Frank Lemanschik ka, jis ka Awesome-OS is kaam ko package karne mein dilchaspi le chuka hai: is ecosystem ke mushkil, azad sire ko chalta rakhne ke liye, aur un baaton ke liye jo us waqt shuru hoti hain jab library wahan aa jati hai.
+
+
 ## Licence
 
 noqtis GNU General Public License, version 2 ya baad ke tehat free software hai ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Jo program noqtis ko shamil kare ya us se link ho aur taqseem kiya jaye, use bhi GPL ke tehat taqseem karna hoga.
@@ -452,4 +455,4 @@ Kernel build (`-DNQKERN=ON`) har stack frame ko 1 KiB ke andar rakhta hai aur wo
 
 Contributions isi licence ke tehat, baghair kisi izafi shart ke, qubool ki jati hain.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

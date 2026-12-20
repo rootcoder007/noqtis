@@ -234,6 +234,9 @@ NOQTIS yayımlanmış standartları uygular ve başkalarının çalışmalarına
 Zamanını ayıran insanlara da teşekkürler: CRAN'daki Uwe Ligges ve meslektaşlarına; R-universe için Jeroen Ooms'a; incelemeleri ve araçları buradaki denetimlere biçim veren, rOpenSci incelemesindeki Mark Padgham ve Mauro Lepore'ye; COPR konusundaki yardımları için Fedora topluluğuna ve özellikle sistem yöneticilerine; istekleri yanıtlayan ve inceleyen CRAN Task Views ile dağıtımların paket koleksiyonlarının bakımcılarına; ve bu çalışmayı inceleyen herkese.
 
 <a id="licence"></a>
+
+Ve metin arayüzlerini çoğumuzun denemeye cesaret edemeyeceği kadar ileri götüren Tattoy'un yaratıcısı Thomas (Tom) Buckley-Houston'a; bağımsız bir dağıtımı ayakta tutan T2 SDE'nin René Rebe'sine; ve bu işi paketlemeye ilgi göstermiş Awesome-OS'un Frank Lemanschik'ine: bu ekosistemin tuhaf, bağımsız ucunu ayakta tuttukları ve kütüphane oraya düştüğünde başlayan sohbetler için.
+
 ## Lisans
 
 noqtis, GNU Genel Kamu Lisansı sürüm 2 veya sonrası ile dağıtılan özgür yazılımdır ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). noqtis'i içeren veya ona bağlanan ve dağıtılan bir program da GPL ile dağıtılmalıdır.
@@ -242,4 +245,4 @@ noqtis, GNU Genel Kamu Lisansı sürüm 2 veya sonrası ile dağıtılan özgür
 
 Katkılar aynı lisansla, ek koşul olmadan kabul edilir.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->

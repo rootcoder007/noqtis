@@ -450,6 +450,9 @@ administradores de sistemas, pela ajuda com o COPR; aos mantenedores das
 CRAN Task Views e das coleções de pacotes das distribuições, que
 responderam e revisaram os pedidos; e a todos que revisaram este trabalho.
 
+E a Thomas (Tom) Buckley-Houston, cujo Tattoy leva as interfaces em texto mais longe do que a maioria de nós tenta; a René Rebe, cujo T2 SDE mantém viva uma distribuição independente; e a Frank Lemanschik, cujo Awesome-OS se interessou por empacotar este trabalho: por manter de pé a ponta incômoda e independente deste ecossistema, e pelas conversas que surgem quando a biblioteca aparece por lá.
+
+
 ## Licença
 
 noqtis é software livre sob a GNU General Public License, versão 2 ou posterior ([LICENSE](https://github.com/rootcoder007/noqtis/blob/main/LICENSE), SPDX: `GPL-2.0-or-later`). Um programa que inclua ou vincule o noqtis e seja distribuído também deve ser distribuído sob a GPL.
@@ -458,4 +461,4 @@ A compilação para kernel (`-DNQKERN=ON`) mantém cada quadro de pilha dentro d
 
 Contribuições são aceitas sob a mesma licença, sem condições adicionais.
 
-<!-- source: README.md SHA256 2b78434ae4185f384f04dd019c89f34eb4e7dc4d3668902c38bd02b4f6b93ab6 -->
+<!-- source: README.md SHA256 b0ff8dca8c81c0456c6d5828b5beba75fb4db6b14c142eaca71e1194ccaf0923 -->
