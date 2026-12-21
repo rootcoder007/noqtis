@@ -53,7 +53,7 @@
 #'
 #' @family mail and key functions
 #' @examples
-#' \dontrun{
+#' if (interactive()) {
 #' # needs a PKCS #11 module (here SoftHSM 2) and a token in its first slot
 #' # set up with the user PIN 1234
 #' t <- nqtoken("/usr/lib/softhsm/libsofthsm2.so")
