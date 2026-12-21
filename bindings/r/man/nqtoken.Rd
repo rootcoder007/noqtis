@@ -97,7 +97,7 @@ They call the library's \code{nqp11open()}, \code{nqp11close()}, \code{nqp11toks
 \code{nqp11dec()}, \code{nqp11gen()} and \code{nqp11seal()} (nqp11open(3)).
 }
 \examples{
-\dontrun{
+if (interactive()) {
 # needs a PKCS #11 module (here SoftHSM 2) and a token in its first slot
 # set up with the user PIN 1234
 t <- nqtoken("/usr/lib/softhsm/libsofthsm2.so")
