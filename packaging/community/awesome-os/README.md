@@ -1,11 +1,6 @@
 # Awesome-OS capability recipe for NOQTIS (upstream-provided)
 
-I maintain NOQTIS, and I wrote this so `cap-noqtis` builds the library instead
-of describing it. The wrapper names the library but does not build it, and
-`prebuilt/manifest` carries one placeholder digest used for four different
-platforms (`win32_x86_64`, `linux_x86_64`, `linux_aarch64`, `darwin_arm64`) with
-no release behind it. Somebody downstream will pin that digest, which makes it
-worse than a missing line.
+This recipe comes from rootcoder007, the maintainer of NOQTIS, so `cap-noqtis` can build the library.
 
 ## What to copy where
 
@@ -14,7 +9,7 @@ worse than a missing line.
 | `scripts/build-native.mts` | `scripts/build-native.mts` |
 | `tests/capability.test.mts` | `tests/capability.test.mts` |
 | `NOTICE.txt` | `NOTICE`, appended to the existing one |
-| this `README.md` | keep it under `contrib/awesome-os/`, or fold it into your own |
+| this `README.md` | keep it under `packaging/community/awesome-os/`, or fold it into your own |
 
 ## Running it
 

@@ -13,5 +13,5 @@ compile_flags.txt
 # design notes, kept local
 /DESIGN.md
 
-# build output of the Awesome-OS recipe in contrib/awesome-os
+# build output of the Awesome-OS recipe in packaging/community/awesome-os
 /prebuilt/
