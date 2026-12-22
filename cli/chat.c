@@ -417,7 +417,9 @@ static int relay(const char *listen_, const char *pf) {
   memset(&hi, 0, sizeof hi);
   hi.ai_socktype = SOCK_STREAM;
   hi.ai_flags = AI_PASSIVE;
-  if (getaddrinfo(h, p, &hi, &ai) != 0) {
+  /* a zero return does not promise a list: with no address for the name the
+   * call succeeds and leaves ai NULL */
+  if (getaddrinfo(h, p, &hi, &ai) != 0 || ai == NULL) {
     ncmsg("chat", "cannot resolve %s", ncesc(listen_));
     return NCUSE;
   }
