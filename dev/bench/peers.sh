@@ -271,9 +271,17 @@ p_botan() {
 p_symcrypt() {
   tag SymCrypt https://github.com/microsoft/SymCrypt v103.13.0 \
     286762b7730e2b780678f5ab11fef2b1bad639e0 || return 1
+  # SymCrypt links 3rdparty/jitterentropy-library/libjitterentropy.a as a
+  # prebuilt artefact and has no rule that builds it, so ninja fails with
+  # "missing and no known rule to make it" unless the submodule's own Makefile
+  # has produced it first.
   (cd "$S/SymCrypt" &&
-    git submodule update --init --depth 1 3rdparty/jitterentropy-library) &&
-    cm "$S/SymCrypt" "$B/symcrypt" || return 1
+    git submodule update --init --depth 1 3rdparty/jitterentropy-library &&
+    nice make -C 3rdparty/jitterentropy-library -j"$JOBS") &&
+    # The module build finishes by running scripts/process_fips_module.py,
+    # which imports elftools; the benchmark only needs the shared library,
+    # so that step is off.
+    cm "$S/SymCrypt" "$B/symcrypt" -DSYMCRYPT_FIPS_POSTPROCESS=OFF || return 1
   o=$P/symcrypt-103.13.0
   mkdir -p "$o/lib" && cp -r "$S/SymCrypt/inc" "$o/" &&
     find "$B/symcrypt" -name 'libsymcrypt.so*' -exec cp -P {} "$o/lib/" \;
