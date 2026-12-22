@@ -70,7 +70,12 @@ static int bput(buf *b, const void *x, size_t n) {
     b->p = q;
     b->cap = c;
   }
-  if (n > 0) memcpy(b->p + b->n, x, n);
+  if (n > 0) {
+    /* the invariant bput keeps: a capacity above zero means a block, and an
+     * empty buffer holds neither */
+    if (b->p == NULL) return -1;
+    memcpy(b->p + b->n, x, n);
+  }
   b->n += n;
   return 0;
 }

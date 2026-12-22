@@ -212,9 +212,13 @@ static void seg(const a2m *a, a2w *w, uint32_t r, uint32_t s, uint32_t l) {
     x = (x * x) >> 32;
     x = ((uint64_t)area * x) >> 32;
     start = r == 0 || s == 3 ? 0 : (s + 1) * sl;
-    gfn(w, &a->b[prv],
-        &a->b[rl * a->q + (start + (area - 1 - (uint32_t)x)) % a->q],
-        &a->b[cur], r > 0);
+    {
+      /* the first slice starts at column two, so area is at least one on
+       * every path here; spelled so that a zero area would not wrap */
+      uint32_t span = area > 0 ? area - 1 - (uint32_t)x : 0;
+      gfn(w, &a->b[prv], &a->b[rl * a->q + (start + span) % a->q],
+          &a->b[cur], r > 0);
+    }
   }
 }
 

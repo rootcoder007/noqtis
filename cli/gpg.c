@@ -3334,7 +3334,9 @@ static int gvalone(const gring *r, const char *sp, const char *dp,
    * any text): its rules held to it, and it alone handed over, so the
    * text before it cannot make the answer follow the installed gpgv */
   a = sn > 0 ? armat(s, sn) : 0;
-  if (a == sn) a = 0;
+  /* the block starts at a, so a has to be inside the text: at or past the
+   * end there is no block, and sn - a would wrap and read past the buffer */
+  if (a >= sn) a = 0;
   if (sn - a >= sizeof hd - 1 && memcmp(s + a, hd, sizeof hd - 1) == 0) {
     int rc;
     if (dp != NULL) {
@@ -3629,15 +3631,25 @@ static int setopt(gst *s, const gopt *g, const char *val, const char *a) {
       if (*val != '\0' && *e == '\0' && v >= 0 && v <= 1000000) fd = (int)v;
     }
 #ifndef _WIN32
-    if (fd < 0 || dup2(fd, 2) < 0) {
-#else
-    if (fd < 0 || _dup2(fd, 2) < 0) {
-#endif
+    if (fd < 0) {
       ncmsg(me, "%s %s: cannot write there", a, ncesc(val));
       return NCUSE;
     }
-#ifndef _WIN32
+    if (dup2(fd, 2) < 0) {
+      /* the descriptor is ours and the copy failed: it goes back */
+      if (g->id == OLOGF && fd > 2) close(fd);
+      ncmsg(me, "%s %s: cannot write there", a, ncesc(val));
+      return NCUSE;
+    }
+    /* a descriptor of 0, 1 or 2 belongs to the process, not to this option:
+     * --log-fd 0 makes standard error a copy of standard input, and 2 means
+     * standard error already is the target */
     if (g->id == OLOGF && fd > 2) close(fd);
+#else
+    if (fd < 0 || _dup2(fd, 2) < 0) {
+      ncmsg(me, "%s %s: cannot write there", a, ncesc(val));
+      return NCUSE;
+    }
 #endif
     break;
   }

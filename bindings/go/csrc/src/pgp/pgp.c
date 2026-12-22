@@ -1803,17 +1803,20 @@ int nqpgpdearm(const char *in, size_t n, int *kind, uint8_t *out, size_t cap,
  * line are left out. */
 static int canontext(const uint8_t *in, size_t n, int strip, int crlf,
                      nqdw *w) {
-  size_t i = 0, e, t;
+  size_t i = 0, e, len;
   while (i < n) {
     e = i;
     while (e < n && in[e] != '\n') e++;
-    t = e;
-    if (t > i && in[t - 1] == '\r') t--;
+    /* the line's length without its CRLF, its CR and, when stripping, its
+     * trailing blanks: counted down from e - i, so nothing is ever
+     * decremented below zero */
+    len = e - i;
+    if (len > 0 && in[i + len - 1] == '\r') len--;
     if (strip) {
-      while (t > i && (in[t - 1] == ' ' || in[t - 1] == '\t')) t--;
+      while (len > 0 && (in[i + len - 1] == ' ' || in[i + len - 1] == '\t'))
+        len--;
     }
-    if (t < i) t = i;
-    nqdwraw(w, in + i, t - i);
+    nqdwraw(w, in + i, len);
     if (e < n) nqdwraw(w, (const uint8_t *)"\r\n" + (crlf ? 0 : 1),
                        crlf ? 2 : 1);
     i = e + 1;
