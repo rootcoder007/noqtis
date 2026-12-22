@@ -879,6 +879,16 @@ int qdjparse(const char *buf, size_t len, djs **out, char *why, size_t cap) {
   unsigned char up[DJDEPTH + 1];
   int top = -1, rc = NQOK;
   djs *root = NULL;
+  if (buf == NULL) {
+    /* four callers pass NULL with a zero length: an empty record, an empty
+     * reply, an absent schema. Nothing to read, and nothing that could be a
+     * document. */
+    if (len != 0)
+      return NQEARG;
+    if (why != NULL && cap)
+      snprintf(why, cap, "the text is empty");
+    return NQEDEC;
+  }
   r.b = buf;
   r.n = len;
   r.i = 0;
