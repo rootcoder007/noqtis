@@ -307,10 +307,9 @@ int qdwrite(const char *path, const char *b, size_t len) {
 #endif
   bad |= fclose(f) != 0;
   if (bad || drename(tmp, path) != 0) {
-    if (dremove(tmp) != 0) {
-      tmpev(NQTEND, tmp);
-      return NQEIO;
-    }
+    /* the temp file goes whether or not it could be removed: its name is not
+     * ours to keep once the write failed */
+    dremove(tmp);
     tmpev(NQTEND, tmp);
     return NQEIO;
   }
