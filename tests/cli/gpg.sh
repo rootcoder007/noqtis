@@ -130,6 +130,15 @@ printf 'Origin: test\nSuite: stable\nDate: Sun, 06 Dec 2026 00:00:00 UTC\n' \
 printf -- '- a line with a dash\ntrailing space   \nend\n' > text
 
 # signing: two keys, one output each way; git's status lines
+# the log destination, as gpgv's callers use it: the file is made owner-only,
+# a descriptor of the caller's is copied onto standard error, and one that
+# cannot be copied is refused rather than left open
+ok 0 "--log-file writes where it is told" "$nq" gpg --log-file ./log --version
+ok 2 "--log-file to a path that cannot be made" "$nq" gpg --log-file ./no/such/log --version
+ok 0 "--logger-fd takes the caller's descriptor" "$nq" gpg --logger-fd 1 --version
+ok 2 "--logger-fd with a descriptor that is not open" "$nq" gpg \
+  --logger-fd 999999 --version
+
 ok 0 "detach-sign, two keys" "$nq" gpg -u "$fa" -u "$fb" --status-fd 2 \
   -bsa -o Release.gpg Release
 has err "^\[GNUPG:\] SIG_CREATED D 31 10 00 [0-9]* $fa\$" "SIG_CREATED a"

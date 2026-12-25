@@ -1,0 +1,24 @@
+# What the coverage report measures.
+#
+# gcovr reads src/, cli/ and nqd/ (see .github/workflows/cov.yml). The copies
+# under bindings/ are those same files again, written by
+# bindings/r/tools/vendor.sh and bindings/go/tools/vendor.sh: no test links
+# them, so scoring them counts every line twice and marks the duplicates
+# uncovered. dev/, tests/ and packaging/ are tooling, not shipped code.
+ignore:
+  - "bindings/**"
+  - "dev/**"
+  - "tests/**"
+  - "packaging/**"
+
+coverage:
+  precision: 2
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        target: auto
+        threshold: 1%

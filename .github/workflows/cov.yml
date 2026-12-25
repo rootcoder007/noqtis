@@ -51,7 +51,7 @@ jobs:
           # branch or two (GCC bug 68080), which is warned of, not fatal
           gcovr --root . --object-directory build \
             --gcov-ignore-parse-errors=negative_hits.warn \
-            --filter 'src/' --filter 'cli/' --filter 'nqd/' \
+            --filter '^src/' --filter '^cli/' --filter '^nqd/' \
             --exclude-unreachable-branches --print-summary \
             --merge-mode-functions=separate \
             --cobertura cobertura.xml
