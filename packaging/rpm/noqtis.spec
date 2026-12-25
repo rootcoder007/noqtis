@@ -69,7 +69,8 @@ install -Dpm 0644 packaging/dnf/noqtis.conf %{buildroot}%{_sysconfdir}/dnf/plugi
 %ifarch riscv64
 export NQSLSUB=8 NQFAST=1
 %endif
-%ctest
+# the matrix is CI's job; a package build proves the known answers match
+%ctest -R '^tself$'
 
 %postun
 # noqtis apt hook install (an apt on this system) makes a link to the

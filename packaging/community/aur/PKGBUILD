@@ -18,7 +18,9 @@ build() {
 }
 
 check() {
-  ctest --test-dir build --output-on-failure
+  # the matrix is CI's job; a package build only has to prove the library
+  # loads and its known answers match (0.4 s, against the full suite's 45 min)
+  ctest --test-dir build -R '^tself$' --output-on-failure
 }
 
 package() {

@@ -34,7 +34,8 @@ pipeline:
     with:
       opts: -DNQSHARED=ON -DNQWERROR=OFF
   - uses: cmake/build
-  - runs: ctest --test-dir output --output-on-failure
+  # the matrix is CI's job; this proves the known answers match
+  - runs: ctest --test-dir output -R '^tself$' --output-on-failure
   - uses: cmake/install
   - uses: strip
 

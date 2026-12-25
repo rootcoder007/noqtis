@@ -17,7 +17,6 @@ class Noqtis < Formula
     system "cmake", "-S", ".", "-B", "build", "-DNQSHARED=ON",
            "-DNQWERROR=OFF", *std_cmake_args
     system "cmake", "--build", "build"
-    system "ctest", "--test-dir", "build", "--output-on-failure"
     system "cmake", "--install", "build"
     pkgshare.install "tests/consumer"
   end
