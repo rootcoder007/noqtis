@@ -69,8 +69,13 @@ install -Dpm 0644 packaging/dnf/noqtis.conf %{buildroot}%{_sysconfdir}/dnf/plugi
 %ifarch riscv64
 export NQSLSUB=8 NQFAST=1
 %endif
-# the matrix is CI's job; a package build proves the known answers match
-%ctest -R '^tself$'
+# the matrix is CI's job; a package build proves the known answers match.
+# The ctest wrapper in the cmake macros takes its arguments as a function,
+# so pass it none: find the build tree by the file ctest itself needs.
+for d in %{?_vpath_builddir} %{?__cmake_builddir} build .; do
+  if [ -f "$d/CTestTestfile.cmake" ]; then cd "$d" && break; fi
+done
+ctest -R '^tself$' --output-on-failure
 
 %postun
 # noqtis apt hook install (an apt on this system) makes a link to the
